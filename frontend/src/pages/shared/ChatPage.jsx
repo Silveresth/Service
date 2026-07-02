@@ -563,14 +563,11 @@ export default function ChatPage() {
 
   const sendMessage = () => {
     if (!input.trim()) return;
-    if (chatUnavailable) return;
     if (wsRef.current?.readyState !== 1) return;
 
     const content = input.trim();
     setInput('');
 
-    // Optimistic UI: affiche immédiatement et enregistre côté serveur.
-    // (Si la sauvegarde échoue, la liste initiale GET corrigera.)
     setMessages(prev => [...prev, {
       reservation: id,
       message: content,
