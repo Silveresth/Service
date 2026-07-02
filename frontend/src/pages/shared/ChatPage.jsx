@@ -455,6 +455,7 @@ export default function ChatPage() {
   const [wsStatus, setWsStatus]       = useState('connecting');
   const [input, setInput]             = useState('');
   const wsRef  = useRef(null);
+  const reconnectTimerRef = useRef(null);
   const endRef = useRef(null);
 
   useEffect(() => {
@@ -474,9 +475,11 @@ export default function ChatPage() {
         // Backend bloque le chat tant que la réservation n'est pas 'confirmee'.
         // Donc 403 = état normal côté produit.
         const status = err?.response?.status;
-        if (status !== 403) {
-          // autres erreurs -> on ignore pour éviter de casser la page
+        if (status === 403) {
+          setChatUnavailable(true);
+          return;
         }
+        // autres erreurs -> on ignore pour éviter de casser la page
       })
       .finally(() => setLoading(false));
   }, [id, user?.username]);
@@ -487,6 +490,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (!id || !user) return;
+
     const token = localStorage.getItem('token');
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
     let base = process.env.REACT_APP_BACKEND_WS;
@@ -500,40 +504,95 @@ export default function ChatPage() {
           : `wss://apk-back.onrender.com`;
       }
     }
-    const ws    = new WebSocket(`${base}/ws/chat/${id}/?token=${token}`);
 
-    ws.onopen  = () => setWsStatus('connected');
-    ws.onclose = () => setWsStatus('disconnected');
-    ws.onerror = () => setWsStatus('error');
-    ws.onmessage = e => {
-      try {
-        const data = JSON.parse(e.data);
-        if (data.type === 'chat_message') {
-          setMessages(prev => {
-            const isDup = prev.some(m =>
-              m.message === data.message &&
-              m.sender === data.sender &&
-              Math.abs(new Date(m.timestamp) - new Date(data.timestamp)) < 2000
-            );
-            return isDup ? prev : [...prev, { ...data, is_me: data.sender === user?.username }];
-          });
+    const url = `${base}/ws/chat/${id}/?token=${token}`;
+
+    const connect = () => {
+      const ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        setWsStatus('connected');
+        if (reconnectTimerRef.current) {
+          clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current = null;
         }
-      } catch { }
+      };
+
+      ws.onclose = () => {
+        setWsStatus('disconnected');
+        // Reconnexion automatique pour éviter « Connexion interrompue… »
+        // lors des micro-coupures Render.
+        if (!wsRef.current) return;
+        reconnectTimerRef.current = setTimeout(() => {
+          connect();
+        }, 2500);
+      };
+
+      ws.onerror = () => setWsStatus('error');
+
+      ws.onmessage = e => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.type === 'chat_message') {
+            setMessages(prev => {
+              const isDup = prev.some(m =>
+                m.message === data.message &&
+                m.sender === data.sender &&
+                Math.abs(new Date(m.timestamp) - new Date(data.timestamp)) < 2000
+              );
+              return isDup ? prev : [...prev, { ...data, is_me: data.sender === user?.username }];
+            });
+          }
+        } catch { }
+      };
+
+      wsRef.current = ws;
     };
 
-    wsRef.current = ws;
-    return () => ws.close();
+    connect();
+
+    return () => {
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
   }, [id, user]);
 
   const sendMessage = () => {
-    if (!input.trim() || wsRef.current?.readyState !== 1) return;
-    wsRef.current.send(JSON.stringify({ type: 'chat_message', message: input.trim() }));
+    if (!input.trim()) return;
+    if (chatUnavailable) return;
+    if (wsRef.current?.readyState !== 1) return;
+
+    const content = input.trim();
     setInput('');
+
+    // Optimistic UI: affiche immédiatement et enregistre côté serveur.
+    // (Si la sauvegarde échoue, la liste initiale GET corrigera.)
+    setMessages(prev => [...prev, {
+      reservation: id,
+      message: content,
+      sender: user?.username,
+      sender_id: user?.id,
+      contenu: content,
+      timestamp: new Date().toISOString(),
+      is_me: true,
+    }]);
+
+    wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content }));
   };
 
   const handleKey = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
 
+  useEffect(() => {
+    // Réinitialiser l'état de disponibilité quand on change de réservation
+    setChatUnavailable(false);
+  }, [id]);
+
   const isConnected = wsStatus === 'connected';
+  const [chatUnavailable, setChatUnavailable] = useState(false);
   const otherUser = user?.type_compte === 'client'
     ? reservation?.service?.prestataire?.user
     : reservation?.client?.user;
@@ -605,7 +664,15 @@ export default function ChatPage() {
 
           {/* Messages */}
           <div className="ch-messages">
-            {groupedMessages.length === 0 ? (
+            {chatUnavailable ? (
+              <div className="ch-empty">
+                <div className="ch-empty-icon">
+                  <i className="bi bi-lock-fill"></i>
+                </div>
+                <h4>Chat indisponible</h4>
+                <p>La discussion est ouverte seulement après confirmation de la réservation.</p>
+              </div>
+            ) : groupedMessages.length === 0 ? (
               <div className="ch-empty">
                 <div className="ch-empty-icon">
                   <i className="bi bi-chat-square-dots-fill"></i>
