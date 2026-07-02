@@ -589,7 +589,7 @@ export default function ChatPage() {
   useEffect(() => {
     // Réinitialiser l'état de disponibilité quand on change de réservation
     setChatUnavailable(false);
-  }, [id]);
+  }, [id, user]);
 
   const isConnected = wsStatus === 'connected';
   const [chatUnavailable, setChatUnavailable] = useState(false);
