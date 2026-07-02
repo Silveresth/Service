@@ -576,6 +576,17 @@ export default function AdminDashboard() {
     </div>
   );
 
+  const getAdminUrl = () => {
+    const apiUrl = process.env.REACT_APP_API_URL;
+    if (apiUrl) {
+      return `${apiUrl.replace(/\/$/, '')}/admin/login/?next=/admin/`;
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return 'https://apk-back.onrender.com/admin/login/?next=/admin/';
+    }
+    return `http://${window.location.hostname}:8000/admin/login/?next=/admin/`;
+  };
+
   return (
     <>
       
@@ -590,7 +601,7 @@ export default function AdminDashboard() {
               <p>Vue d'ensemble en temps réel — Service Market Togo</p>
             </div>
             <div className="adash-hero-btns">
-              <a href={'http://127.0.0.1:8000/admin/login/?next=/admin/'} target="_blank" rel="noopener noreferrer" className="adash-btn-white">
+              <a href={getAdminUrl()} target="_blank" rel="noopener noreferrer" className="adash-btn-white">
                 <i className="bi bi-gear-fill"></i> Django Admin
               </a>
               <Link to="/" className="adash-btn-white" style={{ background:'rgba(255,255,255,.15)', color:'#fff', border:'1px solid rgba(255,255,255,.25)' }}>

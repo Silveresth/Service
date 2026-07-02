@@ -42,8 +42,10 @@ export default function AdminAllPaiements() {
 
   const totalConfirme = paiements.filter(p => p.statut === 'confirme')
     .reduce((s, p) => s + parseFloat(p.montant_total || 0), 0);
-  // Si montant_frais est 0 (ancien paiement), on le recalcule à partir du montant_total
-  const getFrais = (p) => parseFloat(p.montant_frais) || Math.round(parseFloat(p.montant_total || 0) * 0.03);
+  // Si montant_frais n'est pas défini (ancien paiement), on le recalcule à partir du montant_total (3% par défaut)
+  const getFrais = (p) => (p.montant_frais !== undefined && p.montant_frais !== null && p.montant_frais !== '')
+    ? parseFloat(p.montant_frais)
+    : Math.round(parseFloat(p.montant_total || 0) * 0.03);
   const totalFrais = paiements.filter(p => p.statut === 'confirme')
     .reduce((s, p) => s + getFrais(p), 0);
 
@@ -136,7 +138,7 @@ export default function AdminAllPaiements() {
                       <th>Prestataire</th>
                       <th>Méthode</th>
                       <th>Montant total</th>
-                      <th>Frais (3%)</th>
+                      <th>Frais plateforme</th>
                       <th>Statut</th>
                       <th>Date</th>
                     </tr>

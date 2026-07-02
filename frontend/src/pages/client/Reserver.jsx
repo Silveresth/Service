@@ -94,7 +94,12 @@ export default function Reserver() {
   );
 
   const prix = parseFloat(service.prix) || 0;
-  const frais = Math.round(prix * 0.03);
+  const plan = service.prestataire?.type_abonnement || 'gratuit';
+  let rate = 0.10;
+  if (plan === 'pro') rate = 0.03;
+  else if (plan === 'prestige') rate = 0.00;
+  const ratePercent = Math.round(rate * 100);
+  const frais = Math.round(prix * rate);
   const total = prix;
 
   const bloques = selDate
@@ -506,7 +511,7 @@ export default function Reserver() {
                           <span style={{ fontWeight: 700, color: '#0c2340' }}>{prix.toLocaleString()} FCFA</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Frais plateforme inclus (3%)</span>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Frais plateforme inclus ({ratePercent}%)</span>
                           <span style={{ color: '#94a3b8', fontWeight: 600 }}>({frais} FCFA)</span>
                         </div>
                         <div style={{ height: 1.5, background: '#e2e8f0', margin: '14px 0' }} />

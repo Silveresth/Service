@@ -103,12 +103,22 @@ class Command(BaseCommand):
                         adresse="Lomé",
                         type_compte="prestataire",
                     )
+                    plan = 'gratuit'
+                    if "pro" in prest_display.lower():
+                        plan = 'pro'
+                    elif "maintenance" in prest_display.lower() or "btp" in prest_display.lower():
+                        plan = 'prestige'
+                    
+                    exp_date = timezone.now() + timezone.timedelta(days=30) if plan != 'gratuit' else None
+
                     Prestataire.objects.get_or_create(
                         user=user_p,
                         defaults={
                             "specialite": "Plomberie",
                             "numero_flooz": "",
                             "numero_mix": "",
+                            "type_abonnement": plan,
+                            "date_expiration_abonnement": exp_date,
                         },
                     )
 

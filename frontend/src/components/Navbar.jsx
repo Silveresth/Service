@@ -701,10 +701,9 @@ export default function Navbar() {
       if (apiUrl) {
         base = apiUrl.replace(/^http/, 'ws').replace(/\/$/, '');
       } else {
-        const host = window.location.host.includes('localhost:')
-          ? 'localhost:8000'
-          : window.location.host;
-        base = `${protocol}://${host}`;
+        base = window.location.host.includes('localhost:')
+          ? `${protocol}://localhost:8000`
+          : `wss://apk-back.onrender.com`;
       }
     }
     const ws = new WebSocket(`${base}/ws/notifications/?token=${token}`);

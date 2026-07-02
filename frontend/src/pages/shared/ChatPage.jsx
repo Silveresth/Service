@@ -484,8 +484,8 @@ export default function ChatPage() {
       if (apiUrl) {
         base = apiUrl.replace(/^http/, 'ws').replace(/\/$/, '');
       } else {
-        base = process.env.NODE_ENV === 'development'
-          ? `${proto}://${window.location.hostname}:8000`
+        base = window.location.host.includes('localhost:')
+          ? `${proto}://localhost:8000`
           : `wss://apk-back.onrender.com`;
       }
     }

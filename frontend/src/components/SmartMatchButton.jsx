@@ -109,12 +109,13 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       position: fixed; inset: 0; z-index: 99999;
       background: rgba(12, 35, 64, 0.6);
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      display: flex; align-items: center; justify-content: center;
-      padding: 16px; animation: smFade .2s ease;
+      display: flex; align-items: flex-start; justify-content: center;
+      overflow-y: auto; padding: 24px 16px; animation: smFade .2s ease;
     }
     .sm-modal-container {
       background: white; border-radius: 24px;
       width: 100%; max-width: 440px;
+      margin: auto;
       box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
       overflow: hidden; animation: smPop .25s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
