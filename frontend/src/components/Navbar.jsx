@@ -3,505 +3,1018 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
-// ─── Composant Chat flottant ─────────────────────────────────────
-function ChatFlottant({ user, onClose }) {
-  const [conversations, setConversations] = useState([]);
-  const [activeConv, setActiveConv] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
-  const [loadingConvs, setLoadingConvs] = useState(true);
-  const wsRef = useRef(null);
-  const endRef = useRef(null);
+const NAVBAR_STYLES = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
 
-  useEffect(() => {
-    api.get('/reservations/').then(res => {
-      const convs = (res.data || []).filter(r => r.statut === 'confirmee');
-      setConversations(convs);
-    }).catch(() => {}).finally(() => setLoadingConvs(false));
-  }, []);
-
-  useEffect(() => {
-    if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  const openConv = (reservation) => {
-    setActiveConv(reservation);
-    setMessages([]);
-    api.get(`/reservations/${reservation.id}/messages/`).then(r => {
-      const normalized = (r.data || []).map(m => ({
-        ...m,
-        message: m.message || m.contenu || '',
-        is_me: m.sender?.username === user?.username,
-      }));
-      setMessages(normalized);
-    }).catch(() => {});
-    if (wsRef.current) wsRef.current.close();
-    const token = localStorage.getItem('token');
-    const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const apiBaseUrl = process.env.REACT_APP_API_URL || 'http://192.168.100.19:8000/api/';
-    const backendHost = apiBaseUrl.replace('/api/', '').replace(/\/$/, '');
-    const backendWs = backendHost.replace(/^http/, proto);
-    const ws = new WebSocket(`${backendWs}/ws/chat/${reservation.id}/?token=${token}`);
-    ws.onopen = () => {
-      console.log('[WS Chat] Connexion ouverte pour réservation', reservation.id);
-    };
-    ws.onerror = (err) => {
-      console.error('[WS Chat] Erreur WebSocket:', err);
-    };
-    ws.onmessage = e => {
-      try {
-        const d = JSON.parse(e.data);
-        if (d.type === 'chat_message') {
-          setMessages(prev => {
-            const isDup = prev.some(m =>
-              m.message === d.message &&
-              m.sender === d.sender &&
-              Math.abs(new Date(m.timestamp || Date.now()) - new Date(d.timestamp || Date.now())) < 2000
-            );
-            if (isDup) return prev;
-            return [...prev, { ...d, is_me: d.sender === user?.username }];
-          });
-        }
-      } catch { }
-    };
-    wsRef.current = ws;
-  };
-
-  useEffect(() => () => { if (wsRef.current) wsRef.current.close(); }, []);
-
-  const sendMsg = () => {
-    if (!input.trim() || !activeConv) return;
-    const msg = input.trim();
-    setInput('');
-    const ws = wsRef.current;
-    if (!ws) return;
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'chat_message', message: msg }));
-    } else if (ws.readyState === WebSocket.CONNECTING) {
-      // Attendre l'ouverture puis envoyer
-      const prevOnOpen = ws.onopen;
-      ws.onopen = (e) => {
-        if (prevOnOpen) prevOnOpen(e);
-        ws.send(JSON.stringify({ type: 'chat_message', message: msg }));
-      };
-    }
-  };
-
-  return (
-    <div style={{ position: 'fixed', bottom: 80, right: 20, width: 340, maxHeight: 520, background: 'white', borderRadius: 16, boxShadow: '0 8px 32px rgba(0,0,0,0.18)', zIndex: 9000, display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-      <div style={{ background: 'linear-gradient(135deg,#0c2340,#0284c7)', padding: '12px 16px', color: 'white', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <i className="bi bi-chat-dots-fill" style={{ fontSize: '1.1rem' }}></i>
-        <span style={{ fontWeight: 700, flex: 1 }}>{activeConv ? `Chat – ${activeConv.service?.nom}` : 'Mes conversations'}</span>
-        {activeConv && <button onClick={() => { setActiveConv(null); if (wsRef.current) wsRef.current.close(); }} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', borderRadius: 6, padding: '3px 8px', cursor: 'pointer' }}>← Retour</button>}
-        <button onClick={onClose} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', borderRadius: 6, padding: '3px 8px', cursor: 'pointer' }}>✕</button>
-      </div>
-      {!activeConv ? (
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          {loadingConvs && <div style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}><i className="bi bi-hourglass-split"></i></div>}
-          {!loadingConvs && conversations.length === 0 && (
-            <div style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>
-              <i className="bi bi-chat-square-text" style={{ fontSize: '2rem', display: 'block', marginBottom: 8 }}></i>
-              <p style={{ fontSize: '0.85rem' }}>Aucune conversation active</p>
-              <p style={{ fontSize: '0.78rem' }}>Les chats s'ouvrent après confirmation de réservation</p>
-            </div>
-          )}
-          {conversations.map(r => (
-            <div key={r.id} onClick={() => openConv(r)} style={{ padding: '12px 16px', cursor: 'pointer', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: 10 }}
-              onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-              onMouseLeave={e => e.currentTarget.style.background = 'white'}>
-              <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <span style={{ fontWeight: 700, color: 'var(--primary-color)', fontSize: '0.9rem' }}>
-                  {r.service?.prestataire?.user?.username?.[0]?.toUpperCase() || '?'}
-                </span>
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0c2340', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.service?.nom}</div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                  {r.service?.prestataire?.user?.username}
-                  <span style={{ marginLeft: 8, background: '#f0fdf4', color: '#166534', padding: '1px 6px', borderRadius: 20, fontSize: '0.7rem' }}>Confirmée</span>
-                </div>
-              </div>
-              <i className="bi bi-chevron-right" style={{ color: '#94a3b8', fontSize: '0.8rem' }}></i>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, background: '#f8fafc' }}>
-            {messages.length === 0 && (
-              <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '0.82rem', marginTop: 30 }}>
-                <i className="bi bi-chat-square-dots" style={{ fontSize: '1.5rem', display: 'block', marginBottom: 6 }}></i>
-                Démarrez la conversation
-              </div>
-            )}
-            {messages.map((m, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: m.is_me || m.sender === user?.username ? 'flex-end' : 'flex-start' }}>
-                <div style={{
-                  maxWidth: '80%', padding: '7px 11px', borderRadius: 10, fontSize: '0.83rem',
-                  background: m.is_me || m.sender === user?.username ? 'var(--primary-color)' : 'white',
-                  color: m.is_me || m.sender === user?.username ? 'white' : '#0c2340',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                }}>
-                  {m.message}
-                  <div style={{ fontSize: '0.68rem', opacity: 0.65, marginTop: 2 }}>
-                    {m.sender} · {m.timestamp ? new Date(m.timestamp).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' }) : ''}
-                  </div>
-                </div>
-              </div>
-            ))}
-            <div ref={endRef}></div>
-          </div>
-          <div style={{ display: 'flex', gap: 8, padding: '8px 12px', borderTop: '1px solid #e2e8f0', background: 'white' }}>
-            <a href={`https://wa.me/228${activeConv?.service?.prestataire?.user?.telephone || ''}?text=${encodeURIComponent(`Re: ${activeConv?.service?.nom}`)}`}
-              target="_blank" rel="noreferrer" title="Continuer sur WhatsApp"
-              style={{ background: '#25D366', color: 'white', border: 'none', borderRadius: 8, padding: '6px 10px', display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
-              <i className="bi bi-whatsapp" style={{ fontSize: '1rem' }}></i>
-            </a>
-            <input type="text" placeholder="Message..." value={input} onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && sendMsg()}
-              style={{ flex: 1, border: '1px solid #e2e8f0', borderRadius: 8, padding: '6px 10px', fontSize: '0.85rem', outline: 'none' }} />
-            <button onClick={sendMsg} style={{ background: 'var(--primary-color)', color: 'white', border: 'none', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', flexShrink: 0 }}>
-              <i className="bi bi-send-fill"></i>
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+@keyframes nb-fadeDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes nb-slideIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes nb-pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%       { transform: scale(1.4); opacity: 0.7; }
 }
 
-// ─── Navbar principale ───────────────────────────────────────────
+/* ── Root navbar ── */
+.nb-root {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.nb-bar {
+  background: rgba(6, 13, 25, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  transition: background 0.3s;
+}
+
+.nb-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+/* ── Logo ── */
+.nb-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+  margin-right: 32px;
+}
+
+.nb-logo-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.15);
+}
+
+.nb-logo-text {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: white;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.nb-logo-text span {
+  color: #38bdf8;
+}
+
+/* ── Nav links — center zone ── */
+.nb-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nb-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.65);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  position: relative;
+}
+
+.nb-link i {
+  font-size: 1rem;
+  transition: color 0.2s;
+}
+
+.nb-link:hover {
+  color: white;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.nb-link.active {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.nb-link.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 2px;
+  background: #38bdf8;
+  border-radius: 2px;
+}
+
+/* ── Actions right ── */
+.nb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* ── Bell button ── */
+.nb-bell-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  transition: all 0.2s;
+}
+
+.nb-bell-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.nb-notif-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  background: #ef4444;
+  border-radius: 50%;
+  border: 1.5px solid #060d19;
+  animation: nb-pulse-dot 2s infinite;
+}
+
+.nb-notif-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #ef4444;
+  color: white;
+  border-radius: 10px;
+  min-width: 18px;
+  height: 18px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1.5px solid #060d19;
+  line-height: 1;
+}
+
+/* ── Notifications dropdown ── */
+.nb-notif-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 340px;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  animation: nb-fadeDown 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 9999;
+}
+
+.nb-notif-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nb-notif-head-title {
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #f1f5f9;
+}
+
+.nb-notif-badge-count {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border-radius: 20px;
+  padding: 2px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.nb-notif-list {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.nb-notif-list::-webkit-scrollbar { width: 4px; }
+.nb-notif-list::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 2px; }
+
+.nb-notif-item {
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  transition: background 0.15s;
+}
+
+.nb-notif-item:hover { background: rgba(255, 255, 255, 0.03); }
+.nb-notif-item:last-child { border-bottom: none; }
+
+.nb-notif-dot-read {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.nb-notif-item.unread .nb-notif-dot-read { background: #0284c7; }
+.nb-notif-item.read .nb-notif-dot-read { background: transparent; }
+
+.nb-notif-msg {
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.nb-notif-item.unread .nb-notif-msg { color: #f1f5f9; font-weight: 600; }
+
+.nb-notif-date {
+  font-size: 0.7rem;
+  color: #475569;
+  margin-top: 4px;
+}
+
+.nb-notif-empty {
+  padding: 32px 20px;
+  text-align: center;
+  color: #475569;
+}
+
+.nb-notif-empty i {
+  font-size: 1.8rem;
+  display: block;
+  margin-bottom: 10px;
+  color: #334155;
+}
+
+.nb-notif-footer {
+  padding: 10px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  justify-content: space-between;
+  background: #0b0f19;
+}
+
+.nb-notif-action-btn {
+  background: none;
+  border: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #38bdf8;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.15s;
+}
+
+.nb-notif-action-btn:hover {
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.nb-notif-action-btn.delete {
+  color: #f43f5e;
+}
+
+.nb-notif-action-btn.delete:hover {
+  background: rgba(244, 63, 94, 0.1);
+}
+
+/* ── User menu button ── */
+.nb-user-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: all 0.2s;
+  color: white;
+}
+
+.nb-user-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.nb-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  color: white;
+  font-weight: 800;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+}
+
+.nb-username {
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.9);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-chevron {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.4);
+  transition: transform 0.2s;
+}
+
+.nb-chevron.open { transform: rotate(180deg); }
+
+/* ── User dropdown ── */
+.nb-user-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 240px;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  animation: nb-fadeDown 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 9999;
+}
+
+.nb-user-panel-head {
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nb-user-panel-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  color: white;
+  font-weight: 800;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+
+.nb-user-panel-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #f1f5f9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-user-panel-role {
+  font-size: 0.72rem;
+  color: #475569;
+  margin-top: 2px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nb-panel-links {
+  padding: 8px;
+  list-style: none;
+  margin: 0;
+}
+
+.nb-panel-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #94a3b8;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: none;
+  background: none;
+  font-family: inherit;
+  width: 100%;
+  text-align: left;
+}
+
+.nb-panel-link i {
+  font-size: 0.95rem;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.nb-panel-link:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f1f5f9;
+}
+
+.nb-panel-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 4px 0;
+}
+
+.nb-panel-link.danger { color: #fca5a5; }
+.nb-panel-link.danger:hover { background: rgba(239, 68, 68, 0.08); color: #ef4444; }
+
+/* ── Auth buttons (not logged in) ── */
+.nb-auth-login {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-auth-login:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.nb-auth-register {
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  color: white;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+
+.nb-auth-register:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.4);
+  color: white;
+}
+
+/* ── Hamburger ── */
+.nb-hamburger {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: white;
+  font-size: 1.15rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+  margin-left: 8px;
+}
+
+.nb-hamburger:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ── Mobile drawer ── */
+.nb-drawer-overlay {
+  display: none;
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 190;
+  backdrop-filter: blur(4px);
+}
+
+.nb-drawer {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  background: #0a1220;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  z-index: 195;
+  padding: 12px 16px 20px;
+  animation: nb-fadeDown 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nb-drawer-links {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nb-drawer-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: all 0.15s;
+  animation: nb-slideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nb-drawer-link i {
+  font-size: 1.1rem;
+  width: 24px;
+  text-align: center;
+}
+
+.nb-drawer-link:hover,
+.nb-drawer-link.active {
+  background: rgba(56, 189, 248, 0.07);
+  color: #38bdf8;
+}
+
+.nb-drawer-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 8px 0;
+}
+
+.nb-drawer-auth {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.nb-drawer-auth a {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .nb-links { display: none; }
+  .nb-logo-text { display: none; }
+  .nb-hamburger { display: flex; }
+  .nb-username { display: none; }
+}
+
+@media (max-width: 600px) {
+  .nb-inner { padding: 0 16px; }
+  .nb-logo { margin-right: 16px; }
+  .nb-auth-login { padding: 7px 12px; font-size: 0.82rem; }
+  .nb-auth-register { padding: 7px 14px; font-size: 0.82rem; }
+  .nb-notif-panel,
+  .nb-user-panel {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (max-width: 500px) {
+  .nb-actions .nb-auth-text { display: none; }
+  .nb-actions .nb-auth-login,
+  .nb-actions .nb-auth-register {
+    padding: 8px 10px;
+    font-size: 0.88rem;
+  }
+  .nb-inner { padding: 0 12px; }
+}
+`;
+
 export default function Navbar() {
   const { user, logout } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const dropdownRef = useRef(null);
   const notifRef = useRef(null);
-  const wsNotifRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
 
-  // ✅ FIX : Fermer le menu mobile à chaque changement de route
   useEffect(() => {
     setMenuOpen(false);
     setDropdownOpen(false);
     setNotifOpen(false);
   }, [location.pathname]);
 
-  // Fermer dropdowns ET menu mobile au clic extérieur
   useEffect(() => {
     const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
-      if (notifRef.current && !notifRef.current.contains(e.target)) {
-        setNotifOpen(false);
-      }
-      // Fermer le menu mobile si le clic est hors du nav
-      setMenuOpen(false);
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setDropdownOpen(false);
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
     };
     document.addEventListener('click', handler);
     return () => document.removeEventListener('click', handler);
   }, []);
 
-  // Notifications en temps réel via WebSocket
   useEffect(() => {
     if (!user) return;
-    const token = localStorage.getItem('token');
-    const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const apiBaseUrl = process.env.REACT_APP_API_URL || 'http://192.168.100.19:8000/api/';
-    const backendHost = apiBaseUrl.replace('/api/', '').replace(/\/$/, '');
-    const backendWs = backendHost.replace(/^http/, proto);
-    const ws = new WebSocket(`${backendWs}/ws/notifications/?token=${token}`);
-
-    ws.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        if (data?.type === 'notification') {
-          setNotifications(prev => [data, ...prev].slice(0, 20));
-          setUnreadCount(c => c + 1);
-          showToast(data.message, data.level || 'info');
-        }
-      } catch {
-        // ignore parsing errors
-      }
-    };
-
-    ws.onerror = () => {
-      // Connexion WS notification en échec => on laisse l’UI fonctionner sur le fallback HTTP
-    };
-    wsNotifRef.current = ws;
-
     api.get('/notifications/').then(r => {
       setNotifications(r.data || []);
       setUnreadCount((r.data || []).filter(n => !n.lue).length);
     }).catch(() => {});
 
+    const token = localStorage.getItem('token');
+    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    let base = process.env.REACT_APP_BACKEND_WS;
+    if (!base) {
+      const apiUrl = process.env.REACT_APP_API_URL;
+      if (apiUrl) {
+        base = apiUrl.replace(/^http/, 'ws').replace(/\/$/, '');
+      } else {
+        const host = window.location.host.includes('localhost:')
+          ? 'localhost:8000'
+          : window.location.host;
+        base = `${protocol}://${host}`;
+      }
+    }
+    const ws = new WebSocket(`${base}/ws/notifications/?token=${token}`);
+
+    ws.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.type === 'notification') {
+        const newNotif = { id: Date.now(), message: data.message, type: data.notif_type, lue: false, created_at: data.created_at || new Date().toISOString() };
+        setNotifications(prev => [newNotif, ...prev]);
+        setUnreadCount(prev => prev + 1);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('Service Market', { body: data.message });
+        }
+      }
+    };
     return () => ws.close();
   }, [user]);
 
-  const showToast = (msg, level) => {
-    const toast = document.createElement('div');
-    toast.style.cssText = `position:fixed;top:72px;right:20px;z-index:9999;background:${level === 'success' ? '#22c55e' : level === 'error' ? '#ef4444' : '#0284c7'};color:white;padding:12px 20px;border-radius:10px;font-size:0.88rem;font-weight:600;max-width:320px;box-shadow:0 4px 20px rgba(0,0,0,0.2);animation:slideInRight 0.3s ease`;
-    toast.innerHTML = `<i class="bi bi-bell-fill" style="margin-right:8px"></i>${msg}`;
-    document.body.appendChild(toast);
-    setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.4s'; setTimeout(() => toast.remove(), 400); }, 4000);
-  };
+  const handleLogout = () => { logout(); navigate('/'); };
 
-  const markAllRead = () => {
-    setUnreadCount(0);
-    setNotifications(prev => prev.map(n => ({ ...n, lue: true })));
-    api.post('/notifications/lire_tout/').catch(() => {});
-  };
+  const isActive = (path) => location.pathname === path ? 'active' : '';
 
-  // deleteOneNotification/deleteAllNotifications are defined below
-
-  const deleteOneNotification = async (id) => {
+  const markAsRead = async (id) => {
     try {
-      const res = await api.post('/notifications/supprimer_un/', { id });
-      if (res?.data?.ok) {
-        setNotifications(prev => prev.filter(n => n.id !== id));
-        setUnreadCount(prevUnread => {
-          const removed = notifications.find(n => n.id === id);
-          const wasUnread = removed && !removed.lue;
-          return wasUnread ? Math.max(0, prevUnread - 1) : prevUnread;
-        });
-      }
-    } catch {
-      // ignore
-    }
+      await api.patch(`/notifications/${id}/`, { lue: true });
+      setNotifications(notifications.map(n => n.id === id ? { ...n, lue: true } : n));
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch (e) {}
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await api.post('/notifications/lire_tout/');
+      setNotifications(notifications.map(n => ({ ...n, lue: true })));
+      setUnreadCount(0);
+    } catch (e) {}
   };
 
   const deleteAllNotifications = async () => {
     try {
-      const res = await api.post('/notifications/supprimer_tout/');
-      if (res?.data?.ok) {
-        setNotifications([]);
-        setUnreadCount(0);
-      }
-    } catch {
-      // ignore
-    }
+      await api.post('/notifications/supprimer_tout/');
+      setNotifications([]);
+      setUnreadCount(0);
+    } catch (e) {}
   };
 
-
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-    setDropdownOpen(false);
-    setMenuOpen(false);
+  const getRoleLabel = () => {
+    if (!user) return '';
+    if (user.is_staff) return 'Administrateur';
+    if (user.type_compte === 'prestataire') return 'Prestataire';
+    return 'Client';
   };
 
-  const isActive = (path) => location.pathname === path ? 'active' : '';
+  const NAV_LINKS = [
+    { to: '/', icon: 'bi-house-door', label: 'Accueil' },
+    { to: '/services', icon: 'bi-grid-3x3-gap', label: 'Services' },
+    { to: '/prestataires', icon: 'bi-people', label: 'Prestataires' },
+    { to: '/ateliers', icon: 'bi-geo-alt', label: 'Ateliers' },
+  ];
 
   return (
     <>
-      <style>{`
-        @keyframes slideInRight { from { transform:translateX(100%); opacity:0; } to { transform:translateX(0); opacity:1; } }
-        @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
-      `}</style>
+      <style>{NAVBAR_STYLES}</style>
 
-      <nav className="navbar-custom sticky-top" onClick={(e) => e.stopPropagation()}>
-        <div className="navbar-inner">
+      <nav className="nb-root">
+        <div className="nb-bar">
+          <div className="nb-inner">
+            {/* Logo */}
+            <Link to="/" className="nb-logo">
+              <img src="/SM.jpg" alt="SM" className="nb-logo-img" />
+              <span className="nb-logo-text">Services <span>Market</span></span>
+            </Link>
 
-          {/* Logo */}
-          <Link to="/" className="navbar-brand">
-            <img src="/SM.jpg" alt="Services Market" style={{ height: 38, width: 38, borderRadius: 8, objectFit: 'cover' }} />
-            <span>Services Market</span>
-          </Link>
+            {/* Desktop nav links */}
+            <ul className="nb-links">
+              {NAV_LINKS.map(link => (
+                <li key={link.to}>
+                  <Link to={link.to} className={`nb-link ${isActive(link.to)}`}>
+                    <i className={link.icon} />
+                    <span>{link.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
 
-          {/* ✅ Liens de navigation — centre sur PC */}
-          <ul className={`navbar-links ${menuOpen ? 'open' : ''}`} onClick={() => setMenuOpen(false)}>
-            <li><Link to="/" className={`nav-link ${isActive('/')}`}><i className="bi bi-house-door"></i> Accueil</Link></li>
-            <li><Link to="/services" className={`nav-link ${isActive('/services')}`}><i className="bi bi-grid-3x3-gap"></i> Services</Link></li>
-            <li><Link to="/prestataires" className={`nav-link ${isActive('/prestataires')}`}><i className="bi bi-people"></i> Prestataires</Link></li>
-            <li><Link to="/ateliers" className={`nav-link ${isActive('/ateliers')}`}><i className="bi bi-geo-alt"></i> Ateliers</Link></li>
-          </ul>
+            {/* Right actions */}
+            <div className="nb-actions">
+              {/* Bell */}
+              {user && (
+                <div style={{ position: 'relative' }} ref={notifRef}>
+                  <button
+                    className="nb-bell-btn"
+                    onClick={() => setNotifOpen(!notifOpen)}
+                    aria-label="Notifications"
+                  >
+                    <i className="bi bi-bell" />
+                    {unreadCount > 0 && (
+                      unreadCount > 9
+                        ? <span className="nb-notif-count">9+</span>
+                        : <span className="nb-notif-count">{unreadCount}</span>
+                    )}
+                    {unreadCount > 0 && unreadCount <= 9 && (
+                      <span className="nb-notif-dot" style={{ display: 'none' }} />
+                    )}
+                  </button>
 
-          {/* ✅ Actions droite */}
-          <div className="navbar-actions">
-            {user && (
-              /* Notifications */
-              <div style={{ position: 'relative' }} ref={notifRef}>
-                <button
-                  onClick={() => { setNotifOpen(!notifOpen); setChatOpen(false); }}
-                  className="navbar-icon-btn"
-                  aria-label="Notifications"
-                >
-                  <i className="bi bi-bell" style={{ fontSize: '1.15rem' }}></i>
-                  {unreadCount > 0 && (
-                    <span className="notif-badge" style={{ animation: 'pulse 1.5s infinite' }}>
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {notifOpen && (
-                  <div className="notif-dropdown">
-                    <div className="notif-header">
-                      <span style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.9rem' }}>
-                        <i className="bi bi-bell-fill text-primary me-2"></i>Notifications
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {notifOpen && (
+                    <div className="nb-notif-panel">
+                      <div className="nb-notif-head">
+                        <span className="nb-notif-head-title">Notifications</span>
                         {unreadCount > 0 && (
-                          <button onClick={markAllRead} style={{ background: 'none', border: 'none', color: 'var(--primary-color)', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}>
-                            Tout marquer lu
-                          </button>
-                        )}
-                        {notifications.length > 0 && (
-                          <button onClick={deleteAllNotifications} style={{ background: 'none', border: 'none', color: '#dc3545', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 700 }}>
-                            Tout supprimer
-                          </button>
+                          <span className="nb-notif-badge-count">{unreadCount} non lues</span>
                         )}
                       </div>
-
-                    </div>
-                    <div style={{ maxHeight: 320, overflowY: 'auto' }}>
-                      {notifications.length === 0 && (
-                        <div style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>
-                          <i className="bi bi-bell-slash" style={{ fontSize: '2rem', display: 'block', marginBottom: 8 }}></i>
-                          <p style={{ fontSize: '0.85rem' }}>Aucune notification</p>
+                      <div className="nb-notif-list">
+                        {notifications.length === 0 ? (
+                          <div className="nb-notif-empty">
+                            <i className="bi bi-bell-slash" />
+                            Aucune notification
+                          </div>
+                        ) : notifications.map(n => (
+                          <div
+                            key={n.id}
+                            className={`nb-notif-item ${n.lue ? 'read' : 'unread'}`}
+                            onClick={() => markAsRead(n.id)}
+                          >
+                            <div className="nb-notif-dot-read" />
+                            <div>
+                              <div className="nb-notif-msg">{n.message}</div>
+                              <div className="nb-notif-date">
+                                {new Date(n.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {notifications.length > 0 && (
+                        <div className="nb-notif-footer">
+                          <button onClick={markAllAsRead} className="nb-notif-action-btn">
+                            Tout lire
+                          </button>
+                          <button onClick={deleteAllNotifications} className="nb-notif-action-btn delete">
+                            Tout supprimer
+                          </button>
                         </div>
                       )}
-                      {notifications.map((n, i) => (
-                        <div key={n.id ?? i} style={{
-                          padding: '10px 16px', borderBottom: '1px solid #f8f9fa',
-                          background: n.lue ? 'white' : '#f0f8ff',
-                          display: 'flex', gap: 10, alignItems: 'flex-start',
-                        }}>
-
-                          <div style={{
-                            width: 32, height: 32, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            background: n.type === 'reservation' ? '#dbeafe' : n.type === 'chat' ? '#dcfce7' : n.type === 'paiement' ? '#fef9c3' : '#f0f4ff'
-                          }}>
-                            <i className={`bi ${n.type === 'reservation' ? 'bi-calendar-check' : n.type === 'chat' ? 'bi-chat-dots' : n.type === 'paiement' ? 'bi-credit-card' : 'bi-bell'}`}
-                              style={{ fontSize: '0.85rem', color: n.type === 'reservation' ? '#1d4ed8' : n.type === 'chat' ? '#16a34a' : n.type === 'paiement' ? '#d97706' : '#0284c7' }}></i>
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <p style={{ margin: 0, fontSize: '0.83rem', color: '#0c2340', fontWeight: n.lue ? 400 : 600 }}>{n.message}</p>
-                            <p style={{ margin: 0, fontSize: '0.72rem', color: '#94a3b8', marginTop: 2 }}>
-                              {n.created_at ? new Date(n.created_at).toLocaleString('fr', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : "À l'instant"}
-                            </p>
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                            {!n.lue && <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#0284c7', flexShrink: 0, marginTop: 4 }}></div>}
-                            <button
-                              onClick={() => deleteOneNotification(n.id)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: '#dc3545',
-                                cursor: 'pointer',
-                                fontWeight: 800,
-                                fontSize: '0.72rem',
-                                padding: 0,
-                                lineHeight: 1.1,
-                              }}
-                              aria-label="Supprimer notification"
-                              title="Supprimer"
-                            >
-                              <i className="bi bi-trash" style={{ fontSize: '0.9rem' }}></i>
-                            </button>
-                          </div>
-                        </div>
-
-                      ))}
                     </div>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
 
-            {/* Menu utilisateur */}
-            {user ? (
-              <div className="dropdown" ref={dropdownRef}>
-                <button onClick={(e) => { e.stopPropagation(); setDropdownOpen(!dropdownOpen); }} className="nav-link"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px' }}>
-                  <div className="avatar" style={{ width: 32, height: 32, fontSize: '0.85rem' }}>
-                    {user.username?.[0]?.toUpperCase()}
-                  </div>
-                  <span className="username-label">{user.username}</span>
-                  <i className="bi bi-chevron-down" style={{ fontSize: '0.7rem' }}></i>
-                </button>
-                {dropdownOpen && (
-                  <ul className="dropdown-menu">
-                    {user.type_compte === 'client' && (
-                      <li><Link className="dropdown-item" to="/mes-reservations" onClick={() => setDropdownOpen(false)}>
-                        <i className="bi bi-calendar-check"></i> Mes réservations
-                      </Link></li>
-                    )}
-{user.type_compte === 'prestataire' && (
-                      <>
-                        <li><Link className="dropdown-item" to="/prestataire-dashboard" onClick={() => setDropdownOpen(false)}>
-                          <i className="bi bi-speedometer2"></i> Analytics Dashboard
-                        </Link></li>
+              {/* User menu */}
+              {user ? (
+                <div style={{ position: 'relative' }} ref={dropdownRef}>
+                  <button
+                    className="nb-user-btn"
+                    onClick={() => setDropdownOpen(!dropdownOpen)}
+                  >
+                    <div className="nb-avatar">{user.username?.[0]?.toUpperCase()}</div>
+                    <span className="nb-username">{user.username}</span>
+                    <i className={`bi bi-chevron-down nb-chevron ${dropdownOpen ? 'open' : ''}`} />
+                  </button>
 
-                        <li><Link className="dropdown-item" to="/mes-reservations" onClick={() => setDropdownOpen(false)}>
-                          <i className="bi bi-calendar-check"></i> Mes réservations
-                        </Link></li>
-                      </>
-                    )}
-                    {user.is_staff && (<>
-                      <li><hr className="dropdown-divider" /></li>
-                      <li><Link className="dropdown-item" to="/admin-dashboard" onClick={() => setDropdownOpen(false)}>
-                        <i className="bi bi-shield-check"></i> Dashboard Admin
-                      </Link></li>
+                  {dropdownOpen && (
+                    <div className="nb-user-panel">
+                      <div className="nb-user-panel-head">
+                        <div className="nb-user-panel-avatar">{user.username?.[0]?.toUpperCase()}</div>
+                        <div>
+                          <div className="nb-user-panel-name">{user.username}</div>
+                          <div className="nb-user-panel-role">{getRoleLabel()}</div>
+                        </div>
+                      </div>
 
-                      <li><Link className="dropdown-item" to="/admin/all-reservations" onClick={() => setDropdownOpen(false)}>
-                        <i className="bi bi-calendar-check"></i> Toutes Réservations
-                      </Link></li>
-                      <li><Link className="dropdown-item" to="/admin/evaluations" onClick={() => setDropdownOpen(false)}>
-                        <i className="bi bi-star"></i> Toutes Évaluations
-                      </Link></li>
-                      <li><Link className="dropdown-item" to="/admin/all-paiements" onClick={() => setDropdownOpen(false)}>
-                        <i className="bi bi-credit-card"></i> Tous les Paiements
-                      </Link></li>
-                      <li><Link className="dropdown-item" to="/admin/all-ateliers" onClick={() => setDropdownOpen(false)}>
-                        <i className="bi bi-geo-alt"></i> Tous Ateliers
-                      </Link></li>
-                    </>)}
-                    <li><hr className="dropdown-divider" /></li>
-                    <li><Link className="dropdown-item" to="/mon-compte" onClick={() => setDropdownOpen(false)}>
-                      <i className="bi bi-person-gear"></i> Mon compte
-                    </Link></li>
+                      <ul className="nb-panel-links">
+                        <li>
+                          <Link className="nb-panel-link" to="/mon-compte">
+                            <i className="bi bi-person-gear" /> Mon profil
+                          </Link>
+                        </li>
+
+                        {user.type_compte === 'client' && (
+                          <li>
+                            <Link className="nb-panel-link" to="/mes-reservations">
+                              <i className="bi bi-calendar-check" /> Mes réservations
+                            </Link>
+                          </li>
+                        )}
+
+                        {user.type_compte === 'prestataire' && (
+                          <li>
+                            <Link className="nb-panel-link" to="/prestataire-dashboard">
+                              <i className="bi bi-speedometer2" /> Tableau de bord Pro
+                            </Link>
+                          </li>
+                        )}
+                        {user.is_staff && (
+                          <li>
+                            <Link className="nb-panel-link" to="/admin-dashboard">
+                              <i className="bi bi-shield-check" /> Administration
+                            </Link>
+                          </li>
+                        )}
+                        <li><div className="nb-panel-divider" /></li>
+                        <li>
+                          <button className="nb-panel-link danger" onClick={handleLogout}>
+                            <i className="bi bi-box-arrow-right" /> Déconnexion
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <Link to="/login" className="nb-auth-login">
+                    <i className="bi bi-box-arrow-in-right" /> <span className="nb-auth-text">Connexion</span>
+                  </Link>
+                  <Link to="/register" className="nb-auth-register">
+                    <i className="bi bi-person-plus" /> <span className="nb-auth-text">S'inscrire</span>
+                  </Link>
+                </div>
+              )}
+
+              {/* Hamburger */}
+              <button
+                className="nb-hamburger"
+                onClick={() => setMenuOpen(!menuOpen)}
+                aria-label="Menu"
+              >
+                <i className={`bi bi-${menuOpen ? 'x-lg' : 'list'}`} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile drawer */}
+        {menuOpen && (
+          <>
+            <div className="nb-drawer-overlay" onClick={() => setMenuOpen(false)} style={{ display: 'block' }} />
+            <div className="nb-drawer">
+              <ul className="nb-drawer-links">
+                {NAV_LINKS.map((link, i) => (
+                  <li key={link.to}>
+                    <Link
+                      to={link.to}
+                      className={`nb-drawer-link ${isActive(link.to)}`}
+                      style={{ animationDelay: `${i * 0.04}s` }}
+                    >
+                      <i className={link.icon} />
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
+              {user && (
+                <>
+                  <div className="nb-drawer-divider" />
+                  <ul className="nb-drawer-links" style={{ marginBottom: 0 }}>
                     <li>
-                      <button className="dropdown-item" onClick={handleLogout}
-                        style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', color: '#dc3545' }}>
-                        <i className="bi bi-box-arrow-right"></i> Déconnexion
+                      <Link to="/mon-compte" className="nb-drawer-link" style={{ animationDelay: '0.16s' }}>
+                        <i className="bi bi-person-gear" /> Mon profil
+                      </Link>
+                    </li>
+
+                    {user.type_compte === 'client' && (
+                      <li>
+                        <Link to="/mes-reservations" className="nb-drawer-link" style={{ animationDelay: '0.2s' }}>
+                          <i className="bi bi-calendar-check" /> Mes réservations
+                        </Link>
+                      </li>
+                    )}
+
+                    {user.type_compte === 'prestataire' && (
+                      <li>
+                        <Link to="/prestataire-dashboard" className="nb-drawer-link" style={{ animationDelay: '0.24s' }}>
+                          <i className="bi bi-speedometer2" /> Tableau de bord Pro
+                        </Link>
+                      </li>
+                    )}
+                    <li>
+                      <button
+                        className="nb-drawer-link"
+                        onClick={handleLogout}
+                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', color: '#fca5a5', animationDelay: '0.32s', fontFamily: 'inherit', fontWeight: 600, fontSize: '0.95rem' }}
+                      >
+                        <i className="bi bi-box-arrow-right" /> Déconnexion
                       </button>
                     </li>
                   </ul>
-                )}
-              </div>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Link to="/login" className="btn-outline-primary-custom" style={{ padding: '8px 16px', fontSize: '0.9rem' }}>
-                  <i className="bi bi-box-arrow-in-right"></i> Connexion
-                </Link>
-                <Link to="/register" className="btn-primary-custom" style={{ padding: '8px 16px', fontSize: '0.9rem' }}>
-                  <i className="bi bi-person-plus"></i> <span className="username-label">S'inscrire</span>
-                </Link>
-              </div>
-            )}
+                </>
+              )}
 
-            {/* ✅ Hamburger — mobile uniquement */}
-            <button
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(prev => !prev); }}
-              className="navbar-toggler"
-              aria-label="Menu"
-              aria-expanded={menuOpen}
-            >
-              <i className={`bi bi-${menuOpen ? 'x-lg' : 'list'}`}></i>
-            </button>
-          </div>
-        </div>
+              {!user && (
+                <>
+                  <div className="nb-drawer-divider" />
+                  <div className="nb-drawer-auth">
+                    <Link to="/login" className="nb-auth-login" style={{ flex: 1, justifyContent: 'center' }}>
+                      <i className="bi bi-box-arrow-in-right" /> Connexion
+                    </Link>
+                    <Link to="/register" className="nb-auth-register" style={{ flex: 1, justifyContent: 'center' }}>
+                      <i className="bi bi-person-plus" /> S'inscrire
+                    </Link>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        )}
       </nav>
-
-      {false && chatOpen && user && <ChatFlottant user={user} onClose={() => setChatOpen(false)} />}
     </>
   );
 }

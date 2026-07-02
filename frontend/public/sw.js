@@ -1,5 +1,5 @@
 // ── Service Worker - Mode hors-ligne partiel ──
-const CACHE_NAME = 'servicemarket-v1';
+const CACHE_NAME = 'servicemarket-v2';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_ASSETS = [
@@ -70,10 +70,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Assets statiques → Cache first
+  // Assets statiques → Cache first (sauf index.html qui est en Network First pour éviter les écrans blancs lors de builds)
   if (event.request.method === 'GET') {
     event.respondWith(
       caches.match(event.request).then(cached => {
+        const isHTML = url.pathname === '/' || url.pathname === '/index.html';
+        if (isHTML) {
+          return fetch(event.request)
+            .then(response => {
+              if (response.ok) {
+                const clone = response.clone();
+                caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+              }
+              return response;
+            })
+            .catch(() => cached || caches.match(OFFLINE_URL));
+        }
         if (cached) return cached;
         return fetch(event.request).catch(() => {
           if (event.request.headers.get('Accept')?.includes('text/html')) {
@@ -83,5 +95,51 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+// ── PUSH NOTIFICATIONS (OFFLINE / BACKGROUND) ──
+self.addEventListener('push', (event) => {
+  let data = { title: 'Service Market', message: 'Nouvelle notification !' };
+  try {
+    if (event.data) {
+      data = event.data.json();
+    }
+  } catch (e) {
+    if (event.data) {
+      data = { title: 'Service Market', message: event.data.text() };
+    }
+  }
+
+  const options = {
+    body: data.message,
+    icon: '/favicon.ico',
+    badge: '/favicon.ico',
+    vibrate: [100, 50, 100],
+    data: {
+      url: data.url || '/'
+    }
+  };
+
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Service Market', options)
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || '/';
+  
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url === targetUrl && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
 });
 

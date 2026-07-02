@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification
+from .models import DemandeRetrait
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, ServiceImage, PrestatairePortfolio, Signalement, Favori
 
 
 # ── Compte (custom user) ──────────────────────────────────────────
@@ -16,6 +17,14 @@ class CompteUpdateSerializer(serializers.ModelSerializer):
         model = Compte
         fields = ['first_name', 'last_name', 'email', 'telephone', 'adresse']
 
+    def validate_email(self, value):
+        qs = Compte.objects.filter(email=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        return value
+
 
 # ── Auth ──────────────────────────────────────────────────────────
 class RegisterClientSerializer(serializers.Serializer):
@@ -30,6 +39,11 @@ class RegisterClientSerializer(serializers.Serializer):
     def validate_username(self, value):
         if Compte.objects.filter(username=value).exists():
             raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.")
+        return value
+
+    def validate_email(self, value):
+        if Compte.objects.filter(email=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
         return value
 
     def create(self, validated_data):
@@ -59,6 +73,11 @@ class RegisterPrestataireSerializer(serializers.Serializer):
             raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.")
         return value
 
+    def validate_email(self, value):
+        if Compte.objects.filter(email=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        return value
+
     def create(self, validated_data):
         password     = validated_data.pop('password')
         specialite   = validated_data.pop('specialite')
@@ -84,22 +103,84 @@ class CategorieSerializer(serializers.ModelSerializer):
         fields = ['id', 'nom', 'icone']
 
 
+class PrestatairePortfolioSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PrestatairePortfolio
+        fields = ['id', 'image', 'image_url', 'description']
+
+    def get_image_url(self, obj):
+        if obj.image:
+            url = obj.image.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
+
+
 # ── Prestataire ──────────────────────────────────────────────────
 class PrestataireSerializer(serializers.ModelSerializer):
     user = CompteSerializer(read_only=True)
     photo_url = serializers.SerializerMethodField()
+    services_count = serializers.SerializerMethodField()
+    note_moyenne = serializers.SerializerMethodField()
+    reservations_count = serializers.SerializerMethodField()
+    portfolio = PrestatairePortfolioSerializer(many=True, read_only=True)
 
     class Meta:
         model = Prestataire
-        fields = ['user', 'specialite', 'numero_flooz', 'numero_mix', 'photo', 'photo_url']
+        fields = ['id', 'user', 'specialite', 'numero_flooz', 'numero_mix', 'photo', 'photo_url', 'solde',
+                  'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
+                  'type_abonnement', 'date_expiration_abonnement']
 
     def get_photo_url(self, obj):
         if obj.photo:
+            url = obj.photo.url
+            if url.startswith('http'):
+                return url
             request = self.context.get('request')
             if request:
-                return request.build_absolute_uri(obj.photo.url)
-            return obj.photo.url
+                return request.build_absolute_uri(url)
+            return url
         return None
+
+    def get_services_count(self, obj):
+        return obj.services.count()
+
+    def get_note_moyenne(self, obj):
+        from django.db.models import Avg
+        from .models import Evaluation
+        res = Evaluation.objects.filter(reservation__service__prestataire=obj).aggregate(Avg('note'))
+        return res['note__avg'] if res['note__avg'] else None
+
+    def get_reservations_count(self, obj):
+        from .models import Reservation
+        return Reservation.objects.filter(service__prestataire=obj).count()
+
+
+class DemandeRetraitSerializer(serializers.ModelSerializer):
+    prestataire_nom = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DemandeRetrait
+        fields = ['id', 'prestataire', 'prestataire_nom', 'montant', 'methode', 'numero_paiement',
+                  'statut', 'date_demande', 'date_validation', 'notes_admin']
+        read_only_fields = ['id', 'prestataire', 'date_demande', 'date_validation', 'statut']
+
+    def validate_montant(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Le montant du retrait doit être strictement supérieur à 0.")
+        if value < 100:
+            raise serializers.ValidationError("Le montant minimum de retrait est de 100 FCFA.")
+        return value
+
+    def get_prestataire_nom(self, obj):
+        user = obj.prestataire.user
+        return user.get_full_name() or user.username
 
 
 # ── Client ────────────────────────────────────────────────────
@@ -110,6 +191,25 @@ class ClientSerializer(serializers.ModelSerializer):
     class Meta:
         model = Client
         fields = ['user', 'username']
+
+
+class ServiceImageSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ServiceImage
+        fields = ['id', 'image', 'image_url']
+
+    def get_image_url(self, obj):
+        if obj.image:
+            url = obj.image.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
 
 
 # ── Service ──────────────────────────────────────────────────────
@@ -132,6 +232,7 @@ class ServiceSerializer(serializers.ModelSerializer):
     has_ar = serializers.SerializerMethodField()
     note_avg = serializers.SerializerMethodField()
     nb_notes = serializers.SerializerMethodField()
+    images = ServiceImageSerializer(many=True, read_only=True)
 
     class Meta:
         model = Service
@@ -141,7 +242,7 @@ class ServiceSerializer(serializers.ModelSerializer):
             'prestataire_id', 'prestataire_nom',
             'categorie', 'categorie_id',
             'image', 'image_url', 'model_3d', 'model_3d_url', 'has_ar',
-            'note_avg', 'nb_notes',
+            'note_avg', 'nb_notes', 'images',
         ]
 
 
@@ -154,10 +255,13 @@ class ServiceSerializer(serializers.ModelSerializer):
 
     def get_model_3d_url(self, obj):
         if obj.model_3d:
+            url = obj.model_3d.url
+            if url.startswith('http'):
+                return url
             request = self.context.get('request')
             if request:
-                return request.build_absolute_uri(obj.model_3d.url)
-            return obj.model_3d.url
+                return request.build_absolute_uri(url)
+            return url
         return None
 
     def get_has_ar(self, obj):
@@ -165,10 +269,13 @@ class ServiceSerializer(serializers.ModelSerializer):
 
     def get_image_url(self, obj):
         if obj.image:
+            url = obj.image.url
+            if url.startswith('http'):
+                return url
             request = self.context.get('request')
             if request:
-                return request.build_absolute_uri(obj.image.url)
-            return obj.image.url
+                return request.build_absolute_uri(url)
+            return url
         return None
 
     def get_note_avg(self, obj):
@@ -390,3 +497,32 @@ class PrestataireStatsSerializer(serializers.Serializer):
     revenue_monthly = serializers.ListField(child=serializers.FloatField())
     monthly_labels = serializers.ListField(child=serializers.CharField())
     top_services = serializers.ListField(child=serializers.DictField())
+    solde = serializers.FloatField()
+    statut_activite = serializers.CharField()
+    portfolio = PrestatairePortfolioSerializer(many=True, required=False)
+    type_abonnement = serializers.CharField(required=False, default='gratuit')
+    date_expiration_abonnement = serializers.DateTimeField(allow_null=True, required=False)
+
+
+class SignalementSerializer(serializers.ModelSerializer):
+    client_username = serializers.CharField(source='client.user.username', read_only=True)
+    prestataire_username = serializers.CharField(source='prestataire.user.username', read_only=True)
+    prestataire_nom = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = Signalement
+        fields = ['id', 'client', 'client_username', 'prestataire', 'prestataire_username', 'prestataire_nom', 'motif', 'justification', 'created_at']
+        read_only_fields = ['client']
+
+    def get_prestataire_nom(self, obj):
+        user = obj.prestataire.user
+        return user.get_full_name() or user.username
+
+
+class FavoriSerializer(serializers.ModelSerializer):
+    prestataire_details = PrestataireSerializer(source='prestataire', read_only=True)
+    
+    class Meta:
+        model = Favori
+        fields = ['id', 'client', 'prestataire', 'prestataire_details', 'created_at']
+        read_only_fields = ['client']

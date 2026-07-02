@@ -8,58 +8,59 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db.models import F, Sum, Count
 
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait
 from .serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
     EvaluationSerializer, CategorieSerializer, AtelierSerializer, PrestataireSerializer,
-    MessageSerializer, NotificationSerializer
+    MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer
 )
 
-import numpy as np
-from sklearn.metrics.pairwise import cosine_similarity
 from math import radians, sin, cos, sqrt, atan2
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import IsAuthenticated
+from decouple import config
 import uuid
 import json
 import requests
 from django.conf import settings
+import logging
+logger = logging.getLogger(__name__)
 from django.views.decorators.csrf import csrf_exempt
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
 
 
-# ── Helper: Envoyer notification WebSocket ──────────────────────
-import logging
-logger = logging.getLogger(__name__)
+from .utils_notifications import create_notification, send_notification_ws
 
-def send_notification_ws(user_id, message, notif_type='systeme', level='info'):
-    channel_layer = get_channel_layer()
-    try:
-        async_to_sync(channel_layer.group_send)(
-            f"user_{user_id}",
-            {
-                'type': 'notification',
-                'message': message,
-                'notif_type': notif_type,
-                'level': level,
-                'created_at': str(__import__('datetime').datetime.now()),
-            }
-        )
-    except Exception as e:
-        logger.error(f"Notification WS failed for user {user_id}: {e}")
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
 
 
-def create_notification(user, message, notif_type='systeme'):
-    notif = Notification.objects.create(user=user, type=notif_type, message=message)
-    send_notification_ws(user.id, message, notif_type)
-    return notif
+class LoginRateThrottle(ScopedRateThrottle):
+    """Throttle dédié à login/register/google : scope='login' (voir settings.DEFAULT_THROTTLE_RATES)."""
+    scope = 'login'
 
+    def allow_request(self, request, view):
+        view.throttle_scope = self.scope
+        return super().allow_request(request, view)
+
+
+class ChatbotRateThrottle(ScopedRateThrottle):
+    """Throttle dédié au chatbot IA : scope='chatbot' (appel API externe payant)."""
+    scope = 'chatbot'
+
+    def allow_request(self, request, view):
+        view.throttle_scope = self.scope
+        return super().allow_request(request, view)
 
 # ── Auth ─────────────────────────────────────────────────────────
 class AuthViewSet(viewsets.ViewSet):
     permission_classes = [permissions.AllowAny]
+    # Limite le débit sur login/register/google pour réduire le brute-force
+    # de mots de passe (voir DEFAULT_THROTTLE_RATES dans settings.py).
+    throttle_classes = [LoginRateThrottle]
 
     @action(detail=False, methods=['post'])
     def login(self, request):
@@ -103,12 +104,80 @@ class AuthViewSet(viewsets.ViewSet):
             return self.register_prestataire(request)
         return self.register_client(request)
 
+    @action(detail=False, methods=['post'])
+    def google(self, request):
+        """
+        Connexion / inscription via Google.
+        Le frontend envoie le `id_token` obtenu après la connexion Google.
+        On le vérifie auprès de Google, puis on connecte le compte existant
+        (retrouvé par email) ou on en crée un nouveau (type 'client' par défaut).
+        """
+        token = request.data.get('id_token') or request.data.get('credential')
+        if not token:
+            return Response({'error': "Token Google manquant."}, status=400)
+
+        if not settings.GOOGLE_CLIENT_ID:
+            logger.error("GOOGLE_CLIENT_ID n'est pas configuré côté serveur.")
+            return Response(
+                {'error': "La connexion Google n'est pas configurée sur le serveur."},
+                status=500
+            )
+
+        try:
+            idinfo = google_id_token.verify_oauth2_token(
+                token, google_requests.Request(), settings.GOOGLE_CLIENT_ID
+            )
+        except ValueError:
+            return Response({'error': "Token Google invalide ou expiré."}, status=400)
+
+        email = idinfo.get('email')
+        if not email:
+            return Response({'error': "Impossible de récupérer l'email Google."}, status=400)
+        if idinfo.get('email_verified') is False:
+            return Response({'error': "Cet email Google n'est pas vérifié."}, status=400)
+
+        type_compte_demande = request.data.get('type_compte', 'client')
+
+        compte = Compte.objects.filter(email=email).first()
+        if not compte:
+            # Génère un username unique à partir de l'email
+            base_username = email.split('@')[0]
+            username = base_username
+            suffix = 1
+            while Compte.objects.filter(username=username).exists():
+                username = f"{base_username}{suffix}"
+                suffix += 1
+
+            compte = Compte(
+                username=username,
+                email=email,
+                first_name=idinfo.get('given_name', ''),
+                last_name=idinfo.get('family_name', ''),
+                type_compte='prestataire' if type_compte_demande == 'prestataire' else 'client',
+                telephone='',
+                adresse='',
+            )
+            compte.set_unusable_password()  # pas de mot de passe, connexion Google uniquement
+            compte.save()
+
+            if compte.type_compte == 'prestataire':
+                Prestataire.objects.get_or_create(user=compte, defaults={'specialite': ''})
+            else:
+                Client.objects.get_or_create(user=compte)
+
+        refresh = RefreshToken.for_user(compte)
+        return Response({
+            'access':  str(refresh.access_token),
+            'refresh': str(refresh),
+            'user':    CompteSerializer(compte).data,
+        })
+
 
 # ── Compte ───────────────────────────────────────────────────────
 class CompteViewSet(viewsets.ModelViewSet):
     queryset = Compte.objects.all()
     serializer_class = CompteSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get_serializer_class(self):
         if self.action in ['update', 'partial_update']:
@@ -118,13 +187,47 @@ class CompteViewSet(viewsets.ModelViewSet):
     def get_object(self):
         pk = self.kwargs.get('pk')
         if pk == 'me':
-            return self.request.user
+            user = self.request.user
+            if not user or user.is_anonymous:
+                from rest_framework.exceptions import NotAuthenticated
+                raise NotAuthenticated("Vous devez être authentifié pour accéder à votre profil.")
+            return user
         return super().get_object()
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve']:
-            return [permissions.IsAuthenticatedOrReadOnly()]
+        # Lecture (list/retrieve) : avant, ouverte à tout le monde (AllowAny via
+        # IsAuthenticatedOrReadOnly), ce qui exposait publiquement l'email, le
+        # téléphone et l'adresse de tous les comptes. Le frontend n'utilise
+        # jamais cette liste complète en dehors de l'admin (/admin/all_comptes/),
+        # donc on la réserve aux admins. /comptes/me/ passe par get_object et
+        # reste donc accessible à tout utilisateur connecté pour son propre profil.
+        if self.action == 'list':
+            return [permissions.IsAdminUser()]
         return [permissions.IsAuthenticated()]
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance != request.user and not request.user.is_staff:
+            return Response({'error': "Vous ne pouvez consulter que votre propre compte."}, status=403)
+        return super().retrieve(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance != request.user and not request.user.is_staff:
+            return Response({'error': "Vous ne pouvez modifier que votre propre compte."}, status=403)
+        return super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance != request.user and not request.user.is_staff:
+            return Response({'error': "Vous ne pouvez modifier que votre propre compte."}, status=403)
+        return super().partial_update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance != request.user and not request.user.is_staff:
+            return Response({'error': "Vous ne pouvez supprimer que votre propre compte."}, status=403)
+        return super().destroy(request, *args, **kwargs)
 
 
 # ── Categorie ────────────────────────────────────────────────────
@@ -148,10 +251,23 @@ class ServiceViewSet(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        qs = Service.objects.select_related('categorie').all()
+        qs = Service.objects.select_related('categorie', 'prestataire__user').all()
+        
+        # Filtrer par prestataire si le paramètre est fourni
+        prestataire_id = self.request.query_params.get('prestataire')
+        if prestataire_id:
+            qs = qs.filter(prestataire_id=prestataire_id)
+            
+        # Filtrer par catégorie si le paramètre est fourni
+        categorie_id = self.request.query_params.get('categorie')
+        if categorie_id:
+            qs = qs.filter(categorie_id=categorie_id)
+            
+        # Recherche textuelle
         q = self.request.query_params.get('search')
         if q:
             qs = qs.filter(nom__icontains=q) | qs.filter(description__icontains=q)
+            
         return qs
 
 
@@ -160,19 +276,71 @@ class ServiceViewSet(viewsets.ModelViewSet):
         prestataire, created = Prestataire.objects.get_or_create(user=self.request.user)
         if created:
             logger.info(f"Created missing Prestataire profile for user {self.request.user.username}")
-        serializer.save(prestataire=prestataire)
+        
+        # Enforce subscription plan limits
+        current_count = Service.objects.filter(prestataire=prestataire).count()
+        plan = prestataire.type_abonnement
+        limit = 3
+        if plan == 'pro':
+            limit = 10
+        elif plan == 'prestige':
+            limit = 1000  # Virtual unlimited
+            
+        if current_count >= limit:
+            raise serializers.ValidationError({
+                'error': f"Limite de services atteinte pour votre forfait {plan.upper()} ({limit} services maximum). Veuillez mettre à niveau votre abonnement."
+            })
+            
+        service = serializer.save(prestataire=prestataire)
+        
+        # Enregistrer les images additionnelles
+        from .models import ServiceImage
+        images_data = self.request.FILES.getlist('uploaded_images')
+        for img in images_data:
+            ServiceImage.objects.create(service=service, image=img)
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
         if instance.prestataire.user != request.user and not request.user.is_staff:
             return Response({'error': 'Vous ne pouvez modifier que vos propres services'}, status=403)
-        return super().update(request, *args, **kwargs)
+            
+        response = super().update(request, *args, **kwargs)
+        
+        # Gérer les images additionnelles
+        from .models import ServiceImage
+        if request.data.get('clear_gallery') == 'true' or request.data.get('clear_gallery') is True:
+            instance.images.all().delete()
+            
+        images_data = request.FILES.getlist('uploaded_images')
+        for img in images_data:
+            ServiceImage.objects.create(service=instance, image=img)
+            
+        return response
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         if instance.prestataire.user != request.user and not request.user.is_staff:
             return Response({'error': 'Vous ne pouvez supprimer que vos propres services'}, status=403)
         return super().destroy(request, *args, **kwargs)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def supprimer_image(self, request, pk=None):
+        """Supprime une image spécifique de la galerie du service"""
+        service = self.get_object()
+        if service.prestataire.user != request.user and not request.user.is_staff:
+            return Response({'error': 'Non autorisé'}, status=403)
+            
+        image_id = request.data.get('image_id')
+        if not image_id:
+            return Response({'error': "Veuillez fournir image_id"}, status=400)
+            
+        from .models import ServiceImage
+        try:
+            img = service.images.get(id=image_id)
+            img.delete()
+            return Response({'message': 'Image supprimée avec succès'}, status=200)
+        except ServiceImage.DoesNotExist:
+            return Response({'error': 'Image non trouvée'}, status=404)
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def mes_services(self, request):
@@ -186,9 +354,75 @@ class ServiceViewSet(viewsets.ModelViewSet):
 
 # ── Prestataire ──────────────────────────────────────────────────
 class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Prestataire.objects.all()
     serializer_class = PrestataireSerializer
     permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        # Exclure les administrateurs (is_staff = True) de la liste publique des prestataires
+        return Prestataire.objects.select_related('user').filter(user__is_staff=False)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def souscrire_abonnement(self, request):
+        """Allows a provider to purchase or upgrade/downgrade their subscription plan"""
+        try:
+            prestataire = Prestataire.objects.select_related('user').get(user=request.user)
+        except Prestataire.DoesNotExist:
+            return Response({'error': 'Profil prestataire non trouvé.'}, status=404)
+
+        plan = request.data.get('plan')
+        if plan not in ['gratuit', 'pro', 'prestige']:
+            return Response({'error': "Plan invalide. Choisissez 'gratuit', 'pro' ou 'prestige'."}, status=400)
+
+        # Downgrading to Gratuit is free and immediate
+        if plan == 'gratuit':
+            prestataire.type_abonnement = 'gratuit'
+            prestataire.date_expiration_abonnement = None
+            prestataire.save()
+            
+            try:
+                create_notification(
+                    request.user,
+                    "Votre abonnement a été réinitialisé à la formule gratuite.",
+                    "compte"
+                )
+            except Exception:
+                pass
+                
+            return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
+
+        # Subscription costs
+        costs = {
+            'pro': 5000,
+            'prestige': 10000
+        }
+        cost = costs[plan]
+
+        if prestataire.solde < cost:
+            return Response({
+                'error': f"Solde insuffisant. Le coût de l'abonnement {plan.upper()} est de {cost:,} FCFA. Votre solde actuel est de {float(prestataire.solde):,} FCFA. Veuillez recharger votre compte."
+            }, status=400)
+
+        # Deduct cost from balance and set subscription parameters
+        from django.db import transaction
+        with transaction.atomic():
+            prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
+            prestataire.solde -= cost
+            prestataire.type_abonnement = plan
+            from django.utils import timezone
+            prestataire.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=30)
+            prestataire.save()
+
+        # Create notification for the provider
+        try:
+            create_notification(
+                request.user,
+                f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours (débit de {cost:,} FCFA).",
+                "compte"
+            )
+        except Exception:
+            pass
+
+        return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def stats(self, request):
@@ -244,12 +478,6 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         
         # Monthly revenue (last 6 months) — toujours 6 mois glissants avec labels
         from datetime import date as _date
-        try:
-            from dateutil.relativedelta import relativedelta as _rd
-        except ImportError:
-            import subprocess, sys
-            subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'python-dateutil', '--break-system-packages', '-q'])
-            from dateutil.relativedelta import relativedelta as _rd
 
         _today = _date.today()
         _MOIS_FR = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc']
@@ -269,10 +497,24 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
 
         revenue_monthly = []
         monthly_labels = []
-        for _i in range(5, -1, -1):
-            _d = _today - _rd(months=_i)
-            revenue_monthly.append(_map.get((_d.year, _d.month), 0.0))
-            monthly_labels.append(_MOIS_FR[_d.month - 1])
+        
+        curr_year = _today.year
+        curr_month = _today.month
+        
+        months_list = []
+        for _i in range(6):
+            months_list.append((curr_year, curr_month))
+            curr_month -= 1
+            if curr_month == 0:
+                curr_month = 12
+                curr_year -= 1
+                
+        # Chronological order: oldest to newest
+        months_list.reverse()
+
+        for _year, _month in months_list:
+            revenue_monthly.append(_map.get((_year, _month), 0.0))
+            monthly_labels.append(_MOIS_FR[_month - 1])
 
         # Top 3 services — calcul du CA par service
         # Modèle:
@@ -301,16 +543,108 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             'category_avg_revenue': category_avg_revenue,
             'revenue_monthly': revenue_monthly,
             'monthly_labels': monthly_labels,
-            'top_services': top_services
+            'top_services': top_services,
+            'solde': float(prestataire.solde or 0),
+            'statut_activite': prestataire.statut_activite,
+            'portfolio': prestataire.portfolio.all(),
+            'type_abonnement': prestataire.type_abonnement,
+            'date_expiration_abonnement': prestataire.date_expiration_abonnement,
         }
+
         
         try:
             serializer = PrestataireStatsSerializer(data)
-            serializer.is_valid(raise_exception=True)
             return Response(serializer.data)
         except Exception as e:
-            logger.error(f"Stats serializer error: {e}")
-            return Response(data, status=200)  # Return raw data if serializer fails
+            logger.exception(f"Stats serializer error: {e}")
+            return Response(data, status=200)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def modifier_statut(self, request):
+        """Met à jour le statut d'activité en temps réel du prestataire"""
+        try:
+            prestataire = Prestataire.objects.get(user=request.user)
+        except Prestataire.DoesNotExist:
+            return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
+            
+        nouveau_statut = request.data.get('statut_activite')
+        if nouveau_statut not in ['disponible', 'occupe', 'hors_ligne']:
+            return Response({'error': "Statut d'activité invalide."}, status=400)
+            
+        prestataire.statut_activite = nouveau_statut
+        prestataire.save()
+        return Response({
+            'message': "Statut d'activité mis à jour",
+            'statut_activite': prestataire.statut_activite
+        }, status=200)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def ajouter_portfolio(self, request):
+        """Ajoute des images de réalisations au portfolio du prestataire"""
+        try:
+            prestataire = Prestataire.objects.get(user=request.user)
+        except Prestataire.DoesNotExist:
+            return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
+            
+        from .models import PrestatairePortfolio
+        images_data = request.FILES.getlist('uploaded_portfolio')
+        description = request.data.get('description', '')
+        
+        portfolio_items = []
+        for img in images_data:
+            item = PrestatairePortfolio.objects.create(prestataire=prestataire, image=img, description=description)
+            portfolio_items.append(item)
+            
+        from .serializers import PrestatairePortfolioSerializer
+        return Response({
+            'message': 'Images ajoutées au portfolio',
+            'portfolio': PrestatairePortfolioSerializer(portfolio_items, many=True, context={'request': request}).data
+        }, status=201)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def supprimer_portfolio(self, request):
+        """Supprime une image du portfolio du prestataire"""
+        try:
+            prestataire = Prestataire.objects.get(user=request.user)
+        except Prestataire.DoesNotExist:
+            return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
+            
+        portfolio_id = request.data.get('portfolio_id')
+        if not portfolio_id:
+            return Response({'error': "Veuillez fournir portfolio_id"}, status=400)
+            
+        from .models import PrestatairePortfolio
+        try:
+            item = prestataire.portfolio.get(id=portfolio_id)
+            item.delete()
+            return Response({'message': 'Réalisation supprimée du portfolio'}, status=200)
+        except PrestatairePortfolio.DoesNotExist:
+            return Response({'error': 'Réalisation non trouvée'}, status=404)
+
+
+
+
+def liberer_fonds_escrow(reservation):
+    """Crédite le solde du prestataire une fois la prestation validée/terminée (système séquestre)."""
+    from django.db import transaction
+    from django.db.models import F
+    from .models import Prestataire, Paiement
+    
+    try:
+        paiement = reservation.paiement
+        if paiement and paiement.statut == 'confirme' and not getattr(paiement, 'fonds_liberes', False):
+            with transaction.atomic():
+                paiement = Paiement.objects.select_for_update().get(pk=paiement.pk)
+                if not paiement.fonds_liberes:
+                    prestataire = Prestataire.objects.select_for_update().get(id=reservation.service.prestataire_id)
+                    prestataire.solde = F('solde') + paiement.montant_prestataire
+                    prestataire.save()
+                    
+                    paiement.fonds_liberes = True
+                    paiement.save()
+                    logger.info(f"Séquestre libéré : {paiement.montant_prestataire} FCFA versés au prestataire {prestataire.user.username} pour résa #{reservation.id}")
+    except Exception as e:
+        logger.error(f"Erreur lors de la libération des fonds pour la réservation {reservation.id} : {e}", exc_info=True)
 
 
 # ── Reservation ──────────────────────────────────────────────────
@@ -341,7 +675,13 @@ class ReservationViewSet(viewsets.ModelViewSet):
         is_client_owner = hasattr(user, 'client_profile') and obj.client.user == user
         is_prestataire_owner = hasattr(user, 'prestataire_profile') and obj.service.prestataire.user == user
         if not (is_client_owner or is_prestataire_owner or user.is_staff):
-            return Response({'error': 'Accès refusé à cette réservation'}, status=403)
+            # IMPORTANT : get_object() doit renvoyer une instance de modèle ou
+            # lever une exception, jamais un objet Response. Avant, un
+            # Response était retourné ici, ce qui faisait planter en 500
+            # (au lieu d'un 403 propre) le code appelant (retrieve/update)
+            # qui essaie ensuite de sérialiser ce qu'il croit être l'objet.
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Accès refusé à cette réservation')
         return obj
 
 
@@ -389,9 +729,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
                 elif instance.statut == 'confirmee' and new_statut == 'terminee':
                     instance.statut = 'terminee'
                     instance.save()
+                    liberer_fonds_escrow(instance)
                     create_notification(
                         instance.service.prestataire.user,
-                        f"Le client {user.username} a marqué la réservation '{instance.service.nom}' comme terminée.",
+                        f"Le client {user.username} a marqué la réservation '{instance.service.nom}' comme terminée. Les fonds ont été crédités sur votre solde.",
                         'reservation'
                     )
                     return Response(ReservationSerializer(instance).data)
@@ -461,13 +802,6 @@ class ReservationViewSet(viewsets.ModelViewSet):
             date_debut=date_debut or None,
             lieu=lieu,
             notes=notes,
-        )
-
-        # Notifier le prestataire
-        create_notification(
-            service.prestataire.user,
-            f"Nouvelle réservation de '{service.nom}' par {client.user.username}. Confirmez-la dans vos réservations.",
-            'reservation'
         )
 
         return Response({
@@ -549,6 +883,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation.evaluation = evaluation
         reservation.statut = 'terminee'
         reservation.save()
+        liberer_fonds_escrow(reservation)
         return Response({
             'message': 'Évaluation créée', 
             'note': int(note),
@@ -644,7 +979,7 @@ class EvaluationViewSet(viewsets.ModelViewSet):
         GET /evaluations/ → toutes les évaluations publiques (avec filtre optionnel ?service=<id>)
         Auth: comportement identique, mais on peut aussi filtrer les propres évaluations
         """
-        qs = Evaluation.objects.all()
+        qs = Evaluation.objects.all().order_by('-date_eval')
 
         # Filtre optionnel par service
         service_id = self.request.query_params.get('service')
@@ -679,7 +1014,22 @@ class EvaluationViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def mes_evaluations(self, request):
-        evaluations = self.get_queryset()
+        # Avant : retournait self.get_queryset(), c'est-à-dire TOUTES les
+        # évaluations de la plateforme, peu importe l'utilisateur connecté.
+        # On filtre maintenant réellement sur les évaluations qui concernent
+        # l'utilisateur courant (en tant que client qui a évalué, ou
+        # prestataire qui a été évalué).
+        user = request.user
+        if hasattr(user, 'prestataire_profile'):
+            evaluations = Evaluation.objects.filter(
+                reservation__service__prestataire=user.prestataire_profile
+            ).order_by('-date_eval')
+        elif hasattr(user, 'client_profile'):
+            evaluations = Evaluation.objects.filter(
+                reservation__client=user.client_profile
+            ).order_by('-date_eval')
+        else:
+            evaluations = Evaluation.objects.none()
         serializer = self.get_serializer(evaluations, many=True)
         return Response(serializer.data)
 
@@ -690,7 +1040,7 @@ class EvaluationViewSet(viewsets.ModelViewSet):
             logger.info(f"Created missing Prestataire profile for {request.user.username} in service_evaluations")
         evaluations = Evaluation.objects.filter(
             reservation__service__prestataire=prestataire
-        ).prefetch_related('reservation__service')
+        ).prefetch_related('reservation__service').order_by('-date_eval')
         serializer = self.get_serializer(evaluations, many=True)
         return Response(serializer.data)
 
@@ -751,106 +1101,113 @@ class SmartMatchViewSet(viewsets.ViewSet):
         }
         debug_breakdown = []  # garder juste les 10 premiers services les plus pertinents
 
-        for atelier in ateliers:
+        # helper local pour normaliser avec robustesse aux accents
+        def normalize_accents(text):
+            if not text:
+                return ""
+            import unicodedata
+            normalized = unicodedata.normalize('NFKD', str(text))
+            return "".join([c for c in normalized if not unicodedata.combining(c)]).strip().lower()
 
-            prestataire = atelier.prestataire
-            distance_km = float(
-                self.haversine_distance(
-                    client_lat, client_lon,
-                    float(atelier.latitude), float(atelier.longitude)
-                )
-            )
+        categories_norm_clean = [normalize_accents(c) for c in categories_norm]
 
-            if distance_km <= 0:
-                distance_km = 0.01
-            if distance_km > distance_max:
-                continue
-
-            # Score distance: 1 proche -> 0 à distance_max km
-            distance_score = max(0.0, 1.0 - (distance_km / (distance_max or 1.0)))
-
-            prest_services = services.filter(prestataire=prestataire)
-            for service in prest_services:
-                # Prix (budget_max)
-                # - si service.prix > budget_max => on pénalise fortement (et on évite de les laisser dominer)
-                try:
-                    budget = float(budget_max or 1)
-                except Exception:
-                    budget = 1.0
-
-                service_prix = float(service.prix or 0)
-
-                if budget_max is not None and float(service_prix) > float(budget):
-                    # Prix hors budget => mal classé mais pas forcément exclu
-                    # (sinon on risque de retourner trop peu de résultats)
-                    prix_norm = 0.05
-                else:
-                    prix_norm = min(service_prix / (budget or 1.0), 1.0)
-
-
-                # Note (0..5) calculée sur les évaluations du service
-                avg = Evaluation.objects.filter(reservation__service=service).aggregate(_avg=Sum('note'))['_avg']
-                nb = Evaluation.objects.filter(reservation__service=service).count()
-
-                # Fallback: éviter une valeur fixe (3.8) qui rend trop de services "identiques"
-                if nb:
-                    note_avg = float(avg) / float(nb)
-                else:
-                    global_avg = Evaluation.objects.aggregate(_ga=Sum('note'))['_ga']
-                    global_nb = Evaluation.objects.count()
-                    note_avg = (float(global_avg) / float(global_nb)) if global_nb else 3.5
-
-                note_score = max(0.0, min(note_avg / 5.0, 1.0))
-
-                # Catégorie
-                service_cat_norm = ((service.categorie.nom if service.categorie else '') or '').strip().lower()
-
-                # categories_norm vient du frontend et est basé sur le nom.
-                # Donc: on compare via le nom normalisé (et on ne dépend pas d'un id).
-                if categories_norm:
-                    cat_match = 1.0 if service_cat_norm in categories_norm else 0.0
-                else:
-                    # Aucune catégorie: on réduit l'impact de cat.
-                    cat_match = 0.25
-
-                # Prix_score: prix faible => mieux
-                prix_score = prix_norm
-
-                # Pondération:
-                # - catégories : beaucoup plus déterminant
-                # - mieux_note : on boost le poids du score note
-                cat_weight = 0.35 if categories_norm else 0.10
-
-                distance_w = 0.40
-                note_w = 0.25
-                prix_w = 0.25
-
-                if mieux_note:
-                    note_w = 0.45
-                    distance_w = 0.30
-                    prix_w = 0.15
-
-                other_weight_sum = 1.0 - cat_weight
-                base_sum = (distance_w + note_w + prix_w) or 1.0
-                other_scale = other_weight_sum / base_sum
-
-                final_score = (
-                    distance_w * distance_score * other_scale +
-                    note_w      * note_score      * other_scale +
-                    prix_w      * prix_score      * other_scale +
-                    cat_weight  * cat_match
+        def calculate_matches(d_max):
+            matches_dict = {}
+            for atelier in ateliers:
+                prestataire = atelier.prestataire
+                distance_km = float(
+                    self.haversine_distance(
+                        client_lat, client_lon,
+                        float(atelier.latitude), float(atelier.longitude)
+                    )
                 )
 
+                if distance_km <= 0:
+                    distance_km = 0.01
+                if distance_km > d_max:
+                    continue
 
+                # Score distance: 1 proche -> 0 à d_max km
+                distance_score = max(0.0, 1.0 - (distance_km / (d_max or 1.0)))
 
+                prest_services = services.filter(prestataire=prestataire)
+                for service in prest_services:
+                    try:
+                        budget = float(budget_max or 1)
+                    except Exception:
+                        budget = 1.0
 
+                    service_prix = float(service.prix or 0)
 
-                current = best_by_service.get(service.id)
-                if current is None or final_score > current['score']:
-                    best_by_service[service.id] = {
-                        'score': final_score,
-                        'distance': distance_km,
-                    }
+                    if budget_max is not None and float(service_prix) > float(budget):
+                        prix_norm = 0.05
+                    else:
+                        # Correction : Plus le prix est bas par rapport au budget max, plus le score est élevé.
+                        ratio = service_prix / (budget or 1.0)
+                        prix_norm = 1.0 - (ratio * 0.8)
+
+                    # Note (0..5) calculée sur les évaluations du service
+                    avg = Evaluation.objects.filter(reservation__service=service).aggregate(_avg=Sum('note'))['_avg']
+                    nb = Evaluation.objects.filter(reservation__service=service).count()
+
+                    if nb and avg is not None:
+                        note_avg = float(avg) / float(nb)
+                    else:
+                        global_avg = Evaluation.objects.aggregate(_ga=Sum('note'))['_ga']
+                        global_nb = Evaluation.objects.count()
+                        note_avg = (float(global_avg) / float(global_nb)) if (global_nb and global_avg is not None) else 3.5
+
+                    note_score = max(0.0, min(note_avg / 5.0, 1.0))
+
+                    # Catégorie (avec accentuation robuste)
+                    service_cat_norm = normalize_accents(service.categorie.nom if service.categorie else '')
+
+                    if categories_norm_clean:
+                        cat_match = 1.0 if service_cat_norm in categories_norm_clean else 0.0
+                    else:
+                        cat_match = 0.25
+
+                    prix_score = prix_norm
+
+                    # Pondération:
+                    # - catégories : beaucoup plus déterminant
+                    # - mieux_note : on boost le poids du score note
+                    cat_weight = 0.35 if categories_norm_clean else 0.10
+
+                    distance_w = 0.40
+                    note_w = 0.25
+                    prix_w = 0.25
+
+                    if mieux_note:
+                        note_w = 0.45
+                        distance_w = 0.30
+                        prix_w = 0.15
+
+                    other_weight_sum = 1.0 - cat_weight
+                    base_sum = (distance_w + note_w + prix_w) or 1.0
+                    other_scale = other_weight_sum / base_sum
+
+                    final_score = (
+                        distance_w * distance_score * other_scale +
+                        note_w      * note_score      * other_scale +
+                        prix_w      * prix_score      * other_scale +
+                        cat_weight  * cat_match
+                    )
+
+                    current = matches_dict.get(service.id)
+                    if current is None or final_score > current['score']:
+                        matches_dict[service.id] = {
+                            'score': final_score,
+                            'distance': distance_km,
+                        }
+            return matches_dict
+
+        best_by_service = calculate_matches(distance_max)
+
+        # Fallback si aucun prestataire n'est trouvé dans le rayon initial : on élargit la recherche
+        # à une distance globale (10 000 km) pour que les tests en ligne ou hors-zone retournent des résultats
+        if not best_by_service:
+            best_by_service = calculate_matches(10000.0)
 
         if not best_by_service:
             return Response({'top_matches': [], 'message': 'Aucun prestataire trouvé à proximité'})
@@ -1104,7 +1461,7 @@ class AdminViewSet(viewsets.ViewSet):
         evaluations = Evaluation.objects.prefetch_related(
             'reservation__service__prestataire__user',
             'reservation__client__user',
-        ).all()
+        ).all().order_by('-date_eval')
         serializer = EvaluationSerializer(evaluations, many=True)
         return Response(serializer.data)
 
@@ -1199,14 +1556,135 @@ class AdminViewSet(viewsets.ViewSet):
             return Response({'error': str(e)}, status=500)
 
 
+# ── RETRAITS (Withdrawals) ───────────────────────────────────────
+class DemandeRetraitViewSet(viewsets.ModelViewSet):
+    serializer_class = DemandeRetraitSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return DemandeRetrait.objects.all()
+        try:
+            prestataire = Prestataire.objects.get(user=user)
+            return DemandeRetrait.objects.filter(prestataire=prestataire)
+        except Prestataire.DoesNotExist:
+            return DemandeRetrait.objects.none()
+
+    def perform_create(self, serializer):
+        from django.db import transaction
+        try:
+            with transaction.atomic():
+                prestataire = Prestataire.objects.select_for_update().get(user=self.request.user)
+                montant = serializer.validated_data['montant']
+                
+                if prestataire.solde < montant:
+                    from rest_framework.exceptions import ValidationError
+                    raise ValidationError("Solde insuffisant pour ce retrait.")
+                
+                # Déduire du solde immédiatement (sécurité)
+                prestataire.solde = F('solde') - montant
+                prestataire.save()
+                
+                serializer.save(prestataire=prestataire)
+            
+            # Notifier l'admin dans les logs
+            logger.info(f"Nouvelle demande de retrait de {montant} par {self.request.user.username}")
+            
+            # Créer des notifications système pour tous les administrateurs
+            try:
+                from django.contrib.auth import get_user_model
+                from .utils_notifications import create_notification
+                
+                User = get_user_model()
+                admins = User.objects.filter(is_staff=True)
+                for admin in admins:
+                    create_notification(
+                        admin,
+                        f"Nouvelle demande de retrait de {montant} FCFA par le prestataire {self.request.user.get_full_name() or self.request.user.username}.",
+                        'systeme'
+                    )
+            except Exception as e:
+                logger.error(f"Erreur lors de la notification des administrateurs pour le retrait : {e}")
+                
+        except Prestataire.DoesNotExist:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Seuls les prestataires peuvent demander un retrait.")
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
+    def valider(self, request, pk=None):
+        from django.db import transaction
+        retrait = self.get_object()
+        if retrait.statut != 'en_attente':
+            return Response({'error': 'Cette demande a déjà été traitée.'}, status=400)
+            
+        try:
+            with transaction.atomic():
+                retrait = DemandeRetrait.objects.select_for_update().get(pk=retrait.pk)
+                if retrait.statut != 'en_attente':
+                    return Response({'error': 'Cette demande a déjà été traitée.'}, status=400)
+                    
+                retrait.statut = 'validee'
+                retrait.date_validation = timezone.now()
+                retrait.notes_admin = request.data.get('notes_admin', '')
+                retrait.save()
+                
+                transaction.on_commit(lambda: create_notification(
+                    retrait.prestataire.user,
+                    f"Votre demande de retrait de {retrait.montant} FCFA a été validée. L'argent a été envoyé sur votre numéro {retrait.numero_paiement}.",
+                    'systeme'
+                ))
+        except Exception as e:
+            logger.error(f"[valider] Erreur validation : {str(e)}", exc_info=True)
+            return Response({'error': 'Erreur interne lors du traitement.'}, status=500)
+            
+        return Response(DemandeRetraitSerializer(retrait).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
+    def rejeter(self, request, pk=None):
+        from django.db import transaction
+        retrait = self.get_object()
+        if retrait.statut != 'en_attente':
+            return Response({'error': 'Cette demande a déjà été traitée.'}, status=400)
+        
+        try:
+            with transaction.atomic():
+                retrait = DemandeRetrait.objects.select_for_update().get(pk=retrait.pk)
+                if retrait.statut != 'en_attente':
+                    return Response({'error': 'Cette demande a déjà été traitée.'}, status=400)
+
+                retrait.statut = 'rejetee'
+                retrait.notes_admin = request.data.get('notes_admin', "Refusé par l'admin.")
+                retrait.save()
+                
+                # Rendre l'argent au prestataire sous lock
+                prestataire = Prestataire.objects.select_for_update().get(id=retrait.prestataire_id)
+                prestataire.solde = F('solde') + retrait.montant
+                prestataire.save()
+                
+                # Notification
+                transaction.on_commit(lambda: create_notification(
+                    retrait.prestataire.user,
+                    f"Votre demande de retrait de {retrait.montant} FCFA a été rejetée. Motif : {retrait.notes_admin}",
+                    'systeme'
+                ))
+        except Exception as e:
+            logger.error(f"[rejeter] Erreur rejet : {str(e)}", exc_info=True)
+            return Response({'error': 'Erreur interne lors du traitement.'}, status=500)
+            
+        return Response(DemandeRetraitSerializer(retrait).data)
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def initier_paiement(request):
+    from django.db import transaction
+    
     service_id      = request.data.get('service_id')
     reservation_id  = request.data.get('reservation_id')
     phone_number    = request.data.get('phone_number')
     network         = request.data.get('network')
-    montant         = request.data.get('montant')
+    # We ignore the client-submitted 'montant' to prevent price spoofing
     identifier      = f"SM{uuid.uuid4().hex[:12].upper()}"
 
     if not reservation_id:
@@ -1218,95 +1696,145 @@ def initier_paiement(request):
         return Response({"error": "Vous devez être un client pour payer"}, status=403)
 
     try:
-        reservation = Reservation.objects.select_related('service', 'client__user').get(id=reservation_id, client=client)
+        # We wrap the verification and setup in a transaction to avoid race conditions
+        with transaction.atomic():
+            reservation = Reservation.objects.select_for_update().select_related('service', 'client__user').get(id=reservation_id, client=client)
+            
+            if reservation.statut != 'en_attente_paiement':
+                return Response({"error": "Cette réservation n'est pas en attente de paiement"}, status=400)
+
+            # Prevent double-payment initiation
+            if Paiement.objects.filter(reservation=reservation, statut__in=['pending', 'confirme']).exists():
+                return Response({"error": "Un paiement est déjà en cours ou a été complété pour cette réservation."}, status=400)
+
+            service_obj = reservation.service
+            prix   = float(service_obj.prix)
+            
+            # Dynamic commission based on provider subscription
+            prestataire = service_obj.prestataire
+            plan = prestataire.type_abonnement
+            
+            from django.utils import timezone
+            if plan in ['pro', 'prestige'] and prestataire.date_expiration_abonnement and prestataire.date_expiration_abonnement < timezone.now():
+                plan = 'gratuit'
+                prestataire.type_abonnement = 'gratuit'
+                prestataire.save(update_fields=['type_abonnement'])
+                
+            commission_rate = 0.10
+            if plan == 'pro':
+                commission_rate = 0.03
+            elif plan == 'prestige':
+                commission_rate = 0.00
+                
+            frais  = round(prix * commission_rate, 2)
+            montant_prestataire = round(prix - frais, 2)
+            total  = int(prix)  # Le client paie exactement le prix fixé par le prestataire
+            
+            reservation.montant = total
+            reservation.save()
+
+            # ── MODE SIMULATION (DEBUG ou SIMULATE_PAYMENTS) ──────────
+            if settings.DEBUG or getattr(settings, 'SIMULATE_PAYMENTS', False):
+                paiement = Paiement.objects.create(
+                    reservation=reservation,
+                    methode=network.lower() if network else 'flooz',
+                    montant_total=total,
+                    montant_prestataire=montant_prestataire,
+                    montant_frais=frais,
+                    telephone=phone_number or '',
+                    transaction_ref=identifier,
+                    tx_reference_paygate=f'SIM-{identifier}',
+                    statut='confirme'
+                )
+                reservation.paiement = paiement
+                reservation.statut = 'confirmee'
+                reservation.save()
+
+                # Système Séquestre : L'argent est conservé en séquestre et n'est pas crédité immédiatement
+                # Il sera libéré lorsque le client confirmera que le travail est terminé.
+
+                # Notifications
+                transaction.on_commit(lambda: create_notification(
+                    reservation.client.user,
+                    f"Votre paiement pour '{service_obj.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
+                    'paiement'
+                ))
+                transaction.on_commit(lambda: create_notification(
+                    service_obj.prestataire.user,
+                    f"Le client {client.user.username} a payé pour '{service_obj.nom}'. Le chat est ouvert.",
+                    'paiement'
+                ))
+
+                return Response({
+                    "tx_reference": f'SIM-{identifier}',
+                    "identifier":   identifier,
+                    "reservation_id": reservation.id,
+                    "simulation":   True,
+                    "message":      "Paiement simulé avec succès — réservation confirmée",
+                })
+            # ────────────────────────────────────────────────────────
     except Reservation.DoesNotExist:
         return Response({"error": "Réservation introuvable"}, status=404)
 
-    if reservation.statut != 'en_attente_paiement':
-        return Response({"error": "Cette réservation n'est pas en attente de paiement"}, status=400)
-
-    service_obj = reservation.service
-    prix   = float(service_obj.prix)
-    # Les 3% sont déduits du montant fixé par le prestataire (pas ajoutés au client)
-    frais  = round(prix * 0.03, 2)
-    montant_prestataire = round(prix - frais, 2)
-    total  = int(prix)  # Le client paie exactement le prix fixé par le prestataire
-    reservation.montant = total
-    reservation.save()
-
-    # ── MODE SIMULATION (DEBUG) ──────────────────────────────
-    if settings.DEBUG:
-        paiement = Paiement.objects.create(
-            reservation=reservation,
-            methode=network.lower() if network else 'flooz',
-            montant_total=total,
-            montant_prestataire=montant_prestataire,
-            montant_frais=frais,
-            telephone=phone_number or '',
-            transaction_ref=identifier,
-            tx_reference_paygate=f'SIM-{identifier}',
-            statut='confirme'
-        )
-        reservation.paiement = paiement
-        reservation.statut = 'confirmee'
-        reservation.save()
-
-        # Notifications
-        create_notification(
-            reservation.client.user,
-            f"Votre paiement pour '{service_obj.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
-            'paiement'
-        )
-        create_notification(
-            service_obj.prestataire.user,
-            f"Le client {client.user.username} a payé pour '{service_obj.nom}'. Le chat is ouvert.",
-            'paiement'
-        )
-
-        return Response({
-            "tx_reference": f'SIM-{identifier}',
-            "identifier":   identifier,
-            "reservation_id": reservation.id,
-            "simulation":   True,
-            "message":      "Paiement simulé avec succès — réservation confirmée",
-        })
-    # ────────────────────────────────────────────────────────
-
-    # Appel PayGate
+    # --- PRODUCTION MODE ---
+    # Call PayGate API
     try:
         pg_response = requests.post(
             "https://paygateglobal.com/api/v1/pay",
             json={
-                "token":        settings.PAYGATE_TOKEN,
+                "auth_token":   settings.PAYGATE_TOKEN,
                 "phone_number": phone_number,
-                "amount":       int(montant),
-                "network":      network,
+                "amount":       total,  # SECURE: Charge the actual service price, not the client-provided amount
+                "network":      network.upper() if network else "TMONEY",
                 "identifier":   identifier,
-                "description":  f"Réservation service #{service_id}",
-                "callback_url": request.build_absolute_uri(settings.PAYGATE_CALLBACK_PATH),
+                "description":  f"Reservation service #{service_id}",
             },
             timeout=15
         )
+        logger.info(f"PayGate response status: {pg_response.status_code}, content: {pg_response.text}")
         pg_data = pg_response.json()
     except Exception as e:
-        return Response({"error": f"Erreur réseau PayGate : {str(e)}"}, status=502)
+        logger.error(f"Erreur reseau/JSON Paygate: {str(e)}")
+        return Response({"error": f"Erreur réseau/JSON PayGate : {str(e)}"}, status=502)
 
-    if pg_data.get('status') not in [0, '0']:
-        return Response({"error": pg_data.get('message', 'Erreur PayGate')}, status=400)
+    status_code = pg_data.get('status')
+    if status_code not in [0, '0']:
+        error_msgs = {
+            2: "Jeton d'authentification invalide (auth_token incorrect)",
+            4: "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+            6: "Doublon détecté (cette transaction existe déjà)",
+            '2': "Jeton d'authentification invalide (auth_token incorrect)",
+            '4': "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+            '6': "Doublon détecté (cette transaction existe déjà)",
+        }
+        msg = error_msgs.get(status_code, pg_data.get('message'))
+        if not msg:
+            msg = f"Réponse PayGate inattendue : {pg_response.text}"
+        return Response({"error": msg}, status=400)
 
-    paiement = Paiement.objects.create(
-        reservation=reservation,
-        methode=network.lower(),
-        montant_total=total,
-        montant_prestataire=montant_prestataire,
-        montant_frais=frais,
-        telephone=phone_number,
-        transaction_ref=identifier,
-        tx_reference_paygate=pg_data.get('tx_reference', ''),
-        statut='pending'
-    )
-    reservation.paiement = paiement
-    reservation.save()
+    # Save the pending payment in a transaction
+    try:
+        with transaction.atomic():
+            reservation = Reservation.objects.select_for_update().get(id=reservation_id)
+            if Paiement.objects.filter(reservation=reservation, statut__in=['pending', 'confirme']).exists():
+                return Response({"error": "Un paiement est déjà en cours ou a été complété pour cette réservation."}, status=400)
+
+            paiement = Paiement.objects.create(
+                reservation=reservation,
+                methode=network.lower() if network else 'tmoney',
+                montant_total=total,
+                montant_prestataire=montant_prestataire,
+                montant_frais=frais,
+                telephone=phone_number,
+                transaction_ref=identifier,
+                tx_reference_paygate=pg_data.get('tx_reference', ''),
+                statut='pending'
+            )
+            reservation.paiement = paiement
+            reservation.save()
+    except Exception as e:
+        logger.error(f"Erreur lors de la création du paiement pending: {str(e)}", exc_info=True)
+        return Response({"error": "Erreur interne lors de l'enregistrement du paiement."}, status=500)
 
     return Response({
         "tx_reference": pg_data.get('tx_reference'),
@@ -1317,8 +1845,27 @@ def initier_paiement(request):
 
 @csrf_exempt
 def paygate_callback(request):
+    from django.db import transaction
+
     if request.method != 'POST':
         return JsonResponse({"error": "Method not allowed"}, status=405)
+
+    # Vérification de l'authenticité de l'appel : sans ça, n'importe qui
+    # connaissant (ou devinant) un "identifier" peut forger une confirmation
+    # de paiement en POSTant directement sur cet endpoint.
+    # Le secret doit être configuré côté PayGate dans l'URL de callback :
+    # https://.../api/paiement/callback/?secret=XXXX
+    expected_secret = settings.PAYGATE_CALLBACK_SECRET
+    if expected_secret:
+        provided_secret = request.GET.get('secret') or request.headers.get('X-Paygate-Secret')
+        if provided_secret != expected_secret:
+            logger.warning("paygate_callback: secret invalide ou manquant, requête rejetée.")
+            return JsonResponse({"error": "Non autorisé"}, status=403)
+    else:
+        logger.warning(
+            "paygate_callback: PAYGATE_CALLBACK_SECRET n'est pas configuré, "
+            "le webhook accepte des requêtes non vérifiées. À corriger en production."
+        )
 
     try:
         data = json.loads(request.body)
@@ -1328,35 +1875,60 @@ def paygate_callback(request):
     identifier = data.get('identifier')
     statut_pg  = data.get('status')
 
+    if not identifier:
+        return JsonResponse({"error": "Identifier manquant"}, status=400)
+
     try:
-        paiement = Paiement.objects.select_related('reservation__client__user', 'reservation__service__prestataire__user').get(
-            transaction_ref=identifier
-        )
+        with transaction.atomic():
+            # Lock the payment row using select_for_update
+            paiement = Paiement.objects.select_for_update().select_related(
+                'reservation__client__user', 
+                'reservation__service__prestataire__user'
+            ).get(transaction_ref=identifier)
+
+            # La réservation liée n'était jamais récupérée avant (bug) :
+            # le code utilisait une variable `reservation` non définie,
+            # ce qui provoquait un NameError et annulait toute la transaction
+            # (le paiement n'était donc jamais réellement confirmé).
+            reservation = paiement.reservation
+
+            # Idempotency check: if already confirmed, do not credit again
+            if paiement.statut == 'confirme':
+                return JsonResponse({"ok": True, "message": "Paiement déjà confirmé."})
+
+            # Paygate n'envoie cette notification que lorsque le paiement est réussi,
+            # ou renvoie statut 0. Donc s'il est None ou égal à 0/'success', on valide.
+            if statut_pg is None or statut_pg in [0, '0', 'success', 'SUCCESS']:
+                paiement.statut = 'confirme'
+                paiement.save()
+
+                reservation.statut = 'confirmee'
+                reservation.save()
+
+                # Système Séquestre : L'argent est conservé en séquestre et n'est pas crédité immédiatement
+                # Il sera libéré lorsque le client confirmera que le travail est terminé.
+
+                # Send notifications on commit
+                transaction.on_commit(lambda: create_notification(
+                    reservation.client.user,
+                    f"Votre paiement pour '{reservation.service.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
+                    'paiement'
+                ))
+                transaction.on_commit(lambda: create_notification(
+                    reservation.service.prestataire.user,
+                    f"Le client {reservation.client.user.username} a payé pour '{reservation.service.nom}'. Le chat est ouvert.",
+                    'paiement'
+                ))
+            else:
+                paiement.statut = 'echoue'
+                paiement.save()
+                
     except Paiement.DoesNotExist:
         return JsonResponse({"error": "Paiement inconnu"}, status=404)
+    except Exception as e:
+        logger.error(f"Erreur dans paygate_callback: {str(e)}", exc_info=True)
+        return JsonResponse({"error": "Erreur interne de traitement"}, status=500)
 
-    reservation = paiement.reservation
-
-    if statut_pg in [0, '0', 'success', 'SUCCESS']:
-        paiement.statut = 'confirme'
-        reservation.statut = 'confirmee'
-        reservation.save()
-
-        # Notifications
-        create_notification(
-            reservation.client.user,
-            f"Votre paiement pour '{reservation.service.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
-            'paiement'
-        )
-        create_notification(
-            reservation.service.prestataire.user,
-            f"Le client {reservation.client.user.username} a payé pour '{reservation.service.nom}'. Le chat est ouvert.",
-            'paiement'
-        )
-    else:
-        paiement.statut = 'echoue'
-
-    paiement.save()
     return JsonResponse({"ok": True})
 
 
@@ -1380,42 +1952,48 @@ from rest_framework.permissions import IsAuthenticated
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def mes_points_fidelite(request):
-    """Retourne les points et le niveau de fidélité du prestataire connecté."""
-    from .models import PointsFidelite, HistoriquePoints
+    """Retourne les points et le niveau de fidélité du prestataire connecté (calculé dynamiquement)."""
     try:
         prest = request.user.prestataire_profile
     except Exception:
         return Response({'error': 'Non prestataire'}, status=403)
 
-    pf, _ = PointsFidelite.objects.get_or_create(prestataire=prest)
-    historique = HistoriquePoints.objects.filter(prestataire=prest)[:10]
+    # Calcul dynamique basé sur les réservations et services du prestataire
+    total_reservations = Reservation.objects.filter(service__prestataire=prest).count()
+    services_count = Service.objects.filter(prestataire=prest).count()
+    points = (total_reservations * 10) + (services_count * 5)
+
+    if points < 50:
+        niveau = 'bronze'
+    elif points < 100:
+        niveau = 'or'
+    else:
+        niveau = 'platine'
 
     NIVEAUX = {
         'bronze':  {'label': 'Bronze',  'min': 0,  'next': 50,  'color': '#92400e', 'icon': 'bi-award-fill'},
         'or':      {'label': 'Or',      'min': 50, 'next': 100, 'color': '#d97706', 'icon': 'bi-trophy-fill'},
         'platine': {'label': 'Platine', 'min': 100,'next': None,'color': '#6366f1', 'icon': 'bi-gem'},
     }
-    niveau_info = NIVEAUX.get(pf.niveau, NIVEAUX['bronze'])
+    niveau_info = NIVEAUX.get(niveau, NIVEAUX['bronze'])
 
     return Response({
-        'points': pf.points,
-        'niveau': pf.niveau,
+        'points': points,
+        'niveau': niveau,
         'niveau_label': niveau_info['label'],
         'niveau_color': niveau_info['color'],
         'niveau_icon': niveau_info['icon'],
         'next_level_points': niveau_info['next'],
-        'progress_pct': min(100, round((pf.points / (niveau_info['next'] or pf.points or 1)) * 100)) if niveau_info['next'] else 100,
-        'historique': [{'motif': h.motif, 'points': h.points_gagnes, 'date': h.created_at.isoformat()} for h in historique],
+        'progress_pct': min(100, round((points / (niveau_info['next'] or points or 1)) * 100)) if niveau_info['next'] else 100,
+        'historique': [],
     })
 
 
-def ajouter_points(prestataire, points, motif):
-    """Helper pour ajouter des points de fidélité."""
-    from .models import PointsFidelite, HistoriquePoints
-    pf, _ = PointsFidelite.objects.get_or_create(prestataire=prestataire)
-    pf.points += points
-    pf.save()
-    HistoriquePoints.objects.create(prestataire=prestataire, points_gagnes=points, motif=motif)
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def ajouter_points(request):
+    """Mock/No-op pour ajouter des points (calculés dynamiquement désormais)."""
+    return Response({'ok': True, 'message': 'Les points de fidélité sont désormais gérés de manière dynamique.'})
 
 
 # ── RAPPORT PDF ADMIN ─────────────────────────────────────────
@@ -1427,7 +2005,7 @@ import datetime
 @permission_classes([IsAuthenticated])
 def rapport_pdf_admin(request):
     """Génère un rapport PDF mensuel pour l'admin — design moderne."""
-    from .models import Reservation, Service, Prestataire, Paiement
+    from .models import Reservation, Service, Prestataire, Paiement, DemandeRetrait
     from django.utils import timezone
 
     if not (request.user.is_staff or hasattr(request.user, 'admin_profile')):
@@ -1454,6 +2032,12 @@ def rapport_pdf_admin(request):
 
     nb_services = Service.objects.count()
     nb_prestataires = Prestataire.objects.count()
+
+    # Retraits
+    retraits_qs = DemandeRetrait.objects.filter(date_demande__month=mois, date_demande__year=annee)
+    nb_retraits = retraits_qs.count()
+    nb_retraits_valides = retraits_qs.filter(statut='validee').count()
+    total_retraits_valides = sum((r.montant or 0) for r in retraits_qs.filter(statut='validee'))
 
     mois_nom = [
         '', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -1489,13 +2073,14 @@ def rapport_pdf_admin(request):
         # Police Unicode pour bien gérer les accents (français)
         try:
             pdfmetrics.registerFont(TTFont('DejaVuSans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'))
+            pdf_font = 'DejaVuSans'
         except Exception:
-            pdfmetrics.registerFont(TTFont('DejaVuSans', 'C:\\\\Windows\\\\Fonts\\\\arial.ttf'))
+            pdf_font = 'Helvetica' # Fallback standard
 
-        title_style = ParagraphStyle('title', fontSize=22, textColor=DARK, fontName='DejaVuSans', spaceAfter=4)
-        sub_style = ParagraphStyle('sub', fontSize=11, textColor=colors.HexColor('#64748b'), fontName='DejaVuSans', spaceAfter=18)
-        h2_style = ParagraphStyle('h2', fontSize=14, textColor=PRIMARY, fontName='DejaVuSans', spaceBefore=14, spaceAfter=8)
-        small_style = ParagraphStyle('small', fontSize=9.5, textColor=colors.HexColor('#334155'), fontName='DejaVuSans', spaceAfter=2)
+        title_style = ParagraphStyle('title', fontSize=22, textColor=DARK, fontName=pdf_font, spaceAfter=4)
+        sub_style = ParagraphStyle('sub', fontSize=11, textColor=colors.HexColor('#64748b'), fontName=pdf_font, spaceAfter=18)
+        h2_style = ParagraphStyle('h2', fontSize=14, textColor=PRIMARY, fontName=pdf_font, spaceBefore=14, spaceAfter=8)
+        small_style = ParagraphStyle('small', fontSize=9.5, textColor=colors.HexColor('#334155'), fontName=pdf_font, spaceAfter=2)
 
         content = []
         content.append(Paragraph("Service Market – Rapport Mensuel", title_style))
@@ -1514,6 +2099,8 @@ def rapport_pdf_admin(request):
             ['Revenus encaissés', f"{total_revenus:,.0f} FCFA"],
             ['Services actifs', str(nb_services)],
             ['Prestataires inscrits', str(nb_prestataires)],
+            ['Retraits demandés', str(nb_retraits)],
+            ['Retraits validés', f"{nb_retraits_valides} ({total_retraits_valides:,.0f} FCFA)"],
         ]
         t = Table(summary_data, colWidths=[10 * cm, 6 * cm])
         t.setStyle(TableStyle([
@@ -1677,6 +2264,42 @@ def rapport_pdf_admin(request):
             content.append(tpays)
             content.append(Spacer(1, 14))
 
+        # ── Retraits de fonds (détails limités) ──
+        retraits_limited = (
+            retraits_qs
+            .select_related('prestataire__user')
+            .order_by('-date_demande')[:20]
+        )
+
+        if retraits_limited:
+            content.append(Paragraph("Retraits de fonds du mois (détails) — limités", h2_style))
+            ret_data = [['ID', 'Prestataire', 'Montant', 'Méthode', 'Numéro', 'Statut', 'Date']]
+            for r in retraits_limited:
+                ret_data.append([
+                    str(r.id),
+                    r.prestataire.user.get_full_name() or r.prestataire.user.username,
+                    f"{(r.montant or 0):,.0f} F",
+                    r.methode.upper(),
+                    r.numero_paiement,
+                    r.get_statut_display(),
+                    r.date_demande.strftime('%d/%m/%Y'),
+                ])
+
+            t_ret = Table(ret_data, colWidths=[1.0 * cm, 4.2 * cm, 2.5 * cm, 2.0 * cm, 2.8 * cm, 2.5 * cm, 2.2 * cm])
+            t_ret.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), PRIMARY),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('FONTNAME', (0, 0), (-1, 0), 'DejaVuSans'),
+                ('FONTSIZE', (0, 0), (-1, -1), 8.4),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
+                ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#94a3b8')),
+                ('PADDING', (0, 0), (-1, -1), 4),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('ALIGN', (2, 1), (2, -1), 'RIGHT'),
+            ]))
+            content.append(t_ret)
+            content.append(Spacer(1, 14))
+
         content.append(Paragraph(
             "© Service Market Togo · Rapport confidentiel",
             ParagraphStyle('footer', fontSize=8, textColor=colors.HexColor('#94a3b8'), fontName='DejaVuSans')
@@ -1724,79 +2347,425 @@ def rapport_pdf_admin(request):
         )
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([ChatbotRateThrottle])
 def chatbot_view(request):
     """
-    Chatbot IA (Groq) qui a accès aux données des prestataires et services 
-    pour aider les clients à trouver les meilleures options.
+    Chatbot IA (Ollama / Groq) qui a accès aux données des prestataires et services 
+    pour aider les clients à trouver les meilleures options, avec un fallback de simulation.
     """
     user_message = request.data.get('message')
     if not user_message:
         return Response({'error': 'Message requis'}, status=400)
 
-    # 1. Collecter les données de la plateforme (contexte pour l'IA)
+    # 1. Collecter les données de la plateforme de manière optimisée (contexte pour l'IA)
     try:
-        prestataires = Prestataire.objects.select_related('user').all()
+        from django.db.models import Avg
+        
+        # Évite le problème N+1 en annotant la note moyenne directement dans la requête principale
+        prestataires = Prestataire.objects.select_related('user').annotate(
+            avg_note=Avg('services__reservations__evaluation__note')
+        )
         services = Service.objects.select_related('prestataire__user', 'categorie').all()
 
         context_data = "Voici les prestataires et services actuellement disponibles sur Service Market Togo :\n\n"
 
-        from django.db.models import Avg
         for p in prestataires:
             p_services = [s for s in services if s.prestataire_id == p.id]
-            # Utilisation correcte de aggregate avec un nom explicite pour la clé
-            avg_result = Evaluation.objects.filter(reservation__service__prestataire=p).aggregate(avg=Avg('note'))
-            avg_note = avg_result['avg']
+            avg_note = p.avg_note
 
-            context_data += f"PRESTATAIRE: {p.user.get_full_name() or p.user.username}\n"
+            context_data += f"PRESTATAIRE: {p.user.get_full_name() or p.user.username} (ID prestataire: {p.id})\n"
             context_data += f"- Spécialité: {p.specialite}\n"
             context_data += f"- Note moyenne: {round(avg_note, 1) if avg_note is not None else 'Nouveau (pas encore de notes)'}/5\n"
             context_data += f"- Services proposés:\n"
             for s in p_services:
-                context_data += f"  * {s.nom} : {s.prix} FCFA (Description: {s.description[:50]}...)\n"
+                context_data += f"  * {s.nom} (ID service: {s.id}) : {s.prix} FCFA (Description: {s.description[:50]}...)\n"
             context_data += "\n"
 
-        # 2. Appeler l'API Groq
-        GROQ_API_KEY = getattr(settings, 'GROQ_API_KEY', None)
-        if not GROQ_API_KEY:
-            return Response({'error': 'Clé GROQ manquante (GROQ_API_KEY) - config serveur incomplète.'}, status=500)
-
-        base_url = "https://api.groq.com/openai/v1"
-        url = f"{base_url}/chat/completions"
-
-        headers = {
-            "Authorization": f"Bearer {GROQ_API_KEY}",
-            "Content-Type": "application/json"
-        }
-
+        # System Prompt
         system_prompt = (
             "Tu es 'SM-Assistant', l'IA officielle de Service Market Togo. "
             "Ton but est d'aider les utilisateurs à trouver les meilleurs prestataires de services (plombiers, électriciens, informaticiens, etc.). "
-            "Tu avez accès en temps réel aux données de la plateforme ci-dessous. "
-            "Sois poli, professionnel et réponds en français. "
+            "Tu as accès en temps réel aux données de la plateforme ci-dessous. "
+            "Sois poli, professionnel et réponds en français de manière concise. "
             "Si un utilisateur demande qui est le meilleur, regarde les notes moyennes. "
-            "Donne toujours les prix des services et suggère de réserver directement sur la plateforme."
+            "Donne toujours les prix des services et suggère de réserver directement sur la plateforme. "
+            "IMPORTANT: Utilise des liens au format Markdown pour guider l'utilisateur vers des éléments de la plateforme. "
+            "Exemples de format de lien valides à utiliser :\n"
+            "- Pour un service spécifique: [Nom du service](/services/ID)\n"
+            "- Pour le profil d'un prestataire: [Nom du prestataire](/prestataire/ID)\n"
+            "- Pour voir la carte des ateliers: [Carte des ateliers](/ateliers)\n"
+            "- Pour une catégorie générale de recherche: [Nom catégorie](/services?q=nom_categorie)\n"
+            "N'invente pas d'IDs, utilise uniquement les IDs fournis dans les données de contexte."
         )
 
-        payload = {
-            "model": "llama-3.3-70b-versatile",
-            "messages": [
-                {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
-                {"role": "user", "content": user_message}
-            ],
-            "temperature": 0.7,
-            "max_tokens": 1024
-        }
-        response = requests.post(url, headers=headers, json=payload, timeout=25)
-        response.raise_for_status()
+        bot_reply = None
 
-        bot_reply = response.json()['choices'][0]['message']['content']
+        # 2. Déterminer quel LLM appeler (Ollama ou Groq)
+        #
+        # AVANT : `USE_OLLAMA = ... or not GROQ_API_KEY` forçait une tentative
+        # Ollama (http://localhost:11434) dès que GROQ_API_KEY n'était pas
+        # configuré — ce qui est TOUJOURS le cas sur Render, qui n'héberge
+        # aucun serveur Ollama local. Résultat : chaque message attendait
+        # ~15s (timeout de connexion), échouait silencieusement, puis
+        # retombait sur le mode simulation par mots-clés. C'est très
+        # probablement pourquoi le chatbot semblait "donner toujours les
+        # mêmes réponses" : le vrai LLM n'était jamais réellement appelé.
+        #
+        # Désormais : Ollama n'est tenté que si explicitement activé
+        # (USE_OLLAMA=1), Groq est utilisé sinon dès que GROQ_API_KEY est
+        # configuré, et on ne perd plus de temps à tenter Ollama "par défaut".
+        GROQ_API_KEY = config('GROQ_API_KEY', default='')
+        MISTRAL_API_KEY = config('MISTRAL_API_KEY', default='')
+        USE_OLLAMA = config('USE_OLLAMA', default=False, cast=bool)
+
+        if not USE_OLLAMA and not GROQ_API_KEY and not MISTRAL_API_KEY:
+            logger.warning(
+                "chatbot_view: ni GROQ_API_KEY, ni MISTRAL_API_KEY, ni USE_OLLAMA=1 ne sont configurés. "
+                "Le chatbot va systématiquement répondre en mode simulation "
+                "(réponses par mots-clés), jamais via un vrai LLM."
+            )
+
+        # A. Tentative avec Ollama (local) — uniquement si explicitement activé
+        if USE_OLLAMA:
+            ollama_base_url = config('OLLAMA_BASE_URL', default='http://localhost:11434')
+            ollama_model = config('OLLAMA_MODEL', default='mistral')
+            
+            logger.info(f"Tentative d'appel Ollama ({ollama_model}) sur {ollama_base_url}...")
+            try:
+                response = requests.post(
+                    f"{ollama_base_url}/api/chat",
+                    json={
+                        "model": ollama_model,
+                        "messages": [
+                            {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
+                            {"role": "user", "content": user_message}
+                        ],
+                        "stream": False,
+                        "options": {
+                            "temperature": 0.6
+                        }
+                    },
+                    timeout=15
+                )
+                if response.status_code == 200:
+                    bot_reply = response.json().get('message', {}).get('content', '')
+                else:
+                    logger.warning(f"Ollama a retourné une erreur {response.status_code}: {response.text}")
+            except Exception as e:
+                logger.warning(f"Impossible de joindre Ollama: {str(e)}")
+
+        # B. Tentative avec Groq (cloud) si Ollama n'a pas répondu ou n'est pas configuré
+        if not bot_reply and GROQ_API_KEY:
+            base_url = "https://api.groq.com/openai/v1"
+            url = f"{base_url}/chat/completions"
+            headers = {
+                "Authorization": f"Bearer {GROQ_API_KEY}",
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "model": "llama3-70b-8192",
+                "messages": [
+                    {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
+                    {"role": "user", "content": user_message}
+                ],
+                "temperature": 0.6,
+                "max_tokens": 1024
+            }
+            
+            logger.info(f"Appel Groq pour message: {user_message[:50]}...")
+            try:
+                response = requests.post(url, headers=headers, json=payload, timeout=15)
+                if response.status_code == 200:
+                    bot_reply = response.json()['choices'][0]['message']['content']
+                else:
+                    logger.error(f"Groq API Error {response.status_code}: {response.text}")
+            except Exception as e:
+                logger.error(f"Erreur d'appel Groq: {str(e)}")
+
+        # C. Tentative avec Mistral (cloud) si les autres ne sont pas configurés
+        if not bot_reply and MISTRAL_API_KEY:
+            base_url = "https://api.mistral.ai/v1"
+            url = f"{base_url}/chat/completions"
+            headers = {
+                "Authorization": f"Bearer {MISTRAL_API_KEY}",
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "model": config('MISTRAL_MODEL', default='open-mistral-7b'),
+                "messages": [
+                    {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
+                    {"role": "user", "content": user_message}
+                ],
+                "temperature": 0.6,
+                "max_tokens": 1024
+            }
+            
+            logger.info(f"Appel Mistral pour message: {user_message[:50]}...")
+            try:
+                response = requests.post(url, headers=headers, json=payload, timeout=15)
+                if response.status_code == 200:
+                    bot_reply = response.json()['choices'][0]['message']['content']
+                else:
+                    logger.error(f"Mistral API Error {response.status_code}: {response.text}")
+            except Exception as e:
+                logger.error(f"Erreur d'appel Mistral: {str(e)}")
+
+        # C. Fallback Simulation (si aucun LLM n'est opérationnel ou disponible)
+        if not bot_reply:
+            logger.info("Utilisation du mode simulation (fallback local)")
+            
+            # Helper local pour normaliser les accents et ponctuations
+            def normalize_text(text):
+                import unicodedata
+                if not text:
+                    return ""
+                normalized = unicodedata.normalize('NFD', text)
+                stripped = "".join(c for c in normalized if unicodedata.category(c) != 'Mn')
+                return stripped.lower().replace('-', ' ').replace("'", ' ')
+
+            user_msg_norm = normalize_text(user_message)
+            
+            # 1. Check if greeting or generic request
+            is_greeting = any(w in user_msg_norm for w in ["bonjour", "salut", "hello", "coucou", "hi", "bonsoir", "hey", "yo"])
+            
+            # 2. Check common small talk / helper patterns
+            small_talk_reply = ""
+            if any(w in user_msg_norm for w in ["qui es tu", "ton nom", "tu es qui", "role", "assistant", "chatbot", "bot"]):
+                small_talk_reply = (
+                    "Je suis **SM-Assistant**, l'assistant virtuel officiel de *Service Market Togo* ! 🤖\n\n"
+                    "Mon rôle est de vous guider pour trouver des prestataires de confiance, localiser leurs ateliers ou vous aider à effectuer vos réservations."
+                )
+            elif any(w in user_msg_norm for w in ["ca va", "comment vas tu", "tu vas bien", "comment ca va", "comment tu vas"]):
+                small_talk_reply = (
+                    "Je vais super bien, merci de demander ! 😊 Et vous, comment puis-je vous aider aujourd'hui sur la plateforme ?"
+                )
+            elif any(w in user_msg_norm for w in ["merci", "thanks", "genial", "parfait", "super", "cool", "ok", "top"]):
+                small_talk_reply = (
+                    "Avec grand plaisir ! N'hésitez pas si vous avez besoin d'autres renseignements. 😊"
+                )
+            elif any(w in user_msg_norm for w in ["comment ca marche", "comment faire", "fonctionnement", "comment reserver", "etape", "guide", "reserver un service"]):
+                small_talk_reply = (
+                    "C'est très simple ! Voici comment faire :\n"
+                    "1. Parcourez la liste des **[Services](/services)**.\n"
+                    "2. Sélectionnez le service de votre choix et cliquez sur **Réserver**.\n"
+                    "3. Choisissez le jour et l'heure souhaités.\n"
+                    "4. Validez en effectuant votre paiement sécurisé."
+                )
+            elif any(w in user_msg_norm for w in ["payer", "paiement", "flooz", "tmoney", "momo", "sequestre", "argent", "tarif", "prix"]):
+                small_talk_reply = (
+                    "Sur Service Market Togo, tous les paiements s'effectuent via **T-Money** ou **Flooz** avec un système de **séquestre** 🔒 :\n"
+                    "- Les fonds sont conservés en sécurité par la plateforme lors de la réservation.\n"
+                    "- L'argent n'est libéré et versé au prestataire que lorsque vous confirmez la fin des travaux !"
+                )
+
+            # Synonymes des catégories courantes au Togo
+            CATEGORY_SYNONYMS = {
+                "plomberie": ["plombier", "plombiers", "plomberie", "fuite", "tuyau", "tuyauterie", "robinet", "wc", "douche"],
+                "electricite": ["electricien", "electriciens", "electricite", "courant", "panne", "cable", "prise", "ampoule", "compteur"],
+                "menage": ["menage", "nettoyage", "propre", "balayer", "lessive", "lavage", "nettoyer", "proprete"],
+                "menuiserie": ["menuisier", "menuisiers", "menuiserie", "bois", "porte", "table", "chaise", "meuble", "lit"],
+                "informatique": ["informaticien", "informaticiens", "informatique", "ordinateur", "pc", "reparation", "logiciel", "depannage", "reseau"],
+                "mecanique": ["mecanicien", "mecaniciens", "mecanique", "voiture", "moto", "panne", "moteur", "garage", "frein"],
+                "coiffure": ["coiffeur", "coiffeuse", "coiffeuses", "coiffeurs", "coiffure", "tresses", "cheveux", "tresse", "maquillage", "ongles", "esthetique"],
+            }
+
+            # 3. Match categories
+            from service.models import Categorie
+            categories_list = Categorie.objects.all()
+            matching_categories = []
+            for c in categories_list:
+                c_nom_norm = normalize_text(c.nom)
+                is_match = c_nom_norm and (c_nom_norm in user_msg_norm or user_msg_norm in c_nom_norm)
+                
+                if not is_match:
+                    for base_cat, syns in CATEGORY_SYNONYMS.items():
+                        if base_cat in c_nom_norm or c_nom_norm in base_cat:
+                            if any(syn in user_msg_norm for syn in syns):
+                                is_match = True
+                                break
+                if is_match:
+                    matching_categories.append(c)
+
+            # 4. Match services
+            matching_services = []
+            for s in services:
+                s_nom_norm = normalize_text(s.nom)
+                s_cat_norm = normalize_text(s.categorie.nom if s.categorie else "")
+                is_match = (s_nom_norm and s_nom_norm in user_msg_norm) or (s_cat_norm and s_cat_norm in user_msg_norm)
+                
+                if not is_match:
+                    for base_cat, syns in CATEGORY_SYNONYMS.items():
+                        if base_cat in s_cat_norm or s_cat_norm in base_cat:
+                            if any(syn in user_msg_norm for syn in syns):
+                                is_match = True
+                                break
+                if is_match:
+                    matching_services.append(s)
+
+            # 5. Match prestataires
+            matching_prestataires = []
+            for p in prestataires:
+                p_name_norm = normalize_text(p.user.get_full_name() or p.user.username)
+                p_spec_norm = normalize_text(p.specialite or "")
+                is_match = (p_name_norm and p_name_norm in user_msg_norm) or (p_spec_norm and p_spec_norm in user_msg_norm)
+                
+                if not is_match and p_spec_norm:
+                    for base_cat, syns in CATEGORY_SYNONYMS.items():
+                        if base_cat in p_spec_norm or p_spec_norm in base_cat:
+                            if any(syn in user_msg_norm for syn in syns):
+                                is_match = True
+                                break
+                if is_match:
+                    matching_prestataires.append(p)
+
+            # 6. Match ateliers
+            matching_ateliers = []
+            if any(w in user_msg_norm for w in ["atelier", "carte", "map", "geoloc", "adresse", "localisation", "situer"]):
+                from service.models import Atelier
+                matching_ateliers = list(Atelier.objects.select_related('prestataire__user').all())
+
+            # Generate reply
+            reply = ""
+            if small_talk_reply:
+                reply += small_talk_reply + "\n\n"
+            elif is_greeting:
+                reply += "Bonjour ! Comment puis-je vous aider aujourd'hui ? 🤖\n\n"
+            
+            if matching_services:
+                reply += "J'ai trouvé ces **services** sur la plateforme correspondant à votre demande :\n"
+                for s in matching_services[:3]:
+                    p_name = s.prestataire.user.get_full_name() or s.prestataire.user.username
+                    reply += f"- **[{s.nom}](/services/{s.id})** proposé par *[{p_name}](/prestataire/{s.prestataire.id})* à **{int(s.prix)} FCFA**\n"
+                reply += "\n"
+
+            if matching_prestataires:
+                reply += "Voici les **prestataires** correspondants à votre recherche :\n"
+                for p in matching_prestataires[:3]:
+                    p_name = p.user.get_full_name() or p.user.username
+                    note_str = f"★ {round(p.avg_note, 1)}/5" if p.avg_note is not None else "nouveau"
+                    reply += f"- **[{p_name}](/prestataire/{p.id})** ({p.specialite or 'Prestataire'}) - Note: {note_str}\n"
+                reply += "\n"
+
+            if matching_ateliers:
+                reply += "Vous pouvez localiser nos professionnels sur la **[Carte des ateliers](/ateliers)**.\n"
+                reply += "Voici quelques ateliers proches de chez vous :\n"
+                for a in matching_ateliers[:2]:
+                    p_name = a.prestataire.user.get_full_name() or a.prestataire.user.username
+                    reply += f"- **{a.nom}** (Adresse: {a.adresse}) par *[{p_name}](/prestataire/{a.prestataire.id})*\n"
+                reply += "\n"
+
+            if matching_categories and not matching_services:
+                reply += "Découvrez nos offres dans ces catégories :\n"
+                for c in matching_categories[:3]:
+                    reply += f"- **[{c.nom}](/services?q={c.nom.lower()})**\n"
+                reply += "\n"
+
+            # If no matches found or it was just a generic greeting/small talk
+            if not reply or (is_greeting and not matching_services and not matching_prestataires and not matching_ateliers and not small_talk_reply):
+                if not reply:
+                    reply += "Je suis **SM-Assistant**, à votre écoute ! 🤖\n\n"
+                reply += (
+                    "Pour vous orienter sur la plateforme :\n"
+                    "- 🛠️ Parcourir tous les **[Services](/services)**\n"
+                    "- 📍 Situer les artisans sur la **[Carte des ateliers](/ateliers)**\n"
+                    "- 🤝 Découvrir la liste des **[Prestataires](/prestataires)**\n\n"
+                    "Quelques recherches populaires :\n"
+                    "- **[Plomberie](/services?q=plomberie)** | **[Électricité](/services?q=électricité)** | **[Ménage](/services?q=ménage)**"
+                )
+
+            return Response({'reply': reply})
+
         return Response({'reply': bot_reply})
 
-    except requests.exceptions.HTTPError as e:
-        logger.error(f"Groq API Error: {e.response.text if hasattr(e, 'response') else str(e)}")
-        return Response({'error': "Erreur de communication avec l'IA."}, status=500)
     except Exception as e:
         logger.error(f"Chatbot Exception: {str(e)}", exc_info=True)
-        return Response({'error': "Désolé, je rencontre une petite difficulté technique."}, status=500)
+        return Response({'reply': "Désolé, je rencontre une petite difficulté technique. N'hésitez pas à réécrire dans quelques instants !"})
+
+
+class SignalementViewSet(viewsets.ModelViewSet):
+    serializer_class = SignalementSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from .models import Signalement, Client
+        user = self.request.user
+        if user.is_staff:
+            return Signalement.objects.select_related('client__user', 'prestataire__user').all()
+        try:
+            client = Client.objects.get(user=user)
+            return Signalement.objects.select_related('client__user', 'prestataire__user').filter(client=client)
+        except Client.DoesNotExist:
+            return Signalement.objects.none()
+
+    def perform_create(self, serializer):
+        from .models import Client, Signalement
+        try:
+            client = Client.objects.get(user=self.request.user)
+        except Client.DoesNotExist:
+            raise serializers.ValidationError({'error': "Seuls les clients peuvent signaler un prestataire."})
+            
+        signalement = serializer.save(client=client)
+        
+        # Notify all admins (is_staff = True)
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        admins = User.objects.filter(is_staff=True)
+        prestataire_name = signalement.prestataire.user.get_full_name() or signalement.prestataire.user.username
+        
+        for admin in admins:
+            try:
+                create_notification(
+                    admin,
+                    f"SIGNALEMENT : Le prestataire {prestataire_name} a été signalé par {self.request.user.username} (Motif: {signalement.motif}).",
+                    "compte"
+                )
+            except Exception as e:
+                logger.error(f"Failed to notify admin {admin.username} for signalement: {e}")
+
+
+class FavoriViewSet(viewsets.ModelViewSet):
+    serializer_class = FavoriSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from .models import Favori, Client
+        try:
+            client = Client.objects.get(user=self.request.user)
+            return Favori.objects.select_related('client__user', 'prestataire__user').filter(client=client)
+        except Client.DoesNotExist:
+            return Favori.objects.none()
+
+    def perform_create(self, serializer):
+        from .models import Client
+        try:
+            client = Client.objects.get(user=self.request.user)
+        except Client.DoesNotExist:
+            raise serializers.ValidationError({'error': "Seuls les clients ont une liste de favoris."})
+        serializer.save(client=client)
+
+    @action(detail=False, methods=['post'])
+    def toggle(self, request):
+        from .models import Client, Prestataire, Favori
+        try:
+            client = Client.objects.get(user=request.user)
+        except Client.DoesNotExist:
+            return Response({'error': "Seuls les clients ont des favoris."}, status=403)
+            
+        prestataire_id = request.data.get('prestataire')
+        if not prestataire_id:
+            return Response({'error': "ID du prestataire manquant."}, status=400)
+            
+        try:
+            prestataire = Prestataire.objects.get(id=prestataire_id)
+        except Prestataire.DoesNotExist:
+            return Response({'error': "Prestataire non trouvé."}, status=404)
+            
+        favori_qs = Favori.objects.filter(client=client, prestataire=prestataire)
+        if favori_qs.exists():
+            favori_qs.delete()
+            return Response({'status': 'removed', 'message': 'Prestataire retiré des favoris.'})
+        else:
+            Favori.objects.create(client=client, prestataire=prestataire)
+            return Response({'status': 'added', 'message': 'Prestataire ajouté aux favoris.'})
 

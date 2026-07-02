@@ -2,7 +2,15 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 
 class Compte(AbstractUser):
-    telephone = models.CharField(max_length=15)
+    # Email rendu unique : avant, deux comptes pouvaient avoir le même email,
+    # ce qui posait problème pour la connexion Google (recherche par email)
+    # et pour la récupération de compte en général.
+    # null=True (et pas seulement blank=True) est important : avec une
+    # contrainte unique, plusieurs valeurs NULL sont autorisées en base,
+    # alors que plusieurs chaînes vides '' entreraient en collision.
+    email = models.EmailField('email address', unique=True, null=True, blank=True)
+
+    telephone = models.CharField(max_length=20)
     adresse = models.TextField()
     
     CHOIX_TYPE = (
@@ -27,9 +35,65 @@ class Prestataire(models.Model):
     numero_flooz = models.CharField(max_length=15, blank=True, default='', help_text="Numéro Flooz (ex: 97430290)")
     numero_mix = models.CharField(max_length=15, blank=True, default='', help_text="Numéro Mix by Yas (ex: 93354922)")
     photo = models.ImageField(upload_to='prestataires/', blank=True, null=True, help_text="Photo de profil du prestataire")
+    solde = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="Solde disponible pour retrait (FCFA)")
+    STATUT_ACTIVITE_CHOICES = (
+        ('disponible', 'Disponible'),
+        ('occupe', 'Occupé / En intervention'),
+        ('hors_ligne', 'Hors ligne'),
+    )
+    statut_activite = models.CharField(
+        max_length=20, 
+        choices=STATUT_ACTIVITE_CHOICES, 
+        default='disponible',
+        help_text="Statut d'activité en temps réel"
+    )
+    
+    TYPE_ABONNEMENT_CHOICES = (
+        ('gratuit', 'Gratuit'),
+        ('pro', 'Pro'),
+        ('prestige', 'Prestige'),
+    )
+    type_abonnement = models.CharField(
+        max_length=20,
+        choices=TYPE_ABONNEMENT_CHOICES,
+        default='gratuit',
+        help_text="Type d'abonnement du prestataire"
+    )
+    date_expiration_abonnement = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Date d'expiration de l'abonnement"
+    )
     
     def __str__(self):
         return f"Prestataire: {self.user.username}"
+
+
+class DemandeRetrait(models.Model):
+    STATUT_CHOICES = (
+        ('en_attente', 'En attente'),
+        ('validee', 'Validée'),
+        ('rejetee', 'Rejetée'),
+    )
+    METHODE_CHOICES = (
+        ('flooz', 'Flooz'),
+        ('tmoney', 'T-Money / Mix'),
+    )
+
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name='demandes_retrait')
+    montant = models.DecimalField(max_digits=12, decimal_places=2)
+    methode = models.CharField(max_length=20, choices=METHODE_CHOICES)
+    numero_paiement = models.CharField(max_length=20, help_text="Numéro sur lequel recevoir l'argent")
+    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='en_attente')
+    date_demande = models.DateTimeField(auto_now_add=True)
+    date_validation = models.DateTimeField(null=True, blank=True)
+    notes_admin = models.TextField(blank=True, default='')
+
+    class Meta:
+        ordering = ['-date_demande']
+
+    def __str__(self):
+        return f"Retrait {self.montant} FCFA - {self.prestataire.user.username} ({self.statut})"
 
     def get_phone_for_method(self, method):
         if method == 'flooz':
@@ -105,7 +169,25 @@ class Paiement(models.Model):
         'Reservation', 
         on_delete=models.CASCADE, 
         related_name='paiement_set_associes',
-        verbose_name="Réservation liée"
+        verbose_name="Réservation liée",
+        null=True,
+        blank=True
+    )
+
+    prestataire = models.ForeignKey(
+        'Prestataire',
+        on_delete=models.CASCADE,
+        related_name='paiements_abonnement',
+        verbose_name="Prestataire payeur",
+        null=True,
+        blank=True
+    )
+
+    type_abonnement_vise = models.CharField(
+        max_length=50,
+        verbose_name="Type d'abonnement visé",
+        null=True,
+        blank=True
     )
 
     montant_total = models.DecimalField(
@@ -149,6 +231,7 @@ class Paiement(models.Model):
         ],
         default='pending'
     )
+    fonds_liberes = models.BooleanField(default=False, help_text="Les fonds ont-ils été libérés au prestataire ?")
 
     class Meta:
         verbose_name = "Paiement"
@@ -228,14 +311,12 @@ class Notification(models.Model):
         return f"Notif {self.id} - {self.user.username}"
 
 
-from django.db.models.signals import pre_save
+from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 
-@receiver(pre_save, sender=Compte)
-def create_profile(sender, instance, **kwargs):
-    if instance.pk is None:  # Only for new instances
-        return
+@receiver(post_save, sender=Compte)
+def create_profile(sender, instance, created, **kwargs):
     try:
         if instance.type_compte == 'client':
             Client.objects.get_or_create(user=instance)
@@ -245,3 +326,57 @@ def create_profile(sender, instance, **kwargs):
             Administrateur.objects.get_or_create(user=instance)
     except Exception:
         pass  # Avoid signal errors
+
+
+class ServiceImage(models.Model):
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name='images', verbose_name="Service lié")
+    image = models.ImageField(upload_to='services/gallery/', verbose_name="Photo additionnelle")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Image de service"
+        verbose_name_plural = "Images de services"
+
+    def __str__(self):
+        return f"Image #{self.id} pour {self.service.nom}"
+
+
+class PrestatairePortfolio(models.Model):
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name='portfolio', verbose_name="Prestataire lié")
+    image = models.ImageField(upload_to='prestataires/portfolio/', verbose_name="Photo de réalisation")
+    description = models.CharField(max_length=200, blank=True, help_text="Ex: Rénovation salon de coiffure")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Réalisation du portfolio"
+        verbose_name_plural = "Portfolio du prestataire"
+
+    def __str__(self):
+        return f"Portfolio #{self.id} de {self.prestataire.user.username}"
+
+
+class Signalement(models.Model):
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='signalements')
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name='signalements')
+    motif = models.CharField(max_length=255)
+    justification = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Signalement #{self.id} de {self.client.user.username} contre {self.prestataire.user.username}"
+
+
+class Favori(models.Model):
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='favoris')
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name='favoris')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('client', 'prestataire')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Favori: {self.client.user.username} -> {self.prestataire.user.username}"
