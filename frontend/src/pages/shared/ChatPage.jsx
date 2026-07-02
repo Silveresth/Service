@@ -459,15 +459,26 @@ export default function ChatPage() {
 
   useEffect(() => {
     api.get(`/reservations/${id}/`).then(r => setReservation(r.data)).catch(() => setReservation(null));
-    api.get(`/reservations/${id}/messages/`).then(r => {
-      const normalized = (r.data || []).map(m => ({
-        ...m,
-        message: m.message || m.contenu || '',
-        sender: m.sender?.username || m.sender || '',
-        is_me: (m.sender?.username || m.sender) === user?.username,
-      }));
-      setMessages(normalized);
-    }).catch(() => {}).finally(() => setLoading(false));
+
+    api.get(`/reservations/${id}/messages/`)
+      .then(r => {
+        const normalized = (r.data || []).map(m => ({
+          ...m,
+          message: m.message || m.contenu || '',
+          sender: m.sender?.username || m.sender || '',
+          is_me: (m.sender?.username || m.sender) === user?.username,
+        }));
+        setMessages(normalized);
+      })
+      .catch(err => {
+        // Backend bloque le chat tant que la réservation n'est pas 'confirmee'.
+        // Donc 403 = état normal côté produit.
+        const status = err?.response?.status;
+        if (status !== 403) {
+          // autres erreurs -> on ignore pour éviter de casser la page
+        }
+      })
+      .finally(() => setLoading(false));
   }, [id, user?.username]);
 
   useEffect(() => {
