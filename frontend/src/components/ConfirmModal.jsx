@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import React from 'react';
 
 /**
  * Modal moderne pour confirmer une action de suppression
  */
-export default function ConfirmModal({ title, message, onConfirm, onCancel, isLoading }) {
+export default function ConfirmModal({ show, title, message, onConfirm, onCancel, isLoading }) {
+  if (show !== undefined && !show) return null;
   return (
     <div className="modal-overlay" onClick={onCancel} style={{ background: 'rgba(12,35,64,0.6)' }}>
       <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px', borderRadius: '16px' }}>

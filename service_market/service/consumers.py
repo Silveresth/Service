@@ -97,6 +97,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             if token:
                 access_token = AccessToken(token)
                 return Compte.objects.get(id=access_token['user_id'])
+            return AnonymousUser()
         except (Exception, ObjectDoesNotExist) as e:
             logger.error(f"Token invalid or user not found: {e}")
             return AnonymousUser()
@@ -193,6 +194,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             if token:
                 access_token = AccessToken(token)
                 return Compte.objects.get(id=access_token['user_id'])
+            return AnonymousUser()
         except (Exception, ObjectDoesNotExist) as e:
             logger.error(f"Token invalid or user not found: {e}")
             return AnonymousUser()

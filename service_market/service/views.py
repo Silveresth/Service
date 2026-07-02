@@ -404,13 +404,28 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
 
         # Deduct cost from balance and set subscription parameters
         from django.db import transaction
+        from django.utils import timezone
+        import uuid
+        from .models import Paiement
         with transaction.atomic():
             prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
             prestataire.solde -= cost
             prestataire.type_abonnement = plan
-            from django.utils import timezone
             prestataire.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=30)
             prestataire.save()
+
+            # Record the subscription purchase in Paiement table
+            Paiement.objects.create(
+                prestataire=prestataire,
+                type_abonnement_vise=plan,
+                montant_total=cost,
+                montant_prestataire=0,
+                montant_frais=cost,  # 100% is kept as platform fee/revenue
+                statut='confirme',
+                methode='flooz',
+                telephone=prestataire.numero_flooz or prestataire.numero_mix or '',
+                transaction_ref=f"SUB-{uuid.uuid4().hex[:12].upper()}",
+            )
 
         # Create notification for the provider
         try:
@@ -2028,7 +2043,8 @@ def rapport_pdf_admin(request):
         statut='confirme',
     )
 
-    total_revenus = sum((p.montant_prestataire or 0) for p in paiements_qs)
+    total_volume = sum((p.montant_total or 0) for p in paiements_qs)
+    total_frais = sum((p.montant_frais or 0) for p in paiements_qs)
 
     nb_services = Service.objects.count()
     nb_prestataires = Prestataire.objects.count()
@@ -2096,7 +2112,8 @@ def rapport_pdf_admin(request):
             ['Réservations confirmées', str(nb_confirmees)],
             ['Réservations terminées', str(nb_terminees)],
             ['Réservations annulées', str(nb_annulees)],
-            ['Revenus encaissés', f"{total_revenus:,.0f} FCFA"],
+            ['Volume total des transactions', f"{total_volume:,.0f} FCFA"],
+            ['Commissions & Abonnements', f"{total_frais:,.0f} FCFA"],
             ['Services actifs', str(nb_services)],
             ['Prestataires inscrits', str(nb_prestataires)],
             ['Retraits demandés', str(nb_retraits)],
@@ -2690,7 +2707,7 @@ class SignalementViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         from .models import Signalement, Client
         user = self.request.user
-        if user.is_staff:
+        if user.is_staff or user.type_compte == 'admin' or hasattr(user, 'admin_profile'):
             return Signalement.objects.select_related('client__user', 'prestataire__user').all()
         try:
             client = Client.objects.get(user=user)

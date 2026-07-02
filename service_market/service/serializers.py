@@ -465,20 +465,27 @@ class PaiementAdminSerializer(serializers.ModelSerializer):
 
     def get_service_nom(self, obj):
         try:
+            if obj.type_abonnement_vise:
+                return f"Abonnement {obj.type_abonnement_vise.upper()}"
             return obj.reservation.service.nom
         except Exception:
             return None
 
     def get_client_nom(self, obj):
         try:
-            user = obj.reservation.client.user
-            return user.get_full_name() or user.username
+            if obj.reservation:
+                user = obj.reservation.client.user
+                return user.get_full_name() or user.username
+            return None
         except Exception:
             return None
 
     def get_prestataire_nom(self, obj):
         try:
-            user = obj.reservation.service.prestataire.user
+            if obj.prestataire:
+                user = obj.prestataire.user
+            else:
+                user = obj.reservation.service.prestataire.user
             return user.get_full_name() or user.username
         except Exception:
             return None
