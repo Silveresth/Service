@@ -790,7 +790,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
             is_owner_client = instance.client == client
         except Client.DoesNotExist:
             pass
-        is_owner_prestataire = hasattr(request.user, 'prestataire') and instance.service.prestataire.user == request.user
+        # Meme correction que dans messages() : related_name est 'prestataire_profile'.
+        is_owner_prestataire = hasattr(request.user, 'prestataire_profile') and instance.service.prestataire.user == request.user
         if not (is_owner_client or is_owner_prestataire or request.user.is_staff):
             return Response({'error': 'Vous ne pouvez pas supprimer cette réservation'}, status=403)
         return super().destroy(request, *args, **kwargs)
@@ -841,7 +842,13 @@ class ReservationViewSet(viewsets.ModelViewSet):
             is_client = reservation.client == client
         except Client.DoesNotExist:
             pass
-        is_prestataire = hasattr(request.user, 'prestataire') and reservation.service.prestataire.user == request.user
+        # BUG CORRIGE : l'attribut inverse du OneToOneField Prestataire->Compte
+        # s'appelle 'prestataire_profile' (voir related_name dans models.py),
+        # pas 'prestataire'. hasattr(request.user, 'prestataire') renvoyait
+        # donc TOUJOURS False, ce qui bloquait systematiquement l'acces au
+        # chat cote prestataire (message "Chat indisponible") meme quand la
+        # reservation etait bien confirmee et payee.
+        is_prestataire = hasattr(request.user, 'prestataire_profile') and reservation.service.prestataire.user == request.user
 
         if not (is_client or is_prestataire or request.user.is_staff):
             return Response({'error': 'Accès refusé'}, status=403)

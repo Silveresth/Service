@@ -51,29 +51,37 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         if msg:
             timestamp = msg.date_envoi.isoformat()
-            # Diffuser à tous les membres du groupe du chat (pour affichage instantané)
-            await self.channel_layer.group_send(
-                self.room_group_name,
-                {
-                    'type': 'chat_message',
-                    'message': message,
-                    'sender': self.user.username,
-                    'sender_id': self.user.id,
-                    'timestamp': timestamp,
-                }
-            )
+            # Le message est déjà sauvegardé en base à ce stade (save_message_and_notify
+            # ci-dessus). On protège la diffusion temps réel par try/except : avant, une
+            # erreur ici (ex. souci transitoire de channel layer) remontait comme
+            # exception non gérée et Channels fermait aussitôt la connexion WebSocket,
+            # ce qui donnait l'impression que "le chat se coupe à chaque message envoyé".
+            try:
+                # Diffuser à tous les membres du groupe du chat (pour affichage instantané)
+                await self.channel_layer.group_send(
+                    self.room_group_name,
+                    {
+                        'type': 'chat_message',
+                        'message': message,
+                        'sender': self.user.username,
+                        'sender_id': self.user.id,
+                        'timestamp': timestamp,
+                    }
+                )
 
-            # Envoyer une notification WebSocket en temps réel au destinataire via son groupe personnel
-            await self.channel_layer.group_send(
-                f"user_{recipient_id}",
-                {
-                    'type': 'notification',
-                    'message': f"Nouveau message de {self.user.username} pour '{msg.reservation.service.nom}'",
-                    'notif_type': 'chat',
-                    'level': 'info',
-                    'created_at': timestamp,
-                }
-            )
+                # Envoyer une notification WebSocket en temps réel au destinataire via son groupe personnel
+                await self.channel_layer.group_send(
+                    f"user_{recipient_id}",
+                    {
+                        'type': 'notification',
+                        'message': f"Nouveau message de {self.user.username} pour '{msg.reservation.service.nom}'",
+                        'notif_type': 'chat',
+                        'level': 'info',
+                        'created_at': timestamp,
+                    }
+                )
+            except Exception as e:
+                logger.error(f"[ChatConsumer] Diffusion du message {msg.id} échouée (channel layer) : {e}")
 
     async def chat_message(self, event):
         await self.send(text_data=json.dumps({

@@ -467,6 +467,8 @@ export default function ChatPage() {
           ...m,
           message: m.message || m.contenu || '',
           sender: m.sender?.username || m.sender || '',
+          sender_id: m.sender?.id ?? m.sender_id,
+          timestamp: m.timestamp || m.date_envoi || null,
           is_me: (m.sender?.username || m.sender) === user?.username,
         }));
         setMessages(normalized);
@@ -655,7 +657,7 @@ export default function ChatPage() {
           {!isConnected && wsStatus !== 'connecting' && (
             <div className="ch-offline-banner">
               <i className="bi bi-wifi-off"></i>
-              Connexion interrompue. Vos messages s'enverront dès votre reconnexion.
+              Connexion interrompue. Reconnexion en cours…
             </div>
           )}
 

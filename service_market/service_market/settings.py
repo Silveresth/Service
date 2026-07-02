@@ -125,20 +125,35 @@ SIMULATE_PAYMENTS = config('SIMULATE_PAYMENTS', default=False, cast=bool)
 
 # ─── CHANNELS (WebSocket) ─────────────────────────────────────────────────────
 ASGI_APPLICATION = 'service_market.asgi.application'
-if DEBUG:
-    # En développement : pas besoin de Redis
+
+# BUG CORRIGE : en production (DEBUG=False), le code forcait toujours
+# RedisChannelLayer, meme en l'absence de tout service Redis sur Render
+# (aucune variable REDIS_URL definie, aucun add-on Redis dans render.yaml).
+# Resultat : chaque connexion WebSocket tentait de joindre
+# redis://127.0.0.1:6379 (inexistant sur Render) -> group_add/group_send
+# echouaient -> exceptions non gerees dans le consumer -> fermeture immediate
+# de la connexion -> d'ou les coupures / "interruptions hors ligne" constantes.
+#
+# Fix : on n'utilise Redis que si REDIS_URL est reellement configure.
+# Sinon on retombe sur InMemoryChannelLayer, qui fonctionne tres bien tant
+# que l'app tourne avec un seul worker (cas du plan gratuit Render, un seul
+# process gunicorn/uvicorn). Si vous scalez un jour a plusieurs workers/
+# dynos, il faudra provisionner un vrai Redis et definir REDIS_URL.
+REDIS_URL = config('REDIS_URL', default='')
+
+if REDIS_URL:
     CHANNEL_LAYERS = {
         'default': {
-            'BACKEND': 'channels.layers.InMemoryChannelLayer',
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                "hosts": [REDIS_URL],
+            },
         },
     }
 else:
     CHANNEL_LAYERS = {
         'default': {
-            'BACKEND': 'channels_redis.core.RedisChannelLayer',
-            'CONFIG': {
-                "hosts": [config('REDIS_URL', default='redis://127.0.0.1:6379')],
-            },
+            'BACKEND': 'channels.layers.InMemoryChannelLayer',
         },
     }
 
