@@ -50,9 +50,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code):
         try:
-            await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
-        except Exception as e:
-            logger.error(f"[ChatConsumer] group_discard a échoué : {e}")
+            await asyncio.wait_for(
+                self.channel_layer.group_discard(self.room_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[ChatConsumer] group_discard a échoué/expiré : {e}")
 
     async def receive(self, text_data):
         data = json.loads(text_data)
@@ -239,9 +242,12 @@ class NotificationConsumer(AsyncWebsocketConsumer):
     async def disconnect(self, close_code):
         if hasattr(self, 'user_group_name'):
             try:
-                await self.channel_layer.group_discard(self.user_group_name, self.channel_name)
-            except Exception as e:
-                logger.error(f"[NotificationConsumer] group_discard a échoué : {e}")
+                await asyncio.wait_for(
+                    self.channel_layer.group_discard(self.user_group_name, self.channel_name),
+                    timeout=CHANNEL_LAYER_TIMEOUT,
+                )
+            except (asyncio.TimeoutError, Exception) as e:
+                logger.error(f"[NotificationConsumer] group_discard a échoué/expiré : {e}")
 
     async def receive(self, text_data):
         pass  # Le client n'envoie rien, il reçoit seulement

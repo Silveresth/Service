@@ -541,25 +541,45 @@ export default function ChatPage() {
 
     const url = `${base}/ws/chat/${id}/?token=${token}`;
 
+    let attempt = 0;
+    let stopped = false;
+    let pingInterval = null;
+
+    const scheduleReconnect = () => {
+      if (stopped) return;
+      // Backoff exponentiel avec plafond : avant, une reconnexion fixe toutes
+      // les 2.5s en boucle pouvait marteler un serveur/Redis déjà en
+      // difficulté et l'empêcher de se stabiliser (boucle infinie de
+      // déconnexions). On espace de plus en plus les tentatives.
+      const delay = Math.min(2000 * Math.pow(1.6, attempt), 20000) + Math.random() * 500;
+      attempt += 1;
+      reconnectTimerRef.current = setTimeout(() => connect(), delay);
+    };
+
     const connect = () => {
+      if (stopped) return;
       const ws = new WebSocket(url);
 
       ws.onopen = () => {
         setWsStatus('connected');
+        attempt = 0; // succès -> on repart de zéro pour la prochaine coupure
         if (reconnectTimerRef.current) {
           clearTimeout(reconnectTimerRef.current);
           reconnectTimerRef.current = null;
         }
+        // Ping applicatif léger pour garder la connexion "active" côté
+        // proxy/infra et détecter plus vite une coupure silencieuse.
+        if (pingInterval) clearInterval(pingInterval);
+        pingInterval = setInterval(() => {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'ping' }));
+        }, 25000);
       };
 
       ws.onclose = () => {
         setWsStatus('disconnected');
-        // Reconnexion automatique pour éviter « Connexion interrompue… »
-        // lors des micro-coupures Render.
-        if (!wsRef.current) return;
-        reconnectTimerRef.current = setTimeout(() => {
-          connect();
-        }, 2500);
+        if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
+        if (stopped) return;
+        scheduleReconnect();
       };
 
       ws.onerror = () => setWsStatus('error');
@@ -608,10 +628,12 @@ export default function ChatPage() {
     connect();
 
     return () => {
+      stopped = true;
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
       }
+      if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
       wsRef.current?.close();
       wsRef.current = null;
     };
