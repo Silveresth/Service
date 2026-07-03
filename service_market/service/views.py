@@ -956,9 +956,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if not (is_client or is_prestataire or request.user.is_staff):
             return Response({'error': 'Accès refusé'}, status=403)
 
-        # Chat accessible uniquement si réservation confirmée
-        if reservation.statut != 'confirmee':
-            return Response({'error': 'Le chat n\'est disponible que pour les réservations confirmées'}, status=403)
+        # Chat fermé aux nouveaux messages si la réservation est terminée ou annulée
+        if request.method == 'POST' and reservation.statut in ['terminee', 'annulee']:
+            return Response({'error': 'Le chat est fermé pour les réservations terminées ou annulées'}, status=400)
+
 
         if request.method == 'GET':
             msgs = Message.objects.filter(reservation=reservation).select_related('sender')

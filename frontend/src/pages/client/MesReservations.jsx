@@ -288,15 +288,15 @@ export default function MesReservations() {
                         </button>
                       )}
                       {r.statut === 'confirmee' && (
-                        <>
-                          <button className="mr-btn" onClick={() => handleTerminer(r.id)}
-                            style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                            <i className="bi bi-flag-fill" /> Terminé
-                          </button>
-                          <Link to={`/chat/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#e0f2fe', color:'#0284c7', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
-                            <i className="bi bi-chat-dots-fill" /> Chat
-                          </Link>
-                        </>
+                        <button className="mr-btn" onClick={() => handleTerminer(r.id)}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-flag-fill" /> Terminé
+                        </button>
+                      )}
+                      {['en_attente', 'en_attente_paiement', 'confirmee', 'terminee', 'annulee'].includes(r.statut) && (
+                        <Link to={`/chat/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#e0f2fe', color:'#0284c7', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-chat-dots-fill" /> Chat
+                        </Link>
                       )}
                       {r.statut === 'terminee' && !r.evaluation_id && (
                         <Link to={`/evaluer/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#fef3c7', color:'#d97706', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>

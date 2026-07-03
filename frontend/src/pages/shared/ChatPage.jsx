@@ -676,6 +676,7 @@ export default function ChatPage() {
   }, [id, user]);
 
   const isConnected = wsStatus === 'connected';
+  const isChatClosed = ['terminee', 'annulee'].includes(reservation?.statut);
   const [chatUnavailable, setChatUnavailable] = useState(false);
   const otherUser = user?.type_compte === 'client'
     ? reservation?.service?.prestataire?.user
@@ -811,16 +812,22 @@ export default function ChatPage() {
                   id="chat-message-input"
                   name="chatMessage"
                   className="ch-input"
-                  placeholder={isConnected ? 'Écrivez votre message…' : 'Connexion...'}
+                  placeholder={
+                    isChatClosed
+                      ? 'La discussion est fermée (réservation terminée/annulée)'
+                      : isConnected
+                      ? 'Écrivez votre message…'
+                      : 'Connexion...'
+                  }
                   aria-label="Écrivez votre message"
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={handleKey}
-                  disabled={!isConnected}
+                  disabled={!isConnected || isChatClosed}
                   rows={1}
                 />
               </div>
-              <button className="ch-send-btn" onClick={sendMessage} disabled={!input.trim() || !isConnected} title="Envoyer" aria-label="Envoyer le message">
+              <button className="ch-send-btn" onClick={sendMessage} disabled={!input.trim() || !isConnected || isChatClosed} title="Envoyer" aria-label="Envoyer le message">
                 <i className="bi bi-send-fill" aria-hidden="true"></i>
               </button>
             </div>

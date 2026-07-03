@@ -171,8 +171,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def can_access_chat(self, reservation_id):
         try:
             reservation = Reservation.objects.select_related('client__user', 'service__prestataire__user').get(id=reservation_id)
-            # Chat accessible si la réservation est confirmée, terminée ou annulée (pour l'historique)
-            if reservation.statut not in ['confirmee', 'terminee', 'annulee']:
+            # Chat accessible pour toutes les étapes de la réservation (négociation, paiement, intervention, historique)
+            if reservation.statut not in ['en_attente', 'en_attente_paiement', 'confirmee', 'terminee', 'annulee']:
                 logger.warning(f"[ChatConsumer] Réservation {reservation_id} statut='{reservation.statut}' — chat refusé")
                 return False
             is_client = reservation.client.user_id == self.user.id
@@ -188,7 +188,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def can_send_messages(self, reservation_id):
         try:
             reservation = Reservation.objects.get(id=reservation_id)
-            return reservation.statut == 'confirmee'
+            # L'envoi de messages est autorisé pour les réservations actives (en attente, en attente de paiement, ou confirmées)
+            return reservation.statut in ['en_attente', 'en_attente_paiement', 'confirmee']
         except Reservation.DoesNotExist:
             return False
 
