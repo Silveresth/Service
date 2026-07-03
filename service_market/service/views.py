@@ -3155,4 +3155,3 @@ class FavoriViewSet(viewsets.ModelViewSet):
         else:
             Favori.objects.create(client=client, prestataire=prestataire)
             return Response({'status': 'added', 'message': 'Prestataire ajouté aux favoris.'})
-
