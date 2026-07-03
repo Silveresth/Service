@@ -470,6 +470,24 @@ export default function MonAbonnement() {
     setBuyModal(plan);
   };
 
+  const handleToggleActivate = async (plan) => {
+    setSubmitting(true);
+    try {
+      await api.post('/prestataires/souscrire_abonnement/', { plan });
+      const refreshed = await api.get('/prestataires/stats/');
+      setProfile(refreshed.data);
+      triggerToast(
+        plan === 'gratuit'
+          ? "Abonnement désactivé. Vous êtes repassé sur la formule Gratuite."
+          : `Abonnement ${plan.toUpperCase()} réactivé sans frais !`
+      );
+    } catch (err) {
+      triggerToast(err.response?.data?.error || "Erreur de communication avec le serveur.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubscribe = async (plan) => {
     setSubmitting(true);
     setPayError('');
@@ -611,8 +629,12 @@ export default function MonAbonnement() {
                 </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isGratuit ? 'sub-btn-active' : 'sub-btn-buy-gratuit'}`} disabled={isGratuit} onClick={() => openBuyModal('gratuit')}>
-                {isGratuit ? '✓ Actif' : 'Choisir gratuit'}
+              <button
+                className={`sub-btn-buy ${isGratuit ? 'sub-btn-active' : 'sub-btn-buy-gratuit'}`}
+                disabled={isGratuit || submitting}
+                onClick={() => handleToggleActivate('gratuit')}
+              >
+                {isGratuit ? '✓ Actif' : 'Activer Gratuit'}
               </button>
             </div>
 
@@ -643,9 +665,19 @@ export default function MonAbonnement() {
                 </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isPro ? 'sub-btn-active' : 'sub-btn-buy-pro'}`} disabled={isPro} onClick={() => openBuyModal('pro')}>
-                {isPro ? '✓ Actif' : isReactivationGratuite('pro') ? 'Réactiver (déjà payé)' : 'S\'abonner Pro'}
-              </button>
+              {isPro ? (
+                <button className="sub-btn-buy sub-btn-buy-gratuit" disabled={submitting} onClick={() => handleToggleActivate('gratuit')}>
+                  Désactiver
+                </button>
+              ) : isReactivationGratuite('pro') ? (
+                <button className="sub-btn-buy sub-btn-buy-pro" disabled={submitting} onClick={() => handleToggleActivate('pro')}>
+                  Activer (déjà payé)
+                </button>
+              ) : (
+                <button className="sub-btn-buy sub-btn-buy-pro" onClick={() => openBuyModal('pro')}>
+                  S'abonner Pro
+                </button>
+              )}
             </div>
 
             {/* PRESTIGE */}
@@ -675,9 +707,19 @@ export default function MonAbonnement() {
                 </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isPrestige ? 'sub-btn-active' : 'sub-btn-buy-prestige'}`} disabled={isPrestige} onClick={() => openBuyModal('prestige')}>
-                {isPrestige ? '✓ Actif' : isReactivationGratuite('prestige') ? 'Réactiver (déjà payé)' : 'S\'abonner Prestige'}
-              </button>
+              {isPrestige ? (
+                <button className="sub-btn-buy sub-btn-buy-gratuit" disabled={submitting} onClick={() => handleToggleActivate('gratuit')}>
+                  Désactiver
+                </button>
+              ) : isReactivationGratuite('prestige') ? (
+                <button className="sub-btn-buy sub-btn-buy-prestige" disabled={submitting} onClick={() => handleToggleActivate('prestige')}>
+                  Activer (déjà payé)
+                </button>
+              ) : (
+                <button className="sub-btn-buy sub-btn-buy-prestige" onClick={() => openBuyModal('prestige')}>
+                  S'abonner Prestige
+                </button>
+              )}
             </div>
 
           </div>
