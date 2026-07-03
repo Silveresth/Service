@@ -166,7 +166,7 @@ export default function AdminEvaluations() {
                       return (
                         <tr key={e.id}>
                           <td style={{ color: '#9ca3af', fontSize: '0.8rem' }}>{idx + 1}</td>
-                          <td><strong style={{ color: '#0c2340' }}>{serviceNom}</strong></td>
+                          <td><strong style={{ color: 'var(--text-dark, #0c2340)' }}>{serviceNom}</strong></td>
                           <td>
                             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <span style={{ width:28, height:28, borderRadius:'50%', background:'#e0f2fe', color:'#0284c7',

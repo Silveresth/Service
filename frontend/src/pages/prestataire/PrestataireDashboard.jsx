@@ -340,21 +340,21 @@ export default function PrestataireDashboard() {
         {/* Modal Retrait */}
         {showRetrait && (
           <div style={{ position:'fixed', top:0, left:0, right:0, bottom:0, background:'rgba(0,0,0,0.5)', zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
-            <div style={{ background:'white', borderRadius:20, padding:24, maxWidth:400, width:'100%', boxShadow:'0 20px 40px rgba(0,0,0,0.2)' }}>
-              <h2 style={{ fontSize:'1.2rem', fontWeight:800, color:'#0c2340', marginBottom:6 }}>Demander un retrait</h2>
-              <p style={{ fontSize:'.85rem', color:'#64748b', marginBottom:20 }}>Votre solde actuel est de <strong>{(stats?.solde || 0).toLocaleString()} F</strong></p>
+            <div className="modal-box" style={{ background:'var(--bg-secondary, #fff)', borderRadius:20, padding:24, maxWidth:400, width:'100%', boxShadow:'0 20px 40px rgba(0,0,0,0.2)', border: '1px solid var(--border-light, transparent)' }}>
+              <h2 style={{ fontSize:'1.2rem', fontWeight:800, color:'var(--text-dark, #0c2340)', marginBottom:6 }}>Demander un retrait</h2>
+              <p style={{ fontSize:'.85rem', color:'var(--text-muted, #64748b)', marginBottom:20 }}>Votre solde actuel est de <strong style={{ color: 'var(--text-dark)' }}>{(stats?.solde || 0).toLocaleString()} F</strong></p>
               
               <form onSubmit={handleRetrait}>
                 <div style={{ marginBottom:14 }}>
-                  <label style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'#64748b', marginBottom:4 }}>Montant (FCFA)</label>
+                  <label style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'var(--text-muted, #64748b)', marginBottom:4 }}>Montant (FCFA)</label>
                   <input type="number" required value={retraitAmount} onChange={e => setRetraitAmount(e.target.value)} 
-                         style={{ width:'100%', padding:12, borderRadius:10, border:'1.5px solid #e0f2fe', outline:'none' }} placeholder="Ex: 5000" />
+                         style={{ width:'100%', padding:12, borderRadius:10, border:'1.5px solid var(--border-light, #e0f2fe)', outline:'none', background: 'var(--bg-tertiary, #fff)', color: 'var(--text-dark, #0c2340)' }} placeholder="Ex: 5000" />
                 </div>
                 
                 <div style={{ marginBottom:14 }}>
-                  <label style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'#64748b', marginBottom:4 }}>Méthode de paiement</label>
+                  <label style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'var(--text-muted, #64748b)', marginBottom:4 }}>Méthode de paiement</label>
                   <select value={retraitMethode} onChange={e => setRetraitMethode(e.target.value)}
-                          style={{ width:'100%', padding:12, borderRadius:10, border:'1.5px solid #e0f2fe', outline:'none' }}>
+                          style={{ width:'100%', padding:12, borderRadius:10, border:'1.5px solid var(--border-light, #e0f2fe)', outline:'none', background: 'var(--bg-tertiary, #fff)', color: 'var(--text-dark, #0c2340)' }}>
                     <option value="flooz">Flooz</option>
                     <option value="tmoney">T-Money / Mix</option>
                   </select>
@@ -489,10 +489,10 @@ export default function PrestataireDashboard() {
                               </div>
                             </div>
                           </td>
-                          <td style={{ fontWeight: 600, color: '#0c2340', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <td style={{ fontWeight: 600, color: 'var(--text-dark, #0c2340)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {r.service?.nom || '—'}
                           </td>
-                          <td style={{ color: '#64748b', whiteSpace: 'nowrap' }}>
+                          <td style={{ color: 'var(--text-muted, #64748b)', whiteSpace: 'nowrap' }}>
                             {r.date_debut ? fmt(r.date_debut) : '—'}
                           </td>
                           <td className="pd-res-amount">
@@ -568,13 +568,13 @@ export default function PrestataireDashboard() {
                           <td style={{ color: '#64748b', whiteSpace: 'nowrap' }}>
                             {fmt(r.date_demande)}
                           </td>
-                          <td className="pd-res-amount" style={{ fontWeight: 700, color: '#0c2340' }}>
+                          <td className="pd-res-amount" style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>
                             {Number(r.montant || 0).toLocaleString()} F
                           </td>
-                          <td style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
+                          <td style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted, #475569)' }}>
                             {r.methode}
                           </td>
-                          <td style={{ fontStyle: 'italic', color: '#64748b' }}>
+                          <td style={{ fontStyle: 'italic', color: 'var(--text-muted, #64748b)' }}>
                             {r.numero_paiement}
                           </td>
                           <td>
@@ -607,16 +607,16 @@ export default function PrestataireDashboard() {
 
             <div style={{ padding: '20px' }}>
               {/* Formulaire d'ajout */}
-              <form onSubmit={handlePortfolioAdd} style={{ background: '#f8fafc', borderRadius: 16, padding: 18, border: '1px solid #e2e8f0', marginBottom: 20 }}>
-                <h4 style={{ margin: '0 0 12px', fontSize: '0.88rem', fontWeight: 700, color: '#0c2340' }}>Ajouter des réalisations au portfolio</h4>
+              <form onSubmit={handlePortfolioAdd} style={{ background: 'var(--bg-tertiary, #f8fafc)', borderRadius: 16, padding: 18, border: '1px solid var(--border-light, #e2e8f0)', marginBottom: 20 }}>
+                <h4 style={{ margin: '0 0 12px', fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>Ajouter des réalisations au portfolio</h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, alignItems: 'end' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: 6 }}>Sélectionner des images</label>
+                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #475569)', marginBottom: 6 }}>Sélectionner des images</label>
                     <input type="file" id="portfolio-file-input" multiple accept="image/*" onChange={(e) => setPortfolioFiles(Array.from(e.target.files))} style={{ fontSize: '0.8rem', width: '100%' }} />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: 6 }}>Description courte (optionnel)</label>
-                    <input type="text" placeholder="Ex: Pose de carrelage salon" value={portfolioDesc} onChange={(e) => setPortfolioDesc(e.target.value)} style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid #cbd5e1', fontSize: '0.8rem', width: '100%', outline: 'none' }} />
+                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #475569)', marginBottom: 6 }}>Description courte (optionnel)</label>
+                    <input type="text" placeholder="Ex: Pose de carrelage salon" value={portfolioDesc} onChange={(e) => setPortfolioDesc(e.target.value)} style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border-light, #cbd5e1)', background: 'var(--bg-primary, #fff)', color: 'var(--text-dark)', fontSize: '0.8rem', width: '100%', outline: 'none' }} />
                   </div>
                 </div>
                 <button type="submit" disabled={portfolioUploading} style={{ marginTop: 14, padding: '8px 16px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', border: 'none', borderRadius: 10, fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>

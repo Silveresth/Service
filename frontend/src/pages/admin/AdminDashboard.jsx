@@ -635,8 +635,8 @@ export default function AdminDashboard() {
               gap: '16px',
               padding: '20px',
               borderRadius: '20px',
-              background: '#fff',
-              border: '1.5px solid #e0f2fe',
+              background: 'var(--bg-secondary, #fff)',
+              border: '1.5px solid var(--border-light, #e0f2fe)',
               boxShadow: '0 4px 12px rgba(2,132,199,0.05)',
               transition: 'all 0.2s ease',
               animationDelay: `${i * 0.1}s`
@@ -655,8 +655,8 @@ export default function AdminDashboard() {
                 <i className={`bi bi-${s.icon}`} style={{ color:s.ic }}></i>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="adash-stat-val" style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0c2340', lineHeight: 1.1 }}><AnimatedNumber value={s.value} /></div>
-                <div className="adash-stat-lbl" style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600, marginTop: 4 }}>{s.label}</div>
+                <div className="adash-stat-val" style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', lineHeight: 1.1 }}><AnimatedNumber value={s.value} /></div>
+                <div className="adash-stat-lbl" style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, marginTop: 4 }}>{s.label}</div>
               </div>
             </div>
           ))}
@@ -783,7 +783,7 @@ export default function AdminDashboard() {
           <div className="adash-section-title"><i className="bi bi-cash-stack"></i>Demandes et historique de retrait</div>
           <div className="adash-table-card">
             {/* Tabs Filter */}
-            <div style={{ display: 'flex', gap: 8, padding: '12px 20px', borderBottom: '1px solid #f1f5f9', background: '#fafbfc', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, padding: '12px 20px', borderBottom: '1px solid var(--border-light, #f1f5f9)', background: 'var(--bg-tertiary, #fafbfc)', flexWrap: 'wrap' }}>
               {['all', 'en_attente', 'validee', 'rejetee'].map(f => {
                 const count = f === 'all' ? retraits.length : retraits.filter(r => r.statut === f).length;
                 const label = f === 'all' ? 'Tous' : f === 'en_attente' ? 'En attente' : f === 'validee' ? 'Validés' : 'Rejetés';
@@ -794,13 +794,13 @@ export default function AdminDashboard() {
                     onClick={() => setRetraitFilter(f)}
                     style={{
                       padding: '6px 14px', borderRadius: 20, border: 'none',
-                      background: isActive ? '#0284c7' : '#f1f5f9',
-                      color: isActive ? 'white' : '#64748b',
+                      background: isActive ? 'var(--primary-color, #0284c7)' : 'var(--bg-primary, #f1f5f9)',
+                      color: isActive ? 'white' : 'var(--text-muted, #64748b)',
                       fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
                       display: 'flex', alignItems: 'center', gap: 6,
                     }}
                   >
-                    {label} <span style={{ opacity: 0.7, fontSize: '0.72rem', background: isActive ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: 10 }}>{count}</span>
+                    {label} <span style={{ opacity: 0.7, fontSize: '0.72rem', background: isActive ? 'rgba(255,255,255,0.2)' : 'var(--border-light, rgba(0,0,0,0.06))', padding: '2px 6px', borderRadius: 10 }}>{count}</span>
                   </button>
                 );
               })}

@@ -164,16 +164,16 @@ export default function Reserver() {
     <>
       <style>{CSS}</style>
       <div style={{ minHeight: '75vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#f0f8ff' }}>
-        <div className="rv-card" style={{ background: '#fff', borderRadius: 26, padding: '48px 40px', maxWidth: 540, width: '100%', textAlign: 'center', boxShadow: '0 20px 50px rgba(2,132,199,0.12)', animation: 'fadeUp .5s ease' }}>
+        <div className="rv-card" style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 26, padding: '48px 40px', maxWidth: 540, width: '100%', textAlign: 'center', boxShadow: '0 20px 50px rgba(2,132,199,0.12)', animation: 'fadeUp .5s ease' }}>
           <div style={{ width: 84, height: 84, borderRadius: '50%', background: '#d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', animation: 'success .5s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>
             <i className="bi bi-check-circle-fill" style={{ fontSize: '2.8rem', color: '#059669' }} />
           </div>
-          <h3 style={{ fontWeight: 900, color: '#0c2340', marginBottom: 10, fontSize: '1.4rem' }}>Demande de réservation envoyée !</h3>
-          <p style={{ color: '#64748b', marginBottom: 28, fontSize: '0.95rem', lineHeight: 1.6 }}>
-            Votre demande a bien été envoyée à <strong style={{ color: '#0c2340' }}>{service.prestataire?.user?.username}</strong>. 
-            Le prestataire a <strong style={{ color: '#0284c7' }}>24 heures</strong> pour valider ou rejeter la demande.
+          <h3 style={{ fontWeight: 900, color: 'var(--text-dark, #0c2340)', marginBottom: 10, fontSize: '1.4rem' }}>Demande de réservation envoyée !</h3>
+          <p style={{ color: 'var(--text-muted, #64748b)', marginBottom: 28, fontSize: '0.95rem', lineHeight: 1.6 }}>
+            Votre demande a bien été envoyée à <strong style={{ color: 'var(--text-dark, #0c2340)' }}>{service.prestataire?.user?.username}</strong>. 
+            Le prestataire a <strong style={{ color: 'var(--primary-color, #0284c7)' }}>24 heures</strong> pour valider ou rejeter la demande.
           </p>
-          <div className="rv-card-inner" style={{ background: '#f8fafc', border: '1px solid #bae6fd', borderRadius: 16, padding: '18px 20px', textAlign: 'left', marginBottom: 32 }}>
+          <div className="rv-card-inner" style={{ background: 'var(--bg-tertiary, #f8fafc)', border: '1px solid var(--border-light, #bae6fd)', borderRadius: 16, padding: '18px 20px', textAlign: 'left', marginBottom: 32 }}>
             {[
               ['Service', service.nom],
               ['Date', fmtDateFr(selDate)],
@@ -181,8 +181,8 @@ export default function Reserver() {
               ['Lieu d\'intervention', lieu || '-']
             ].map(([k, v]) => (
               <div key={k} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, fontSize: '0.88rem' }}>
-                <span style={{ color: '#64748b', fontWeight: 500 }}>{k}</span>
-                <span style={{ fontWeight: 700, color: '#0c2340', maxWidth: 220, textAlign: 'right', wordBreak: 'break-word' }}>{v}</span>
+                <span style={{ color: 'var(--text-muted, #64748b)', fontWeight: 500 }}>{k}</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)', maxWidth: 220, textAlign: 'right', wordBreak: 'break-word' }}>{v}</span>
               </div>
             ))}
           </div>
@@ -221,14 +221,14 @@ export default function Reserver() {
             <i className="bi bi-chevron-right" style={{ fontSize: '0.7rem' }} />
             <Link to="/services" style={{ color: '#0284c7', textDecoration: 'none' }}>Services</Link>
             <i className="bi bi-chevron-right" style={{ fontSize: '0.7rem' }} />
-            <span style={{ color: '#0c2340', fontWeight: 700 }}>Réservation</span>
+            <span style={{ color: 'var(--text-dark, #0c2340)', fontWeight: 700 }}>Réservation</span>
           </div>
 
           <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start', flexWrap: 'wrap' }}>
 
             {/* ── FORMULAIRE PRINCIPAL ── */}
             <div style={{ flex: '1 1 0', minWidth: 280 }}>
-              <div className="rv-card" style={{ background: '#fff', borderRadius: 24, boxShadow: '0 10px 30px rgba(2,132,199,0.06)', border: '1.5px solid #e0f2fe', overflow: 'hidden', animation: 'fadeUp .5s ease' }}>
+              <div className="rv-card" style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 24, boxShadow: '0 10px 30px rgba(2,132,199,0.06)', border: '1.5px solid var(--border-light, #e0f2fe)', overflow: 'hidden', animation: 'fadeUp .5s ease' }}>
 
                 {/* Header Premium */}
                 <div style={{ background: 'linear-gradient(135deg,#0c2340 0%, #0369a1 100%)', padding: '24px 28px', display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -294,11 +294,11 @@ export default function Reserver() {
                       
                       {/* Navigation mois */}
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-                        <button onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid #e2e8f0', background: '#f8fafc', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#e2e8f0'}>
+                        <button onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid var(--border-light, #e2e8f0)', background: 'var(--bg-primary, #f8fafc)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted, #64748b)', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--primary-color)'} onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border-light, #e2e8f0)'}>
                           <i className="bi bi-chevron-left" style={{ fontSize: '0.9rem' }} />
                         </button>
-                        <span style={{ fontWeight: 800, color: '#0c2340', fontSize: '1.05rem' }}>{MOIS[calMonth]} {calYear}</span>
-                        <button onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid #e2e8f0', background: '#f8fafc', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#e2e8f0'}>
+                        <span style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', fontSize: '1.05rem' }}>{MOIS[calMonth]} {calYear}</span>
+                        <button onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid var(--border-light, #e2e8f0)', background: 'var(--bg-primary, #f8fafc)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted, #64748b)', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--primary-color)'} onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border-light, #e2e8f0)'}>
                           <i className="bi bi-chevron-right" style={{ fontSize: '0.9rem' }} />
                         </button>
                       </div>
@@ -306,7 +306,7 @@ export default function Reserver() {
                       {/* Grille calendrier */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, marginBottom: 26 }}>
                         {JOURS.map(j => (
-                          <div key={j} style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: 800, color: '#94a3b8', padding: '6px 0', textTransform: 'uppercase' }}>{j}</div>
+                          <div key={j} style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted, #94a3b8)', padding: '6px 0', textTransform: 'uppercase' }}>{j}</div>
                         ))}
                         {days.map((d, i) => {
                           const isToday = d.toDateString() === today.toDateString();
@@ -320,13 +320,13 @@ export default function Reserver() {
                                 padding: '11px 4px', 
                                 borderRadius: 12, 
                                 border: '1.5px solid',
-                                borderColor: isSel ? '#0284c7' : isToday ? '#93c5fd' : 'transparent',
+                                borderColor: isSel ? 'var(--primary-color, #0284c7)' : isToday ? 'var(--primary-color, #93c5fd)' : 'transparent',
                                 textAlign: 'center', 
                                 fontSize: '0.88rem', 
                                 cursor: disabled ? 'not-allowed' : 'pointer', 
                                 fontWeight: isSel || isToday ? 800 : 500,
-                                background: isSel ? '#0284c7' : isToday ? '#e0f2fe' : 'transparent',
-                                color: disabled ? '#cbd5e1' : isSel ? '#fff' : isOther ? '#94a3b8' : '#0c2340',
+                                background: isSel ? 'var(--primary-color, #0284c7)' : isToday ? 'var(--primary-light, #e0f2fe)' : 'transparent',
+                                color: disabled ? 'var(--text-muted, #cbd5e1)' : isSel ? '#fff' : isOther ? 'var(--text-muted, #94a3b8)' : 'var(--text-dark, #0c2340)',
                                 opacity: isOther && !isSel ? 0.45 : 1,
                               }}>
                               {d.getDate()}
@@ -344,7 +344,7 @@ export default function Reserver() {
                           
                           {/* Matin */}
                           <div style={{ marginBottom: 16 }}>
-                            <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}><i className="bi bi-brightness-high me-1"></i> Matinée</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}><i className="bi bi-brightness-high me-1"></i> Matinée</div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 10 }}>
                               {slotsMatin.map(h => {
                                 const blocked = computeBlockedForSlot(h);
@@ -356,9 +356,9 @@ export default function Reserver() {
                                       borderRadius: 12, 
                                       textAlign: 'center', 
                                       border: '1.5px solid',
-                                      borderColor: sel ? '#0284c7' : blocked ? '#f1f5f9' : '#cbd5e1', 
-                                      background: blocked ? '#f8fafc' : sel ? '#0284c7' : '#fff', 
-                                      color: blocked ? '#cbd5e1' : sel ? '#fff' : '#0c2340', 
+                                      borderColor: sel ? 'var(--primary-color, #0284c7)' : blocked ? 'var(--border-light, #f1f5f9)' : 'var(--border-color, #cbd5e1)', 
+                                      background: blocked ? 'var(--bg-primary, #f8fafc)' : sel ? 'var(--primary-color, #0284c7)' : 'var(--bg-tertiary, #fff)', 
+                                      color: blocked ? 'var(--text-muted, #cbd5e1)' : sel ? '#fff' : 'var(--text-dark, #0c2340)', 
                                       fontWeight: sel ? 800 : 600, 
                                       fontSize: '0.88rem', 
                                       cursor: blocked ? 'not-allowed' : 'pointer' 
@@ -373,7 +373,7 @@ export default function Reserver() {
 
                           {/* Après-midi */}
                           <div>
-                            <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}><i className="bi bi-moon-stars me-1"></i> Après-midi / Soirée</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}><i className="bi bi-moon-stars me-1"></i> Après-midi / Soirée</div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 10 }}>
                               {slotsApresMidi.map(h => {
                                 const blocked = computeBlockedForSlot(h);
@@ -385,9 +385,9 @@ export default function Reserver() {
                                       borderRadius: 12, 
                                       textAlign: 'center', 
                                       border: '1.5px solid',
-                                      borderColor: sel ? '#0284c7' : blocked ? '#f1f5f9' : '#cbd5e1', 
-                                      background: blocked ? '#f8fafc' : sel ? '#0284c7' : '#fff', 
-                                      color: blocked ? '#cbd5e1' : sel ? '#fff' : '#0c2340', 
+                                      borderColor: sel ? 'var(--primary-color, #0284c7)' : blocked ? 'var(--border-light, #f1f5f9)' : 'var(--border-color, #cbd5e1)', 
+                                      background: blocked ? 'var(--bg-primary, #f8fafc)' : sel ? 'var(--primary-color, #0284c7)' : 'var(--bg-tertiary, #fff)', 
+                                      color: blocked ? 'var(--text-muted, #cbd5e1)' : sel ? '#fff' : 'var(--text-dark, #0c2340)', 
                                       fontWeight: sel ? 800 : 600, 
                                       fontSize: '0.88rem', 
                                       cursor: blocked ? 'not-allowed' : 'pointer' 
@@ -427,36 +427,36 @@ export default function Reserver() {
                   {etape === 'details' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
                       {/* Résumé date sélectionnée */}
-                      <div style={{ background: '#ecfdf5', border: '1.5px solid #a7f3d0', borderRadius: 16, padding: '14px 18px', marginBottom: 24, display: 'flex', alignItems: 'center', gap: 14 }}>
+                      <div style={{ background: 'var(--bg-trust-box, #ecfdf5)', border: '1.5px solid var(--border-trust-box, #a7f3d0)', borderRadius: 16, padding: '14px 18px', marginBottom: 24, display: 'flex', alignItems: 'center', gap: 14 }}>
                         <div style={{ background: '#d1fae5', width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><i className="bi bi-calendar-check-fill" style={{ color: '#059669', fontSize: '1.25rem' }} /></div>
                         <div>
-                          <div style={{ fontWeight: 800, color: '#065f46', fontSize: '0.92rem' }}>{fmtDateFr(selDate)}</div>
-                          <div style={{ color: '#059669', fontSize: '0.82rem', fontWeight: 700 }}><i className="bi bi-clock-fill me-1" />{selHeure}</div>
+                          <div style={{ fontWeight: 800, color: 'var(--text-trust-box, #065f46)', fontSize: '0.92rem' }}>{fmtDateFr(selDate)}</div>
+                          <div style={{ color: 'var(--text-trust-box, #059669)', fontSize: '0.82rem', fontWeight: 700 }}><i className="bi bi-clock-fill me-1" />{selHeure}</div>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                         <div>
-                          <label style={{ display: 'block', fontWeight: 800, fontSize: '0.8rem', color: '#0c2340', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
+                          <label style={{ display: 'block', fontWeight: 800, fontSize: '0.8rem', color: 'var(--text-dark, #0c2340)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
                             <i className="bi bi-geo-alt-fill me-1 text-primary" /> Lieu d'intervention *
                           </label>
-                          <div className="rv-input-wrap" style={{ border: '1.5px solid #cbd5e1', borderRadius: 14, overflow: 'hidden', background: '#f8fafc' }}>
+                          <div className="rv-input-wrap" style={{ border: '1.5px solid var(--border-light, #cbd5e1)', borderRadius: 14, overflow: 'hidden', background: 'var(--bg-tertiary, #f8fafc)' }}>
                             <input type="text" value={lieu} onChange={e => setLieu(e.target.value)} placeholder="Ex : Quartier Tokoin, Rue 12, Lomé"
-                              style={{ width: '100%', padding: '14px 16px', border: 'none', outline: 'none', fontSize: '0.92rem', color: '#0c2340', background: 'transparent', boxSizing: 'border-box' }} />
+                              style={{ width: '100%', padding: '14px 16px', border: 'none', outline: 'none', fontSize: '0.92rem', color: 'var(--text-dark, #0c2340)', background: 'transparent', boxSizing: 'border-box' }} />
                           </div>
-                          <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: '#94a3b8', fontWeight: 500 }}>Précisez le quartier, le numéro de rue ou des indications précises.</p>
+                          <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 500 }}>Précisez le quartier, le numéro de rue ou des indications précises.</p>
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontWeight: 800, fontSize: '0.8rem', color: '#0c2340', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
+                          <label style={{ display: 'block', fontWeight: 800, fontSize: '0.8rem', color: 'var(--text-dark, #0c2340)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
                             <i className="bi bi-chat-left-text-fill me-1 text-primary" /> Notes ou consignes spécifiques (optionnel)
                           </label>
                           <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={4} placeholder="Détaillez votre besoin au prestataire (ex: matériel à ramener, pannes spécifiques, etc.)"
-                            style={{ width: '100%', border: '1.5px solid #cbd5e1', borderRadius: 14, padding: '14px 16px', fontSize: '0.92rem', outline: 'none', resize: 'vertical', fontFamily: 'inherit', color: '#0c2340', background: '#f8fafc', boxSizing: 'border-box', transition: 'all 0.2s' }}
-                            onFocus={e => { e.target.style.borderColor = '#0284c7'; e.target.style.background = '#fff'; }} onBlur={e => { e.target.style.borderColor = '#cbd5e1'; e.target.style.background = '#f8fafc'; }} />
+                            style={{ width: '100%', border: '1.5px solid var(--border-light, #cbd5e1)', borderRadius: 14, padding: '14px 16px', fontSize: '0.92rem', outline: 'none', resize: 'vertical', fontFamily: 'inherit', color: 'var(--text-dark, #0c2340)', background: 'var(--bg-tertiary, #f8fafc)', boxSizing: 'border-box', transition: 'all 0.2s' }}
+                            onFocus={e => { e.target.style.borderColor = 'var(--primary-color, #0284c7)'; e.target.style.background = 'var(--bg-card, #fff)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-light, #cbd5e1)'; e.target.style.background = 'var(--bg-tertiary, #f8fafc)'; }} />
                         </div>
 
-                        <div style={{ background: '#fffbeb', border: '1px solid #fef3c7', borderRadius: 14, padding: '14px 16px', fontSize: '0.85rem', color: '#b45309', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                        <div style={{ background: 'var(--bg-warn-box, #fffbeb)', border: '1px solid var(--border-warn-box, #fef3c7)', borderRadius: 14, padding: '14px 16px', fontSize: '0.85rem', color: 'var(--text-warn-box, #b45309)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                           <i className="bi bi-info-circle-fill" style={{ flexShrink: 0, marginTop: 2, fontSize: '1.05rem' }} />
                           <div style={{ lineHeight: 1.5 }}>
                             <strong>Validation sous 24h :</strong> Le prestataire étudiera votre demande et validera le créneau. Si le créneau ne lui convient pas, il pourra vous contacter pour l'ajuster.
@@ -572,9 +572,9 @@ export default function Reserver() {
             <div style={{ width: 280, flexShrink: 0 }} className="rv-sidebar-custom">
               
               {/* Carte Récapitulatif Rapide */}
-              <div className="rv-card" style={{ background: '#fff', borderRadius: 24, padding: '24px 22px', border: '1.5px solid #e0f2fe', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
-                <h5 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1rem', borderBottom: '1.5px solid #f1f5f9', paddingBottom: 10 }}>
-                  <i className="bi bi-receipt" style={{ color: '#0284c7' }} /> Récapitulatif
+              <div className="rv-card" style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 24, padding: '24px 22px', border: '1.5px solid var(--border-light, #e0f2fe)', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
+                <h5 style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1rem', borderBottom: '1.5px solid var(--border-light, #f1f5f9)', paddingBottom: 10 }}>
+                  <i className="bi bi-receipt" style={{ color: 'var(--primary-color, #0284c7)' }} /> Récapitulatif
                 </h5>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {[
@@ -584,34 +584,34 @@ export default function Reserver() {
                     ...(lieu ? [['Lieu', lieu]] : []),
                   ].map(([k, v]) => (
                     <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                      <span style={{ color: '#64748b', fontWeight: 500 }}>{k}</span>
-                      <span style={{ fontWeight: 700, color: '#0c2340', maxWidth: 140, textAlign: 'right', wordBreak: 'break-word', fontSize: '0.82rem' }}>{v}</span>
+                      <span style={{ color: 'var(--text-muted, #64748b)', fontWeight: 500 }}>{k}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)', maxWidth: 140, textAlign: 'right', wordBreak: 'break-word', fontSize: '0.82rem' }}>{v}</span>
                     </div>
                   ))}
                 </div>
-                <div style={{ height: 1.5, background: '#f1f5f9', margin: '14px 0' }} />
+                <div style={{ height: 1.5, background: 'var(--border-light, #f1f5f9)', margin: '14px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 900 }}>
-                  <span style={{ fontSize: '0.88rem', color: '#0c2340' }}>Total</span>
-                  <span style={{ color: '#0284c7', fontSize: '1.1rem' }}>{total.toLocaleString()} F</span>
+                  <span style={{ fontSize: '0.88rem', color: 'var(--text-dark, #0c2340)' }}>Total</span>
+                  <span style={{ color: 'var(--primary-color, #0284c7)', fontSize: '1.1rem' }}>{total.toLocaleString()} F</span>
                 </div>
               </div>
 
               {/* Carte Garanties Sécurité */}
-              <div className="rv-card" style={{ background: '#fff', borderRadius: 24, padding: '24px 22px', border: '1.5px solid #e0f2fe', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
-                <h6 style={{ fontWeight: 800, marginBottom: 16, color: '#0c2340', fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="rv-card" style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 24, padding: '24px 22px', border: '1.5px solid var(--border-light, #e0f2fe)', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
+                <h6 style={{ fontWeight: 800, marginBottom: 16, color: 'var(--text-dark, #0c2340)', fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <i className="bi bi-shield-check-fill text-success" style={{ fontSize: '1.1rem' }} /> Garanties & Sécurité
                 </h6>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {[
                     ['shield-fill-check', 'Paiement Sécurisé', '#10b981', 'Fonds protégés jusqu\'à la fin du service.'],
                     ['clock-history', 'Réponse sous 24h', '#0284c7', 'Annulation automatique si le prestataire tarde.'],
-                    ['patch-check-fill', 'Prestataire Vérifié', '#8b5cf6', 'Profil contrôlé et évalué par nos soins.']
+                    ['patch-check-fill', 'Prestataire Vérifié', '#8b5cf6', 'Profil contrôlé et évalué by nos soins.']
                   ].map(([ic, lbl, col, desc]) => (
                     <div key={lbl} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                       <i className={`bi bi-${ic}`} style={{ color: col, fontSize: '1rem', marginTop: 2, flexShrink: 0 }} />
                       <div>
-                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0c2340' }}>{lbl}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#94a3b8', lineHeight: 1.3, marginTop: 2 }}>{desc}</div>
+                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>{lbl}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.3, marginTop: 2 }}>{desc}</div>
                       </div>
                     </div>
                   ))}
@@ -619,9 +619,9 @@ export default function Reserver() {
               </div>
 
               {/* Carte d'aide / FAQ rapide (remplit l'espace vide) */}
-              <div style={{ background: 'linear-gradient(135deg, #f0fdf4 0%, #d1fae5 100%)', borderRadius: 24, padding: '20px', border: '1.5px solid #a7f3d0' }}>
-                <h6 style={{ fontWeight: 800, color: '#065f46', fontSize: '0.88rem', marginBottom: 8 }}><i className="bi bi-question-circle-fill me-2" /> Besoin d'aide ?</h6>
-                <p style={{ fontSize: '0.78rem', color: '#047857', lineHeight: 1.5, margin: 0 }}>
+              <div style={{ background: 'var(--bg-trust-box, linear-gradient(135deg, #f0fdf4 0%, #d1fae5 100%))', borderRadius: 24, padding: '20px', border: '1.5px solid var(--border-trust-box, #a7f3d0)' }}>
+                <h6 style={{ fontWeight: 800, color: 'var(--text-trust-box, #065f46)', fontSize: '0.88rem', marginBottom: 8 }}><i className="bi bi-question-circle-fill me-2" /> Besoin d'aide ?</h6>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-trust-box, #047857)', lineHeight: 1.5, margin: 0 }}>
                   Notre support client local est basé à Lomé et vous répond immédiatement via le bouton chat vert en bas à droite de votre écran.
                 </p>
               </div>

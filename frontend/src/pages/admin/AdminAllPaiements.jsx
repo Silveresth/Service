@@ -149,13 +149,13 @@ export default function AdminAllPaiements() {
                         <td style={{ color: '#9ca3af', fontSize: '0.8rem' }}>{idx + 1}</td>
 
                         <td>
-                          <code style={{ fontSize: '0.78rem', background: '#f1f5f9', padding: '2px 6px', borderRadius: 4 }}>
+                          <code style={{ fontSize: '0.78rem', background: 'var(--bg-tertiary, #f1f5f9)', color: 'var(--text-dark)', padding: '2px 6px', borderRadius: 4 }}>
                             {p.transaction_ref || p.tx_reference_paygate || `#${p.id}`}
                           </code>
                         </td>
 
                         <td>
-                          <strong style={{ color: '#0c2340', fontSize: '0.88rem' }}>
+                          <strong style={{ color: 'var(--text-dark, #0c2340)', fontSize: '0.88rem' }}>
                             {p.service_nom || '-'}
                           </strong>
                         </td>
@@ -181,13 +181,13 @@ export default function AdminAllPaiements() {
                         </td>
 
                         <td>
-                          <span style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '3px 8px', fontSize: '0.8rem', fontWeight: 600, textTransform: 'uppercase' }}>
+                          <span style={{ background: 'var(--bg-tertiary, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: 6, padding: '3px 8px', fontSize: '0.8rem', fontWeight: 600, textTransform: 'uppercase' }}>
                             {p.methode || '-'}
                           </span>
                         </td>
 
                         <td>
-                          <strong style={{ color: '#0c2340' }}>
+                          <strong style={{ color: 'var(--text-dark, #0c2340)' }}>
                             {parseFloat(p.montant_total || 0).toLocaleString()} F
                           </strong>
                         </td>

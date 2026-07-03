@@ -258,22 +258,22 @@ export default function MesReservations() {
                         { lbl:'Lieu',             val:r.lieu || 'Non précisé' },
                         { lbl:'Notes',            val:r.notes || 'Aucune note' },
                       ].map((d,i) => (
-                        <div key={i} style={{ background:'#f8faff', borderRadius:10, padding:'10px 12px' }}>
-                          <div style={{ fontSize:'.68rem', color:'#94a3b8', textTransform:'uppercase', letterSpacing:'.05em', marginBottom:2 }}>{d.lbl}</div>
-                          <div style={{ fontSize:'.85rem', fontWeight:600, color:'#0c2340' }}>{d.val}</div>
+                        <div key={i} style={{ background:'var(--bg-detail-box, #f8faff)', borderRadius:10, padding:'10px 12px' }}>
+                          <div style={{ fontSize:'.68rem', color:'var(--text-muted, #94a3b8)', textTransform:'uppercase', letterSpacing:'.05em', marginBottom:2 }}>{d.lbl}</div>
+                          <div style={{ fontSize:'.85rem', fontWeight:600, color:'var(--text-dark, #0c2340)' }}>{d.val}</div>
                         </div>
                       ))}
                     </div>
 
                     {r.statut === 'confirmee' && user?.type_compte === 'client' && (
-                      <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: '#166534', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                      <div style={{ background: 'var(--bg-trust-box, #f0fdf4)', border: '1px solid var(--border-trust-box, #bbf7d0)', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: 'var(--text-trust-box, #166534)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
                         <i className="bi bi-shield-fill-check" style={{ color: '#22c55e', fontSize: '1rem' }}></i>
                         <span><strong>Tiers de confiance :</strong> Votre paiement de {Number(r.montant).toLocaleString()} F est bloqué en séquestre. Le prestataire ne sera crédité que lorsque vous cliquerez sur le bouton <strong>"Terminé"</strong>.</span>
                       </div>
                     )}
 
                     {r.statut === 'confirmee' && user?.type_compte === 'prestataire' && (
-                      <div style={{ background: '#fffbeb', border: '1px solid #fef3c7', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: '#b45309', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                      <div style={{ background: 'var(--bg-warn-box, #fffbeb)', border: '1px solid var(--border-warn-box, #fef3c7)', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: 'var(--text-warn-box, #b45309)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
                         <i className="bi bi-lock-fill" style={{ color: '#f59e0b', fontSize: '1rem' }}></i>
                         <span><strong>Fonds en séquestre :</strong> Le paiement de {Number(r.montant).toLocaleString()} F est sécurisé par la plateforme. Il sera ajouté à votre solde dès que le client aura marqué la prestation comme <strong>"Terminée"</strong>.</span>
                       </div>
@@ -342,36 +342,36 @@ export default function MesReservations() {
       {payModal && (
         <div onClick={e => e.target===e.currentTarget && setPayModal(null)}
           style={{ position:'fixed', inset:0, background:'rgba(12,35,64,.55)', backdropFilter:'blur(4px)', zIndex:9999, display:'flex', alignItems:'center', justifyContent:'center', padding:16, animation:'fadeUp .2s ease' }}>
-          <div style={{ background:'#fff', borderRadius:20, padding:28, maxWidth:420, width:'100%', boxShadow:'0 20px 60px rgba(0,0,0,.2)', animation:'fadeUp .25s ease' }}>
+          <div className="modal-box" style={{ background:'var(--bg-secondary, #fff)', borderRadius:20, padding:28, maxWidth:420, width:'100%', boxShadow:'0 20px 60px rgba(0,0,0,.2)', animation:'fadeUp .25s ease' }}>
 
             {/* Header modal */}
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
               <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-                <div style={{ width:44, height:44, borderRadius:12, background:'#e0f2fe', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  <i className="bi bi-credit-card-fill" style={{ color:'#0284c7', fontSize:'1.2rem' }} />
+                <div style={{ width:44, height:44, borderRadius:12, background:'var(--primary-light, #e0f2fe)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <i className="bi bi-credit-card-fill" style={{ color:'var(--primary-color, #0284c7)', fontSize:'1.2rem' }} />
                 </div>
                 <div>
-                  <h4 style={{ margin:0, fontWeight:800, color:'#0c2340', fontSize:'1rem' }}>Paiement Mobile</h4>
-                  <p style={{ margin:0, color:'#64748b', fontSize:'0.78rem' }}>Paiement sécurisé PayGate</p>
+                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>Paiement Mobile</h4>
+                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>Paiement sécurisé PayGate</p>
                 </div>
               </div>
-              <button onClick={() => setPayModal(null)} style={{ background:'#f1f5f9', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'#64748b', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
+              <button onClick={() => setPayModal(null)} style={{ background:'var(--bg-primary, #f1f5f9)', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'var(--text-muted, #64748b)', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
             </div>
 
             {/* Résumé */}
-            <div style={{ background:'#f0f9ff', border:'1px solid #bae6fd', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
+            <div style={{ background:'var(--bg-tertiary, #f0f9ff)', border:'1px solid var(--border-light, #bae6fd)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                <span style={{ color:'#0369a1', fontSize:'0.85rem' }}>{payModal.service?.nom}</span>
-                <span style={{ fontWeight:900, color:'#0c2340', fontSize:'1.05rem' }}>{Number(payModal.montant).toLocaleString()} Fcfa</span>
+                <span style={{ color:'var(--primary-color, #0369a1)', fontSize:'0.85rem' }}>{payModal.service?.nom}</span>
+                <span style={{ fontWeight:900, color:'var(--text-dark, #0c2340)', fontSize:'1.05rem' }}>{Number(payModal.montant).toLocaleString()} Fcfa</span>
               </div>
             </div>
 
             {/* Méthode */}
             <div style={{ marginBottom:12 }}>
-              <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'#374151', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>Méthode de paiement</label>
+              <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'var(--text-dark, #374151)', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>Méthode de paiement</label>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
                 {[{val:'moov',label:'Flooz'},{val:'flooz',label:'Mix By Yas'}].map(m => (
-                  <button key={m.val} onClick={() => setPayMethode(m.val)} style={{ padding:'10px', borderRadius:10, border:`1.5px solid ${payMethode===m.val ? '#0284c7' : '#e2e8f0'}`, background: payMethode===m.val ? '#e0f2fe' : '#f8fafc', color: payMethode===m.val ? '#0284c7' : '#475569', fontWeight: payMethode===m.val ? 700 : 500, fontSize:'0.85rem', cursor:'pointer' }}>
+                  <button key={m.val} onClick={() => setPayMethode(m.val)} style={{ padding:'10px', borderRadius:10, border:`1.5px solid ${payMethode===m.val ? 'var(--primary-color, #0284c7)' : 'var(--border-light, #e2e8f0)'}`, background: payMethode===m.val ? 'var(--primary-light, #e0f2fe)' : 'var(--bg-primary, #f8fafc)', color: payMethode===m.val ? 'var(--primary-color, #0284c7)' : 'var(--text-muted, #475569)', fontWeight: payMethode===m.val ? 700 : 500, fontSize:'0.85rem', cursor:'pointer' }}>
                     {m.label}
                   </button>
                 ))}
@@ -380,24 +380,24 @@ export default function MesReservations() {
 
             {/* Numéro */}
             <div style={{ marginBottom:payError ? 8 : 18 }}>
-              <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'#374151', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>Numéro de téléphone</label>
-              <div style={{ display:'flex', alignItems:'center', background:'#fff', border:'1.5px solid #e2e8f0', borderRadius:10, overflow:'hidden', transition:'border-color .2s' }}
-                onFocusCapture={e => e.currentTarget.style.borderColor='#0284c7'}
-                onBlurCapture={e => e.currentTarget.style.borderColor='#e2e8f0'}>
-                <span style={{ padding:'0 12px', color:'#94a3b8', fontSize:'0.88rem', borderRight:'1px solid #e2e8f0', lineHeight:'46px' }}>+228</span>
+              <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'var(--text-dark, #374151)', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>Numéro de téléphone</label>
+              <div style={{ display:'flex', alignItems:'center', background:'var(--bg-tertiary, #fff)', border:'1.5px solid var(--border-light, #e2e8f0)', borderRadius:10, overflow:'hidden', transition:'border-color .2s' }}
+                onFocusCapture={e => e.currentTarget.style.borderColor='var(--primary-color, #0284c7)'}
+                onBlurCapture={e => e.currentTarget.style.borderColor='var(--border-light, #e2e8f0)'}>
+                <span style={{ padding:'0 12px', color:'var(--text-muted, #94a3b8)', fontSize:'0.88rem', borderRight:'1px solid var(--border-light, #e2e8f0)', lineHeight:'46px' }}>+228</span>
                 <input type="tel" placeholder="90 12 34 56" value={payPhone} onChange={e => setPayPhone(e.target.value)}
-                  style={{ flex:1, padding:'12px 12px', border:'none', outline:'none', fontSize:'0.92rem', color:'#0c2340' }} />
+                  style={{ flex:1, padding:'12px 12px', border:'none', outline:'none', fontSize:'0.92rem', color:'var(--text-dark, #0c2340)', background:'transparent' }} />
               </div>
             </div>
 
-            {payError && <div style={{ color:'#dc2626', fontSize:'.82rem', fontWeight:600, marginBottom:14, display:'flex', alignItems:'center', gap:6 }}><i className="bi bi-exclamation-circle" />{payError}</div>}
+            {payError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>⚠️ {payError}</div>}
 
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={handlePay} disabled={paySubmitting}
                 style={{ flex:1, padding:'13px', borderRadius:12, border:'none', background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', fontWeight:800, fontSize:'0.9rem', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
                 {paySubmitting ? <><span style={{ width:16, height:16, border:'2.5px solid rgba(255,255,255,.3)', borderTopColor:'#fff', borderRadius:'50%', animation:'spinRing .7s linear infinite', display:'inline-block' }} />Traitement…</> : <><i className="bi bi-check-circle-fill" /> Confirmer</>}
               </button>
-              <button onClick={() => setPayModal(null)} style={{ padding:'13px 16px', borderRadius:12, border:'1.5px solid #e2e8f0', background:'#f8fafc', color:'#64748b', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+              <button onClick={() => setPayModal(null)} style={{ padding:'13px 16px', borderRadius:12, border:'1.5px solid var(--border-light, #e2e8f0)', background:'var(--bg-primary, #f8fafc)', color:'var(--text-muted, #64748b)', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
                 Annuler
               </button>
             </div>
