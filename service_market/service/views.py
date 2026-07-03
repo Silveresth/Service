@@ -1358,10 +1358,34 @@ class SmartMatchViewSet(viewsets.ViewSet):
             best_by_service = calculate_matches(10000.0)
 
         if not best_by_service:
+            msg = 'Aucun prestataire trouvé à proximité'
             if categories_ids_clean or categories_norm_clean:
-                msg = "Aucun prestataire trouvé pour cette catégorie. Essayez une autre catégorie ou 'Tous'."
-            else:
-                msg = 'Aucun prestataire trouvé à proximité'
+                # Diagnostic précis pour comprendre POURQUOI c'est vide,
+                # au lieu de renvoyer un message générique qui fait croire
+                # à un bug de filtre alors que c'est souvent un problème de
+                # données (le prestataire n'a pas encore créé/activé son
+                # atelier, donc il n'a pas de position GPS pour le matching).
+                cat_services_qs = Service.objects.filter(disponibilite=True).select_related('prestataire', 'categorie')
+                cat_services_qs = [
+                    s for s in cat_services_qs
+                    if (s.categorie_id in categories_ids_clean)
+                    or (normalize_accents(s.categorie.nom if s.categorie else '') in categories_norm_clean)
+                ]
+                if not cat_services_qs:
+                    msg = "Aucun service disponible dans cette catégorie pour le moment. Essayez une autre catégorie ou 'Tous'."
+                else:
+                    prest_ids = {s.prestataire_id for s in cat_services_qs}
+                    has_any_atelier = Atelier.objects.filter(prestataire_id__in=prest_ids).exists()
+                    has_active_atelier = Atelier.objects.filter(prestataire_id__in=prest_ids, est_actif=True).exists()
+                    if not has_any_atelier:
+                        msg = ("Cette catégorie a des services, mais le(s) prestataire(s) concerné(s) n'ont "
+                               "pas encore renseigné leur atelier (localisation GPS), donc ils ne peuvent pas "
+                               "apparaître dans le smart match. Essayez une autre catégorie ou 'Tous'.")
+                    elif not has_active_atelier:
+                        msg = ("Cette catégorie a des services, mais l'atelier du/des prestataire(s) n'est pas "
+                               "actif actuellement. Essayez une autre catégorie ou 'Tous'.")
+                    else:
+                        msg = "Aucun prestataire trouvé pour cette catégorie. Essayez une autre catégorie ou 'Tous'."
             return Response({'top_matches': [], 'message': msg})
 
         sorted_services_full = sorted(best_by_service.items(), key=lambda kv: kv[1]['score'], reverse=True)

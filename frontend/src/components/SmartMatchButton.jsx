@@ -76,7 +76,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
         setStep('done');
         setTimeout(() => { setShowModal?.(true); setStep('idle'); }, 700);
       } else {
-        setError('Aucun prestataire trouvé. Élargissez votre budget ou changez de zone.');
+        setError(raw?.message || 'Aucun prestataire trouvé. Élargissez votre budget ou changez de zone.');
         setStep('error');
       }
     } catch (err) {
