@@ -1,6 +1,9 @@
 import json
 import logging
+import asyncio
 logger = logging.getLogger(__name__)
+
+CHANNEL_LAYER_TIMEOUT = 8  # secondes
 
 
 from channels.generic.websocket import AsyncWebsocketConsumer
@@ -28,37 +31,73 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.close()
             return
 
-        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        # Si Redis (channel layer) est injoignable/lent, group_add peut rester
+        # bloqué indéfiniment et le navigateur reste coincé sur "Connexion en
+        # cours..." pendant plusieurs minutes. On borne l'attente pour échouer
+        # vite et proprement (le frontend retentera automatiquement).
+        try:
+            await asyncio.wait_for(
+                self.channel_layer.group_add(self.room_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[ChatConsumer] group_add a échoué/expiré (channel layer indisponible ?) : {e}")
+            await self.close(code=1011)
+            return
+
         await self.accept()
         logger.info(f"[ChatConsumer] {self.user.username} connecté au chat {self.room_group_name}")
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
+        try:
+            await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
+        except Exception as e:
+            logger.error(f"[ChatConsumer] group_discard a échoué : {e}")
 
     async def receive(self, text_data):
         data = json.loads(text_data)
         message = data.get('message', '')
+        client_ref = data.get('client_ref')  # id temporaire côté front pour accuser réception
 
         if not message.strip():
             return
 
         # Vérifier si le chat est actif (uniquement en statut confirme) pour envoyer un message
         if not await self.can_send_messages(self.room_name):
+            logger.warning(f"[ChatConsumer] Envoi refusé — réservation {self.room_name} non confirmée")
+            await self.send(text_data=json.dumps({
+                'type': 'send_error',
+                'client_ref': client_ref,
+                'error': "Le chat n'est disponible que pour les réservations confirmées.",
+            }))
             return
 
         # Sauvegarder le message en base et notifier le destinataire
         msg, recipient_id = await self.save_message_and_notify(self.room_name, self.user.id, message)
 
-        if msg:
-            timestamp = msg.date_envoi.isoformat()
-            # Le message est déjà sauvegardé en base à ce stade (save_message_and_notify
-            # ci-dessus). On protège la diffusion temps réel par try/except : avant, une
-            # erreur ici (ex. souci transitoire de channel layer) remontait comme
-            # exception non gérée et Channels fermait aussitôt la connexion WebSocket,
-            # ce qui donnait l'impression que "le chat se coupe à chaque message envoyé".
-            try:
-                # Diffuser à tous les membres du groupe du chat (pour affichage instantané)
-                await self.channel_layer.group_send(
+        if not msg:
+            # Le message n'a PAS été sauvegardé : avant, on retournait ici sans
+            # rien dire au client, qui gardait sa bulle affichée localement
+            # comme si le message était bien parti (d'où l'impression de
+            # message "envoyé" qui disparaissait ensuite au rafraîchissement).
+            await self.send(text_data=json.dumps({
+                'type': 'send_error',
+                'client_ref': client_ref,
+                'error': "Le message n'a pas pu être enregistré, réessayez.",
+            }))
+            return
+
+        timestamp = msg.date_envoi.isoformat()
+        # Le message est déjà sauvegardé en base à ce stade (save_message_and_notify
+        # ci-dessus). On protège la diffusion temps réel par try/except + timeout :
+        # avant, une erreur ou un blocage ici (ex. souci de channel layer) remontait
+        # comme exception non gérée / attente infinie, et Channels fermait la
+        # connexion WebSocket, donnant l'impression que "le chat se coupe à chaque
+        # message envoyé" ou restait bloqué plusieurs minutes.
+        try:
+            # Diffuser à tous les membres du groupe du chat (pour affichage instantané)
+            await asyncio.wait_for(
+                self.channel_layer.group_send(
                     self.room_group_name,
                     {
                         'type': 'chat_message',
@@ -66,11 +105,15 @@ class ChatConsumer(AsyncWebsocketConsumer):
                         'sender': self.user.username,
                         'sender_id': self.user.id,
                         'timestamp': timestamp,
+                        'client_ref': client_ref,
                     }
-                )
+                ),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
 
-                # Envoyer une notification WebSocket en temps réel au destinataire via son groupe personnel
-                await self.channel_layer.group_send(
+            # Envoyer une notification WebSocket en temps réel au destinataire via son groupe personnel
+            await asyncio.wait_for(
+                self.channel_layer.group_send(
                     f"user_{recipient_id}",
                     {
                         'type': 'notification',
@@ -79,9 +122,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
                         'level': 'info',
                         'created_at': timestamp,
                     }
-                )
-            except Exception as e:
-                logger.error(f"[ChatConsumer] Diffusion du message {msg.id} échouée (channel layer) : {e}")
+                ),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[ChatConsumer] Diffusion du message {msg.id} échouée/expirée (channel layer) : {e}")
+            # Le message EST en base (il sera visible au rafraîchissement / à la
+            # reconnexion) mais n'a pas pu être diffusé en direct tout de suite.
+            await self.send(text_data=json.dumps({
+                'type': 'send_error',
+                'client_ref': client_ref,
+                'error': "Message enregistré mais pas encore diffusé en direct (problème réseau temporaire).",
+                'saved': True,
+            }))
 
     async def chat_message(self, event):
         await self.send(text_data=json.dumps({
@@ -90,6 +143,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'sender': event['sender'],
             'sender_id': event['sender_id'],
             'timestamp': event['timestamp'],
+            'client_ref': event.get('client_ref'),
             'is_me': event['sender_id'] == self.user.id,
         }))
 
@@ -171,12 +225,23 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             return
 
         self.user_group_name = f"user_{self.user.id}"
-        await self.channel_layer.group_add(self.user_group_name, self.channel_name)
+        try:
+            await asyncio.wait_for(
+                self.channel_layer.group_add(self.user_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[NotificationConsumer] group_add a échoué/expiré : {e}")
+            await self.close(code=1011)
+            return
         await self.accept()
 
     async def disconnect(self, close_code):
         if hasattr(self, 'user_group_name'):
-            await self.channel_layer.group_discard(self.user_group_name, self.channel_name)
+            try:
+                await self.channel_layer.group_discard(self.user_group_name, self.channel_name)
+            except Exception as e:
+                logger.error(f"[NotificationConsumer] group_discard a échoué : {e}")
 
     async def receive(self, text_data):
         pass  # Le client n'envoie rien, il reçoit seulement

@@ -142,11 +142,30 @@ ASGI_APPLICATION = 'service_market.asgi.application'
 REDIS_URL = config('REDIS_URL', default='')
 
 if REDIS_URL:
+    _redis_host_config = {"address": REDIS_URL}
+    # Render (comme Heroku) sert ses instances Redis "externes" en TLS
+    # (rediss://) avec un certificat auto-signé. Sans ssl_cert_reqs=None,
+    # la poignée de main TLS échoue silencieusement / traîne en longueur,
+    # ce qui bloquait le worker unique pendant plusieurs minutes à chaque
+    # tentative de connexion (d'où les longues coupures observées).
+    # -> Si vous utilisez l'URL EXTERNE (rediss://...), c'est nécessaire.
+    # -> Si vous utilisez l'URL INTERNE (redis://..., même région/workspace
+    #    que ce service web), pas besoin de TLS et c'est plus rapide/fiable :
+    #    c'est l'option recommandée entre deux services Render.
+    if REDIS_URL.startswith('rediss://'):
+        _redis_host_config['ssl_cert_reqs'] = None
+
+    # Timeouts courts (kwargs redis-py transmis tels quels) : si Redis est
+    # injoignable ou lent à répondre, on échoue en quelques secondes plutôt
+    # que de laisser le worker bloqué en attente pendant plusieurs minutes.
+    _redis_host_config['socket_connect_timeout'] = 5
+    _redis_host_config['socket_timeout'] = 5
+
     CHANNEL_LAYERS = {
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
             'CONFIG': {
-                "hosts": [REDIS_URL],
+                "hosts": [_redis_host_config],
             },
         },
     }

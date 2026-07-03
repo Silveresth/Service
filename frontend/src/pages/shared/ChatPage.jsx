@@ -453,37 +453,69 @@ export default function ChatPage() {
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(true);
   const [wsStatus, setWsStatus]       = useState('connecting');
+  const [loadError, setLoadError]     = useState(false);
   const [input, setInput]             = useState('');
   const wsRef  = useRef(null);
   const reconnectTimerRef = useRef(null);
   const endRef = useRef(null);
 
   useEffect(() => {
-    api.get(`/reservations/${id}/`).then(r => setReservation(r.data)).catch(() => setReservation(null));
+    let cancelled = false;
+    let retryTimer = null;
 
-    api.get(`/reservations/${id}/messages/`)
-      .then(r => {
-        const normalized = (r.data || []).map(m => ({
-          ...m,
-          message: m.message || m.contenu || '',
-          sender: m.sender?.username || m.sender || '',
-          sender_id: m.sender?.id ?? m.sender_id,
-          timestamp: m.timestamp || m.date_envoi || null,
-          is_me: (m.sender?.username || m.sender) === user?.username,
-        }));
-        setMessages(normalized);
-      })
-      .catch(err => {
-        // Backend bloque le chat tant que la réservation n'est pas 'confirmee'.
-        // Donc 403 = état normal côté produit.
-        const status = err?.response?.status;
-        if (status === 403) {
-          setChatUnavailable(true);
-          return;
-        }
-        // autres erreurs -> on ignore pour éviter de casser la page
-      })
-      .finally(() => setLoading(false));
+    const loadReservation = () => {
+      api.get(`/reservations/${id}/`).then(r => { if (!cancelled) setReservation(r.data); }).catch(() => { if (!cancelled) setReservation(null); });
+    };
+
+    const loadMessages = (isRetry = false) => {
+      api.get(`/reservations/${id}/messages/`)
+        .then(r => {
+          if (cancelled) return;
+          const normalized = (r.data || []).map(m => ({
+            ...m,
+            message: m.message || m.contenu || '',
+            sender: m.sender?.username || m.sender || '',
+            sender_id: m.sender?.id ?? m.sender_id,
+            timestamp: m.timestamp || m.date_envoi || null,
+            is_me: (m.sender?.username || m.sender) === user?.username,
+            status: 'sent',
+          }));
+          setMessages(normalized);
+          setLoadError(false);
+          setLoading(false);
+        })
+        .catch(err => {
+          if (cancelled) return;
+          // Backend bloque le chat tant que la réservation n'est pas 'confirmee'.
+          // Donc 403 = état normal côté produit.
+          const status = err?.response?.status;
+          if (status === 403) {
+            setChatUnavailable(true);
+            setLoading(false);
+            return;
+          }
+          // Erreur réseau / serveur (ex. Render qui se réveille) : avant, on
+          // ignorait silencieusement et l'écran restait vide sans explication,
+          // donnant l'impression que les messages avaient disparu. On affiche
+          // maintenant une vraie erreur et on retente une fois automatiquement
+          // (on garde le spinner pendant cette tentative plutôt que d'afficher
+          // brièvement un écran vide/erroné).
+          if (!isRetry) {
+            retryTimer = setTimeout(() => loadMessages(true), 3000);
+          } else {
+            setLoadError(true);
+            setLoading(false);
+          }
+        });
+    };
+
+    loadReservation();
+    loadMessages();
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, [id, user?.username]);
 
   useEffect(() => {
@@ -537,12 +569,34 @@ export default function ChatPage() {
           const data = JSON.parse(e.data);
           if (data.type === 'chat_message') {
             setMessages(prev => {
+              // Priorité au rapprochement par client_ref (notre propre message qui revient confirmé)
+              if (data.client_ref) {
+                const idx = prev.findIndex(m => m.client_ref === data.client_ref);
+                if (idx !== -1) {
+                  const next = [...prev];
+                  next[idx] = { ...data, is_me: data.sender === user?.username, status: 'sent' };
+                  return next;
+                }
+              }
               const isDup = prev.some(m =>
                 m.message === data.message &&
                 m.sender === data.sender &&
-                Math.abs(new Date(m.timestamp) - new Date(data.timestamp)) < 2000
+                Math.abs(new Date(m.timestamp) - new Date(data.timestamp)) < 4000
               );
-              return isDup ? prev : [...prev, { ...data, is_me: data.sender === user?.username }];
+              return isDup ? prev : [...prev, { ...data, is_me: data.sender === user?.username, status: 'sent' }];
+            });
+          } else if (data.type === 'send_error') {
+            // Le backend a explicitement refusé/échoué à traiter le message :
+            // avant, rien n'était renvoyé et la bulle restait affichée comme
+            // "envoyée" alors qu'elle ne l'était pas (d'où la disparition au
+            // rafraîchissement). On marque maintenant la bulle en erreur.
+            setMessages(prev => {
+              if (!data.client_ref) return prev;
+              const idx = prev.findIndex(m => m.client_ref === data.client_ref);
+              if (idx === -1) return prev;
+              const next = [...prev];
+              next[idx] = { ...next[idx], status: data.saved ? 'sent_no_broadcast' : 'failed', error: data.error };
+              return next;
             });
           }
         } catch { }
@@ -570,6 +624,8 @@ export default function ChatPage() {
     const content = input.trim();
     setInput('');
 
+    const clientRef = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
     setMessages(prev => [...prev, {
       reservation: id,
       message: content,
@@ -578,9 +634,11 @@ export default function ChatPage() {
       contenu: content,
       timestamp: new Date().toISOString(),
       is_me: true,
+      client_ref: clientRef,
+      status: 'pending',
     }]);
 
-    wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content }));
+    wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content, client_ref: clientRef }));
   };
 
   const handleKey = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
@@ -671,6 +729,20 @@ export default function ChatPage() {
                 <h4>Chat indisponible</h4>
                 <p>La discussion est ouverte seulement après confirmation de la réservation.</p>
               </div>
+            ) : loadError ? (
+              <div className="ch-empty">
+                <div className="ch-empty-icon">
+                  <i className="bi bi-exclamation-triangle-fill"></i>
+                </div>
+                <h4>Erreur de chargement</h4>
+                <p>Impossible de récupérer les messages. Vérifiez votre connexion et réessayez.</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  style={{ marginTop: 12, padding: '8px 18px', borderRadius: 20, border: 'none', background: '#0284c7', color: 'white', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Réessayer
+                </button>
+              </div>
             ) : groupedMessages.length === 0 ? (
               <div className="ch-empty">
                 <div className="ch-empty-icon">
@@ -689,9 +761,14 @@ export default function ChatPage() {
                   {!m.is_me && (
                     <div className="ch-msg-mini-avatar">{otherInit?.toUpperCase()}</div>
                   )}
-                  <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`}>
+                  <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`} style={m.status === 'failed' ? { opacity: 0.6, border: '1px solid #f87171' } : undefined}>
                     {m.message}
-                    <span className="ch-bubble-time">{fmtTime(m.timestamp)}</span>
+                    <span className="ch-bubble-time">
+                      {fmtTime(m.timestamp)}
+                      {m.is_me && m.status === 'pending' && <i className="bi bi-clock" style={{ marginLeft: 6 }} title="Envoi en cours…"></i>}
+                      {m.is_me && m.status === 'failed' && <i className="bi bi-exclamation-circle-fill" style={{ marginLeft: 6, color: '#f87171' }} title={m.error || 'Échec de l\'envoi'}></i>}
+                      {m.is_me && m.status === 'sent_no_broadcast' && <i className="bi bi-cloud-check" style={{ marginLeft: 6 }} title="Enregistré, diffusion en direct retardée"></i>}
+                    </span>
                   </div>
                 </div>
               );
