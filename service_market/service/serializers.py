@@ -131,13 +131,14 @@ class PrestataireSerializer(serializers.ModelSerializer):
     reservations_count = serializers.SerializerMethodField()
     portfolio = PrestatairePortfolioSerializer(many=True, read_only=True)
     abonnements_payes = serializers.SerializerMethodField()
+    badges = serializers.SerializerMethodField()
 
     class Meta:
         model = Prestataire
         fields = ['id', 'user', 'specialite', 'numero_flooz', 'numero_mix', 'photo', 'photo_url', 'solde',
                   'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
                   'type_abonnement', 'date_expiration_abonnement',
-                  'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes']
+                  'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges']
 
     def get_abonnements_payes(self, obj):
         from django.utils import timezone
@@ -169,6 +170,79 @@ class PrestataireSerializer(serializers.ModelSerializer):
     def get_reservations_count(self, obj):
         from .models import Reservation
         return Reservation.objects.filter(service__prestataire=obj).count()
+
+    def get_badges(self, obj):
+        badges_list = []
+        
+        # 1. Top Prestataire (Note moyenne >= 4.5 et au moins 3 réservations)
+        note = self.get_note_moyenne(obj)
+        res_count = self.get_reservations_count(obj)
+        if note and note >= 4.5 and res_count >= 3:
+            badges_list.append({
+                'id': 'top_prestataire',
+                'label': 'Top Prestataire',
+                'icon': 'bi-trophy-fill',
+                'color': '#b45309',
+                'bg': '#fef3c7',
+                'border': '#fde68a'
+            })
+            
+        # 2. Très Réactif (Ratio de complétion des interventions >= 80% sur au moins 3 réservations)
+        from .models import Reservation
+        completed_res = Reservation.objects.filter(service__prestataire=obj, statut='terminee').count()
+        if res_count >= 3 and completed_res / res_count >= 0.8:
+            badges_list.append({
+                'id': 'tres_reactif',
+                'label': 'Très Réactif',
+                'icon': 'bi-lightning-charge-fill',
+                'color': '#7c3aed',
+                'bg': '#ede9fe',
+                'border': '#ddd6fe'
+            })
+            
+        # 3. Certifié (Au moins 5 réservations terminées avec succès)
+        if completed_res >= 5:
+            badges_list.append({
+                'id': 'certifie',
+                'label': 'Certifié',
+                'icon': 'bi-patch-check-fill',
+                'color': '#0284c7',
+                'bg': '#e0f2fe',
+                'border': '#bae6fd'
+            })
+            
+        # 4. Statut d'abonnement (Pro ou Prestige)
+        if obj.type_abonnement == 'prestige':
+            badges_list.append({
+                'id': 'prestige',
+                'label': 'Membre Prestige',
+                'icon': 'bi-gem',
+                'color': '#db2777',
+                'bg': '#fce7f3',
+                'border': '#fbcfe8'
+            })
+        elif obj.type_abonnement == 'pro':
+            badges_list.append({
+                'id': 'pro',
+                'label': 'Membre Pro',
+                'icon': 'bi-shield-check',
+                'color': '#059669',
+                'bg': '#d1fae5',
+                'border': '#a7f3d0'
+            })
+
+        # 5. Disponible (Statut d'activité en temps réel)
+        if obj.statut_activite == 'disponible':
+            badges_list.append({
+                'id': 'disponible',
+                'label': 'Disponible',
+                'icon': 'bi-check-circle-fill',
+                'color': '#16a34a',
+                'bg': '#f0fdf4',
+                'border': '#bbf7d0'
+            })
+
+        return badges_list
 
 
 class DemandeRetraitSerializer(serializers.ModelSerializer):

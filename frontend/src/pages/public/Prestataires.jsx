@@ -226,6 +226,32 @@ export default function Prestataires() {
                           </span>
                         )}
 
+                        {p.badges && p.badges.length > 0 && (
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', margin: '8px 0 12px' }}>
+                            {p.badges.map(b => (
+                              <span 
+                                key={b.id} 
+                                title={b.label}
+                                style={{ 
+                                  background: b.bg, 
+                                  borderColor: b.border, 
+                                  color: b.color,
+                                  border: '1px solid',
+                                  padding: '2px 8px',
+                                  borderRadius: '12px',
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px'
+                                }}
+                              >
+                                <i className={`bi ${b.icon}`} /> {b.label}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                         <p className="pr2-bio">
                           {p.bio || "Aucune description de profil pour le moment. Contactez cet artisan pour discuter de vos besoins."}
                         </p>

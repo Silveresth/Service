@@ -3,6 +3,7 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../../api/axios';
 import SmartMatchButton from '../../components/SmartMatchButton';
+import { Geolocation } from '@capacitor/geolocation';
 
 const PRIX_TRANCHES = [
   { id: 'all',        label: 'Tous les prix' },
@@ -67,6 +68,8 @@ export default function Services() {
   const [matches,    setMatches]    = useState([]);
   const [showModal,  setShowModal]  = useState(false);
   const [matchIds,   setMatchIds]   = useState(new Set());
+  const [parsedFilters, setParsedFilters] = useState(null);
+  const [nlpLoading, setNlpLoading] = useState(false);
 
   const [query,      setQuery]      = useState(searchParams.get('q') || '');
   const [inputVal,   setInputVal]   = useState(searchParams.get('q') || '');
@@ -78,6 +81,56 @@ export default function Services() {
   const [showSugg,   setShowSugg]   = useState(false);
   const debounceRef = useRef(null);
   const searchWrapRef = useRef(null);
+
+  const handleNLPSearch = async (e, customQuery) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const queryText = typeof customQuery === 'string' ? customQuery : inputVal;
+    if (!queryText.trim()) return;
+    setNlpLoading(true);
+    setParsedFilters(null);
+    
+    let coords = { lat: 6.125, lon: 1.232 };
+    try {
+      const permStatus = await Geolocation.checkPermissions();
+      if (permStatus.location !== 'granted' && permStatus.coarseLocation !== 'granted') {
+        await Geolocation.requestPermissions();
+      }
+      const coordinates = await Geolocation.getCurrentPosition({ timeout: 5000 });
+      coords = { lat: coordinates.coords.latitude, lon: coordinates.coords.longitude };
+    } catch (err) {
+      console.warn('Geolocation failed, falling back to Lome defaults:', err);
+    }
+
+    try {
+      const res = await api.post('/smart-match/nlp_match/', {
+        query: queryText,
+        lat: coords.lat,
+        lon: coords.lon
+      });
+      if (res.data) {
+        setMatches(res.data.top_matches || []);
+        setParsedFilters(res.data.filters || null);
+        setMatchIds(new Set((res.data.top_matches || []).map(m => m.service_id)));
+        setShowModal(true);
+      }
+    } catch (err) {
+      console.error('NLP search failed:', err);
+      // repli sur la recherche textuelle classique en cas d'erreur
+      applySearch(queryText);
+    } finally {
+      setNlpLoading(false);
+    }
+  };
+
+  /* ── auto-trigger NLP search from URL query ── */
+  useEffect(() => {
+    const isNlp = searchParams.get('nlp') === 'true';
+    const qVal = searchParams.get('q') || '';
+    if (isNlp && qVal.trim()) {
+      setSearchParams({ q: qVal }, { replace: true });
+      handleNLPSearch(null, qVal);
+    }
+  }, [searchParams, setSearchParams]);
 
   /* ── fetch ── */
   useEffect(() => {
@@ -179,83 +232,160 @@ export default function Services() {
 
         {/* body */}
         <div className="sv-modal-body">
-          {matches.slice(0, 3).map((match, idx) => {
-            const cfg = RANK_CFG[idx] || RANK_CFG[2];
-            const score = Math.round((match.similarity || 0) * 100);
-            const isTop = idx === 0;
-            return (
-              <div
-                key={match.service_id}
-                className="sv-match-card"
-                style={{ background: cfg.cardBg, border: `1.5px solid ${cfg.border}` }}
-              >
-                <div className="sv-match-body">
-                  <div className="sv-match-rank">
-                    <span className="sv-match-emoji">{cfg.emoji}</span>
-                    <span
-                      className="sv-match-score"
-                      style={{ color: cfg.scoreColor, background: cfg.scoreBg }}
-                    >
-                      {score}%
-                    </span>
-                  </div>
-                  <div className="sv-match-info">
-                    <div className="sv-match-nom">{match.nom}</div>
-                    <div className="sv-match-prest">
-                      <i className="bi bi-person" />
-                      {match.prestataire}
-                      {match.note_moyenne > 0 && (
-                        <span style={{ color: '#f59e0b', fontWeight: 700, marginLeft: 4 }}>
-                          ★ {match.note_moyenne.toFixed(1)}
-                        </span>
+          {parsedFilters && (
+            <div style={{
+              background: '#f8fafc',
+              border: '1.5px dashed #bae6fd',
+              borderRadius: '16px',
+              padding: '12px 14px',
+              marginBottom: '16px',
+              fontSize: '0.8rem',
+              color: '#0369a1'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, marginBottom: 6 }}>
+                <i className="bi bi-stars" style={{ color: '#0284c7' }} />
+                <span>Interprétation IA de votre recherche :</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                {parsedFilters.categories && parsedFilters.categories.length > 0 && (
+                  <span className="sv-match-tag" style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                    🔍 {parsedFilters.categories.join(', ')}
+                  </span>
+                )}
+                {parsedFilters.budget_max && (
+                  <span className="sv-match-tag" style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                    💰 Max: {parsedFilters.budget_max.toLocaleString()} F
+                  </span>
+                )}
+                {parsedFilters.distance_max && (
+                  <span className="sv-match-tag" style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                    📍 Rayon: {parsedFilters.distance_max} km
+                  </span>
+                )}
+                {parsedFilters.mieux_note && (
+                  <span className="sv-match-tag" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                    ⭐ Mieux notés
+                  </span>
+                )}
+                {parsedFilters.disponibilite && (
+                  <span className="sv-match-tag" style={{ background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                    ⚡ Disponible
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {matches.length === 0 ? (
+            <div style={{ textAlign: 'center', color: '#64748b', padding: '30px 10px', fontSize: '0.85rem' }}>
+              <i className="bi bi-exclamation-circle" style={{ fontSize: '2rem', color: '#94a3b8', display: 'block', marginBottom: 8 }} />
+              Aucun prestataire ne correspond à ces critères dans notre base de données.
+            </div>
+          ) : (
+            matches.slice(0, 3).map((match, idx) => {
+              const cfg = RANK_CFG[idx] || RANK_CFG[2];
+              const score = Math.round((match.similarity || 0) * 100);
+              const isTop = idx === 0;
+              return (
+                <div
+                  key={match.service_id}
+                  className="sv-match-card"
+                  style={{ background: cfg.cardBg, border: `1.5px solid ${cfg.border}` }}
+                >
+                  <div className="sv-match-body">
+                    <div className="sv-match-rank">
+                      <span className="sv-match-emoji">{cfg.emoji}</span>
+                      <span
+                        className="sv-match-score"
+                        style={{ color: cfg.scoreColor, background: cfg.scoreBg }}
+                      >
+                        {score}%
+                      </span>
+                    </div>
+                    <div className="sv-match-info">
+                      <div className="sv-match-nom">{match.nom}</div>
+                      <div className="sv-match-prest">
+                        <i className="bi bi-person" />
+                        {match.prestataire}
+                        {match.note_moyenne > 0 && (
+                          <span style={{ color: '#f59e0b', fontWeight: 700, marginLeft: 4 }}>
+                            ★ {match.note_moyenne.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                      {/* Match badges */}
+                      {match.badges && match.badges.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                          {match.badges.filter(b => b.id !== 'disponible').map(b => (
+                            <span
+                              key={b.id}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                                background: b.bg,
+                                border: `1px solid ${b.border}`,
+                                color: b.color,
+                                padding: '1px 5px',
+                                borderRadius: '4px',
+                                fontSize: '0.6rem',
+                                fontWeight: 800,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.02em'
+                              }}
+                            >
+                              <i className={`bi ${b.icon}`} /> {b.label}
+                            </span>
+                          ))}
+                        </div>
                       )}
                     </div>
+                    <div className="sv-match-prix">
+                      <div className="sv-match-prix-val">{(match.prix || 0).toLocaleString()}</div>
+                      <div className="sv-match-prix-unit">FCFA</div>
+                    </div>
                   </div>
-                  <div className="sv-match-prix">
-                    <div className="sv-match-prix-val">{(match.prix || 0).toLocaleString()}</div>
-                    <div className="sv-match-prix-unit">FCFA</div>
+
+                  <div className="sv-match-bar-wrap">
+                    <div
+                      className="sv-match-bar-fill"
+                      style={{
+                        width: `${score}%`,
+                        background: `linear-gradient(90deg, ${cfg.scoreColor}80, ${cfg.scoreColor})`,
+                      }}
+                    />
+                  </div>
+
+                  <div className="sv-match-footer">
+                    {match.distance != null && (
+                      <span className="sv-match-tag" style={{ background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0' }}>
+                        <i className="bi bi-geo-alt-fill" style={{ fontSize: '0.68rem' }} />
+                        {match.distance.toFixed(1)} km
+                      </span>
+                    )}
+                    {match.categorie && (
+                      <span className="sv-match-tag" style={{ background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe' }}>
+                        {match.categorie}
+                      </span>
+                    )}
+                    <Link
+                      to={`/services/${match.service_id}`}
+                      onClick={() => setShowModal(false)}
+                      className="sv-match-btn"
+                      style={{
+                        background: isTop ? 'linear-gradient(135deg,#0c2340,#0284c7)' : '#f1f5f9',
+                        color: isTop ? 'white' : '#475569',
+                        boxShadow: isTop ? '0 4px 14px rgba(2,132,199,0.3)' : 'none',
+                      }}
+                    >
+                      <i className="bi bi-calendar-plus" />
+                      Réserver
+                    </Link>
                   </div>
                 </div>
-
-                <div className="sv-match-bar-wrap">
-                  <div
-                    className="sv-match-bar-fill"
-                    style={{
-                      width: `${score}%`,
-                      background: `linear-gradient(90deg, ${cfg.scoreColor}80, ${cfg.scoreColor})`,
-                    }}
-                  />
-                </div>
-
-                <div className="sv-match-footer">
-                  {match.distance != null && (
-                    <span className="sv-match-tag" style={{ background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0' }}>
-                      <i className="bi bi-geo-alt-fill" style={{ fontSize: '0.68rem' }} />
-                      {match.distance.toFixed(1)} km
-                    </span>
-                  )}
-                  {match.categorie && (
-                    <span className="sv-match-tag" style={{ background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe' }}>
-                      {match.categorie}
-                    </span>
-                  )}
-                  <Link
-                    to={`/services/${match.service_id}`}
-                    onClick={() => setShowModal(false)}
-                    className="sv-match-btn"
-                    style={{
-                      background: isTop ? 'linear-gradient(135deg,#0c2340,#0284c7)' : '#f1f5f9',
-                      color: isTop ? 'white' : '#475569',
-                      boxShadow: isTop ? '0 4px 14px rgba(2,132,199,0.3)' : 'none',
-                    }}
-                  >
-                    <i className="bi bi-calendar-plus" />
-                    Réserver
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
 
           <p style={{ textAlign: 'center', fontSize: '0.74rem', color: '#94a3b8', margin: '4px 0 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
             <i className="bi bi-info-circle" />
@@ -319,8 +449,57 @@ export default function Services() {
                   onFocus={() => suggestions.length > 0 && setShowSugg(true)}
                 />
                 {inputVal && (
-                  <button className="sv-search-clear" onClick={() => applySearch('')}>
+                  <button 
+                    className="sv-search-clear" 
+                    onClick={() => applySearch('')}
+                    style={{ right: inputVal.trim().length > 3 ? '52px' : '16px' }}
+                  >
                     <i className="bi bi-x" />
+                  </button>
+                )}
+                {inputVal.trim().length > 3 && (
+                  <button 
+                    className="sv-nlp-search-btn" 
+                    onClick={handleNLPSearch}
+                    disabled={nlpLoading}
+                    title="Recherche intelligente par IA"
+                    style={{
+                      position: 'absolute',
+                      right: '12px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'linear-gradient(135deg, #7c3aed, #0284c7)',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '4px 10px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      zIndex: 10,
+                      boxShadow: '0 2px 8px rgba(124, 58, 237, 0.3)',
+                      transition: 'all 0.2s',
+                      opacity: nlpLoading ? 0.7 : 1
+                    }}
+                  >
+                    {nlpLoading ? (
+                      <span style={{
+                        width: 10,
+                        height: 10,
+                        border: '1.5px solid #fff',
+                        borderTop: '1.5px solid transparent',
+                        borderRadius: '50%',
+                        display: 'inline-block',
+                        animation: 'smSpin .8s linear infinite',
+                        marginRight: 2
+                      }} />
+                    ) : (
+                      <i className="bi bi-stars" />
+                    )}
+                    IA
                   </button>
                 )}
                 {showSugg && suggestions.length > 0 && (
@@ -525,6 +704,33 @@ export default function Services() {
                         <div className="sv-card-category-text">
                           {svc.categorie?.nom || 'Général'}
                         </div>
+
+                        {/* Badges / Reputation */}
+                        {svc.prestataire?.badges && svc.prestataire.badges.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '4px 0 8px' }}>
+                            {svc.prestataire.badges.filter(b => b.id !== 'disponible' && b.id !== 'pro' && b.id !== 'prestige').map(b => (
+                              <span
+                                key={b.id}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 3,
+                                  background: b.bg,
+                                  border: `1px solid ${b.border}`,
+                                  color: b.color,
+                                  padding: '2px 6px',
+                                  borderRadius: '6px',
+                                  fontSize: '0.65rem',
+                                  fontWeight: 800,
+                                  textTransform: 'uppercase',
+                                  letterSpacing: '0.02em'
+                                }}
+                              >
+                                <i className={`bi ${b.icon}`} /> {b.label}
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         <h4 className="sv-card-title">{svc.nom}</h4>
                         <p className="sv-card-desc">

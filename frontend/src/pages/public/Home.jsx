@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import '../../styles/services.css';
 
@@ -34,6 +34,14 @@ const ANIM = `
 }
 .btn-primary-custom {
   animation: pulseGlow 2.5s infinite;
+}
+.home-search-form:focus-within {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 12px 35px rgba(56, 189, 248, 0.25) !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+}
+.home-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.5) !important;
 }
 @keyframes shine {
   100% { left: 125%; }
@@ -193,6 +201,14 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState(null);
   const [testimonials, setTestimonials] = useState(TESTIMONIALS);
   const [activeTestimonial, setActiveTestimonial] = useState(0);
+  const [homeSearchVal, setHomeSearchVal] = useState('');
+  const navigate = useNavigate();
+
+  const handleHomeSearch = (e) => {
+    e.preventDefault();
+    if (!homeSearchVal.trim()) return;
+    navigate(`/services?q=${encodeURIComponent(homeSearchVal.trim())}&nlp=true`);
+  };
 
   const proServices = useMemo(() => {
     return allServices.filter(s => 
@@ -314,6 +330,57 @@ export default function Home() {
               }}>
                 Ménage, plomberie, électricité, jardinage et bien plus encore. Commandes fiables, tarifs transparents et prestataires locaux vérifiés.
               </p>
+
+              {/* Natural Language Search Input */}
+              <form onSubmit={handleHomeSearch} style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                border: '1.5px solid rgba(255, 255, 255, 0.15)',
+                borderRadius: '18px',
+                padding: '6px 6px 6px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                marginBottom: '26px',
+                maxWidth: '560px',
+                backdropFilter: 'blur(10px)',
+                boxShadow: '0 12px 30px rgba(0, 0, 0, 0.15)',
+                transition: 'all 0.3s ease',
+              }} className="home-search-form">
+                <i className="bi bi-stars" style={{ color: '#38bdf8', fontSize: '1.25rem' }} />
+                <input
+                  type="text"
+                  placeholder="Que cherchez-vous ? Ex: Un plombier pas cher proche de Bè..."
+                  value={homeSearchVal}
+                  onChange={(e) => setHomeSearchVal(e.target.value)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    color: '#fff',
+                    flex: 1,
+                    fontSize: '0.95rem',
+                    fontWeight: 600,
+                  }}
+                  className="home-search-input"
+                />
+                <button type="submit" style={{
+                  background: 'linear-gradient(135deg, #0284c7, #7c3aed)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '10px 20px',
+                  fontWeight: 800,
+                  fontSize: '0.88rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 4px 12px rgba(2, 132, 199, 0.25)',
+                  transition: 'all 0.2s',
+                }}>
+                  <i className="bi bi-stars" /> Recherche IA
+                </button>
+              </form>
 
               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                 <Link to="/services" className="btn-primary-custom" style={{ 

@@ -1405,6 +1405,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
             if not service:
                 continue
 
+            prest_data = PrestataireSerializer(service.prestataire, context={'request': request}).data
             top_matches.append({
                 'service_id': service.id,
                 'nom': service.nom,
@@ -1415,6 +1416,8 @@ class SmartMatchViewSet(viewsets.ViewSet):
                 'prix': float(service.prix),
                 'similarity': float(info['score']),
                 'distance': float(info['distance']),
+                'note_moyenne': float(prest_data.get('note_moyenne') or 0.0),
+                'badges': prest_data.get('badges', []),
             })
 
         # Debug: aider à vérifier que categories/budget impactent bien
@@ -1442,6 +1445,366 @@ class SmartMatchViewSet(viewsets.ViewSet):
             })
 
         return Response({'top_matches': top_matches})
+
+    @action(detail=False, methods=['post'])
+    def nlp_match(self, request):
+        """
+        Recherche en langage naturel : convertit une phrase utilisateur en critères
+        de filtrage via LLM (Ollama, Groq, Mistral) avec un fallback local, puis
+        exécute le smart matching de proximité.
+        """
+        query = request.data.get('query', '')
+        client_lat = request.data.get('lat', 6.125)
+        client_lon = request.data.get('lon', 1.232)
+
+        if not query:
+            return Response({'error': 'Requête vide'}, status=400)
+
+        # 1. Collecter les catégories existantes en base
+        existing_cats = list(Categorie.objects.all().values_list('nom', flat=True))
+        
+        system_prompt = (
+            "Tu es un assistant IA spécialisé dans l'extraction de critères de recherche pour une plateforme de services au Togo. "
+            "Tu devez impérativement extraire les critères d'une requête utilisateur sous forme d'un objet JSON valide unique. "
+            "Ne réponds rien d'autre que l'objet JSON, sans aucun texte d'introduction ni balise markdown (pas de ```json ... ```), juste du JSON pur.\n\n"
+            "Format attendu :\n"
+            "{\n"
+            "  \"categories\": [\"Nom Categorie\"],  # Liste de chaînes correspondant à l'une des catégories existantes si possible\n"
+            "  \"budget_max\": 15000,                # Entier (en FCFA), ou null\n"
+            "  \"distance_max\": 10.0,               # Décimal (en km), ou null\n"
+            "  \"mieux_note\": false,                 # true si l'utilisateur veut le mieux noté, les meilleurs, etc.\n"
+            "  \"disponibilite\": true               # true si l'utilisateur cherche quelqu'un de disponible ou de libre\n"
+            "}\n\n"
+            "Catégories existantes :\n"
+            + ", ".join([f'"{c}"' for c in existing_cats]) + "\n\n"
+            "Règles :\n"
+            "- Si l'utilisateur dit 'pas cher' ou 'économique', fixe budget_max à 15000.\n"
+            "- Si l'utilisateur dit 'proche' ou 'près', fixe distance_max à 5.0.\n"
+            "- Fais correspondre la recherche à la catégorie existante la plus proche (ex: 'peintre' -> 'Peinture Domotique', 'plombier' -> 'Plomberie')."
+        )
+
+        bot_reply = None
+        GROQ_API_KEY = config('GROQ_API_KEY', default='')
+        MISTRAL_API_KEY = config('MISTRAL_API_KEY', default='')
+        USE_OLLAMA = config('USE_OLLAMA', default=False, cast=bool)
+
+        # A. Tentative avec Ollama (local)
+        if USE_OLLAMA:
+            ollama_base_url = config('OLLAMA_BASE_URL', default='http://localhost:11434')
+            ollama_model = config('OLLAMA_MODEL', default='mistral')
+            try:
+                response = requests.post(
+                    f"{ollama_base_url}/api/chat",
+                    json={
+                        "model": ollama_model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": query}
+                        ],
+                        "stream": False,
+                        "options": {"temperature": 0.0}
+                    },
+                    timeout=8
+                )
+                if response.status_code == 200:
+                    bot_reply = response.json().get('message', {}).get('content', '')
+            except Exception:
+                pass
+
+        # B. Tentative avec Groq (cloud)
+        if not bot_reply and GROQ_API_KEY:
+            url = "https://api.groq.com/openai/v1/chat/completions"
+            headers = {
+                "Authorization": f"Bearer {GROQ_API_KEY}",
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "model": "llama3-70b-8192",
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": query}
+                ],
+                "temperature": 0.0,
+                "response_format": {"type": "json_object"}
+            }
+            try:
+                response = requests.post(url, headers=headers, json=payload, timeout=8)
+                if response.status_code == 200:
+                    bot_reply = response.json()['choices'][0]['message']['content']
+            except Exception:
+                pass
+
+        # C. Tentative avec Mistral (cloud)
+        if not bot_reply and MISTRAL_API_KEY:
+            url = "https://api.mistral.ai/v1/chat/completions"
+            headers = {
+                "Authorization": f"Bearer {MISTRAL_API_KEY}",
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "model": config('MISTRAL_MODEL', default='open-mistral-7b'),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": query}
+                ],
+                "temperature": 0.0,
+                "response_format": {"type": "json_object"}
+            }
+            try:
+                response = requests.post(url, headers=headers, json=payload, timeout=8)
+                if response.status_code == 200:
+                    bot_reply = response.json()['choices'][0]['message']['content']
+            except Exception:
+                pass
+
+        # Parser JSON
+        parsed_filters = None
+        if bot_reply:
+            try:
+                cleaned_reply = bot_reply.strip()
+                if cleaned_reply.startswith("```"):
+                    lines = cleaned_reply.split("\n")
+                    if lines[0].startswith("```"):
+                        lines = lines[1:]
+                    if lines[-1].startswith("```"):
+                        lines = lines[:-1]
+                    cleaned_reply = "\n".join(lines).strip()
+                parsed_filters = json.loads(cleaned_reply)
+            except Exception:
+                pass
+
+        # D. Fallback simulation locale si LLM indisponible ou erreur de parsing
+        if not parsed_filters:
+            parsed_filters = self._local_nlp_parse(query, existing_cats)
+
+        # 2. Exécuter le matching à partir des filtres extraits
+        categories = parsed_filters.get('categories', [])
+        budget_max = parsed_filters.get('budget_max')
+        distance_max = parsed_filters.get('distance_max', 20.0)
+        mieux_note = bool(parsed_filters.get('mieux_note', False))
+        disponibilite = parsed_filters.get('disponibilite')
+
+        try:
+            distance_max = float(distance_max) if distance_max is not None else 20.0
+        except Exception:
+            distance_max = 20.0
+
+        def normalize_accents(text):
+            if not text:
+                return ""
+            import unicodedata
+            normalized = unicodedata.normalize('NFKD', str(text))
+            return "".join([c for c in normalized if not unicodedata.combining(c)]).strip().lower()
+
+        categories_norm_clean = [normalize_accents(c) for c in categories if (c or '').strip()]
+        
+        categories_ids_clean = set()
+        for cat in Categorie.objects.all():
+            cat_name_norm = normalize_accents(cat.nom)
+            if cat_name_norm in categories_norm_clean or cat.nom in categories:
+                categories_ids_clean.add(cat.id)
+            for c in categories:
+                try:
+                    if int(c) == cat.id:
+                        categories_ids_clean.add(cat.id)
+                except (TypeError, ValueError):
+                    pass
+
+        ateliers = Atelier.objects.filter(est_actif=True).select_related('prestataire__user', 'prestataire')
+        services = Service.objects.filter(disponibilite=True).select_related('prestataire', 'categorie')
+        
+        if disponibilite is True:
+            ateliers = ateliers.filter(prestataire__statut_activite='disponible')
+
+        def calculate_matches(d_max):
+            matches_dict = {}
+            for atelier in ateliers:
+                prestataire = atelier.prestataire
+                distance_km = float(
+                    self.haversine_distance(
+                        client_lat, client_lon,
+                        float(atelier.latitude), float(atelier.longitude)
+                    )
+                )
+
+                if distance_km <= 0:
+                    distance_km = 0.01
+                if distance_km > d_max:
+                    continue
+
+                distance_score = max(0.0, 1.0 - (distance_km / (d_max or 1.0)))
+                prest_services = services.filter(prestataire=prestataire)
+
+                if categories_ids_clean or categories_norm_clean:
+                    prest_services = [
+                        s for s in prest_services
+                        if (s.categorie_id in categories_ids_clean)
+                        or (normalize_accents(s.categorie.nom if s.categorie else '') in categories_norm_clean)
+                    ]
+
+                for service in prest_services:
+                    service_prix = float(service.prix or 0)
+                    
+                    if budget_max is not None:
+                        try:
+                            budget = float(budget_max)
+                        except Exception:
+                            budget = 20000.0
+                        if service_prix > budget:
+                            prix_norm = 0.05
+                        else:
+                            ratio = service_prix / (budget or 1.0)
+                            prix_norm = 1.0 - (ratio * 0.8)
+                    else:
+                        prix_norm = 1.0
+
+                    avg = Evaluation.objects.filter(reservation__service=service).aggregate(_avg=Sum('note'))['_avg']
+                    nb = Evaluation.objects.filter(reservation__service=service).count()
+
+                    if nb and avg is not None:
+                        note_avg = float(avg) / float(nb)
+                    else:
+                        global_avg = Evaluation.objects.aggregate(_ga=Sum('note'))['_ga']
+                        global_nb = Evaluation.objects.count()
+                        note_avg = (float(global_avg) / float(global_nb)) if (global_nb and global_avg is not None) else 3.5
+
+                    note_score = max(0.0, min(note_avg / 5.0, 1.0))
+                    prix_score = prix_norm
+
+                    distance_w = 0.40
+                    note_w = 0.25
+                    prix_w = 0.25
+
+                    if mieux_note:
+                        note_w = 0.45
+                        distance_w = 0.30
+                        prix_w = 0.15
+
+                    weight_sum = (distance_w + note_w + prix_w) or 1.0
+                    final_score = (
+                        distance_w * distance_score +
+                        note_w      * note_score +
+                        prix_w      * prix_score
+                    ) / weight_sum
+
+                    current = matches_dict.get(service.id)
+                    if current is None or final_score > current['score']:
+                        matches_dict[service.id] = {
+                            'score': final_score,
+                            'distance': distance_km,
+                        }
+            return matches_dict
+
+        best_by_service = calculate_matches(distance_max)
+
+        if not best_by_service:
+            best_by_service = calculate_matches(10000.0)
+
+        top_matches = []
+        if best_by_service:
+            sorted_services_full = sorted(best_by_service.items(), key=lambda kv: kv[1]['score'], reverse=True)
+            sorted_services = sorted_services_full[:5]
+            
+            service_ids = [sid for sid, _ in sorted_services]
+            service_map = {
+                s.id: s
+                for s in Service.objects.filter(id__in=service_ids)
+                .select_related('prestataire', 'prestataire__user', 'categorie')
+            }
+
+            for sid, info in sorted_services:
+                service = service_map.get(sid)
+                if not service:
+                    continue
+
+                prest_data = PrestataireSerializer(service.prestataire, context={'request': request}).data
+                top_matches.append({
+                    'service_id': service.id,
+                    'nom': service.nom,
+                    'prestataire': (
+                        f"{service.prestataire.user.first_name} {service.prestataire.user.last_name}".strip()
+                        or service.prestataire.user.username
+                    ),
+                    'prestataire_id': service.prestataire.id,
+                    'categorie': service.categorie.nom if service.categorie else 'Aucune',
+                    'prix': float(service.prix),
+                    'similarity': float(info['score']),
+                    'distance': float(info['distance']),
+                    'note_moyenne': float(prest_data.get('note_moyenne') or 0.0),
+                    'badges': prest_data.get('badges', []),
+                })
+
+        return Response({
+            'query': query,
+            'filters': parsed_filters,
+            'top_matches': top_matches
+        })
+
+    def _local_nlp_parse(self, query, existing_cats):
+        def normalize_accents(text):
+            if not text:
+                return ""
+            import unicodedata
+            normalized = unicodedata.normalize('NFKD', str(text))
+            return "".join([c for c in normalized if not unicodedata.combining(c)]).strip().lower()
+
+        q_norm = normalize_accents(query)
+        parsed = {
+            "categories": [],
+            "budget_max": None,
+            "distance_max": None,
+            "mieux_note": False,
+            "disponibilite": None
+        }
+
+        synonyms = {
+            "plomb": "Plomberie",
+            "electric": "Électricité",
+            "peint": "Peinture Domotique",
+            "clim": "Climatisation",
+            "menuis": "Menuiserie",
+            "mecanic": "Mécanique",
+            "mecanique": "Mécanique",
+            "informat": "Informatique",
+            "jardin": "Jardinage",
+            "macon": "Maçonnerie"
+        }
+        for syn, cat_name in synonyms.items():
+            if syn in q_norm:
+                parsed["categories"].append(cat_name)
+
+        for cat_name in existing_cats:
+            cat_norm = normalize_accents(cat_name)
+            if cat_norm in q_norm and cat_name not in parsed["categories"]:
+                parsed["categories"].append(cat_name)
+
+        if "pas cher" in q_norm or "economique" in q_norm or "abordable" in q_norm:
+            parsed["budget_max"] = 15000
+        elif "tres pas cher" in q_norm:
+            parsed["budget_max"] = 5000
+
+        import re
+        budget_match = re.search(r'(\d{4,6})\s*(?:fcfa|f|cfa|francs)?', q_norm)
+        if budget_match:
+            parsed["budget_max"] = int(budget_match.group(1))
+
+        if "tres proche" in q_norm or "a cote" in q_norm:
+            parsed["distance_max"] = 2.0
+        elif "proche" in q_norm or "pres" in q_norm or "autour" in q_norm:
+            parsed["distance_max"] = 5.0
+
+        distance_match = re.search(r'(\d+(?:\.\d+)?)\s*km', q_norm)
+        if distance_match:
+            parsed["distance_max"] = float(distance_match.group(1))
+
+        if "meilleur" in q_norm or "mieux note" in q_norm or "bien note" in q_norm or "top" in q_norm:
+            parsed["mieux_note"] = True
+
+        if "dispo" in q_norm or "libre" in q_norm or "ce weekend" in q_norm or "aujourd'hui" in q_norm or "immediat" in q_norm:
+            parsed["disponibilite"] = True
+
+        return parsed
+
 
 
 # ── Admin ─────────────────────────────────────────────────────────

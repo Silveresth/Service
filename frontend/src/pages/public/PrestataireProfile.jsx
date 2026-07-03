@@ -708,8 +708,25 @@ export default function PrestataireProfile() {
                   <span className="pp-hero-tag verified">
                     <i className="bi bi-shield-check-fill" /> Identité vérifiée
                   </span>
+                  {prestataire.badges && prestataire.badges.map(b => (
+                    <span 
+                      key={b.id} 
+                      className="pp-hero-tag" 
+                      style={{ 
+                        background: b.bg, 
+                        borderColor: b.border, 
+                        color: b.color,
+                        border: '1px solid',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <i className={`bi ${b.icon}`} /> {b.label}
+                    </span>
+                  ))}
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700, background: `rgba(255,255,255,0.1)`, border: '1px solid rgba(255,255,255,0.2)', color: 'white', backdropFilter: 'blur(8px)' }}>
-                    <i className={`bi ${badge.icon}`} style={{ color: badge.color }} /> {badge.label}
+                    <i className={`bi ${badge.icon}`} style={{ color: badge.color }} /> Niveau : {badge.label}
                   </span>
                 </div>
 

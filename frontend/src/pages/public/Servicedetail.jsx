@@ -452,6 +452,32 @@ export default function ServiceDetail() {
                         </span>
                       )}
 
+                      {service.prestataire?.badges && service.prestataire.badges.length > 0 && (
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+                          {service.prestataire.badges.map(b => (
+                            <span 
+                              key={b.id} 
+                              title={b.label}
+                              style={{ 
+                                background: b.bg, 
+                                borderColor: b.border, 
+                                color: b.color,
+                                border: '1px solid',
+                                padding: '4px 10px',
+                                borderRadius: '12px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}
+                            >
+                              <i className={`bi ${b.icon}`} /> {b.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
                       {service.prestataire?.bio && (
                         <p style={{ color: '#475569', fontSize: '0.92rem', lineHeight: 1.7, margin: '0 0 20px' }}>
                           {service.prestataire.bio}

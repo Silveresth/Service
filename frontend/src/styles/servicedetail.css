@@ -590,3 +590,63 @@
       padding: 12px 6px !important;
     }
   }
+
+/* ─── DARK MODE SUPPORT FOR SERVICE DETAIL ─── */
+:root[data-theme="dark"] .sd-page {
+  background: #060d19;
+  color: #e5e7eb;
+}
+
+:root[data-theme="dark"] .sd-content-box,
+:root[data-theme="dark"] .sd-sidebar-card,
+:root[data-theme="dark"] .sd-info-card,
+:root[data-theme="dark"] .sd-review-card,
+:root[data-theme="dark"] .sd-modal-box {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.15) !important;
+  color: #e5e7eb;
+}
+
+:root[data-theme="dark"] .sd-box-title,
+:root[data-theme="dark"] .sd-title,
+:root[data-theme="dark"] .sd-review-name,
+:root[data-theme="dark"] .sd-rating-big-num {
+  color: #fff !important;
+}
+
+:root[data-theme="dark"] .sd-tabs-bar {
+  background: #0b1220;
+  border-bottom: 2px solid rgba(56, 189, 248, 0.18);
+}
+
+:root[data-theme="dark"] .sd-tab-btn {
+  color: #94a3b8;
+}
+
+:root[data-theme="dark"] .sd-tab-btn.active {
+  color: #fff;
+  background: linear-gradient(135deg, #0c2340, #0284c7);
+}
+
+:root[data-theme="dark"] .sd-price-val {
+  color: #38bdf8;
+}
+
+:root[data-theme="dark"] .sd-price-label {
+  color: #64748b;
+}
+
+:root[data-theme="dark"] .sd-review-text {
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .sd-modal-close-btn {
+  background: #1e293b;
+  color: #94a3b8;
+}
+
+:root[data-theme="dark"] .sd-modal-close-btn:hover {
+  background: #334155;
+  color: #fff;
+}
+
