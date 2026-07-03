@@ -46,7 +46,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Requêtes API → Network first, cache, custom offline Response
-  if (url.pathname.startsWith('/api/')) {
+  // (Ne cache que les GET : sinon on casse les requêtes PATCH/POST)
+  if (url.pathname.startsWith('/api/') && event.request.method === 'GET') {
     event.respondWith(
       fetch(event.request)
         .then(response => {

@@ -2671,3 +2671,331 @@ html, body {
   25% { transform: rotate(-15deg) scale(1.2); }
   75% { transform: rotate(15deg) scale(1.2); }
 }
+
+/* ==========================================================
+   DARK THEME SYSTEM & PAGE OVERRIDES (ANTIGRAVITY FIXES)
+   ========================================================== */
+
+/* Theme variables */
+:root {
+  --bg-primary: #f0f8ff;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f0f9ff;
+  --border-light: #e2e8f0;
+  --border-accent: #e0f2fe;
+}
+
+:root[data-theme="dark"] {
+  --bg-primary: #060d19;
+  --bg-secondary: #0b1220;
+  --bg-tertiary: #0f172a;
+  --bg-card: #0f172a;
+  --bg-card-hover: #1e293b;
+  --border-light: rgba(56, 189, 248, 0.15);
+  --border-accent: rgba(56, 189, 248, 0.25);
+}
+
+/* Home Page Sections Dark Mode overrides */
+:root[data-theme="dark"] .home-sec-white,
+:root[data-theme="dark"] .how-it-works-section {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .home-sec-gray {
+  background: #0b1220 !important;
+  border-top-color: rgba(56, 189, 248, 0.15) !important;
+}
+:root[data-theme="dark"] .home-card-white {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .home-card-white h4,
+:root[data-theme="dark"] .home-card-white span,
+:root[data-theme="dark"] .home-card-white strong,
+:root[data-theme="dark"] .home-card-white p {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .home-card-white i {
+  color: var(--primary-color) !important;
+}
+
+/* Mes Reservations Page Dark Mode overrides */
+:root[data-theme="dark"] .mr-page {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .mr-card {
+  background: #0b1220 !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+}
+:root[data-theme="dark"] .mr-card div {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .mr-card span {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .mr-card p {
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .mr-card strong {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .mr-card i {
+  color: var(--primary-color) !important;
+}
+:root[data-theme="dark"] .mr-tab {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.15) !important;
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .mr-tab.active {
+  background: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+  color: white !important;
+}
+
+/* Reserver Page Dark Mode overrides */
+:root[data-theme="dark"] .rv-page {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .rv-card {
+  background: #0b1220 !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .rv-card h5,
+:root[data-theme="dark"] .rv-card h6,
+:root[data-theme="dark"] .rv-card span,
+:root[data-theme="dark"] .rv-card div,
+:root[data-theme="dark"] .rv-card strong,
+:root[data-theme="dark"] .rv-card p {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .rv-card-inner {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.15) !important;
+}
+:root[data-theme="dark"] .rv-card-inner div,
+:root[data-theme="dark"] .rv-card-inner span,
+:root[data-theme="dark"] .rv-card-inner strong {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .rv-input-wrap {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+}
+:root[data-theme="dark"] .rv-day:not(:disabled) {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .rv-day:disabled {
+  color: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Ateliers Page Dark Theme overrides */
+:root[data-theme="dark"] .at-page {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .at-filter-card {
+  background: #0b1220 !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+}
+:root[data-theme="dark"] .at-search-input {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .at-search-input:focus {
+  background: #111e30 !important;
+  border-color: var(--primary-color) !important;
+}
+:root[data-theme="dark"] .at-chip {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .at-chip:hover {
+  border-color: var(--primary-color) !important;
+  color: var(--primary-color) !important;
+}
+:root[data-theme="dark"] .at-select {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .at-btn-locate {
+  background: #0b1b30 !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: var(--primary-color) !important;
+}
+:root[data-theme="dark"] .at-btn-locate:hover {
+  background: #0f2c4a !important;
+}
+:root[data-theme="dark"] .at-item {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.15) !important;
+}
+:root[data-theme="dark"] .at-item:hover {
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+:root[data-theme="dark"] .at-item.selected {
+  background: #0b2240 !important;
+  border-color: var(--primary-color) !important;
+}
+:root[data-theme="dark"] .at-item-nom {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .at-item-desc {
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .at-map-wrap {
+  border-color: rgba(56, 189, 248, 0.2) !important;
+}
+:root[data-theme="dark"] .atf-card {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+}
+:root[data-theme="dark"] .atf-input {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .atf-textarea {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .atf-label {
+  color: var(--text-muted) !important;
+}
+
+/* Prestataire Dashboard Dark Theme overrides */
+:root[data-theme="dark"] .pd-page {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .pd-profile-card,
+:root[data-theme="dark"] .pd-kpi-card,
+:root[data-theme="dark"] .pd-reservations,
+:root[data-theme="dark"] .pd-chart-container,
+:root[data-theme="dark"] .pd-profile-summary {
+  background: #0b1220 !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+:root[data-theme="dark"] .pd-res-row {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.15) !important;
+}
+:root[data-theme="dark"] .pd-res-title {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .pd-table-header {
+  background: #0f172a !important;
+  border-bottom-color: rgba(56, 189, 248, 0.22) !important;
+}
+:root[data-theme="dark"] .pd-res-table td {
+  color: var(--text-dark) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.14) !important;
+}
+:root[data-theme="dark"] .pd-res-table tr:hover td {
+  background: rgba(56, 189, 248, 0.06) !important;
+}
+:root[data-theme="dark"] .pd-empty {
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .pd-points-block {
+  background: rgba(56, 189, 248, 0.08) !important;
+}
+
+/* Evaluer Page Dark Theme overrides */
+:root[data-theme="dark"] .ev-page {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .ev-hero::after {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .ev-card {
+  background: #0b1220 !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+}
+:root[data-theme="dark"] .ev-service {
+  border-bottom-color: rgba(56, 189, 248, 0.14) !important;
+}
+:root[data-theme="dark"] .ev-service-name {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .ev-stars-label {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .ev-comment-label {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .ev-textarea {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .ev-textarea:focus {
+  background: #111e30 !important;
+  border-color: var(--primary-color) !important;
+}
+:root[data-theme="dark"] .ev-btn-cancel {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .ev-btn-cancel:hover {
+  border-color: var(--primary-color) !important;
+  color: var(--primary-color) !important;
+}
+
+/* Chat Page Dark Theme overrides */
+:root[data-theme="dark"] .ch-page {
+  background: #0b1220 !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45) !important;
+}
+:root[data-theme="dark"] .ch-service-bar {
+  background: #0f172a !important;
+  border-bottom-color: rgba(56, 189, 248, 0.18) !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .ch-service-price {
+  color: var(--primary-color) !important;
+}
+:root[data-theme="dark"] .ch-messages {
+  background: #060d19 !important;
+}
+:root[data-theme="dark"] .ch-bubble.other {
+  background: #0f172a !important;
+  color: var(--text-dark) !important;
+  border: 1px solid rgba(56, 189, 248, 0.18) !important;
+}
+:root[data-theme="dark"] .ch-bubble.me {
+  background: #0284c7 !important;
+  color: white !important;
+}
+:root[data-theme="dark"] .ch-bubble-time {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+:root[data-theme="dark"] .ch-bubble.other .ch-bubble-time {
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .ch-input-area {
+  background: #0b1220 !important;
+  border-top-color: rgba(56, 189, 248, 0.18) !important;
+}
+:root[data-theme="dark"] .ch-input-wrap {
+  background: #0f172a !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+}
+:root[data-theme="dark"] .ch-input {
+  background: transparent !important;
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .ch-empty {
+  color: var(--text-muted) !important;
+}
+:root[data-theme="dark"] .ch-empty h4 {
+  color: var(--text-dark) !important;
+}

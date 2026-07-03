@@ -469,7 +469,14 @@ export default function ChatPage() {
     let retryTimer = null;
 
     const loadReservation = () => {
-      api.get(`/reservations/${id}/`).then(r => { if (!cancelled) setReservation(r.data); }).catch(() => { if (!cancelled) setReservation(null); });
+      api.get(`/reservations/${id}/`).then(r => {
+        if (!cancelled) {
+          setReservation(r.data);
+          if (r.data && !['confirmee', 'terminee'].includes(r.data.statut)) {
+            setChatUnavailable(true);
+          }
+        }
+      }).catch(() => { if (!cancelled) setReservation(null); });
     };
 
     const loadMessages = (isRetry = false) => {

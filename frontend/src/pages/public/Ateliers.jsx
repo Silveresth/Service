@@ -555,14 +555,90 @@ export function CarteAteliers() {
     [ateliers]
   );
 
-  const ateliersFiltres = useMemo(() =>
-    ateliers.filter(a => {
-      const q = search.toLowerCase();
-      const matchSearch = !q ||
-        a.nom?.toLowerCase().includes(q) ||
-        a.adresse?.toLowerCase().includes(q) ||
-        a.prestataire?.user?.username?.toLowerCase().includes(q) ||
-        a.description?.toLowerCase().includes(q);
+  const ateliersFiltres = useMemo(() => {
+    // Normalization helper
+    const normalizeText = (text) => {
+      if (!text) return "";
+      return text
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "") // Remove accents
+        .toLowerCase()
+        .replace(/-/g, " ")
+        .replace(/'/g, " ");
+    };
+
+    const qNorm = normalizeText(search);
+    const qWords = qNorm.split(" ").filter(w => w.length >= 3);
+
+    const wordRootMatch = (a, b) => {
+      if (!a || !b) return false;
+      if (a === b) return true;
+      const shortest = Math.min(a.length, b.length);
+      if (shortest < 4) return false;
+      let common = 0;
+      for (let i = 0; i < shortest; i++) {
+        if (a[i] !== b[i]) break;
+        common++;
+      }
+      return common >= 5 || (common >= 4 && common >= shortest - 1);
+    };
+
+    const textMatches = (refNorm, queryNorm, queryWords) => {
+      if (!refNorm) return false;
+      if (refNorm.includes(queryNorm) || queryNorm.includes(refNorm)) return true;
+      const refWords = refNorm.split(" ");
+      for (const refWord of refWords) {
+        if (refWord.length < 4) continue;
+        if (queryWords.some(qw => wordRootMatch(refWord, qw))) return true;
+      }
+      return false;
+    };
+
+    const categorySynonyms = {
+      "plomberie": ["plombier", "plombiers", "plomberie", "fuite", "tuyau", "tuyauterie", "robinet", "wc", "douche"],
+      "electricite": ["electricien", "electriciens", "electricite", "courant", "panne", "cable", "prise", "ampoule", "compteur"],
+      "menage": ["menage", "nettoyage", "propre", "balayer", "lessive", "lavage", "nettoyer", "proprete"],
+      "menuiserie": ["menuisier", "menuisiers", "menuiserie", "bois", "porte", "table", "chaise", "meuble", "lit"],
+      "informatique": ["informaticien", "informaticiens", "informatique", "ordinateur", "pc", "reparation", "logiciel", "depannage", "reseau"],
+      "mecanique": ["mecanicien", "mecaniciens", "mecanique", "voiture", "moto", "panne", "moteur", "garage", "frein"],
+      "coiffure": ["coiffeur", "coiffeuse", "coiffeuses", "coiffeurs", "coiffure", "tresses", "cheveux", "tresse", "maquillage", "ongles", "esthetique"],
+      "peinture": ["peintre", "peintres", "peinture", "peintures", "peindre", "badigeon", "badigeonner", "mur", "murs", "facade", "facades", "decoration", "laque", "enduit"],
+      "maconnerie": ["macon", "macons", "maconnerie", "beton", "ciment", "construction", "chantier", "carrelage"],
+      "climatisation": ["climatiseur", "climatiseurs", "climatisation", "clim", "froid", "frigoriste", "refrigerateur", "congelateur"],
+    };
+
+    // Check which categories are matched by synonyms
+    const matchedSynonymCategories = [];
+    for (const [catName, synonyms] of Object.entries(categorySynonyms)) {
+      if (synonyms.some(syn => qWords.some(qw => wordRootMatch(syn, qw)) || qNorm.includes(syn))) {
+        matchedSynonymCategories.push(catName);
+      }
+    }
+
+    return ateliers.filter(a => {
+      const matchSearch = !search || (() => {
+        const nomNorm = normalizeText(a.nom);
+        const descNorm = normalizeText(a.description);
+        const addrNorm = normalizeText(a.adresse);
+        const userNorm = normalizeText(a.prestataire?.user?.username);
+        const specNorm = normalizeText(a.prestataire?.specialite);
+
+        // Direct / root match on fields
+        if (textMatches(nomNorm, qNorm, qWords) ||
+            textMatches(descNorm, qNorm, qWords) ||
+            textMatches(addrNorm, qNorm, qWords) ||
+            textMatches(userNorm, qNorm, qWords) ||
+            textMatches(specNorm, qNorm, qWords)) {
+          return true;
+        }
+
+        // Synonym match on prestataire specialite
+        if (specNorm && matchedSynonymCategories.some(cat => textMatches(cat, specNorm, specNorm.split(" ").filter(w => w.length >= 3)))) {
+          return true;
+        }
+
+        return false;
+      })();
 
       const matchCat = catFiltre === 'all' ||
         String(a.prestataire?.specialite?.toLowerCase()).includes(catFiltre.toLowerCase()) ||
@@ -576,9 +652,8 @@ export function CarteAteliers() {
       if (sortBy === 'nom') return a.nom.localeCompare(b.nom);
       if (sortBy === 'recents') return new Date(b.date_creation) - new Date(a.date_creation);
       return 0;
-    }),
-    [ateliers, search, catFiltre, filtreVille, filtreActif, sortBy, categories]
-  );
+    });
+  }, [ateliers, search, catFiltre, filtreVille, filtreActif, sortBy, categories]);
 
   const zoomToAtelier = useCallback((a) => {
     setSelectedAtelier(a);
@@ -680,28 +755,19 @@ export function CarteAteliers() {
               )}
             </div>
 
-            {/* Category chips */}
-            <div className="at-chips">
-              <button
-                onClick={() => setCatFiltre('all')}
-                className={`at-chip ${catFiltre === 'all' ? 'active' : ''}`}
-              >
-                ✦ Toutes catégories
-              </button>
-              {categories.map(c => (
-                <button
-                  key={c.id}
-                  onClick={() => setCatFiltre(String(c.id))}
-                  className={`at-chip ${catFiltre === String(c.id) ? 'active' : ''}`}
-                >
-                  {c.icone && <i className={`bi ${c.icone}`} />}
-                  {c.nom}
-                </button>
-              ))}
-            </div>
-
             {/* Secondary filters */}
             <div className="at-filters-row">
+              <select
+                value={catFiltre}
+                onChange={e => setCatFiltre(e.target.value)}
+                className="at-select"
+              >
+                <option value="all">Toutes les catégories</option>
+                {categories.map(c => (
+                  <option key={c.id} value={String(c.id)}>{c.nom}</option>
+                ))}
+              </select>
+
               <select
                 value={filtreVille}
                 onChange={e => setFiltreVille(e.target.value)}

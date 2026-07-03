@@ -164,7 +164,7 @@ export default function Reserver() {
     <>
       <style>{CSS}</style>
       <div style={{ minHeight: '75vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#f0f8ff' }}>
-        <div style={{ background: '#fff', borderRadius: 26, padding: '48px 40px', maxWidth: 540, width: '100%', textAlign: 'center', boxShadow: '0 20px 50px rgba(2,132,199,0.12)', animation: 'fadeUp .5s ease' }}>
+        <div className="rv-card" style={{ background: '#fff', borderRadius: 26, padding: '48px 40px', maxWidth: 540, width: '100%', textAlign: 'center', boxShadow: '0 20px 50px rgba(2,132,199,0.12)', animation: 'fadeUp .5s ease' }}>
           <div style={{ width: 84, height: 84, borderRadius: '50%', background: '#d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', animation: 'success .5s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>
             <i className="bi bi-check-circle-fill" style={{ fontSize: '2.8rem', color: '#059669' }} />
           </div>
@@ -173,7 +173,7 @@ export default function Reserver() {
             Votre demande a bien été envoyée à <strong style={{ color: '#0c2340' }}>{service.prestataire?.user?.username}</strong>. 
             Le prestataire a <strong style={{ color: '#0284c7' }}>24 heures</strong> pour valider ou rejeter la demande.
           </p>
-          <div style={{ background: '#f8fafc', border: '1px solid #bae6fd', borderRadius: 16, padding: '18px 20px', textAlign: 'left', marginBottom: 32 }}>
+          <div className="rv-card-inner" style={{ background: '#f8fafc', border: '1px solid #bae6fd', borderRadius: 16, padding: '18px 20px', textAlign: 'left', marginBottom: 32 }}>
             {[
               ['Service', service.nom],
               ['Date', fmtDateFr(selDate)],
@@ -212,7 +212,7 @@ export default function Reserver() {
   return (
     <>
       <style>{CSS}</style>
-      <div style={{ background: '#f0f8ff', minHeight: '75vh', paddingBottom: 80 }}>
+      <div className="rv-page" style={{ background: '#f0f8ff', minHeight: '75vh', paddingBottom: 80 }}>
         <div className="container" style={{ paddingTop: 36 }}>
 
           {/* Breadcrumb Premium */}
@@ -228,7 +228,7 @@ export default function Reserver() {
 
             {/* ── FORMULAIRE PRINCIPAL ── */}
             <div style={{ flex: '1 1 0', minWidth: 280 }}>
-              <div style={{ background: '#fff', borderRadius: 24, boxShadow: '0 10px 30px rgba(2,132,199,0.06)', border: '1.5px solid #e0f2fe', overflow: 'hidden', animation: 'fadeUp .5s ease' }}>
+              <div className="rv-card" style={{ background: '#fff', borderRadius: 24, boxShadow: '0 10px 30px rgba(2,132,199,0.06)', border: '1.5px solid #e0f2fe', overflow: 'hidden', animation: 'fadeUp .5s ease' }}>
 
                 {/* Header Premium */}
                 <div style={{ background: 'linear-gradient(135deg,#0c2340 0%, #0369a1 100%)', padding: '24px 28px', display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -491,7 +491,7 @@ export default function Reserver() {
                   {/* ── ÉTAPE 3 : RECAP ── */}
                   {etape === 'recap' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
-                      <div style={{ background: '#f8fafc', borderRadius: 16, padding: '20px 22px', border: '1px solid #e2e8f0', marginBottom: 24 }}>
+                      <div className="rv-card-inner" style={{ background: '#f8fafc', borderRadius: 16, padding: '20px 22px', border: '1px solid #e2e8f0', marginBottom: 24 }}>
                         {[
                           ['Service', service.nom],
                           ['Prestataire', service.prestataire?.user?.username],
@@ -572,7 +572,7 @@ export default function Reserver() {
             <div style={{ width: 280, flexShrink: 0 }} className="rv-sidebar-custom">
               
               {/* Carte Récapitulatif Rapide */}
-              <div style={{ background: '#fff', borderRadius: 24, padding: '24px 22px', border: '1.5px solid #e0f2fe', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
+              <div className="rv-card" style={{ background: '#fff', borderRadius: 24, padding: '24px 22px', border: '1.5px solid #e0f2fe', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
                 <h5 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1rem', borderBottom: '1.5px solid #f1f5f9', paddingBottom: 10 }}>
                   <i className="bi bi-receipt" style={{ color: '#0284c7' }} /> Récapitulatif
                 </h5>
@@ -597,7 +597,7 @@ export default function Reserver() {
               </div>
 
               {/* Carte Garanties Sécurité */}
-              <div style={{ background: '#fff', borderRadius: 24, padding: '24px 22px', border: '1.5px solid #e0f2fe', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
+              <div className="rv-card" style={{ background: '#fff', borderRadius: 24, padding: '24px 22px', border: '1.5px solid #e0f2fe', boxShadow: '0 10px 30px rgba(2,132,199,0.04)', marginBottom: 20 }}>
                 <h6 style={{ fontWeight: 800, marginBottom: 16, color: '#0c2340', fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <i className="bi bi-shield-check-fill text-success" style={{ fontSize: '1.1rem' }} /> Garanties & Sécurité
                 </h6>

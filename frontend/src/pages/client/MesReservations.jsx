@@ -101,7 +101,7 @@ export default function MesReservations() {
         .mr-btn   { transition:all .15s; }
       `}</style>
 
-      <div style={{ background:'#f0f8ff', minHeight:'100vh', paddingBottom:60 }}>
+      <div className="mr-page" style={{ background:'#f0f8ff', minHeight:'100vh', paddingBottom:60 }}>
 
         {/* Hero */}
         <div style={{ background:'linear-gradient(135deg,#0c2340,#0284c7)', padding:'32px 0 56px', color:'#fff' }}>
@@ -293,7 +293,7 @@ export default function MesReservations() {
                           <i className="bi bi-flag-fill" /> Terminé
                         </button>
                       )}
-                      {['en_attente', 'en_attente_paiement', 'confirmee', 'terminee', 'annulee'].includes(r.statut) && (
+                      {['confirmee', 'terminee'].includes(r.statut) && (
                         <Link to={`/chat/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#e0f2fe', color:'#0284c7', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-chat-dots-fill" /> Chat
                         </Link>

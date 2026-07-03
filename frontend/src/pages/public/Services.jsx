@@ -149,9 +149,80 @@ export default function Services() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (inputVal.length < 2) { setSuggestions([]); return; }
     debounceRef.current = setTimeout(() => {
-      const lower = inputVal.toLowerCase();
+      const normalizeText = (text) => {
+        if (!text) return "";
+        return text
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/-/g, " ")
+          .replace(/'/g, " ");
+      };
+
+      const qNorm = normalizeText(inputVal);
+      const qWords = qNorm.split(" ").filter(w => w.length >= 3);
+
+      const wordRootMatch = (a, b) => {
+        if (!a || !b) return false;
+        if (a === b) return true;
+        const shortest = Math.min(a.length, b.length);
+        if (shortest < 4) return false;
+        let common = 0;
+        for (let i = 0; i < shortest; i++) {
+          if (a[i] !== b[i]) break;
+          common++;
+        }
+        return common >= 5 || (common >= 4 && common >= shortest - 1);
+      };
+
+      const textMatches = (refNorm, queryNorm, queryWords) => {
+        if (!refNorm) return false;
+        if (refNorm.includes(queryNorm) || queryNorm.includes(refNorm)) return true;
+        const refWords = refNorm.split(" ");
+        for (const refWord of refWords) {
+          if (refWord.length < 4) continue;
+          if (queryWords.some(qw => wordRootMatch(refWord, qw))) return true;
+        }
+        return false;
+      };
+
+      const categorySynonyms = {
+        "plomberie": ["plombier", "plombiers", "plomberie", "fuite", "tuyau", "tuyauterie", "robinet", "wc", "douche"],
+        "electricite": ["electricien", "electriciens", "electricite", "courant", "panne", "cable", "prise", "ampoule", "compteur"],
+        "menage": ["menage", "nettoyage", "propre", "balayer", "lessive", "lavage", "nettoyer", "proprete"],
+        "menuiserie": ["menuisier", "menuisiers", "menuiserie", "bois", "porte", "table", "chaise", "meuble", "lit"],
+        "informatique": ["informaticien", "informaticiens", "informatique", "ordinateur", "pc", "reparation", "logiciel", "depannage", "reseau"],
+        "mecanique": ["mecanicien", "mecaniciens", "mecanique", "voiture", "moto", "panne", "moteur", "garage", "frein"],
+        "coiffure": ["coiffeur", "coiffeuse", "coiffeuses", "coiffeurs", "coiffure", "tresses", "cheveux", "tresse", "maquillage", "ongles", "esthetique"],
+        "peinture": ["peintre", "peintres", "peinture", "peintures", "peindre", "badigeon", "badigeonner", "mur", "murs", "facade", "facades", "decoration", "laque", "enduit"],
+        "maconnerie": ["macon", "macons", "maconnerie", "beton", "ciment", "construction", "chantier", "carrelage"],
+        "climatisation": ["climatiseur", "climatiseurs", "climatisation", "clim", "froid", "frigoriste", "refrigerateur", "congelateur"],
+      };
+
+      const matchedSynonymCategories = [];
+      for (const [catName, synonyms] of Object.entries(categorySynonyms)) {
+        if (synonyms.some(syn => qWords.some(qw => wordRootMatch(syn, qw)) || qNorm.includes(syn))) {
+          matchedSynonymCategories.push(catName);
+        }
+      }
+
       const sugg = services
-        .filter(s => s.nom?.toLowerCase().includes(lower) || s.categorie?.nom?.toLowerCase().includes(lower))
+        .filter(s => {
+          const nomNorm = normalizeText(s.nom);
+          const catNorm = normalizeText(s.categorie?.nom);
+          const descNorm = normalizeText(s.description);
+          const specNorm = normalizeText(s.prestataire?.specialite);
+
+          if (textMatches(nomNorm, qNorm, qWords) || textMatches(catNorm, qNorm, qWords) || textMatches(descNorm, qNorm, qWords) || textMatches(specNorm, qNorm, qWords)) {
+            return true;
+          }
+
+          if (catNorm && matchedSynonymCategories.some(cat => textMatches(cat, catNorm, catNorm.split(" ").filter(w => w.length >= 3)))) {
+            return true;
+          }
+
+          return false;
+        })
         .slice(0, 6)
         .map(s => ({ label: s.nom, cat: s.categorie?.nom, id: s.id }));
       setSuggestions(sugg);
@@ -523,28 +594,18 @@ export default function Services() {
               />
             </div>
 
-            {/* Category chips */}
-            <div className="sv-chips">
-              <button
-                className={`sv-chip ${catFiltre === 'all' ? 'active' : ''}`}
-                onClick={() => setCatFiltre('all')}
-              >
-                ✦ Tout voir
-              </button>
-              {categories.map(c => (
-                <button
-                  key={c.id}
-                  className={`sv-chip ${catFiltre === String(c.id) ? 'active' : ''}`}
-                  onClick={() => setCatFiltre(String(c.id))}
-                >
-                  {c.icone && <i className={`bi ${c.icone}`} />}
-                  {c.nom}
-                </button>
-              ))}
-            </div>
-
             {/* Secondary filters */}
             <div className="sv-sec-filters">
+              <select
+                value={catFiltre}
+                onChange={e => setCatFiltre(e.target.value)}
+                className="sv-select"
+              >
+                <option value="all">Toutes les catégories</option>
+                {categories.map(c => (
+                  <option key={c.id} value={String(c.id)}>{c.nom}</option>
+                ))}
+              </select>
               <select value={triBy} onChange={e => setTriBy(e.target.value)} className="sv-select">
                 {TRIS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>

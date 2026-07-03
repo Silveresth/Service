@@ -43,6 +43,18 @@ const ANIM = `
 .home-search-input::placeholder {
   color: rgba(255, 255, 255, 0.5) !important;
 }
+:root[data-theme="dark"] .hcat-label {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .faq-question {
+  color: var(--text-dark) !important;
+}
+:root[data-theme="dark"] .faq-item {
+  border-bottom-color: rgba(56, 189, 248, 0.15) !important;
+}
+:root[data-theme="dark"] .faq-answer {
+  color: var(--text-muted) !important;
+}
 @keyframes shine {
   100% { left: 125%; }
 }
@@ -675,7 +687,7 @@ export default function Home() {
       )}
 
       {/* ── CATÉGORIES ── */}
-      <section style={{ padding: '80px 0', background: '#fff' }}>
+      <section className="home-sec-white" style={{ padding: '80px 0', background: '#fff' }}>
         <div className="container">
           <div style={{ textAlign: 'center', marginBottom: 54 }}>
             <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: '#e0f2fe', color: '#0284c7', fontSize: '0.75rem', fontWeight: 800, marginBottom: 10, textTransform: 'uppercase', letterSpacing: '.08em' }}>Secteurs</span>
@@ -699,14 +711,14 @@ export default function Home() {
       </section>
 
       {/* ── SERVICES POPULAIRES ── */}
-      <section style={{ padding: '80px 0', background: '#f8fafc' }}>
+      <section className="home-sec-gray" style={{ padding: '80px 0', background: '#f8fafc' }}>
         <div className="container">
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 44, flexWrap: 'wrap', gap: 16 }}>
             <div>
               <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: '#dbeafe', color: '#1d4ed8', fontSize: '0.75rem', fontWeight: 800, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.08em' }}>Recommandations</span>
               <h2 style={{ fontWeight: 900, fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', color: '#0c2340', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Services les plus demandés</h2>
             </div>
-            <Link to="/services" className="hcta-link" style={{ 
+            <Link to="/services" className="hcta-link home-card-white" style={{ 
               padding: '11px 24px', 
               borderRadius: 14, 
               border: '2px solid #0284c7', 
@@ -727,7 +739,7 @@ export default function Home() {
           {loading ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 24 }}>
               {[...Array(6)].map((_, i) => (
-                <div key={i} style={{ borderRadius: 22, overflow: 'hidden', background: '#fff' }}>
+                <div key={i} className="home-card-white" style={{ borderRadius: 22, overflow: 'hidden', background: '#fff' }}>
                   <div className="skeleton" style={{ height: 180 }} />
                   <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div className="skeleton" style={{ height: 14, width: '45%' }} />
@@ -838,7 +850,7 @@ export default function Home() {
       </section>
 
       {/* ── COMMENT ÇA MARCHE ── */}
-      <section className="how-it-works-section" style={{ padding: '80px 0', background: '#fff' }}>
+      <section className="how-it-works-section home-sec-white" style={{ padding: '80px 0', background: '#fff' }}>
         <div className="container">
           <div style={{ textAlign: 'center', marginBottom: 54 }}>
             <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: '#ede9fe', color: '#7c3aed', fontSize: '0.75rem', fontWeight: 800, marginBottom: 10, textTransform: 'uppercase', letterSpacing: '.08em' }}>Simplicité</span>
@@ -866,7 +878,7 @@ export default function Home() {
       </section>
 
       {/* ── NOUVELLE SECTION : TEMOIGNAGES CLIENTS (CARROUSEL DYNAMIQUE) ── */}
-      <section style={{ padding: '80px 0', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
+      <section className="home-sec-gray" style={{ padding: '80px 0', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
         <div className="container">
           <div style={{ textAlign: 'center', marginBottom: 40 }}>
             <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: '#fdf2f8', color: '#db2777', fontSize: '0.75rem', fontWeight: 800, marginBottom: 10, textTransform: 'uppercase', letterSpacing: '.08em' }}>Confiance</span>
@@ -876,7 +888,7 @@ export default function Home() {
 
           <div style={{ maxWidth: 680, margin: '0 auto', position: 'relative', padding: '0 44px' }}>
             {testimonials.length > 0 && (
-              <div key={activeTestimonial} style={{ 
+              <div key={activeTestimonial} className="home-card-white" style={{ 
                 background: '#fff', 
                 borderRadius: 24, 
                 padding: '36px 32px', 
@@ -974,7 +986,7 @@ export default function Home() {
       </section>
 
       {/* ── NOUVELLE SECTION : FAQ ACCORDEON INTERACTIVE (REMPLIT L'ESPACE VIDE) ── */}
-      <section style={{ padding: '80px 0', background: '#fff' }}>
+      <section className="home-sec-white" style={{ padding: '80px 0', background: '#fff' }}>
         <div className="container" style={{ maxWidth: 760 }}>
           <div style={{ textAlign: 'center', marginBottom: 44 }}>
             <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: '#ecfdf5', color: '#059669', fontSize: '0.75rem', fontWeight: 800, marginBottom: 10, textTransform: 'uppercase', letterSpacing: '.08em' }}>Questions</span>

@@ -326,10 +326,97 @@ class ServiceViewSet(viewsets.ModelViewSet):
         if categorie_id:
             qs = qs.filter(categorie_id=categorie_id)
             
-        # Recherche textuelle
+        # Recherche textuelle intelligente
         q = self.request.query_params.get('search')
         if q:
-            qs = qs.filter(nom__icontains=q) | qs.filter(description__icontains=q)
+            # Récupérer tous les services pour effectuer le filtrage intelligent en Python
+            all_services = list(qs)
+            matching_ids = []
+            
+            import unicodedata
+            def normalize_text(text):
+                if not text:
+                    return ""
+                normalized = unicodedata.normalize('NFD', text)
+                stripped = "".join(c for c in normalized if unicodedata.category(c) != 'Mn')
+                return stripped.lower().replace('-', ' ').replace("'", ' ')
+
+            q_norm = normalize_text(q)
+            q_words = [w for w in q_norm.split(' ') if len(w) >= 3]
+
+            def word_root_match(a, b):
+                if not a or not b:
+                    return False
+                if a == b:
+                    return True
+                shortest = min(len(a), len(b))
+                if shortest < 4:
+                    return False
+                common = 0
+                for ca, cb in zip(a, b):
+                    if ca != cb:
+                        break
+                    common += 1
+                return common >= 5 or (common >= 4 and common >= shortest - 1)
+
+            def texte_correspond_a(mot_reference_norm, texte_norm, mots_texte):
+                if not mot_reference_norm:
+                    return False
+                if mot_reference_norm in texte_norm or texte_norm in mot_reference_norm:
+                    return True
+                for mot_ref in mot_reference_norm.split(' '):
+                    if len(mot_ref) < 4:
+                        continue
+                    if any(word_root_match(mot_ref, w) for w in mots_texte):
+                        return True
+                return False
+
+            CATEGORY_SYNONYMS = {
+                "plomberie": ["plombier", "plombiers", "plomberie", "fuite", "tuyau", "tuyauterie", "robinet", "wc", "douche"],
+                "electricite": ["electricien", "electriciens", "electricite", "courant", "panne", "cable", "prise", "ampoule", "compteur"],
+                "menage": ["menage", "nettoyage", "propre", "balayer", "lessive", "lavage", "nettoyer", "proprete"],
+                "menuiserie": ["menuisier", "menuisiers", "menuiserie", "bois", "porte", "table", "chaise", "meuble", "lit"],
+                "informatique": ["informaticien", "informaticiens", "informatique", "ordinateur", "pc", "reparation", "logiciel", "depannage", "reseau"],
+                "mecanique": ["mecanicien", "mecaniciens", "mecanique", "voiture", "moto", "panne", "moteur", "garage", "frein"],
+                "coiffure": ["coiffeur", "coiffeuse", "coiffeuses", "coiffeurs", "coiffure", "tresses", "cheveux", "tresse", "maquillage", "ongles", "esthetique"],
+                "peinture": ["peintre", "peintres", "peinture", "peintures", "peindre", "badigeon", "badigeonner", "mur", "murs", "facade", "facades", "decoration", "laque", "enduit"],
+                "maconnerie": ["macon", "macons", "maconnerie", "beton", "ciment", "construction", "chantier", "carrelage"],
+                "climatisation": ["climatiseur", "climatiseurs", "climatisation", "clim", "froid", "frigoriste", "refrigerateur", "congelateur"],
+            }
+
+            # Trouver les catégories correspondantes via les synonymes
+            matched_synonym_categories = []
+            for cat_name, synonyms in CATEGORY_SYNONYMS.items():
+                if any(word_root_match(syn, w) for syn in synonyms for w in q_words) or any(syn in q_norm for syn in synonyms):
+                    matched_synonym_categories.append(cat_name)
+
+            for s in all_services:
+                s_nom_norm = normalize_text(s.nom)
+                s_desc_norm = normalize_text(s.description)
+                s_cat_norm = normalize_text(s.categorie.nom if s.categorie else "")
+                s_pres_norm = normalize_text(s.prestataire.specialite if s.prestataire else "")
+
+                # 1. Match direct ou racine sur nom/description
+                if texte_correspond_a(s_nom_norm, q_norm, q_words) or texte_correspond_a(s_desc_norm, q_norm, q_words):
+                    matching_ids.append(s.id)
+                    continue
+
+                # 2. Match sur catégorie
+                if s_cat_norm and texte_correspond_a(s_cat_norm, q_norm, q_words):
+                    matching_ids.append(s.id)
+                    continue
+
+                # 3. Match sur spécialité prestataire
+                if s_pres_norm and texte_correspond_a(s_pres_norm, q_norm, q_words):
+                    matching_ids.append(s.id)
+                    continue
+
+                # 4. Match via les synonymes de catégorie
+                if s_cat_norm and any(texte_correspond_a(cat, s_cat_norm, [w for w in s_cat_norm.split(' ') if len(w) >= 3]) for cat in matched_synonym_categories):
+                    matching_ids.append(s.id)
+                    continue
+
+            qs = qs.filter(id__in=matching_ids)
             
         return qs
 
@@ -955,6 +1042,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
         if not (is_client or is_prestataire or request.user.is_staff):
             return Response({'error': 'Accès refusé'}, status=403)
+
+        # Le chat n'est pas disponible si la réservation n'est pas confirmée ou terminée (sauf pour le staff)
+        if reservation.statut not in ['confirmee', 'terminee'] and not request.user.is_staff:
+            return Response({'error': 'Le chat est indisponible tant que la réservation n\'est pas confirmée'}, status=403)
 
         # Chat fermé aux nouveaux messages si la réservation est terminée ou annulée
         if request.method == 'POST' and reservation.statut in ['terminee', 'annulee']:
