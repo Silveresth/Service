@@ -1223,17 +1223,6 @@ class SmartMatchViewSet(viewsets.ViewSet):
         # score final stable (0..1) par service
         best_by_service = {}  # service_id -> {score, distance}
 
-        # Petit debug (optionnel)
-        debug = bool(data.get('debug', False) or data.get('debug_smartmatch', False))
-        debug_used_filters = {
-            'budget_max': budget_max,
-            'categories_raw': categories,
-            'categories_norm': categories_norm,
-            'client_lat': client_lat,
-            'client_lon': client_lon,
-        }
-        debug_breakdown = []  # garder juste les 10 premiers services les plus pertinents
-
         # helper local pour normaliser avec robustesse aux accents
         def normalize_accents(text):
             if not text:
@@ -1243,6 +1232,30 @@ class SmartMatchViewSet(viewsets.ViewSet):
             return "".join([c for c in normalized if not unicodedata.combining(c)]).strip().lower()
 
         categories_norm_clean = [normalize_accents(c) for c in categories_norm]
+
+        # Robustesse supplémentaire : le frontend envoie désormais l'ID de la
+        # catégorie (choisi via un menu déroulant relié à la vraie liste de
+        # catégories en base), ce qui est fiable à 100% (pas de souci
+        # d'accents/majuscules/orthographe). On garde aussi le matching par
+        # nom normalisé pour la rétrocompatibilité avec d'anciens clients.
+        categories_ids_clean = set()
+        for c in (categories or []):
+            try:
+                categories_ids_clean.add(int(c))
+            except (TypeError, ValueError):
+                pass
+
+        # Petit debug (optionnel)
+        debug = bool(data.get('debug', False) or data.get('debug_smartmatch', False))
+        debug_used_filters = {
+            'budget_max': budget_max,
+            'categories_raw': categories,
+            'categories_norm': categories_norm,
+            'categories_ids': list(categories_ids_clean),
+            'client_lat': client_lat,
+            'client_lon': client_lon,
+        }
+        debug_breakdown = []  # garder juste les 10 premiers services les plus pertinents
 
         def calculate_matches(d_max):
             matches_dict = {}
@@ -1272,10 +1285,11 @@ class SmartMatchViewSet(viewsets.ViewSet):
                 # elle était très bien notée / peu chère / proche — d'où le
                 # même service (ex: "peinture") systématiquement remonté en
                 # tête peu importe la catégorie sélectionnée dans le filtre.
-                if categories_norm_clean:
+                if categories_ids_clean or categories_norm_clean:
                     prest_services = [
                         s for s in prest_services
-                        if normalize_accents(s.categorie.nom if s.categorie else '') in categories_norm_clean
+                        if (s.categorie_id in categories_ids_clean)
+                        or (normalize_accents(s.categorie.nom if s.categorie else '') in categories_norm_clean)
                     ]
 
                 for service in prest_services:
@@ -1344,7 +1358,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
             best_by_service = calculate_matches(10000.0)
 
         if not best_by_service:
-            if categories_norm_clean:
+            if categories_ids_clean or categories_norm_clean:
                 msg = "Aucun prestataire trouvé pour cette catégorie. Essayez une autre catégorie ou 'Tous'."
             else:
                 msg = 'Aucun prestataire trouvé à proximité'

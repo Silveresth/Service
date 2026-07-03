@@ -153,31 +153,27 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
             }}>
               <i className="bi bi-grid-3x3-gap me-1" />Service recherché
             </p>
-            <div style={{
-              display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8,
-              scrollbarWidth: 'none', msOverflowStyle: 'none',
-            }}>
-              {[{ id: '', nom: '✨ Tous', icone: null }, ...categories].map((cat, i) => (
-                <button
-                  key={i}
-                  className="sm-chip"
-                  onClick={() => setSelectedCat(cat.id === '' ? '' : cat.nom)}
-                  style={{
-                    padding: '6px 12px', borderRadius: 20, border: '1.5px solid',
-                    borderColor: (cat.id === '' ? selectedCat === '' : selectedCat === cat.nom)
-                      ? '#0284c7' : '#e2e8f0',
-                    background: (cat.id === '' ? selectedCat === '' : selectedCat === cat.nom)
-                      ? '#0284c7' : '#f8fafc',
-                    color: (cat.id === '' ? selectedCat === '' : selectedCat === cat.nom)
-                      ? '#fff' : '#475569',
-                    fontWeight: 600, fontSize: '0.78rem', whiteSpace: 'nowrap', flexShrink: 0,
-                    display: 'flex', alignItems: 'center', gap: 4,
-                  }}
-                >
-                  {cat.icone && <i className={`bi ${cat.icone}`} style={{ fontSize: '0.75rem' }} />}
-                  {cat.nom}
-                </button>
-              ))}
+            <div style={{ position: 'relative' }}>
+              <select
+                value={selectedCat}
+                onChange={(e) => setSelectedCat(e.target.value)}
+                style={{
+                  width: '100%', padding: '10px 36px 10px 14px', borderRadius: 12,
+                  border: '1.5px solid #e2e8f0', background: '#f8fafc',
+                  color: '#0c2340', fontWeight: 600, fontSize: '0.85rem',
+                  appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none',
+                  cursor: 'pointer', outline: 'none',
+                }}
+              >
+                <option value="">✨ Tous les services</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.nom}</option>
+                ))}
+              </select>
+              <i className="bi bi-chevron-down" style={{
+                position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+                color: '#94a3b8', fontSize: '0.75rem', pointerEvents: 'none',
+              }} />
             </div>
 
             {/* Budget */}
@@ -320,7 +316,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
               fontSize: '0.78rem', color: '#0369a1',
             }}>
               <i className="bi bi-info-circle-fill me-1" />
-              Recherche <strong>{selectedCat || 'Tous services'}</strong>
+              Recherche <strong>{categories.find(c => String(c.id) === String(selectedCat))?.nom || 'Tous services'}</strong>
               {' · '}Budget Max : <strong>{selectedBudget === 999999 ? 'illimité' : `${selectedBudget.toLocaleString()} F`}</strong>
               {' · '}Rayon : <strong>{distanceMax} km</strong>
             </div>
