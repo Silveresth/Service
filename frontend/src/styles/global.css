@@ -42,9 +42,19 @@ body {
 }
 
 :root[data-theme="dark"] body {
-  background: #060d19;
+  background: #060d19 !important;
   color: var(--text-dark);
 }
+
+:root[data-theme="dark"] main,
+:root[data-theme="dark"] .App {
+  background: transparent !important;
+}
+
+:root[data-theme="dark"] #root {
+  background: #060d19 !important;
+}
+
 
 :root[data-theme="dark"] a { color: var(--primary-color); }
 
@@ -54,10 +64,11 @@ body {
 :root[data-theme="dark"] .search-box,
 :root[data-theme="dark"] .auth-card,
 :root[data-theme="dark"] .modal-box {
-  background: #0b1220;
+  background: #0b1220 !important;
   border: 1px solid rgba(56, 189, 248, 0.18);
   box-shadow: var(--card-shadow);
 }
+
 
 :root[data-theme="dark"] .card-header-custom,
 :root[data-theme="dark"] .modal-header-custom,
@@ -102,9 +113,39 @@ body {
 }
 
 :root[data-theme="dark"] .dropdown-item,
-:root[data-theme="dark"] .dropdown-item:hover {
+:root[data-theme="dark"] .dropdown-item:hover,
+:root[data-theme="dark"] .dropdown-item.danger {
   color: var(--text-dark);
 }
+
+:root[data-theme="dark"] .text-muted,
+:root[data-theme="dark"] .small,
+:root[data-theme="dark"] small,
+:root[data-theme="dark"] .form-label,
+:root[data-theme="dark"] label {
+  color: var(--text-muted) !important;
+}
+
+:root[data-theme="dark"] p,
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] h3,
+:root[data-theme="dark"] h4,
+:root[data-theme="dark"] h5,
+:root[data-theme="dark"] h6,
+:root[data-theme="dark"] .card-header-custom,
+:root[data-theme="dark"] .page-header p {
+  color: var(--text-dark) !important;
+}
+
+:root[data-theme="dark"] .navbar-custom,
+:root[data-theme="dark"] .navbar-custom .nav-link,
+:root[data-theme="dark"] .nb-bar,
+:root[data-theme="dark"] nav,
+:root[data-theme="dark"] .nb-bar {
+  color: rgba(255,255,255,0.95) !important;
+}
+
 
 :root[data-theme="dark"] .footer-custom {
   background: #050a14;
