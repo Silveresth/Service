@@ -7,7 +7,7 @@ import api from '../../api/axios';
 
 function SkeletonCard() {
   return (
-    <div style={{ background: 'white', borderRadius: 24, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+    <div className="pr2-card-skeleton" style={{ background: 'white', borderRadius: 24, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
       <div className="pr2-skeleton" style={{ height: 72 }} />
       <div style={{ padding: '0 20px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: -28 }}>
         <div className="pr2-skeleton" style={{ width: 72, height: 72, borderRadius: '50%', border: '4px solid white' }} />

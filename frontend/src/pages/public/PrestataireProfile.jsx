@@ -817,7 +817,7 @@ export default function PrestataireProfile() {
           <div className="container">
 
             {/* TABS */}
-            <div style={{ background: 'white', borderRadius: 24, border: '1px solid #e2e8f0', padding: '6px', display: 'inline-flex', gap: 4, marginBottom: 24, boxShadow: '0 4px 16px rgba(12,35,64,0.06)', flexWrap: 'wrap' }}>
+            <div className="pp-tabs-bar" style={{ background: 'white', borderRadius: 24, border: '1px solid #e2e8f0', padding: '6px', display: 'inline-flex', gap: 4, marginBottom: 24, boxShadow: '0 4px 16px rgba(12,35,64,0.06)', flexWrap: 'wrap' }}>
               {TABS.map(tab => (
                 <button
                   key={tab.key}
@@ -943,7 +943,7 @@ export default function PrestataireProfile() {
                       <p style={{ color: '#64748b', fontSize: '0.88rem' }}>Ce prestataire n'a pas encore ajouté de photos à son portfolio.</p>
                     </div>
                   ) : prestataire.portfolio.map((item, idx) => (
-                    <div key={item.id} style={{ background: 'white', borderRadius: 20, border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 16px rgba(12,35,64,0.04)', display: 'flex', flexDirection: 'column' }}>
+                    <div key={item.id} className="pp-portfolio-card" style={{ background: 'white', borderRadius: 20, border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 16px rgba(12,35,64,0.04)', display: 'flex', flexDirection: 'column' }}>
                       <div style={{ width: '100%', height: 160, overflow: 'hidden', background: '#f8fafc' }}>
                         <img src={item.image_url} alt={item.description} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       </div>
@@ -962,7 +962,7 @@ export default function PrestataireProfile() {
             {activeTab === 'avis' && (
               <div className="pp-reviews-section">
                 {noteGlobale && (
-                  <div style={{ background: 'white', borderRadius: 20, border: '1px solid #e2e8f0', padding: '20px 24px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', boxShadow: '0 4px 16px rgba(12,35,64,0.05)' }}>
+                  <div className="pp-review-summary-card" style={{ background: 'white', borderRadius: 20, border: '1px solid #e2e8f0', padding: '20px 24px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', boxShadow: '0 4px 16px rgba(12,35,64,0.05)' }}>
                     <div style={{ textAlign: 'center' }}>
                       <div style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, fontSize: '3rem', color: '#0c2340', lineHeight: 1 }}>{noteGlobale}</div>
                       <div style={{ color: '#f59e0b', fontSize: '1.1rem', margin: '4px 0' }}>{'★'.repeat(Math.round(noteGlobale))}</div>
@@ -1038,7 +1038,7 @@ export default function PrestataireProfile() {
                     { icon: 'bi-star-fill', label: 'Note globale', value: noteGlobale ? `${noteGlobale}/5` : 'Pas encore noté' },
                     { icon: 'bi-grid-3x3-gap', label: 'Services publiés', value: services.length },
                   ].map((item, i) => (
-                    <div key={i} style={{ background: 'white', borderRadius: 16, border: '1px solid #e2e8f0', padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <div key={i} className="pp-review-card" style={{ background: 'white', borderRadius: 16, border: '1px solid #e2e8f0', padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'center' }}>
                       <div style={{ width: 40, height: 40, borderRadius: 10, background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', fontSize: '1rem', flexShrink: 0 }}>
                         <i className={item.icon} />
                       </div>

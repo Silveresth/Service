@@ -113,7 +113,7 @@ export default function ModifierAtelier() {
   );
 
   return (
-    <div className="py-5">
+    <div className="py-5 ma-page">
       <div className="container">
         <div className="page-header">
           <h2><i className="bi bi-pencil-square text-primary me-2"></i>Modifier l'Atelier</h2>
@@ -134,6 +134,7 @@ export default function ModifierAtelier() {
                   <div style={{ marginBottom: 16 }}>
                     <button
                       type="button"
+                      className="ma-btn-locate-custom"
                       onClick={handleUseCurrentPosition}
                       style={{
                         width: '100%',
@@ -159,11 +160,11 @@ export default function ModifierAtelier() {
                     <div style={{ display: 'flex', gap: 12 }}>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Latitude</label>
-                        <input type="number" readOnly value={form.latitude} className="form-control" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.latitude} className="form-control ma-input-readonly" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Longitude</label>
-                        <input type="number" readOnly value={form.longitude} className="form-control" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.longitude} className="form-control ma-input-readonly" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                     </div>
                   </div>
