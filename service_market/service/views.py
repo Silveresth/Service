@@ -38,6 +38,40 @@ from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests as google_requests
 
 
+def expirer_abonnement_si_necessaire(prestataire):
+    """Vérifie si le plan actuellement actif du prestataire (Pro/Prestige) a
+    dépassé sa date d'expiration, et si oui le repasse à Gratuit. Vérifie
+    aussi la mémoire de l'abonnement payé (abonnement_paye_type /
+    abonnement_paye_expiration) : une fois cette période également expirée,
+    on l'efface pour qu'une réactivation nécessite un nouveau paiement.
+    À appeler avant toute lecture/décision basée sur l'abonnement."""
+    from django.utils import timezone
+
+    champs_modifies = []
+
+    if (
+        prestataire.type_abonnement in ['pro', 'prestige']
+        and prestataire.date_expiration_abonnement
+        and prestataire.date_expiration_abonnement < timezone.now()
+    ):
+        prestataire.type_abonnement = 'gratuit'
+        prestataire.date_expiration_abonnement = None
+        champs_modifies += ['type_abonnement', 'date_expiration_abonnement']
+
+    if (
+        prestataire.abonnement_paye_expiration
+        and prestataire.abonnement_paye_expiration < timezone.now()
+    ):
+        prestataire.abonnement_paye_type = 'gratuit'
+        prestataire.abonnement_paye_expiration = None
+        champs_modifies += ['abonnement_paye_type', 'abonnement_paye_expiration']
+
+    if champs_modifies:
+        prestataire.save(update_fields=champs_modifies)
+
+    return prestataire
+
+
 class LoginRateThrottle(ScopedRateThrottle):
     """Throttle dédié à login/register/google : scope='login' (voir settings.DEFAULT_THROTTLE_RATES)."""
     scope = 'login'
@@ -373,21 +407,53 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         if plan not in ['gratuit', 'pro', 'prestige']:
             return Response({'error': "Plan invalide. Choisissez 'gratuit', 'pro' ou 'prestige'."}, status=400)
 
-        # Downgrading to Gratuit is free and immediate
+        from django.utils import timezone
+
+        prestataire = expirer_abonnement_si_necessaire(prestataire)
+
+        # Downgrading to Gratuit is free and immediate. On NE réinitialise PAS
+        # abonnement_paye_type / abonnement_paye_expiration : le prestataire a
+        # déjà payé cette période, on garde donc le souvenir de ce plan payant
+        # pour lui permettre de le réactiver gratuitement plus tard, tant que
+        # sa période de 30 jours n'est pas terminée.
         if plan == 'gratuit':
             prestataire.type_abonnement = 'gratuit'
             prestataire.date_expiration_abonnement = None
-            prestataire.save()
+            prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
             
             try:
                 create_notification(
                     request.user,
-                    "Votre abonnement a été réinitialisé à la formule gratuite.",
+                    "Votre abonnement a été mis en veille sur la formule gratuite. "
+                    "Vous pourrez réactiver votre formule payante sans frais tant qu'elle reste valide.",
                     "compte"
                 )
             except Exception:
                 pass
                 
+            return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
+
+        # Réactivation gratuite : ce plan a déjà été payé et sa période de
+        # 30 jours n'est pas encore écoulée -> on ne débite pas à nouveau.
+        if (
+            prestataire.abonnement_paye_type == plan
+            and prestataire.abonnement_paye_expiration
+            and prestataire.abonnement_paye_expiration > timezone.now()
+        ):
+            prestataire.type_abonnement = plan
+            prestataire.date_expiration_abonnement = prestataire.abonnement_paye_expiration
+            prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
+
+            try:
+                create_notification(
+                    request.user,
+                    f"Abonnement {plan.upper()} réactivé sans frais (déjà payé jusqu'au "
+                    f"{prestataire.date_expiration_abonnement.strftime('%d/%m/%Y')}).",
+                    "compte"
+                )
+            except Exception:
+                pass
+
             return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
 
         # Subscription costs
@@ -399,19 +465,24 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
 
         if prestataire.solde < cost:
             return Response({
-                'error': f"Solde insuffisant. Le coût de l'abonnement {plan.upper()} est de {cost:,} FCFA. Votre solde actuel est de {float(prestataire.solde):,} FCFA. Veuillez recharger votre compte."
+                'error': f"Solde insuffisant. Le coût de l'abonnement {plan.upper()} est de {cost:,} FCFA. "
+                         f"Votre solde actuel est de {float(prestataire.solde):,} FCFA. "
+                         f"Vous pouvez recharger votre solde, ou payer directement par Mobile Money "
+                         f"(Flooz / Mix by Yas) via l'option 'Payer par Mobile Money'."
             }, status=400)
 
         # Deduct cost from balance and set subscription parameters
         from django.db import transaction
-        from django.utils import timezone
         import uuid
         from .models import Paiement
         with transaction.atomic():
             prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
+            expiration = timezone.now() + timezone.timedelta(days=30)
             prestataire.solde -= cost
             prestataire.type_abonnement = plan
-            prestataire.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=30)
+            prestataire.date_expiration_abonnement = expiration
+            prestataire.abonnement_paye_type = plan
+            prestataire.abonnement_paye_expiration = expiration
             prestataire.save()
 
             # Record the subscription purchase in Paiement table
@@ -431,7 +502,7 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         try:
             create_notification(
                 request.user,
-                f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours (débit de {cost:,} FCFA).",
+                f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours (débit de {cost:,} FCFA de votre solde).",
                 "compte"
             )
         except Exception:
@@ -564,6 +635,8 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             'portfolio': prestataire.portfolio.all(),
             'type_abonnement': prestataire.type_abonnement,
             'date_expiration_abonnement': prestataire.date_expiration_abonnement,
+            'abonnement_paye_type': prestataire.abonnement_paye_type,
+            'abonnement_paye_expiration': prestataire.abonnement_paye_expiration,
         }
 
         
@@ -1734,14 +1807,9 @@ def initier_paiement(request):
             
             # Dynamic commission based on provider subscription
             prestataire = service_obj.prestataire
+            prestataire = expirer_abonnement_si_necessaire(prestataire)
             plan = prestataire.type_abonnement
-            
-            from django.utils import timezone
-            if plan in ['pro', 'prestige'] and prestataire.date_expiration_abonnement and prestataire.date_expiration_abonnement < timezone.now():
-                plan = 'gratuit'
-                prestataire.type_abonnement = 'gratuit'
-                prestataire.save(update_fields=['type_abonnement'])
-                
+
             commission_rate = 0.10
             if plan == 'pro':
                 commission_rate = 0.03
@@ -1865,6 +1933,171 @@ def initier_paiement(request):
     })
 
 
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def initier_paiement_abonnement(request):
+    """Permet à un prestataire de payer son abonnement Pro/Prestige directement
+    par Mobile Money (Flooz / Mix by Yas), sans passer par son solde interne.
+    Utile notamment quand le solde du prestataire est à 0 FCFA."""
+    from django.db import transaction
+    from django.utils import timezone
+
+    plan          = request.data.get('plan')
+    phone_number  = request.data.get('phone_number')
+    network       = request.data.get('network')
+    identifier    = f"SUB{uuid.uuid4().hex[:12].upper()}"
+
+    if plan not in ['pro', 'prestige']:
+        return Response({"error": "Plan invalide. Choisissez 'pro' ou 'prestige'."}, status=400)
+
+    if not phone_number:
+        return Response({"error": "Numéro de téléphone requis."}, status=400)
+
+    try:
+        prestataire = Prestataire.objects.get(user=request.user)
+    except Prestataire.DoesNotExist:
+        return Response({"error": "Vous devez être prestataire pour souscrire à un abonnement."}, status=403)
+
+    prestataire = expirer_abonnement_si_necessaire(prestataire)
+
+    costs = {'pro': 5000, 'prestige': 10000}
+    cost = costs[plan]
+
+    # Réactivation gratuite : ce plan a déjà été payé et sa période de 30
+    # jours n'est pas encore écoulée -> pas besoin de repasser par Paygate.
+    if (
+        prestataire.abonnement_paye_type == plan
+        and prestataire.abonnement_paye_expiration
+        and prestataire.abonnement_paye_expiration > timezone.now()
+    ):
+        prestataire.type_abonnement = plan
+        prestataire.date_expiration_abonnement = prestataire.abonnement_paye_expiration
+        prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
+
+        try:
+            create_notification(
+                request.user,
+                f"Abonnement {plan.upper()} réactivé sans frais (déjà payé jusqu'au "
+                f"{prestataire.date_expiration_abonnement.strftime('%d/%m/%Y')}).",
+                "compte"
+            )
+        except Exception:
+            pass
+
+        return Response({
+            "already_paid": True,
+            "message": f"Abonnement {plan.upper()} réactivé sans frais.",
+            "type_abonnement": prestataire.type_abonnement,
+            "date_expiration_abonnement": prestataire.date_expiration_abonnement,
+        })
+
+    # Empêche de lancer deux paiements d'abonnement en parallèle
+    if Paiement.objects.filter(prestataire=prestataire, type_abonnement_vise=plan, statut='pending').exists():
+        return Response({"error": "Un paiement pour cet abonnement est déjà en cours."}, status=400)
+
+    # ── MODE SIMULATION (DEBUG ou SIMULATE_PAYMENTS) ──────────
+    if settings.DEBUG or getattr(settings, 'SIMULATE_PAYMENTS', False):
+        with transaction.atomic():
+            prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
+            expiration = timezone.now() + timezone.timedelta(days=30)
+
+            Paiement.objects.create(
+                prestataire=prestataire,
+                type_abonnement_vise=plan,
+                montant_total=cost,
+                montant_prestataire=0,
+                montant_frais=cost,
+                telephone=phone_number,
+                methode=network.lower() if network else 'flooz',
+                transaction_ref=identifier,
+                tx_reference_paygate=f'SIM-{identifier}',
+                statut='confirme',
+            )
+
+            prestataire.type_abonnement = plan
+            prestataire.date_expiration_abonnement = expiration
+            prestataire.abonnement_paye_type = plan
+            prestataire.abonnement_paye_expiration = expiration
+            prestataire.save()
+
+        try:
+            create_notification(
+                request.user,
+                f"Félicitations ! Votre abonnement {plan.upper()} a été activé pour 30 jours via Mobile Money ({cost:,} FCFA).",
+                "compte"
+            )
+        except Exception:
+            pass
+
+        return Response({
+            "tx_reference": f'SIM-{identifier}',
+            "identifier": identifier,
+            "simulation": True,
+            "message": "Paiement simulé avec succès — abonnement activé",
+            "type_abonnement": prestataire.type_abonnement,
+            "date_expiration_abonnement": prestataire.date_expiration_abonnement,
+        })
+    # ────────────────────────────────────────────────────────
+
+    # --- PRODUCTION MODE : appel PayGate ---
+    try:
+        pg_response = requests.post(
+            "https://paygateglobal.com/api/v1/pay",
+            json={
+                "auth_token":   settings.PAYGATE_TOKEN,
+                "phone_number": phone_number,
+                "amount":       cost,
+                "network":      network.upper() if network else "TMONEY",
+                "identifier":   identifier,
+                "description":  f"Abonnement {plan.upper()}",
+            },
+            timeout=15
+        )
+        logger.info(f"PayGate response (abonnement) status: {pg_response.status_code}, content: {pg_response.text}")
+        pg_data = pg_response.json()
+    except Exception as e:
+        logger.error(f"Erreur reseau/JSON Paygate (abonnement): {str(e)}")
+        return Response({"error": f"Erreur réseau/JSON PayGate : {str(e)}"}, status=502)
+
+    status_code = pg_data.get('status')
+    if status_code not in [0, '0']:
+        error_msgs = {
+            2: "Jeton d'authentification invalide (auth_token incorrect)",
+            4: "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+            6: "Doublon détecté (cette transaction existe déjà)",
+            '2': "Jeton d'authentification invalide (auth_token incorrect)",
+            '4': "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+            '6': "Doublon détecté (cette transaction existe déjà)",
+        }
+        msg = error_msgs.get(status_code, pg_data.get('message'))
+        if not msg:
+            msg = f"Réponse PayGate inattendue : {pg_response.text}"
+        return Response({"error": msg}, status=400)
+
+    try:
+        with transaction.atomic():
+            Paiement.objects.create(
+                prestataire=prestataire,
+                type_abonnement_vise=plan,
+                montant_total=cost,
+                montant_prestataire=0,
+                montant_frais=cost,
+                telephone=phone_number,
+                methode=network.lower() if network else 'tmoney',
+                transaction_ref=identifier,
+                tx_reference_paygate=pg_data.get('tx_reference', ''),
+                statut='pending',
+            )
+    except Exception as e:
+        logger.error(f"Erreur lors de la création du paiement d'abonnement pending: {str(e)}", exc_info=True)
+        return Response({"error": "Erreur interne lors de l'enregistrement du paiement."}, status=500)
+
+    return Response({
+        "tx_reference": pg_data.get('tx_reference'),
+        "identifier": identifier,
+    })
+
+
 @csrf_exempt
 def paygate_callback(request):
     from django.db import transaction
@@ -1905,7 +2138,8 @@ def paygate_callback(request):
             # Lock the payment row using select_for_update
             paiement = Paiement.objects.select_for_update().select_related(
                 'reservation__client__user', 
-                'reservation__service__prestataire__user'
+                'reservation__service__prestataire__user',
+                'prestataire__user'
             ).get(transaction_ref=identifier)
 
             # La réservation liée n'était jamais récupérée avant (bug) :
@@ -1920,7 +2154,37 @@ def paygate_callback(request):
 
             # Paygate n'envoie cette notification que lorsque le paiement est réussi,
             # ou renvoie statut 0. Donc s'il est None ou égal à 0/'success', on valide.
-            if statut_pg is None or statut_pg in [0, '0', 'success', 'SUCCESS']:
+            paiement_reussi = statut_pg is None or statut_pg in [0, '0', 'success', 'SUCCESS']
+
+            # ── Cas 1 : paiement d'un abonnement prestataire (pas de réservation liée) ──
+            if reservation is None and paiement.prestataire_id:
+                if paiement_reussi:
+                    paiement.statut = 'confirme'
+                    paiement.save()
+
+                    from django.utils import timezone
+                    prestataire = paiement.prestataire
+                    plan = paiement.type_abonnement_vise
+                    expiration = timezone.now() + timezone.timedelta(days=30)
+                    prestataire.type_abonnement = plan
+                    prestataire.date_expiration_abonnement = expiration
+                    prestataire.abonnement_paye_type = plan
+                    prestataire.abonnement_paye_expiration = expiration
+                    prestataire.save()
+
+                    transaction.on_commit(lambda: create_notification(
+                        prestataire.user,
+                        f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours via Mobile Money.",
+                        'compte'
+                    ))
+                else:
+                    paiement.statut = 'echoue'
+                    paiement.save()
+
+                return JsonResponse({"ok": True})
+
+            # ── Cas 2 : paiement d'une réservation (comportement existant) ──
+            if paiement_reussi:
                 paiement.statut = 'confirme'
                 paiement.save()
 

@@ -135,7 +135,8 @@ class PrestataireSerializer(serializers.ModelSerializer):
         model = Prestataire
         fields = ['id', 'user', 'specialite', 'numero_flooz', 'numero_mix', 'photo', 'photo_url', 'solde',
                   'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
-                  'type_abonnement', 'date_expiration_abonnement']
+                  'type_abonnement', 'date_expiration_abonnement',
+                  'abonnement_paye_type', 'abonnement_paye_expiration']
 
     def get_photo_url(self, obj):
         if obj.photo:
@@ -509,6 +510,8 @@ class PrestataireStatsSerializer(serializers.Serializer):
     portfolio = PrestatairePortfolioSerializer(many=True, required=False)
     type_abonnement = serializers.CharField(required=False, default='gratuit')
     date_expiration_abonnement = serializers.DateTimeField(allow_null=True, required=False)
+    abonnement_paye_type = serializers.CharField(required=False, default='gratuit')
+    abonnement_paye_expiration = serializers.DateTimeField(allow_null=True, required=False)
 
 
 class SignalementSerializer(serializers.ModelSerializer):

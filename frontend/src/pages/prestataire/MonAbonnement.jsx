@@ -425,6 +425,10 @@ export default function MonAbonnement() {
   const [submitting, setSubmitting] = useState(false);
   const [buyModal, setBuyModal] = useState(null); // 'pro' or 'prestige' or 'gratuit'
   const [toastMessage, setToastMessage] = useState('');
+  const [payMode, setPayMode] = useState('solde'); // 'solde' ou 'mobile_money'
+  const [payPhone, setPayPhone] = useState('');
+  const [payNetwork, setPayNetwork] = useState('flooz');
+  const [payError, setPayError] = useState('');
   const navigate = useNavigate();
 
   const triggerToast = (msg) => {
@@ -439,20 +443,73 @@ export default function MonAbonnement() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Un plan payant déjà réglé et dont les 30 jours ne sont pas terminés peut
+  // être réactivé gratuitement, même si l'abonnement affiché est repassé sur
+  // Gratuit entre-temps.
+  const isReactivationGratuite = (plan) => {
+    if (!profile || plan === 'gratuit') return false;
+    if (profile.abonnement_paye_type !== plan) return false;
+    if (!profile.abonnement_paye_expiration) return false;
+    return new Date(profile.abonnement_paye_expiration) > new Date();
+  };
+
+  const openBuyModal = (plan) => {
+    setPayMode('solde');
+    setPayPhone('');
+    setPayNetwork('flooz');
+    setPayError('');
+    setBuyModal(plan);
+  };
+
   const handleSubscribe = async (plan) => {
     setSubmitting(true);
+    setPayError('');
     try {
       const res = await api.post('/prestataires/souscrire_abonnement/', { plan });
       setProfile(prev => ({
         ...prev,
         type_abonnement: res.data.type_abonnement,
         date_expiration_abonnement: res.data.date_expiration_abonnement,
+        abonnement_paye_type: res.data.abonnement_paye_type,
+        abonnement_paye_expiration: res.data.abonnement_paye_expiration,
         solde: res.data.solde
       }));
       setBuyModal(null);
       triggerToast(`Abonnement ${plan.toUpperCase()} activé avec succès !`);
     } catch (err) {
-      alert(err.response?.data?.error || "Erreur de communication avec le serveur.");
+      setPayError(err.response?.data?.error || "Erreur de communication avec le serveur.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubscribeMobileMoney = async (plan) => {
+    if (!payPhone) { setPayError('Entrez votre numéro de téléphone.'); return; }
+    setSubmitting(true);
+    setPayError('');
+    try {
+      const res = await api.post('/paiement/abonnement/initier/', {
+        plan,
+        phone_number: payPhone,
+        network: payNetwork,
+      });
+      // En mode simulation (ou réactivation gratuite détectée côté serveur),
+      // la réponse contient directement le nouvel état de l'abonnement.
+      if (res.data.type_abonnement) {
+        setProfile(prev => ({
+          ...prev,
+          type_abonnement: res.data.type_abonnement,
+          date_expiration_abonnement: res.data.date_expiration_abonnement,
+        }));
+        setBuyModal(null);
+        triggerToast(res.data.message || `Abonnement ${plan.toUpperCase()} activé avec succès !`);
+      } else {
+        // Mode production : le paiement est en attente de confirmation Paygate
+        setBuyModal(null);
+        triggerToast("Paiement Mobile Money initié. Validez la demande reçue sur votre téléphone.");
+      }
+    } catch (err) {
+      setPayError(err.response?.data?.error || "Erreur de communication avec le serveur.");
     } finally {
       setSubmitting(false);
     }
@@ -554,7 +611,7 @@ export default function MonAbonnement() {
                 </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isGratuit ? 'sub-btn-active' : 'sub-btn-buy-gratuit'}`} disabled={isGratuit} onClick={() => setBuyModal('gratuit')}>
+              <button className={`sub-btn-buy ${isGratuit ? 'sub-btn-active' : 'sub-btn-buy-gratuit'}`} disabled={isGratuit} onClick={() => openBuyModal('gratuit')}>
                 {isGratuit ? '✓ Actif' : 'Choisir gratuit'}
               </button>
             </div>
@@ -586,8 +643,8 @@ export default function MonAbonnement() {
                 </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isPro ? 'sub-btn-active' : 'sub-btn-buy-pro'}`} disabled={isPro} onClick={() => setBuyModal('pro')}>
-                {isPro ? '✓ Actif' : 'S\'abonner Pro'}
+              <button className={`sub-btn-buy ${isPro ? 'sub-btn-active' : 'sub-btn-buy-pro'}`} disabled={isPro} onClick={() => openBuyModal('pro')}>
+                {isPro ? '✓ Actif' : isReactivationGratuite('pro') ? 'Réactiver (déjà payé)' : 'S\'abonner Pro'}
               </button>
             </div>
 
@@ -618,8 +675,8 @@ export default function MonAbonnement() {
                 </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isPrestige ? 'sub-btn-active' : 'sub-btn-buy-prestige'}`} disabled={isPrestige} onClick={() => setBuyModal('prestige')}>
-                {isPrestige ? '✓ Actif' : 'S\'abonner Prestige'}
+              <button className={`sub-btn-buy ${isPrestige ? 'sub-btn-active' : 'sub-btn-buy-prestige'}`} disabled={isPrestige} onClick={() => openBuyModal('prestige')}>
+                {isPrestige ? '✓ Actif' : isReactivationGratuite('prestige') ? 'Réactiver (déjà payé)' : 'S\'abonner Prestige'}
               </button>
             </div>
 
@@ -637,7 +694,12 @@ export default function MonAbonnement() {
       )}
 
       {/* TRANSACTION MODAL */}
-      {buyModal && (
+      {buyModal && (() => {
+        const cost = buyModal === 'pro' ? 5000 : buyModal === 'prestige' ? 10000 : 0;
+        const dejaPayeGratuit = isReactivationGratuite(buyModal);
+        const soldeSuffisant = profile.solde >= cost;
+
+        return (
         <div className="sub-modal-overlay" onClick={() => setBuyModal(null)}>
           <div className="sub-modal-box" onClick={e => e.stopPropagation()}>
             
@@ -651,29 +713,99 @@ export default function MonAbonnement() {
                 Vous êtes sur le point de souscrire à la formule d'abonnement <strong>{buyModal.toUpperCase()}</strong> pour 30 jours.
               </p>
 
-              <div style={{ background: '#f8fafc', padding: 18, borderRadius: 16, border: '1.5px solid #e2e8f0' }}>
-                <div className="sub-receipt-item">
-                  <span>Abonnement 30 jours</span>
-                  <span>{buyModal === 'pro' ? '5 000' : buyModal === 'prestige' ? '10 000' : '0'} FCFA</span>
-                </div>
-                <div className="sub-receipt-total">
-                  <span>Montant total débité</span>
-                  <span>{buyModal === 'pro' ? '5 000' : buyModal === 'prestige' ? '10 000' : '0'} FCFA</span>
-                </div>
-              </div>
-
-              {buyModal !== 'gratuit' && (
-                <div className="sub-modal-alert" style={{
-                  background: profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? '#f0fdf4' : '#fff5f5',
-                  border: `1.5px solid ${profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? '#bbf7d0' : '#fca5a5'}`,
-                  color: profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? '#16a34a' : '#dc2626'
-                }}>
-                  <i className={profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? 'bi bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} />
+              {dejaPayeGratuit ? (
+                <div className="sub-modal-alert" style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', color: '#16a34a' }}>
+                  <i className="bi bi-check-circle-fill" />
                   <span>
-                    {profile.solde >= (buyModal === 'pro' ? 5000 : 10000)
-                      ? "Solde suffisant. Le montant sera déduit de votre solde disponible."
-                      : "Solde insuffisant. Veuillez d'abord réaliser des prestations pour alimenter votre solde."}
+                    Vous avez déjà payé cet abonnement, valide jusqu'au{' '}
+                    <strong>{new Date(profile.abonnement_paye_expiration).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
+                    Vous pouvez le réactiver gratuitement.
                   </span>
+                </div>
+              ) : (
+                <>
+                  <div style={{ background: '#f8fafc', padding: 18, borderRadius: 16, border: '1.5px solid #e2e8f0' }}>
+                    <div className="sub-receipt-item">
+                      <span>Abonnement 30 jours</span>
+                      <span>{cost.toLocaleString()} FCFA</span>
+                    </div>
+                    <div className="sub-receipt-total">
+                      <span>Montant total à payer</span>
+                      <span>{cost.toLocaleString()} FCFA</span>
+                    </div>
+                  </div>
+
+                  {buyModal !== 'gratuit' && (
+                    <>
+                      {/* Choix du mode de paiement */}
+                      <div style={{ marginTop: 18 }}>
+                        <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                          Mode de paiement
+                        </label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                          <button
+                            onClick={() => setPayMode('solde')}
+                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'solde' ? '#0284c7' : '#e2e8f0'}`, background: payMode === 'solde' ? '#e0f2fe' : '#f8fafc', color: payMode === 'solde' ? '#0284c7' : '#475569', fontWeight: payMode === 'solde' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
+                          >
+                            Solde disponible
+                          </button>
+                          <button
+                            onClick={() => setPayMode('mobile_money')}
+                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'mobile_money' ? '#0284c7' : '#e2e8f0'}`, background: payMode === 'mobile_money' ? '#e0f2fe' : '#f8fafc', color: payMode === 'mobile_money' ? '#0284c7' : '#475569', fontWeight: payMode === 'mobile_money' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
+                          >
+                            Mobile Money
+                          </button>
+                        </div>
+                      </div>
+
+                      {payMode === 'solde' ? (
+                        <div className="sub-modal-alert" style={{
+                          background: soldeSuffisant ? '#f0fdf4' : '#fff5f5',
+                          border: `1.5px solid ${soldeSuffisant ? '#bbf7d0' : '#fca5a5'}`,
+                          color: soldeSuffisant ? '#16a34a' : '#dc2626'
+                        }}>
+                          <i className={soldeSuffisant ? 'bi bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} />
+                          <span>
+                            {soldeSuffisant
+                              ? "Solde suffisant. Le montant sera déduit de votre solde disponible."
+                              : "Solde insuffisant pour payer depuis votre solde. Utilisez plutôt le Mobile Money ci-dessus."}
+                          </span>
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: 14 }}>
+                          <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                            Réseau
+                          </label>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+                            {[{ val: 'flooz', label: 'Flooz' }, { val: 'tmoney', label: 'Mix By Yas' }].map(m => (
+                              <button key={m.val} onClick={() => setPayNetwork(m.val)}
+                                style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payNetwork === m.val ? '#0284c7' : '#e2e8f0'}`, background: payNetwork === m.val ? '#e0f2fe' : '#f8fafc', color: payNetwork === m.val ? '#0284c7' : '#475569', fontWeight: payNetwork === m.val ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}>
+                                {m.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                            Numéro de téléphone
+                          </label>
+                          <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
+                            <span style={{ padding: '0 12px', color: '#94a3b8', fontSize: '0.88rem', borderRight: '1px solid #e2e8f0', lineHeight: '46px' }}>+228</span>
+                            <input type="tel" placeholder="90 12 34 56" value={payPhone} onChange={e => setPayPhone(e.target.value)}
+                              style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: '#0c2340' }} />
+                          </div>
+                          <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                            Idéal si votre solde est insuffisant ou nul : le paiement se fait directement depuis votre compte Mobile Money.
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+
+              {payError && (
+                <div style={{ color: '#dc2626', fontSize: '.82rem', fontWeight: 600, marginTop: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <i className="bi bi-exclamation-circle" />{payError}
                 </div>
               )}
             </div>
@@ -684,20 +816,35 @@ export default function MonAbonnement() {
               </button>
               <button 
                 className="sub-btn-modal-confirm" 
-                onClick={() => handleSubscribe(buyModal)}
-                disabled={submitting || (buyModal !== 'gratuit' && profile.solde < (buyModal === 'pro' ? 5000 : 10000))}
+                onClick={() => {
+                  if (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'mobile_money') {
+                    handleSubscribeMobileMoney(buyModal);
+                  } else {
+                    handleSubscribe(buyModal);
+                  }
+                }}
+                disabled={
+                  submitting ||
+                  (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'solde' && !soldeSuffisant) ||
+                  (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'mobile_money' && !payPhone)
+                }
                 style={{
                   background: buyModal === 'gratuit' ? '#64748b' : buyModal === 'pro' ? '#16a34a' : '#d97706',
-                  opacity: (buyModal !== 'gratuit' && profile.solde < (buyModal === 'pro' ? 5000 : 10000)) ? 0.5 : 1
+                  opacity: (
+                    submitting ||
+                    (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'solde' && !soldeSuffisant) ||
+                    (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'mobile_money' && !payPhone)
+                  ) ? 0.5 : 1
                 }}
               >
-                {submitting ? 'Traitement...' : 'Confirmer le débit'}
+                {submitting ? 'Traitement...' : dejaPayeGratuit ? 'Réactiver gratuitement' : 'Confirmer'}
               </button>
             </div>
 
           </div>
         </div>
-      )}
+        );
+      })()}
     </>
   );
 }

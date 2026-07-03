@@ -64,6 +64,24 @@ class Prestataire(models.Model):
         blank=True,
         help_text="Date d'expiration de l'abonnement"
     )
+
+    # Mémorise le dernier abonnement payant réellement payé (et sa date
+    # d'expiration), indépendamment du plan actuellement sélectionné.
+    # Cela permet à un prestataire qui repasse temporairement en Gratuit
+    # de réactiver son abonnement Pro/Prestige plus tard SANS être facturé
+    # une seconde fois, tant que la période de 30 jours déjà payée n'est
+    # pas terminée.
+    abonnement_paye_type = models.CharField(
+        max_length=20,
+        choices=TYPE_ABONNEMENT_CHOICES,
+        default='gratuit',
+        help_text="Dernier abonnement payant payé et encore valide"
+    )
+    abonnement_paye_expiration = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Date d'expiration de l'abonnement payant mémorisé"
+    )
     
     def __str__(self):
         return f"Prestataire: {self.user.username}"
