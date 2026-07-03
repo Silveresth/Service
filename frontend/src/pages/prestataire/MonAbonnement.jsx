@@ -285,9 +285,10 @@ const STYLE = `
   backdrop-filter: blur(8px);
   z-index: 999;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto;
 }
 
 .sub-modal-box {
@@ -295,9 +296,13 @@ const STYLE = `
   border-radius: 24px;
   width: 100%;
   max-width: 460px;
+  max-height: calc(100vh - 40px);
   box-shadow: 0 25px 50px -12px rgba(12, 35, 64, 0.25);
   border: 1px solid rgba(255,255,255,0.8);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: auto 0;
   animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -307,6 +312,7 @@ const STYLE = `
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .sub-modal-header h5 {
@@ -333,6 +339,7 @@ const STYLE = `
 
 .sub-modal-body {
   padding: 24px;
+  overflow-y: auto;
 }
 
 .sub-receipt-item {
@@ -371,6 +378,7 @@ const STYLE = `
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .sub-btn-modal-cancel {
@@ -445,12 +453,13 @@ export default function MonAbonnement() {
 
   // Un plan payant déjà réglé et dont les 30 jours ne sont pas terminés peut
   // être réactivé gratuitement, même si l'abonnement affiché est repassé sur
-  // Gratuit entre-temps.
+  // Gratuit entre-temps. Chaque plan (pro/prestige) est vérifié
+  // indépendamment : payer Prestige ne fait plus perdre un Pro déjà payé.
   const isReactivationGratuite = (plan) => {
     if (!profile || plan === 'gratuit') return false;
-    if (profile.abonnement_paye_type !== plan) return false;
-    if (!profile.abonnement_paye_expiration) return false;
-    return new Date(profile.abonnement_paye_expiration) > new Date();
+    const exp = profile.abonnements_payes?.[plan];
+    if (!exp) return false;
+    return new Date(exp) > new Date();
   };
 
   const openBuyModal = (plan) => {
@@ -465,15 +474,9 @@ export default function MonAbonnement() {
     setSubmitting(true);
     setPayError('');
     try {
-      const res = await api.post('/prestataires/souscrire_abonnement/', { plan });
-      setProfile(prev => ({
-        ...prev,
-        type_abonnement: res.data.type_abonnement,
-        date_expiration_abonnement: res.data.date_expiration_abonnement,
-        abonnement_paye_type: res.data.abonnement_paye_type,
-        abonnement_paye_expiration: res.data.abonnement_paye_expiration,
-        solde: res.data.solde
-      }));
+      await api.post('/prestataires/souscrire_abonnement/', { plan });
+      const refreshed = await api.get('/prestataires/stats/');
+      setProfile(refreshed.data);
       setBuyModal(null);
       triggerToast(`Abonnement ${plan.toUpperCase()} activé avec succès !`);
     } catch (err) {
@@ -496,11 +499,8 @@ export default function MonAbonnement() {
       // En mode simulation (ou réactivation gratuite détectée côté serveur),
       // la réponse contient directement le nouvel état de l'abonnement.
       if (res.data.type_abonnement) {
-        setProfile(prev => ({
-          ...prev,
-          type_abonnement: res.data.type_abonnement,
-          date_expiration_abonnement: res.data.date_expiration_abonnement,
-        }));
+        const refreshed = await api.get('/prestataires/stats/');
+        setProfile(refreshed.data);
         setBuyModal(null);
         triggerToast(res.data.message || `Abonnement ${plan.toUpperCase()} activé avec succès !`);
       } else {
@@ -718,7 +718,7 @@ export default function MonAbonnement() {
                   <i className="bi bi-check-circle-fill" />
                   <span>
                     Vous avez déjà payé cet abonnement, valide jusqu'au{' '}
-                    <strong>{new Date(profile.abonnement_paye_expiration).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
+                    <strong>{new Date(profile.abonnements_payes?.[buyModal]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
                     Vous pouvez le réactiver gratuitement.
                   </span>
                 </div>

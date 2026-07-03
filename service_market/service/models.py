@@ -87,6 +87,40 @@ class Prestataire(models.Model):
         return f"Prestataire: {self.user.username}"
 
 
+class AbonnementSouscription(models.Model):
+    """Mémorise, pour CHAQUE forfait payant (Pro et Prestige), l'état payé du
+    prestataire de façon indépendante.
+
+    Avant : un seul couple abonnement_paye_type / abonnement_paye_expiration
+    existait sur Prestataire. Payer un 2e forfait (ex: Prestige après Pro)
+    écrasait donc le souvenir du 1er, qui devenait perdu même s'il restait
+    valide — le prestataire avait alors payé le Pro "pour rien".
+
+    Avec un enregistrement séparé par type de forfait, un prestataire peut
+    posséder Pro ET Prestige payés en même temps, et basculer librement
+    entre Gratuit / Pro / Prestige (l'un à la fois étant actif) sans frais
+    supplémentaires tant que la période de 30 jours déjà payée pour le
+    forfait concerné n'est pas expirée.
+    """
+    prestataire = models.ForeignKey(
+        Prestataire, on_delete=models.CASCADE, related_name='souscriptions_abonnement'
+    )
+    type_abonnement = models.CharField(
+        max_length=20,
+        choices=(('pro', 'Pro'), ('prestige', 'Prestige')),
+    )
+    date_expiration = models.DateTimeField(
+        help_text="Date d'expiration de cette souscription payée"
+    )
+    date_paiement = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('prestataire', 'type_abonnement')
+
+    def __str__(self):
+        return f"{self.prestataire} - {self.type_abonnement} (exp: {self.date_expiration})"
+
+
 class DemandeRetrait(models.Model):
     STATUT_CHOICES = (
         ('en_attente', 'En attente'),

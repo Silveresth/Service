@@ -130,13 +130,21 @@ class PrestataireSerializer(serializers.ModelSerializer):
     note_moyenne = serializers.SerializerMethodField()
     reservations_count = serializers.SerializerMethodField()
     portfolio = PrestatairePortfolioSerializer(many=True, read_only=True)
+    abonnements_payes = serializers.SerializerMethodField()
 
     class Meta:
         model = Prestataire
         fields = ['id', 'user', 'specialite', 'numero_flooz', 'numero_mix', 'photo', 'photo_url', 'solde',
                   'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
                   'type_abonnement', 'date_expiration_abonnement',
-                  'abonnement_paye_type', 'abonnement_paye_expiration']
+                  'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes']
+
+    def get_abonnements_payes(self, obj):
+        from django.utils import timezone
+        return {
+            s.type_abonnement: s.date_expiration
+            for s in obj.souscriptions_abonnement.filter(date_expiration__gt=timezone.now())
+        }
 
     def get_photo_url(self, obj):
         if obj.photo:
@@ -512,6 +520,7 @@ class PrestataireStatsSerializer(serializers.Serializer):
     date_expiration_abonnement = serializers.DateTimeField(allow_null=True, required=False)
     abonnement_paye_type = serializers.CharField(required=False, default='gratuit')
     abonnement_paye_expiration = serializers.DateTimeField(allow_null=True, required=False)
+    abonnements_payes = serializers.DictField(child=serializers.DateTimeField(), required=False, default=dict)
 
 
 class SignalementSerializer(serializers.ModelSerializer):

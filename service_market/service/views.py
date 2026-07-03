@@ -8,7 +8,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db.models import F, Sum, Count
 
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription
 from .serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -39,11 +39,13 @@ from google.auth.transport import requests as google_requests
 
 
 def expirer_abonnement_si_necessaire(prestataire):
-    """Vérifie si le plan actuellement actif du prestataire (Pro/Prestige) a
-    dépassé sa date d'expiration, et si oui le repasse à Gratuit. Vérifie
-    aussi la mémoire de l'abonnement payé (abonnement_paye_type /
-    abonnement_paye_expiration) : une fois cette période également expirée,
-    on l'efface pour qu'une réactivation nécessite un nouveau paiement.
+    """Vérifie si le plan actuellement ACTIF du prestataire (Pro/Prestige) a
+    dépassé sa date d'expiration, et si oui le repasse à Gratuit.
+
+    Nettoie aussi les souscriptions payées (AbonnementSouscription) qui ont
+    expiré : chaque forfait payant (Pro, Prestige) est mémorisé séparément,
+    donc l'expiration de l'un n'affecte jamais l'autre — un prestataire peut
+    avoir Pro ET Prestige payés en même temps et basculer librement entre eux.
     À appeler avant toute lecture/décision basée sur l'abonnement."""
     from django.utils import timezone
 
@@ -58,18 +60,45 @@ def expirer_abonnement_si_necessaire(prestataire):
         prestataire.date_expiration_abonnement = None
         champs_modifies += ['type_abonnement', 'date_expiration_abonnement']
 
-    if (
-        prestataire.abonnement_paye_expiration
-        and prestataire.abonnement_paye_expiration < timezone.now()
-    ):
-        prestataire.abonnement_paye_type = 'gratuit'
-        prestataire.abonnement_paye_expiration = None
-        champs_modifies += ['abonnement_paye_type', 'abonnement_paye_expiration']
-
     if champs_modifies:
         prestataire.save(update_fields=champs_modifies)
 
+    # Supprime les souscriptions payées expirées : une réactivation future de
+    # ce plan nécessitera alors un nouveau paiement, sans toucher aux autres
+    # forfaits payants encore valides du même prestataire.
+    prestataire.souscriptions_abonnement.filter(date_expiration__lt=timezone.now()).delete()
+
     return prestataire
+
+
+def get_souscription_valide(prestataire, plan):
+    """Retourne la souscription payée encore valide (non expirée) du
+    prestataire pour CE plan précis, ou None si elle n'existe pas / a
+    expiré. Utilisé pour permettre une réactivation gratuite d'un forfait
+    déjà payé, indépendamment des autres forfaits éventuellement possédés."""
+    from django.utils import timezone
+    try:
+        sub = prestataire.souscriptions_abonnement.get(type_abonnement=plan)
+    except AbonnementSouscription.DoesNotExist:
+        return None
+    if sub.date_expiration and sub.date_expiration > timezone.now():
+        return sub
+    return None
+
+
+def enregistrer_paiement_abonnement(prestataire, plan, expiration):
+    """Active un plan payant (Pro/Prestige) pour le prestataire et mémorise
+    ce paiement UNIQUEMENT pour ce plan, sans jamais effacer la souscription
+    d'un autre plan déjà payé (contrairement à l'ancien système à slot
+    unique)."""
+    AbonnementSouscription.objects.update_or_create(
+        prestataire=prestataire,
+        type_abonnement=plan,
+        defaults={'date_expiration': expiration},
+    )
+    prestataire.type_abonnement = plan
+    prestataire.date_expiration_abonnement = expiration
+    prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
 
 
 class LoginRateThrottle(ScopedRateThrottle):
@@ -433,15 +462,13 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
                 
             return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
 
-        # Réactivation gratuite : ce plan a déjà été payé et sa période de
-        # 30 jours n'est pas encore écoulée -> on ne débite pas à nouveau.
-        if (
-            prestataire.abonnement_paye_type == plan
-            and prestataire.abonnement_paye_expiration
-            and prestataire.abonnement_paye_expiration > timezone.now()
-        ):
+        # Réactivation gratuite : CE plan précis a déjà été payé et sa
+        # période de 30 jours n'est pas encore écoulée -> on ne débite pas
+        # à nouveau. Ceci n'affecte ni ne dépend d'un autre plan déjà payé.
+        souscription_valide = get_souscription_valide(prestataire, plan)
+        if souscription_valide:
             prestataire.type_abonnement = plan
-            prestataire.date_expiration_abonnement = prestataire.abonnement_paye_expiration
+            prestataire.date_expiration_abonnement = souscription_valide.date_expiration
             prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
 
             try:
@@ -479,11 +506,8 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
             expiration = timezone.now() + timezone.timedelta(days=30)
             prestataire.solde -= cost
-            prestataire.type_abonnement = plan
-            prestataire.date_expiration_abonnement = expiration
-            prestataire.abonnement_paye_type = plan
-            prestataire.abonnement_paye_expiration = expiration
-            prestataire.save()
+            prestataire.save(update_fields=['solde'])
+            enregistrer_paiement_abonnement(prestataire, plan, expiration)
 
             # Record the subscription purchase in Paiement table
             Paiement.objects.create(
@@ -520,7 +544,9 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         except Exception as e:
             logger.error(f"Prestataire profile error for {request.user.username}: {e}")
             return Response({'error': 'Profil prestataire non trouvé'}, status=404)
-        
+
+        prestataire = expirer_abonnement_si_necessaire(prestataire)
+
         from django.db.models import Count, Avg, Q, Sum
         from django.db.models.functions import TruncMonth
         from .serializers import PrestataireStatsSerializer
@@ -637,6 +663,10 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             'date_expiration_abonnement': prestataire.date_expiration_abonnement,
             'abonnement_paye_type': prestataire.abonnement_paye_type,
             'abonnement_paye_expiration': prestataire.abonnement_paye_expiration,
+            'abonnements_payes': {
+                s.type_abonnement: s.date_expiration
+                for s in prestataire.souscriptions_abonnement.all()
+            },
         }
 
         
@@ -1081,6 +1111,14 @@ class EvaluationViewSet(viewsets.ModelViewSet):
         if service_id:
             qs = qs.filter(reservation__service_id=service_id)
 
+        # Filtre optionnel par prestataire (utilisé par la page profil prestataire).
+        # AVANT : ce paramètre était totalement ignoré, donc /evaluations/?prestataire=<id>
+        # renvoyait TOUTES les évaluations de la plateforme, peu importe le prestataire
+        # demandé — chaque page profil affichait donc les mêmes avis/note pour tout le monde.
+        prestataire_id = self.request.query_params.get('prestataire')
+        if prestataire_id:
+            qs = qs.filter(reservation__service__prestataire_id=prestataire_id)
+
         return qs
 
     def perform_create(self, serializer):
@@ -1226,6 +1264,20 @@ class SmartMatchViewSet(viewsets.ViewSet):
                 distance_score = max(0.0, 1.0 - (distance_km / (d_max or 1.0)))
 
                 prest_services = services.filter(prestataire=prestataire)
+
+                # Si l'utilisateur a choisi une/des catégorie(s) précise(s),
+                # c'est un FILTRE STRICT et non plus un simple bonus de score.
+                # Avant : une catégorie non choisie perdait seulement 35% du
+                # score (cat_match=0), mais pouvait quand même l'emporter si
+                # elle était très bien notée / peu chère / proche — d'où le
+                # même service (ex: "peinture") systématiquement remonté en
+                # tête peu importe la catégorie sélectionnée dans le filtre.
+                if categories_norm_clean:
+                    prest_services = [
+                        s for s in prest_services
+                        if normalize_accents(s.categorie.nom if s.categorie else '') in categories_norm_clean
+                    ]
+
                 for service in prest_services:
                     try:
                         budget = float(budget_max or 1)
@@ -1254,21 +1306,11 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
                     note_score = max(0.0, min(note_avg / 5.0, 1.0))
 
-                    # Catégorie (avec accentuation robuste)
-                    service_cat_norm = normalize_accents(service.categorie.nom if service.categorie else '')
-
-                    if categories_norm_clean:
-                        cat_match = 1.0 if service_cat_norm in categories_norm_clean else 0.0
-                    else:
-                        cat_match = 0.25
-
                     prix_score = prix_norm
 
-                    # Pondération:
-                    # - catégories : beaucoup plus déterminant
-                    # - mieux_note : on boost le poids du score note
-                    cat_weight = 0.35 if categories_norm_clean else 0.10
-
+                    # Pondération : la catégorie est désormais filtrée en amont
+                    # (voir plus haut), il ne reste donc à équilibrer que
+                    # distance / note / prix.
                     distance_w = 0.40
                     note_w = 0.25
                     prix_w = 0.25
@@ -1278,16 +1320,13 @@ class SmartMatchViewSet(viewsets.ViewSet):
                         distance_w = 0.30
                         prix_w = 0.15
 
-                    other_weight_sum = 1.0 - cat_weight
-                    base_sum = (distance_w + note_w + prix_w) or 1.0
-                    other_scale = other_weight_sum / base_sum
+                    weight_sum = (distance_w + note_w + prix_w) or 1.0
 
                     final_score = (
-                        distance_w * distance_score * other_scale +
-                        note_w      * note_score      * other_scale +
-                        prix_w      * prix_score      * other_scale +
-                        cat_weight  * cat_match
-                    )
+                        distance_w * distance_score +
+                        note_w      * note_score +
+                        prix_w      * prix_score
+                    ) / weight_sum
 
                     current = matches_dict.get(service.id)
                     if current is None or final_score > current['score']:
@@ -1305,7 +1344,11 @@ class SmartMatchViewSet(viewsets.ViewSet):
             best_by_service = calculate_matches(10000.0)
 
         if not best_by_service:
-            return Response({'top_matches': [], 'message': 'Aucun prestataire trouvé à proximité'})
+            if categories_norm_clean:
+                msg = "Aucun prestataire trouvé pour cette catégorie. Essayez une autre catégorie ou 'Tous'."
+            else:
+                msg = 'Aucun prestataire trouvé à proximité'
+            return Response({'top_matches': [], 'message': msg})
 
         sorted_services_full = sorted(best_by_service.items(), key=lambda kv: kv[1]['score'], reverse=True)
         sorted_services = sorted_services_full[:3]
@@ -1963,15 +2006,13 @@ def initier_paiement_abonnement(request):
     costs = {'pro': 5000, 'prestige': 10000}
     cost = costs[plan]
 
-    # Réactivation gratuite : ce plan a déjà été payé et sa période de 30
-    # jours n'est pas encore écoulée -> pas besoin de repasser par Paygate.
-    if (
-        prestataire.abonnement_paye_type == plan
-        and prestataire.abonnement_paye_expiration
-        and prestataire.abonnement_paye_expiration > timezone.now()
-    ):
+    # Réactivation gratuite : CE plan précis a déjà été payé et sa période
+    # de 30 jours n'est pas encore écoulée -> pas besoin de repasser par
+    # Paygate. N'affecte pas les autres plans éventuellement déjà payés.
+    souscription_valide = get_souscription_valide(prestataire, plan)
+    if souscription_valide:
         prestataire.type_abonnement = plan
-        prestataire.date_expiration_abonnement = prestataire.abonnement_paye_expiration
+        prestataire.date_expiration_abonnement = souscription_valide.date_expiration
         prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
 
         try:
@@ -2014,11 +2055,7 @@ def initier_paiement_abonnement(request):
                 statut='confirme',
             )
 
-            prestataire.type_abonnement = plan
-            prestataire.date_expiration_abonnement = expiration
-            prestataire.abonnement_paye_type = plan
-            prestataire.abonnement_paye_expiration = expiration
-            prestataire.save()
+            enregistrer_paiement_abonnement(prestataire, plan, expiration)
 
         try:
             create_notification(
@@ -2166,11 +2203,7 @@ def paygate_callback(request):
                     prestataire = paiement.prestataire
                     plan = paiement.type_abonnement_vise
                     expiration = timezone.now() + timezone.timedelta(days=30)
-                    prestataire.type_abonnement = plan
-                    prestataire.date_expiration_abonnement = expiration
-                    prestataire.abonnement_paye_type = plan
-                    prestataire.abonnement_paye_expiration = expiration
-                    prestataire.save()
+                    enregistrer_paiement_abonnement(prestataire, plan, expiration)
 
                     transaction.on_commit(lambda: create_notification(
                         prestataire.user,
@@ -3003,10 +3036,17 @@ def chatbot_view(request):
                 reply += "\n"
 
             if matching_categories and not matching_services:
-                reply += "Découvrez nos offres dans ces catégories :\n"
-                for c in matching_categories[:3]:
-                    reply += f"- **[{c.nom}](/services?q={c.nom.lower()})**\n"
-                reply += "\n"
+                if len(matching_categories) == 1:
+                    reply += (
+                        f"Nous n'avons pas encore de service proposé dans la catégorie "
+                        f"**{matching_categories[0].nom}** sur la plateforme pour le moment. 🙏\n\n"
+                    )
+                else:
+                    noms = ", ".join(c.nom for c in matching_categories[:3])
+                    reply += (
+                        f"Nous n'avons pas encore de service proposé dans ces catégories "
+                        f"({noms}) sur la plateforme pour le moment. 🙏\n\n"
+                    )
 
             # If no matches found or it was just a generic greeting/small talk
             if not reply or (is_greeting and not matching_services and not matching_prestataires and not matching_ateliers and not small_talk_reply):
