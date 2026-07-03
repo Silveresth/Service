@@ -166,6 +166,7 @@ const PMS_STYLES = `
     position: absolute; top: 10px; right: 10px;
     padding: 4px 12px; border-radius: 50px; font-size: 0.71rem; font-weight: 800;
     display: flex; align-items: center; gap: 5px;
+    -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
   .pms-status-badge.active   { background: rgba(240,253,244,0.92); color: #166534; }

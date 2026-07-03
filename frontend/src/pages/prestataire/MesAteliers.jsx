@@ -399,6 +399,7 @@ const STYLE = `
   position: fixed;
   inset: 0;
   background: rgba(12, 35, 64, 0.4);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   z-index: 999;
   display: flex;

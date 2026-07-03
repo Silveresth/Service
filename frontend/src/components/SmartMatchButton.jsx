@@ -108,7 +108,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     .sm-modal-backdrop {
       position: fixed; inset: 0; z-index: 99999;
       background: rgba(12, 35, 64, 0.6);
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
       display: flex; align-items: flex-start; justify-content: center;
       overflow-y: auto; padding: 24px 16px; animation: smFade .2s ease;
     }

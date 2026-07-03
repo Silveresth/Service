@@ -3,6 +3,11 @@ html, body {
   font-family: 'Plus Jakarta Sans', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Standard property alongside the vendor-prefixed one injected by
+     third-party libs (e.g. -webkit-text-size-adjust), for Chrome 54+ /
+     Chrome Android 54+ / Edge 79+ support in addition to Safari/iOS. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 * {

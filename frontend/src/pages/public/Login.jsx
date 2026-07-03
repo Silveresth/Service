@@ -73,8 +73,8 @@ const LOGIN_STYLES = `
 
 .login-glass-card {
   background: rgba(255, 255, 255, 0.02);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 32px;
   padding: 48px;

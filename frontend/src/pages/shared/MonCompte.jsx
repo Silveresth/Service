@@ -48,6 +48,7 @@ const MC_STYLES = `
     font-size: 0.82rem; font-weight: 700;
     border: 1px solid rgba(255,255,255,0.25);
     background: rgba(255,255,255,0.12);
+    -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
   }
 

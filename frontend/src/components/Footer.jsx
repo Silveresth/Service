@@ -16,13 +16,20 @@ export default function Footer() {
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               {[
-                { icon: 'facebook', color: '#1877f2' },
-                { icon: 'instagram', color: '#e4405f' },
-                { icon: 'linkedin', color: '#0a66c2' },
-                { icon: 'twitter-x', color: '#000000' }
+                { icon: 'facebook', color: '#1877f2', label: 'Facebook' },
+                { icon: 'instagram', color: '#e4405f', label: 'Instagram' },
+                { icon: 'linkedin', color: '#0a66c2', label: 'LinkedIn' },
+                { icon: 'twitter-x', color: '#000000', label: 'X (Twitter)' }
               ].map(social => (
-                <a key={social.icon} href="#" className="social-icon" style={{ background: 'rgba(255,255,255,0.1)', color: social.color }}>
-                  <i className={`bi bi-${social.icon}`}></i>
+                <a
+                  key={social.icon}
+                  href="#"
+                  className="social-icon"
+                  style={{ background: 'rgba(255,255,255,0.1)', color: social.color }}
+                  title={social.label}
+                  aria-label={`Suivez-nous sur ${social.label}`}
+                >
+                  <i className={`bi bi-${social.icon}`} aria-hidden="true"></i>
                 </a>
               ))}
             </div>

@@ -39,6 +39,7 @@ const PAS_STYLES = `
     width: 58px; height: 58px; border-radius: 16px; flex-shrink: 0;
     background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
     display: flex; align-items: center; justify-content: center; font-size: 1.6rem;
+    -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
   }
 .pas-hero-title {

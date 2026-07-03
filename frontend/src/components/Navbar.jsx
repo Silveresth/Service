@@ -31,8 +31,8 @@ const NAVBAR_STYLES = `
 
 .nb-bar {
   background: rgba(6, 13, 25, 0.92);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
   padding-top: env(safe-area-inset-top, 0px);
@@ -580,6 +580,7 @@ const NAVBAR_STYLES = `
   bottom: 0;
   background: rgba(0, 0, 0, 0.6);
   z-index: 190;
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 

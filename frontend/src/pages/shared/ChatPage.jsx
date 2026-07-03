@@ -708,8 +708,8 @@ export default function ChatPage() {
 
           {/* Header */}
           <div className="ch-header">
-            <Link to="/mes-reservations" className="ch-back">
-              <i className="bi bi-chevron-left"></i>
+            <Link to="/mes-reservations" className="ch-back" title="Retour" aria-label="Retour à mes réservations">
+              <i className="bi bi-chevron-left" aria-hidden="true"></i>
             </Link>
 
             <div className="ch-avatar">{otherInit?.toUpperCase()}</div>
@@ -808,8 +808,11 @@ export default function ChatPage() {
             <div className="ch-input-row">
               <div className="ch-input-wrap">
                 <textarea
+                  id="chat-message-input"
+                  name="chatMessage"
                   className="ch-input"
                   placeholder={isConnected ? 'Écrivez votre message…' : 'Connexion...'}
+                  aria-label="Écrivez votre message"
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={handleKey}
@@ -817,8 +820,8 @@ export default function ChatPage() {
                   rows={1}
                 />
               </div>
-              <button className="ch-send-btn" onClick={sendMessage} disabled={!input.trim() || !isConnected}>
-                <i className="bi bi-send-fill"></i>
+              <button className="ch-send-btn" onClick={sendMessage} disabled={!input.trim() || !isConnected} title="Envoyer" aria-label="Envoyer le message">
+                <i className="bi bi-send-fill" aria-hidden="true"></i>
               </button>
             </div>
           </div>

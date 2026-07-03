@@ -121,8 +121,8 @@ const STYLES = `
   border-radius: 20px;
   font-size: 0.75rem;
   font-weight: 700;
-  backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 
 .pp-hero-tag.spec {
@@ -349,6 +349,7 @@ const STYLES = `
   position: absolute;
   top: 10px; left: 10px;
   background: rgba(255,255,255,0.9);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border-radius: 20px;
   padding: 3px 10px;

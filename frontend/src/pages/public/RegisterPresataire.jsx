@@ -70,8 +70,8 @@ const RP_STYLES = `
 
   .rp-card {
     background: rgba(255, 255, 255, 0.02); 
-    backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
     border: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 32px;
     box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);

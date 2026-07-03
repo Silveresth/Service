@@ -37,12 +37,14 @@
   .pd-greeting-time {
     background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
     border-radius: 12px; padding: 10px 16px; font-size: 0.82rem;
+    -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px); white-space: nowrap; flex-shrink: 0;
     display: flex; align-items: center; gap: 8px;
   }
 
   /* Badge card */
   .pd-badge-card {
+    -webkit-backdrop-filter: blur(10px);
     background: rgba(255,255,255,0.10); backdrop-filter: blur(10px);
     border: 1px solid rgba(255,255,255,0.18); border-radius: 18px;
     padding: 20px 24px; margin-top: 24px;
