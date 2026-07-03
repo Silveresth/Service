@@ -3,11 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../api/axios';
 
 const PAS_STYLES = `
-  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&display=swap');
-
   .pas-page, .pas-page * {
     box-sizing: border-box;
   }
+
 
   .pas-page {
     background: #f0f8ff; min-height: 100vh; padding-bottom: 60px;
@@ -42,10 +41,11 @@ const PAS_STYLES = `
     display: flex; align-items: center; justify-content: center; font-size: 1.6rem;
     backdrop-filter: blur(6px);
   }
-  .pas-hero-title {
-    font-family: 'Syne', sans-serif; font-weight: 800;
+.pas-hero-title {
+    font-family: inherit; font-weight: 800;
     font-size: clamp(1.1rem,3vw,1.5rem); margin: 0 0 4px;
   }
+
   .pas-hero-sub { font-size: 0.84rem; opacity: 0.75; margin: 0; }
 
   /* Content */
@@ -79,7 +79,7 @@ const PAS_STYLES = `
     color: white; font-weight: 800; font-size: 0.82rem;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .pas-section-title { font-family: 'Syne',sans-serif; font-weight: 800; font-size: 0.93rem; color: #0c2340; }
+.pas-section-title { font-family: inherit; font-weight: 800; font-size: 0.93rem; color: #0c2340; }
   .pas-section-sub { font-size: 0.75rem; color: #94a3b8; margin-left: auto; }
   .pas-card-body { padding: 22px; }
 

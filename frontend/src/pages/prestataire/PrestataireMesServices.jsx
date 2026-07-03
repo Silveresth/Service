@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 
 const PMS_STYLES = `
-  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&display=swap');
-
   .pms-page { background: #f0f8ff; min-height: 100vh; padding-bottom: 60px; }
+
 
   /* Hero */
   .pms-hero {
@@ -26,8 +25,8 @@ const PMS_STYLES = `
     position: relative; z-index: 1;
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
   }
-  .pms-hero-title {
-    font-family: 'Syne', sans-serif; font-weight: 800;
+.pms-hero-title {
+    font-family: inherit; font-weight: 800;
     font-size: clamp(1.2rem,3vw,1.6rem); margin: 0 0 4px;
     display: flex; align-items: center; gap: 12px;
   }
@@ -174,7 +173,7 @@ const PMS_STYLES = `
 
   /* Body */
   .pms-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
-  .pms-name { font-family: 'Syne',sans-serif; font-weight: 800; color: #0c2340; font-size: 1rem; line-height: 1.3; }
+pms-name { font-family: inherit; font-weight: 800; color: #0c2340; font-size: 1rem; line-height: 1.3; }
   .pms-cat {
     display: inline-flex; align-items: center; gap: 5px;
     background: #e0f2fe; color: #0369a1;
@@ -182,7 +181,7 @@ const PMS_STYLES = `
     width: fit-content;
   }
   .pms-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
-  .pms-price { font-family: 'Syne',sans-serif; font-weight: 800; color: #0284c7; font-size: 1.05rem; }
+.pms-price { font-family: inherit; font-weight: 800; color: #0284c7; font-size: 1.05rem; }
   .pms-rating { font-size: 0.8rem; color: #64748b; display: flex; align-items: center; gap: 5px; }
   .pms-rating i { color: #f59e0b; }
 

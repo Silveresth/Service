@@ -25,11 +25,16 @@ const CHAT_STYLES = `
     font-family: 'Plus Jakarta Sans', sans-serif;
     min-height: calc(100vh - 64px);
     background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
-    display: flex;
+    display: flex; 
     align-items: center;
     justify-content: center;
     padding: 32px 16px;
   }
+
+  :root[data-theme="dark"] .ch-page-wrapper {
+    background: linear-gradient(135deg, #060d19 0%, #0b1220 100%);
+  }
+
 
   .ch-page {
     display: flex; 

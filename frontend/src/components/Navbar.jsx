@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { useTheme } from '../context/ThemeContext';
+
 
 const NAVBAR_STYLES = `
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
@@ -144,7 +146,29 @@ const NAVBAR_STYLES = `
 }
 
 /* ── Bell button ── */
+ .nb-theme-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  transition: all 0.2s;
+}
+
+.nb-theme-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
 .nb-bell-btn {
+
   position: relative;
   width: 40px;
   height: 40px;
@@ -661,6 +685,8 @@ const NAVBAR_STYLES = `
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { darkMode, toggleTheme } = useTheme();
+
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -791,7 +817,18 @@ export default function Navbar() {
 
             {/* Right actions */}
             <div className="nb-actions">
+              {/* Theme toggle */}
+              <button
+                className="nb-theme-btn"
+                onClick={toggleTheme}
+                aria-label="Basculer thème sombre"
+                title={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
+              >
+                <i className={`bi ${darkMode ? 'bi-sun-fill' : 'bi-moon-fill'}`} />
+              </button>
+
               {/* Bell */}
+
               {user && (
                 <div style={{ position: 'relative' }} ref={notifRef}>
                   <button
