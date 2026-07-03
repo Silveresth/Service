@@ -2813,6 +2813,56 @@ def chatbot_view(request):
                 return stripped.lower().replace('-', ' ').replace("'", ' ')
 
             user_msg_norm = normalize_text(user_message)
+
+            def tokenize(text):
+                return [w for w in text.split(' ') if len(w) >= 3]
+
+            def word_root_match(a, b):
+                """Tolère les variations grammaticales/dérivées d'un même mot
+                (singulier/pluriel, ou formes dérivées comme
+                peinture/peintre/peintures, plombier/plomberie,
+                coiffeur/coiffure, électricien/électricité...) en comparant
+                le préfixe commun des deux mots plutôt qu'une égalité stricte
+                ou une simple inclusion de sous-chaîne. Cela évite d'avoir à
+                lister manuellement chaque variante pour chaque catégorie :
+                dès qu'une nouvelle catégorie est créée (ex: 'Peinture'), les
+                recherches 'peintre', 'peintres', 'peinturer', etc. la
+                retrouvent automatiquement."""
+                if not a or not b:
+                    return False
+                if a == b:
+                    return True
+                shortest = min(len(a), len(b))
+                if shortest < 4:
+                    return False
+                common = 0
+                for ca, cb in zip(a, b):
+                    if ca != cb:
+                        break
+                    common += 1
+                # Préfixe commun suffisamment long (>=5 lettres), ou l'un des
+                # deux mots est presque entièrement contenu dans l'autre.
+                return common >= 5 or (common >= 4 and common >= shortest - 1)
+
+            def texte_correspond_a(mot_reference_norm, texte_norm, mots_texte):
+                """Vrai si `mot_reference_norm` (ex: nom de catégorie/service
+                normalisé) correspond au texte utilisateur, soit par
+                inclusion directe, soit via une racine commune avec l'un des
+                mots du message (tolère les variations grammaticales)."""
+                if not mot_reference_norm:
+                    return False
+                if mot_reference_norm in texte_norm or texte_norm in mot_reference_norm:
+                    return True
+                # Le nom de référence peut contenir plusieurs mots (ex:
+                # "reparation ordinateur") : on compare chaque mot séparément.
+                for mot_ref in mot_reference_norm.split(' '):
+                    if len(mot_ref) < 4:
+                        continue
+                    if any(word_root_match(mot_ref, w) for w in mots_texte):
+                        return True
+                return False
+
+            user_msg_words = tokenize(user_msg_norm)
             
             # 1. Check if greeting or generic request
             is_greeting = any(w in user_msg_norm for w in ["bonjour", "salut", "hello", "coucou", "hi", "bonsoir", "hey", "yo"])
@@ -2856,6 +2906,9 @@ def chatbot_view(request):
                 "informatique": ["informaticien", "informaticiens", "informatique", "ordinateur", "pc", "reparation", "logiciel", "depannage", "reseau"],
                 "mecanique": ["mecanicien", "mecaniciens", "mecanique", "voiture", "moto", "panne", "moteur", "garage", "frein"],
                 "coiffure": ["coiffeur", "coiffeuse", "coiffeuses", "coiffeurs", "coiffure", "tresses", "cheveux", "tresse", "maquillage", "ongles", "esthetique"],
+                "peinture": ["peintre", "peintres", "peinture", "peintures", "peindre", "badigeon", "badigeonner", "mur", "murs", "facade", "facades", "decoration", "laque", "enduit"],
+                "maconnerie": ["macon", "macons", "maconnerie", "beton", "ciment", "construction", "chantier", "carrelage"],
+                "climatisation": ["climatiseur", "climatiseurs", "climatisation", "clim", "froid", "frigoriste", "refrigerateur", "congelateur"],
             }
 
             # 3. Match categories
@@ -2864,7 +2917,7 @@ def chatbot_view(request):
             matching_categories = []
             for c in categories_list:
                 c_nom_norm = normalize_text(c.nom)
-                is_match = c_nom_norm and (c_nom_norm in user_msg_norm or user_msg_norm in c_nom_norm)
+                is_match = texte_correspond_a(c_nom_norm, user_msg_norm, user_msg_words)
                 
                 if not is_match:
                     for base_cat, syns in CATEGORY_SYNONYMS.items():
@@ -2880,7 +2933,10 @@ def chatbot_view(request):
             for s in services:
                 s_nom_norm = normalize_text(s.nom)
                 s_cat_norm = normalize_text(s.categorie.nom if s.categorie else "")
-                is_match = (s_nom_norm and s_nom_norm in user_msg_norm) or (s_cat_norm and s_cat_norm in user_msg_norm)
+                is_match = (
+                    texte_correspond_a(s_nom_norm, user_msg_norm, user_msg_words)
+                    or texte_correspond_a(s_cat_norm, user_msg_norm, user_msg_words)
+                )
                 
                 if not is_match:
                     for base_cat, syns in CATEGORY_SYNONYMS.items():
@@ -2896,7 +2952,10 @@ def chatbot_view(request):
             for p in prestataires:
                 p_name_norm = normalize_text(p.user.get_full_name() or p.user.username)
                 p_spec_norm = normalize_text(p.specialite or "")
-                is_match = (p_name_norm and p_name_norm in user_msg_norm) or (p_spec_norm and p_spec_norm in user_msg_norm)
+                is_match = (
+                    (p_name_norm and p_name_norm in user_msg_norm)
+                    or texte_correspond_a(p_spec_norm, user_msg_norm, user_msg_words)
+                )
                 
                 if not is_match and p_spec_norm:
                     for base_cat, syns in CATEGORY_SYNONYMS.items():
