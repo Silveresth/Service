@@ -59,9 +59,46 @@ const RANK_CFG = [
   { emoji: '🥉', label: '3ᵉ choix',       scoreColor: '#b45309', scoreBg: '#fef3c7', cardBg: '#fafafa',  border: '#e5e7eb' },
 ];
 
+const FOMO_ACTIVITIES = [
+  { msg: "M. Koffi vient de réserver le service Peinture complète d'Amadou à Tokoin !", type: "reservation", icon: "bi-calendar-check-fill" },
+  { msg: "Top Prestataire : Michel (Électricité) a reçu une note de 5/5 de Mme Fatou !", type: "evaluation", icon: "bi-star-fill" },
+  { msg: "Mme Aminata vient de réserver Yao pour une rénovation de maçonnerie !", type: "reservation", icon: "bi-calendar-check-fill" },
+  { msg: "Folly vient de terminer l'entretien de 2 climatiseurs à Sogbossito !", type: "mission", icon: "bi-check-circle-fill" },
+  { msg: "Ets Kodjo Plomberie a validé un dépannage express à Agoè !", type: "mission", icon: "bi-lightning-charge-fill" },
+  { msg: "Populaire : 14 demandes de plomberie ont été initiées ce matin à Lomé !", type: "trend", icon: "bi-graph-up" },
+  { msg: "Service Active : Peinture d'Amadou est le service le plus visité de la journée !", type: "trend", icon: "bi-fire" },
+  { msg: "Mariama a payé les frais de réservation pour un dépannage avec Michel !", type: "payment", icon: "bi-credit-card-fill" },
+  { msg: "Nouveau : Yao vient de publier 3 nouvelles réalisations dans son portfolio !", type: "portfolio", icon: "bi-image" },
+  { msg: "Qualifié : 100% des artisans de la catégorie Électricité sont certifiés !", type: "trust", icon: "bi-shield-fill-check" }
+];
+
 export default function Services() {
   const [services,    setServices]    = useState([]);
   const [categories,  setCategories]  = useState([]);
+  const [activeFomo,  setActiveFomo]  = useState(null);
+
+  useEffect(() => {
+    const firstTimeout = setTimeout(() => {
+      const randomIdx = Math.floor(Math.random() * FOMO_ACTIVITIES.length);
+      setActiveFomo(FOMO_ACTIVITIES[randomIdx]);
+      setTimeout(() => {
+        setActiveFomo(null);
+      }, 6000);
+    }, 5000);
+
+    const interval = setInterval(() => {
+      const randomIdx = Math.floor(Math.random() * FOMO_ACTIVITIES.length);
+      setActiveFomo(FOMO_ACTIVITIES[randomIdx]);
+      setTimeout(() => {
+        setActiveFomo(null);
+      }, 6000);
+    }, 25000);
+
+    return () => {
+      clearTimeout(firstTimeout);
+      clearInterval(interval);
+    };
+  }, []);
   const [loading,     setLoading]     = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -265,6 +302,16 @@ export default function Services() {
     else if (prixTranche === '50000+')     matchPrix = prix > 50000;
     return matchCat && matchDispo && matchPrix;
   }).sort((a, b) => {
+    const planA = a.prestataire?.type_abonnement || 'standard';
+    const planB = b.prestataire?.type_abonnement || 'standard';
+    const rank = { prestige: 3, pro: 2, standard: 1, gratuit: 1 };
+    const rankA = rank[planA] || 1;
+    const rankB = rank[planB] || 1;
+    
+    if (rankA !== rankB) {
+      return rankB - rankA;
+    }
+
     if (triBy === 'prix_asc')  return parseFloat(a.prix || 0) - parseFloat(b.prix || 0);
     if (triBy === 'prix_desc') return parseFloat(b.prix || 0) - parseFloat(a.prix || 0);
     if (triBy === 'nom_asc')   return a.nom.localeCompare(b.nom);
@@ -293,7 +340,7 @@ export default function Services() {
               {matches.length} recommandation{matches.length > 1 ? 's' : ''} IA
             </h3>
             <p style={{ margin: '3px 0 0', color: 'rgba(255,255,255,0.62)', fontSize: '0.77rem' }}>
-              Classées par pertinence · distance · budget
+              Classées par pertinence · distance · note
             </p>
           </div>
           <button className="sv-modal-close" onClick={() => setShowModal(false)}>
@@ -321,11 +368,6 @@ export default function Services() {
                 {parsedFilters.categories && parsedFilters.categories.length > 0 && (
                   <span className="sv-match-tag" style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
                     🔍 {parsedFilters.categories.join(', ')}
-                  </span>
-                )}
-                {parsedFilters.budget_max && (
-                  <span className="sv-match-tag" style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
-                    💰 Max: {parsedFilters.budget_max.toLocaleString()} F
                   </span>
                 )}
                 {parsedFilters.distance_max && (
@@ -460,7 +502,7 @@ export default function Services() {
 
           <p style={{ textAlign: 'center', fontSize: '0.74rem', color: '#94a3b8', margin: '4px 0 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
             <i className="bi bi-info-circle" />
-            Algorithme combinant distance, budget et notations clients
+            Algorithme combinant distance et notations clients
           </p>
         </div>
       </div>
@@ -800,14 +842,10 @@ export default function Services() {
 
                         <div className="sv-card-footer">
                           <div>
-                            <div className="sv-price-lbl">Tarif indicatif</div>
-                            {svc.prix
-                              ? <div className="sv-price-val">
-                                  {parseFloat(svc.prix).toLocaleString('fr-FR')}
-                                  <small> FCFA</small>
-                                </div>
-                              : <div className="sv-price-devis">Sur devis</div>
-                            }
+                            <div className="sv-price-lbl">Tarif</div>
+                            <div className="sv-price-val" style={{ fontSize: '0.95rem' }}>
+                              Sur devis
+                            </div>
                           </div>
                           <Link to={`/services/${svc.id}`} className="sv-btn-detail">
                             Réserver <i className="bi bi-arrow-right-short" />
@@ -821,6 +859,71 @@ export default function Services() {
           </div>
         </div>
       </div>
+
+      {/* Pop-up Live Fomo */}
+      {activeFomo && (
+        <div style={{
+          position: 'fixed',
+          top: 90,
+          right: 24,
+          background: 'rgba(15, 23, 42, 0.95)',
+          backdropFilter: 'blur(8px)',
+          border: '1.5px solid rgba(255, 255, 255, 0.1)',
+          borderRadius: 16,
+          padding: '12px 18px',
+          color: '#fff',
+          maxWidth: 340,
+          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.35)',
+          zIndex: 99999,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          animation: 'slideInFomo 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
+          cursor: 'pointer'
+        }}
+        onClick={() => setActiveFomo(null)}
+        >
+          <style>{`
+            @keyframes slideInFomo {
+              from { opacity: 0; transform: translateY(-24px) scale(0.95); }
+              to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+          `}</style>
+          
+          <div style={{
+            width: 38,
+            height: 38,
+            borderRadius: 10,
+            background: activeFomo.type === 'evaluation' ? 'rgba(245, 158, 11, 0.2)' 
+                       : activeFomo.type === 'reservation' ? 'rgba(56, 189, 248, 0.2)'
+                       : activeFomo.type === 'trend' ? 'rgba(239, 68, 68, 0.2)'
+                       : 'rgba(16, 185, 129, 0.2)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            <i className={`bi ${activeFomo.icon}`} style={{
+              color: activeFomo.type === 'evaluation' ? '#fbbf24' 
+                     : activeFomo.type === 'reservation' ? '#38bdf8'
+                     : activeFomo.type === 'trend' ? '#f87171'
+                     : '#34d399',
+              fontSize: '1.1rem'
+            }} />
+          </div>
+          
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#94a3b8', marginBottom: 2 }}>
+              Activité en direct Lomé
+            </div>
+            <p style={{ margin: 0, fontSize: '0.8rem', color: '#e2e8f0', lineHeight: 1.3, fontWeight: 500 }}>
+              {activeFomo.msg}
+            </p>
+          </div>
+          
+          <button style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.9rem', cursor: 'pointer', padding: 0, alignSelf: 'flex-start' }} onClick={(e) => { e.stopPropagation(); setActiveFomo(null); }}>✕</button>
+        </div>
+      )}
     </>
   );
 }

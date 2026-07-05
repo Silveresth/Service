@@ -49,9 +49,9 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
   const mapRef = useRef(null);
   const containerRef = useRef(null);
-  const leafletRoutingRef = useRef(null);
-  const watchIdRef = useRef(null);
+  const userMarkerRef = useRef(null);
   const destMarkerRef = useRef(null);
+  const watchIdRef = useRef(null);
 
   const dest = useMemo(() => {
     const lat = parseCoord(atelier?.latitude);
@@ -66,31 +66,32 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
     const load = async () => {
       setLeafletErr('');
       try {
-        await ensureStyle('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'leaflet-css-v1');
-        await ensureStyle('https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css', 'lrm-css-v1');
-        await ensureScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'leaflet-js-v1');
-        await ensureScript('https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js', 'lrm-js-v1');
+        await ensureStyle('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.css', 'maplibre-css');
+        await ensureScript('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.js', 'maplibre-js');
         if (cancelled) return;
-        if (!window.L?.map) { setLeafletErr('Leaflet introuvable.'); return; }
+        if (!window.maplibregl) { setLeafletErr('MapLibre GL JS introuvable.'); return; }
         if (!containerRef.current) return;
         if (!mapRef.current) {
-          const map = window.L.map(containerRef.current).setView([center.lat, center.lng], 14);
-          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors'
-          }).addTo(map);
+          const map = new window.maplibregl.Map({
+            container: containerRef.current,
+            style: 'https://tiles.openfreemap.org/styles/liberty',
+            center: [center.lng, center.lat],
+            zoom: 14
+          });
+
+          // Contrôles de navigation
+          map.addControl(new window.maplibregl.NavigationControl());
 
           // Marqueur destination stylé
           if (dest) {
-            const destIcon = window.L.divIcon({
-              html: `<div style="background:#0284c7;width:36px;height:36px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center">
-                <svg width="16" height="16" fill="white" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
-              </div>`,
-              iconSize: [36, 36], iconAnchor: [18, 36], className: ''
-            });
-            destMarkerRef.current = window.L.marker([dest.lat, dest.lng], { icon: destIcon })
-              .addTo(map)
-              .bindPopup(`<strong style="color:#0c2340">${atelier?.nom}</strong><br><small>${atelier?.adresse || ''}</small>`)
-              .openPopup();
+            const destIcon = document.createElement('div');
+            destIcon.innerHTML = `<div style="background:#0284c7;width:36px;height:36px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center">
+              <svg width="16" height="16" fill="white" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+            </div>`;
+            destMarkerRef.current = new window.maplibregl.Marker({ element: destIcon })
+              .setLngLat([dest.lng, dest.lat])
+              .setPopup(new window.maplibregl.Popup({ offset: 25 }).setHTML(`<strong style="color:#0c2340">${atelier?.nom || ''}</strong><br><small>${atelier?.adresse || ''}</small>`))
+              .addTo(map);
           }
 
           mapRef.current = map;
@@ -98,12 +99,12 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
         }
       } catch (e) {
         console.error(e);
-        if (!cancelled) setLeafletErr('Erreur de chargement de la carte');
+        if (!cancelled) setLeafletErr('Erreur de chargement de la carte MapLibre');
       }
     };
     load();
     return () => { cancelled = true; };
-  }, [center.lat, center.lng]);
+  }, [center.lat, center.lng, dest, atelier?.nom, atelier?.adresse]);
 
   const startNavigation = async () => {
     if (!dest) { setLeafletErr('Coordonnées de destination invalides.'); return; }
@@ -114,7 +115,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
     try {
       const waitId = await Geolocation.watchPosition(
         { enableHighAccuracy: true, timeout: 15000 },
-        (pos, err) => {
+        async (pos, err) => {
           if (err) {
             console.error('GPS Watch Error:', err);
             let msg = 'Erreur GPS inconnue';
@@ -127,43 +128,133 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           if (!pos) return;
 
           const user = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          try {
-            if (leafletRoutingRef.current) { leafletRoutingRef.current.remove(); leafletRoutingRef.current = null; }
-            leafletRoutingRef.current = window.L.Routing.control({
-              waypoints: [window.L.latLng(user.lat, user.lng), window.L.latLng(dest.lat, dest.lng)],
-              router: window.L.Routing.osrmv1({ serviceUrl: 'https://router.project-osrm.org/route/v1' }),
-              lineOptions: { styles: [{ color: '#0284c7', opacity: 0.9, weight: 5 }] },
-              addWaypoints: false,
-              draggableWaypoints: false,
-              show: false,
-              createMarker: () => null,
-            }).addTo(mapRef.current);
-
-            leafletRoutingRef.current.on('routesfound', (e) => {
-              const route = e?.routes?.[0];
-              if (!route) return;
-              setRouteSummary({
-                distanceKm: route?.summary?.totalDistance ? route.summary.totalDistance / 1000 : null,
-                durationMin: route?.summary?.totalTime ? route.summary.totalTime / 60 : null,
-              });
-            });
-          } catch (err) {
-            console.error(err);
-            setLeafletErr('Erreur de calcul d\'itinéraire.');
+          
+          if (userMarkerRef.current) {
+            userMarkerRef.current.setLngLat([user.lng, user.lat]);
+          } else {
+            const userIcon = document.createElement('div');
+            userIcon.innerHTML = `<div style="background:#ef4444;width:24px;height:24px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(239,68,68,0.25)"></div>`;
+            userMarkerRef.current = new window.maplibregl.Marker({ element: userIcon })
+              .setLngLat([user.lng, user.lat])
+              .addTo(mapRef.current);
           }
-          mapRef.current.setView([user.lat, user.lng], 14);
+
+          // Calcul d'itinéraire avec OSRM
+          try {
+            const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${user.lng},${user.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.routes && data.routes[0]) {
+                const route = data.routes[0];
+                setRouteSummary({
+                  distanceKm: route.distance ? route.distance / 1000 : null,
+                  durationMin: route.duration ? route.duration / 60 : null,
+                });
+
+                const geojson = {
+                  type: 'Feature',
+                  properties: {},
+                  geometry: route.geometry
+                };
+
+                if (mapRef.current.getSource('route')) {
+                  mapRef.current.getSource('route').setData(geojson);
+                } else {
+                  mapRef.current.addSource('route', {
+                    type: 'geojson',
+                    data: geojson
+                  });
+                  mapRef.current.addLayer({
+                    id: 'route',
+                    type: 'line',
+                    source: 'route',
+                    layout: {
+                      'line-join': 'round',
+                      'line-cap': 'round'
+                    },
+                    paint: {
+                      'line-color': '#0284c7',
+                      'line-width': 5,
+                      'line-opacity': 0.8
+                    }
+                  });
+                }
+              }
+            } else {
+              setLeafletErr('Erreur de calcul d\'itinéraire (OSRM).');
+            }
+          } catch (e) {
+            console.error(e);
+            setLeafletErr('Impossible de joindre le serveur d\'itinéraire.');
+          }
+
+          mapRef.current.setCenter([user.lng, user.lat]);
         }
       );
       watchIdRef.current = waitId;
     } catch (e) {
       console.warn('Capacitor watchPosition failed, fallback to Web API:', e);
-      // Fallback
       if (navigator.geolocation) {
         watchIdRef.current = navigator.geolocation.watchPosition(
-          (pos) => {
+          async (pos) => {
             const user = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            // ... (logique identique)
-            mapRef.current.setView([user.lat, user.lng], 14);
+            
+            if (userMarkerRef.current) {
+              userMarkerRef.current.setLngLat([user.lng, user.lat]);
+            } else {
+              const userIcon = document.createElement('div');
+              userIcon.innerHTML = `<div style="background:#ef4444;width:24px;height:24px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(239,68,68,0.25)"></div>`;
+              userMarkerRef.current = new window.maplibregl.Marker({ element: userIcon })
+                .setLngLat([user.lng, user.lat])
+                .addTo(mapRef.current);
+            }
+
+            try {
+              const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${user.lng},${user.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`);
+              if (res.ok) {
+                const data = await res.json();
+                if (data.routes && data.routes[0]) {
+                  const route = data.routes[0];
+                  setRouteSummary({
+                    distanceKm: route.distance ? route.distance / 1000 : null,
+                    durationMin: route.duration ? route.duration / 60 : null,
+                  });
+
+                  const geojson = {
+                    type: 'Feature',
+                    properties: {},
+                    geometry: route.geometry
+                  };
+
+                  if (mapRef.current.getSource('route')) {
+                    mapRef.current.getSource('route').setData(geojson);
+                  } else {
+                    mapRef.current.addSource('route', {
+                      type: 'geojson',
+                      data: geojson
+                    });
+                    mapRef.current.addLayer({
+                      id: 'route',
+                      type: 'line',
+                      source: 'route',
+                      layout: {
+                        'line-join': 'round',
+                        'line-cap': 'round'
+                      },
+                      paint: {
+                        'line-color': '#0284c7',
+                        'line-width': 5,
+                        'line-opacity': 0.8
+                      }
+                    });
+                  }
+                }
+              }
+            } catch (e) {
+              console.error(e);
+            }
+
+            mapRef.current.setCenter([user.lng, user.lat]);
           },
           (err) => { setLeafletErr(err.message); },
           { enableHighAccuracy: true, timeout: 15000 }
@@ -183,9 +274,23 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
     setNavStarted(false);
     setRouteSummary(null);
     setLeafletErr('');
-    if (leafletRoutingRef.current) {
-      try { leafletRoutingRef.current.remove(); } catch (_) {}
-      leafletRoutingRef.current = null;
+
+    if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
+
+    if (mapRef.current) {
+      if (mapRef.current.getLayer('route')) {
+        mapRef.current.removeLayer('route');
+      }
+      if (mapRef.current.getSource('route')) {
+        mapRef.current.removeSource('route');
+      }
+      if (dest) {
+        mapRef.current.setCenter([dest.lng, dest.lat]);
+        mapRef.current.setZoom(14);
+      }
     }
   };
 
@@ -194,6 +299,10 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
       if (watchIdRef.current) {
         if (typeof watchIdRef.current === 'string') Geolocation.clearWatch({ id: watchIdRef.current });
         else navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
       }
     };
   }, []);
@@ -260,7 +369,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           </button>
         </div>
 
-        {/* ── Stats de navigation (inline, pas en overlay) ── */}
+        {/* ── Stats de navigation (inline) ── */}
         {navStarted && (
           <div style={{
             display: 'grid',

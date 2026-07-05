@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Geolocation } from '@capacitor/geolocation';
 import api from '../../api/axios';
 
 const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
@@ -43,6 +44,39 @@ const CSS = `
 .rv-input-wrap:focus-within { border-color: #0284c7 !important; box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12) !important; background: #fff !important; }
 `;
 
+function ensureScript(src, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) {
+      const existing = document.getElementById(id);
+      if (existing && existing.dataset.loaded === 'true') return resolve();
+    }
+    const existingBySrc = src ? document.querySelector(`script[src="${src}"]`) : null;
+    if (existingBySrc && existingBySrc.dataset.loaded === 'true') return resolve();
+    const s = document.createElement('script');
+    if (id) s.id = id;
+    if (src) s.src = src;
+    s.async = true; s.defer = true;
+    s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
+    s.onerror = () => reject(new Error(`Failed to load script: ${src || id}`));
+    document.head.appendChild(s);
+  });
+}
+
+function ensureStyle(href, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) { const existing = document.getElementById(id); if (existing) return resolve(); }
+    const existingByHref = href ? document.querySelector(`link[href="${href}"]`) : null;
+    if (existingByHref) return resolve();
+    const l = document.createElement('link');
+    if (id) l.id = id; l.rel = 'stylesheet'; l.href = href;
+    l.onload = () => resolve();
+    l.onerror = () => reject(new Error(`Failed to load css: ${href || id}`));
+    document.head.appendChild(l);
+  });
+}
+
 export default function Reserver() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -58,9 +92,14 @@ export default function Reserver() {
   const [selDate, setSelDate] = useState(null);
   const [selHeure, setSelHeure] = useState('');
   const [lieu, setLieu] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const mapRef = useRef(null);
+  const markerRef = useRef(null);
 
   useEffect(() => {
     Promise.all([
@@ -72,6 +111,131 @@ export default function Reserver() {
     })
       .catch(console.error).finally(() => setLoading(false));
   }, [id]);
+
+  const reverseGeocode = async (lat, lng) => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.display_name) {
+          setLieu(data.display_name);
+        } else {
+          setLieu(`Lomé, Togo (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+        }
+      } else {
+        setLieu(`Lomé, Togo (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+      }
+    } catch (err) {
+      console.error("Geocoding error:", err);
+      setLieu(`Lomé, Togo (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+    }
+  };
+
+  const handleUseCurrentPosition = async () => {
+    let lat = null;
+    let lng = null;
+    try {
+      const coordinates = await Geolocation.getCurrentPosition();
+      lat = coordinates.coords.latitude;
+      lng = coordinates.coords.longitude;
+    } catch {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const lat2 = pos.coords.latitude;
+            const lng2 = pos.coords.longitude;
+            setLatitude(lat2.toFixed(6));
+            setLongitude(lng2.toFixed(6));
+            reverseGeocode(lat2, lng2);
+            if (mapRef.current) {
+              const latlng = [lat2, lng2];
+              mapRef.current.setView(latlng, 15);
+              if (markerRef.current) {
+                markerRef.current.setLatLng(latlng);
+              } else {
+                markerRef.current = window.L.marker(latlng).addTo(mapRef.current);
+              }
+            }
+          },
+          err => alert('Erreur de localisation : ' + err.message)
+        );
+        return;
+      } else {
+        alert("La géolocalisation n'est pas supportée par votre appareil.");
+        return;
+      }
+    }
+    if (lat && lng) {
+      setLatitude(lat.toFixed(6));
+      setLongitude(lng.toFixed(6));
+      reverseGeocode(lat, lng);
+      if (mapRef.current) {
+        mapRef.current.setCenter([lng, lat]);
+        mapRef.current.setZoom(15);
+        if (markerRef.current) {
+          markerRef.current.setLngLat([lng, lat]);
+        } else {
+          markerRef.current = new window.maplibregl.Marker({ draggable: true })
+            .setLngLat([lng, lat])
+            .addTo(mapRef.current);
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (etape !== 'details') return;
+    let map;
+    let marker;
+    const timer = setTimeout(async () => {
+      try {
+        await ensureStyle('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.css', 'maplibre-css');
+        await ensureScript('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.js', 'maplibre-js');
+        if (!window.maplibregl) return;
+        const existingContainer = document.getElementById('map-reserver');
+        if (!existingContainer) return;
+        
+        const initialLat = parseFloat(latitude) || 6.125580;
+        const initialLng = parseFloat(longitude) || 1.232456;
+        
+        map = new window.maplibregl.Map({
+          container: 'map-reserver',
+          style: 'https://tiles.openfreemap.org/styles/liberty',
+          center: [initialLng, initialLat],
+          zoom: 14
+        });
+        mapRef.current = map;
+
+        map.addControl(new window.maplibregl.NavigationControl());
+
+        marker = new window.maplibregl.Marker({ draggable: true })
+          .setLngLat([initialLng, initialLat])
+          .addTo(map);
+        markerRef.current = marker;
+
+        marker.on('dragend', () => {
+          const lngLat = marker.getLngLat();
+          setLatitude(lngLat.lat.toFixed(6));
+          setLongitude(lngLat.lng.toFixed(6));
+          reverseGeocode(lngLat.lat, lngLat.lng);
+        });
+
+        map.on('click', e => {
+          const { lng, lat } = e.lngLat;
+          setLatitude(lat.toFixed(6));
+          setLongitude(lng.toFixed(6));
+          reverseGeocode(lat, lng);
+          marker.setLngLat([lng, lat]);
+        });
+      } catch (err) {
+        console.error('Error loading MapLibre:', err);
+      }
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      if (map) map.remove();
+    };
+  }, [etape]);
 
   if (loading) return (
     <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f0f8ff' }}>
@@ -143,6 +307,8 @@ export default function Reserver() {
         service_id: service.id,
         date_debut: selDate && selHeure ? `${fmtDate(selDate)}T${selHeure}:00` : null,
         lieu: lieu.trim(),
+        latitude: latitude ? parseFloat(latitude) : null,
+        longitude: longitude ? parseFloat(longitude) : null,
         notes: notes.trim()
       });
       setEtape('succes');
@@ -440,11 +606,61 @@ export default function Reserver() {
                           <label style={{ display: 'block', fontWeight: 800, fontSize: '0.8rem', color: 'var(--text-dark, #0c2340)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
                             <i className="bi bi-geo-alt-fill me-1 text-primary" /> Lieu d'intervention *
                           </label>
+
+                          {/* Bouton Localisation */}
+                          <button
+                            type="button"
+                            onClick={handleUseCurrentPosition}
+                            style={{
+                              width: '100%',
+                              padding: '12px',
+                              borderRadius: '12px',
+                              border: '1.5px solid #bae6fd',
+                              background: '#f0f9ff',
+                              color: '#0284c7',
+                              fontWeight: '800',
+                              fontSize: '0.85rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '8px',
+                              cursor: 'pointer',
+                              transition: 'all 0.2s',
+                              marginBottom: '12px',
+                              fontFamily: 'inherit'
+                            }}
+                          >
+                            <i className="bi bi-cursor-fill" /> Utiliser ma position actuelle
+                          </button>
+
+                          {/* Coordonnées détectées */}
+                          <div style={{ display: 'flex', gap: 12, marginBottom: '12px' }}>
+                            <div style={{ flex: 1 }}>
+                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: '#64748b', marginBottom: 4 }}>Latitude</label>
+                              <input type="text" readOnly value={latitude} placeholder="Non détectée" 
+                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: '#334155' }} />
+                            </div>
+                            <div style={{ flex: 1 }}>
+                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: '#64748b', marginBottom: 4 }}>Longitude</label>
+                              <input type="text" readOnly value={longitude} placeholder="Non détectée"
+                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: '#334155' }} />
+                            </div>
+                          </div>
+
+                          {/* Carte Leaflet */}
+                          <div style={{ marginBottom: '14px' }}>
+                            <div id="map-reserver" style={{ height: 260, borderRadius: 12, border: '1.5px solid #cbd5e1', zIndex: 1 }}></div>
+                            <small style={{ color: '#94a3b8', fontSize: '0.75rem', display: 'block', marginTop: 6, fontWeight: 500 }}>
+                              <i className="bi bi-info-circle me-1" /> Cliquez sur la carte pour choisir ou affiner précisément le lieu d'intervention.
+                            </small>
+                          </div>
+
+                          {/* Adresse textuelle */}
                           <div className="rv-input-wrap" style={{ border: '1.5px solid var(--border-light, #cbd5e1)', borderRadius: 14, overflow: 'hidden', background: 'var(--bg-tertiary, #f8fafc)' }}>
-                            <input type="text" value={lieu} onChange={e => setLieu(e.target.value)} placeholder="Ex : Quartier Tokoin, Rue 12, Lomé"
+                            <input type="text" value={lieu} onChange={e => setLieu(e.target.value)} placeholder="Adresse détectée ou saisie (Ex : Quartier Tokoin, Lomé)"
                               style={{ width: '100%', padding: '14px 16px', border: 'none', outline: 'none', fontSize: '0.92rem', color: 'var(--text-dark, #0c2340)', background: 'transparent', boxSizing: 'border-box' }} />
                           </div>
-                          <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 500 }}>Précisez le quartier, le numéro de rue ou des indications précises.</p>
+                          <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 500 }}>Précisez le quartier, le numéro de rue ou des indications complémentaires si nécessaire.</p>
                         </div>
 
                         <div>
@@ -468,19 +684,19 @@ export default function Reserver() {
                         <button onClick={() => setEtape('calendrier')} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
-                        <button disabled={!lieu.trim()} onClick={() => setEtape('recap')} style={{ 
+                        <button disabled={!lieu.trim() || !latitude || !longitude} onClick={() => setEtape('recap')} style={{ 
                           padding: '13px 32px', 
                           borderRadius: 14, 
                           border: 'none', 
-                          background: !lieu.trim() ? '#e2e8f0' : 'linear-gradient(135deg,#0c2340,#0284c7)', 
-                          color: !lieu.trim() ? '#94a3b8' : '#fff', 
+                          background: (!lieu.trim() || !latitude || !longitude) ? '#e2e8f0' : 'linear-gradient(135deg,#0c2340,#0284c7)', 
+                          color: (!lieu.trim() || !latitude || !longitude) ? '#94a3b8' : '#fff', 
                           fontWeight: 800, 
                           fontSize: '0.92rem', 
-                          cursor: !lieu.trim() ? 'not-allowed' : 'pointer', 
+                          cursor: (!lieu.trim() || !latitude || !longitude) ? 'not-allowed' : 'pointer', 
                           display: 'flex', 
                           alignItems: 'center', 
                           gap: 8,
-                          boxShadow: !lieu.trim() ? 'none' : '0 4px 14px rgba(2,132,199,0.25)'
+                          boxShadow: (!lieu.trim() || !latitude || !longitude) ? 'none' : '0 4px 14px rgba(2,132,199,0.25)'
                         }}>
                           Continuer <i className="bi bi-arrow-right" />
                         </button>

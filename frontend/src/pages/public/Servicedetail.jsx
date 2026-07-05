@@ -345,11 +345,10 @@ export default function ServiceDetail() {
                 )}
 
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4 }}>
-                  <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.88rem', fontWeight: 600 }}>À partir de</span>
+                  <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.88rem', fontWeight: 600 }}>Tarif</span>
                   <span style={{ color: '#fff', fontWeight: 900, fontSize: '2.2rem', lineHeight: 1, fontFamily: 'Outfit, sans-serif' }}>
-                    {prix.toLocaleString()}
+                    Sur devis
                   </span>
-                  <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.9rem', fontWeight: 700 }}>FCFA</span>
                 </div>
               </div>
             </div>
@@ -577,9 +576,9 @@ export default function ServiceDetail() {
               {/* Carte principale de commande */}
               <div className="sd-sidebar-card">
                 <div className="sd-price-box">
-                  <div className="sd-price-label">Tarif de base</div>
+                  <div className="sd-price-label">Tarif</div>
                   <div className="sd-price-val">
-                    {prix.toLocaleString()} <span>FCFA</span>
+                    Sur devis
                   </div>
                 </div>
 

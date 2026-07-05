@@ -109,6 +109,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
                         'sender_id': self.user.id,
                         'timestamp': timestamp,
                         'client_ref': client_ref,
+                        'image_url': None,
                     }
                 ),
                 timeout=CHANNEL_LAYER_TIMEOUT,
@@ -147,6 +148,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'sender_id': event['sender_id'],
             'timestamp': event['timestamp'],
             'client_ref': event.get('client_ref'),
+            'image_url': event.get('image_url'),
             'is_me': event['sender_id'] == self.user.id,
         }))
 
@@ -171,8 +173,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def can_access_chat(self, reservation_id):
         try:
             reservation = Reservation.objects.select_related('client__user', 'service__prestataire__user').get(id=reservation_id)
-            # Chat accessible uniquement pour les réservations confirmées ou terminées
-            if reservation.statut not in ['confirmee', 'terminee']:
+            # Chat accessible sauf si annulé
+            if reservation.statut == 'annulee':
                 logger.warning(f"[ChatConsumer] Réservation {reservation_id} statut='{reservation.statut}' — chat refusé")
                 return False
             is_client = reservation.client.user_id == self.user.id
@@ -188,8 +190,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def can_send_messages(self, reservation_id):
         try:
             reservation = Reservation.objects.get(id=reservation_id)
-            # L'envoi de messages est autorisé uniquement pour les réservations confirmées
-            return reservation.statut in ['confirmee']
+            # L'envoi de messages est autorisé sauf si la réservation est annulée
+            return reservation.statut != 'annulee'
         except Reservation.DoesNotExist:
             return False
 

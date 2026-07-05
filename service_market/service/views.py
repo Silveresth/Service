@@ -988,37 +988,122 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def reserver(self, request):
-        """Créer une réservation (étape 1: date, lieu, notes)"""
-        service_id = request.data.get('service_id')
-        date_debut = request.data.get('date_debut')
-        lieu = request.data.get('lieu', '')
-        notes = request.data.get('notes', '')
+      """Créer une réservation (étape 1: date, lieu, notes)"""
+      service_id = request.data.get('service_id')
+      date_debut = request.data.get('date_debut')
+      lieu = request.data.get('lieu', '')
+      latitude = request.data.get('latitude')
+      longitude = request.data.get('longitude')
+      notes = request.data.get('notes', '')
 
-        service = get_object_or_404(Service, id=service_id)
+      service = get_object_or_404(Service, id=service_id)
 
-        client, created = Client.objects.get_or_create(user=request.user)
-        if created:
-            logger.info(f"Created missing Client profile for user {request.user.username}")
+      client, created = Client.objects.get_or_create(user=request.user)
+      if created:
+          logger.info(f"Created missing Client profile for user {request.user.username}")
 
-        reservation = Reservation.objects.create(
-            service=service,
-            client=client,
-            montant=float(service.prix),
-            statut='en_attente',
-            date_debut=date_debut or None,
-            lieu=lieu,
-            notes=notes,
+      reservation = Reservation.objects.create(
+          service=service,
+          client=client,
+          montant=0,
+          statut='en_attente_frais',
+          date_debut=date_debut or None,
+          lieu=lieu,
+          latitude=latitude,
+          longitude=longitude,
+          notes=notes,
+      )
+
+      return Response({
+          'id': reservation.id,
+          'service': service.nom,
+          'montant': reservation.montant,
+          'statut': reservation.statut,
+          'date_debut': reservation.date_debut,
+          'lieu': reservation.lieu,
+          'latitude': reservation.latitude,
+          'longitude': reservation.longitude,
+          'message': 'Réservation créée avec succès — en attente de paiement des frais de mise en relation'
+      }, status=201)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def confirmer(self, request, pk=None):
+        reservation = self.get_object()
+        
+        try:
+            prestataire = request.user.prestataire_profile
+        except Exception:
+            return Response({'error': 'Seul le prestataire peut confirmer cette réservation'}, status=403)
+            
+        if reservation.service.prestataire != prestataire:
+            return Response({'error': 'Vous n\'êtes pas le prestataire de ce service'}, status=403)
+            
+        if reservation.statut != 'en_attente':
+            return Response({'error': 'La réservation n\'est pas en attente de confirmation'}, status=400)
+            
+        reservation.confirmation = True
+        reservation.statut = 'en_attente_paiement'
+        reservation.save()
+        
+        create_notification(
+            reservation.client.user,
+            f"Votre réservation pour '{reservation.service.nom}' a été confirmée par le prestataire. Procédez au paiement final.",
+            'reservation'
         )
+        
+        return Response(ReservationSerializer(reservation).data)
 
-        return Response({
-            'id': reservation.id,
-            'service': service.nom,
-            'montant': reservation.montant,
-            'statut': reservation.statut,
-            'date_debut': reservation.date_debut,
-            'lieu': reservation.lieu,
-            'message': 'Réservation créée avec succès — en attente de confirmation du prestataire'
-        }, status=201)
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def proposer_creneau(self, request, pk=None):
+        reservation = self.get_object()
+        date_debut = request.data.get('date_debut')
+        if not date_debut:
+            return Response({'error': 'Veuillez préciser le nouveau créneau'}, status=400)
+        
+        reservation.date_debut = date_debut
+        reservation.save()
+        
+        create_notification(
+            reservation.client.user,
+            f"Le prestataire '{reservation.service.prestataire.user.username}' propose un nouveau créneau pour votre réservation : {date_debut}.",
+            'reservation'
+        )
+        return Response(ReservationSerializer(reservation).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def fixer_prix(self, request, pk=None):
+        reservation = self.get_object()
+        
+        try:
+            prestataire = request.user.prestataire_profile
+        except Exception:
+            return Response({'error': 'Seul le prestataire peut fixer le prix'}, status=403)
+            
+        if reservation.service.prestataire != prestataire:
+            return Response({'error': 'Vous n\'êtes pas le prestataire de ce service'}, status=403)
+            
+        if not reservation.confirmation:
+            return Response({'error': 'Vous devez d\'abord confirmer la réservation'}, status=400)
+            
+        if reservation.prix_fixe:
+            return Response({'error': 'Le prix a déjà été fixé'}, status=400)
+            
+        montant = request.data.get('montant')
+        if not montant or float(montant) <= 0:
+            return Response({'error': 'Montant invalide'}, status=400)
+            
+        reservation.montant = float(montant)
+        reservation.prix_fixe = True
+        reservation.statut = 'en_attente_paiement'
+        reservation.save()
+        
+        create_notification(
+            reservation.client.user,
+            f"Le prestataire a fixé le prix final de la prestation '{reservation.service.nom}' à {int(montant)} FCFA. Vous pouvez maintenant payer.",
+            'reservation'
+        )
+        
+        return Response(ReservationSerializer(reservation).data)
 
     @action(detail=True, methods=['get', 'post'], permission_classes=[permissions.IsAuthenticated])
     def messages(self, request, pk=None):
@@ -1044,7 +1129,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Accès refusé'}, status=403)
 
         # Le chat n'est pas disponible si la réservation n'est pas confirmée ou terminée (sauf pour le staff)
-        if reservation.statut not in ['confirmee', 'terminee'] and not request.user.is_staff:
+        if not reservation.confirmation and reservation.statut not in ['confirmee', 'terminee'] and not request.user.is_staff:
             return Response({'error': 'Le chat est indisponible tant que la réservation n\'est pas confirmée'}, status=403)
 
         # Chat fermé aux nouveaux messages si la réservation est terminée ou annulée
@@ -2315,7 +2400,6 @@ def initier_paiement(request):
     reservation_id  = request.data.get('reservation_id')
     phone_number    = request.data.get('phone_number')
     network         = request.data.get('network')
-    # We ignore the client-submitted 'montant' to prevent price spoofing
     identifier      = f"SM{uuid.uuid4().hex[:12].upper()}"
 
     if not reservation_id:
@@ -2327,37 +2411,48 @@ def initier_paiement(request):
         return Response({"error": "Vous devez être un client pour payer"}, status=403)
 
     try:
-        # We wrap the verification and setup in a transaction to avoid race conditions
         with transaction.atomic():
             reservation = Reservation.objects.select_for_update().select_related('service', 'client__user').get(id=reservation_id, client=client)
             
-            if reservation.statut != 'en_attente_paiement':
+            if reservation.statut not in ['en_attente_paiement', 'en_attente_frais']:
                 return Response({"error": "Cette réservation n'est pas en attente de paiement"}, status=400)
 
-            # Prevent double-payment initiation
-            if Paiement.objects.filter(reservation=reservation, statut__in=['pending', 'confirme']).exists():
-                return Response({"error": "Un paiement est déjà en cours ou a été complété pour cette réservation."}, status=400)
+            is_frais_reservation = (reservation.statut == 'en_attente_frais')
 
-            service_obj = reservation.service
-            prix   = float(service_obj.prix)
-            
-            # Dynamic commission based on provider subscription
-            prestataire = service_obj.prestataire
-            prestataire = expirer_abonnement_si_necessaire(prestataire)
-            plan = prestataire.type_abonnement
-
-            commission_rate = 0.10
-            if plan == 'pro':
-                commission_rate = 0.03
-            elif plan == 'prestige':
-                commission_rate = 0.00
+            # Prevent double-payment initiation for the specific stage
+            if is_frais_reservation:
+                if Paiement.objects.filter(reservation=reservation, montant_prestataire=0, statut__in=['pending', 'confirme']).exists():
+                    return Response({"error": "Un paiement des frais de mise en relation est déjà en cours ou complété."}, status=400)
+                total = 500
+                frais = 500.0
+                montant_prestataire = 0.0
+                description = f"Frais de mise en relation #{reservation.id}"
+            else:
+                if Paiement.objects.filter(reservation=reservation, statut__in=['pending', 'confirme']).exclude(montant_prestataire=0).exists():
+                    return Response({"error": "Le paiement final est déjà en cours ou complété."}, status=400)
                 
-            frais  = round(prix * commission_rate, 2)
-            montant_prestataire = round(prix - frais, 2)
-            total  = int(prix)  # Le client paie exactement le prix fixé par le prestataire
-            
-            reservation.montant = total
-            reservation.save()
+                service_obj = reservation.service
+                prix   = float(reservation.montant)
+                
+                # Dynamic commission based on provider subscription
+                prestataire = service_obj.prestataire
+                prestataire = expirer_abonnement_si_necessaire(prestataire)
+                plan = prestataire.type_abonnement
+
+                commission_rate = 0.10
+                if plan == 'pro':
+                    commission_rate = 0.03
+                elif plan == 'prestige':
+                    commission_rate = 0.00
+                    
+                frais  = round(prix * commission_rate, 2)
+                montant_prestataire = round(prix - frais, 2)
+                total  = int(prix)
+                description = f"Paiement final reservation #{reservation.id}"
+                
+                # Update reservation amount to total (just in case)
+                reservation.montant = total
+                reservation.save()
 
             # ── MODE SIMULATION (DEBUG ou SIMULATE_PAYMENTS) ──────────
             if settings.DEBUG or getattr(settings, 'SIMULATE_PAYMENTS', False):
@@ -2373,31 +2468,52 @@ def initier_paiement(request):
                     statut='confirme'
                 )
                 reservation.paiement = paiement
-                reservation.statut = 'confirmee'
-                reservation.save()
+                
+                if is_frais_reservation:
+                    reservation.statut = 'en_attente'
+                    reservation.save()
+                    
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.client.user,
+                        f"Vos frais de mise en relation (500 FCFA) pour '{reservation.service.nom}' ont été confirmés (simulé).",
+                        'paiement'
+                    ))
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.service.prestataire.user,
+                        f"Nouvelle demande de réservation de {client.user.username} pour '{reservation.service.nom}' (frais payés, simulé).",
+                        'reservation'
+                    ))
+                    
+                    return Response({
+                        "tx_reference": f'SIM-{identifier}',
+                        "identifier":   identifier,
+                        "reservation_id": reservation.id,
+                        "simulation":   True,
+                        "message":      "Paiement des frais de mise en relation simulé avec succès — réservation en attente du prestataire",
+                    })
+                else:
+                    reservation.statut = 'confirmee'
+                    reservation.save()
 
-                # Système Séquestre : L'argent est conservé en séquestre et n'est pas crédité immédiatement
-                # Il sera libéré lorsque le client confirmera que le travail est terminé.
+                    # Notifications
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.client.user,
+                        f"Votre paiement pour '{reservation.service.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
+                        'paiement'
+                    ))
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.service.prestataire.user,
+                        f"Le client {client.user.username} a payé pour '{reservation.service.nom}'. Le chat est ouvert.",
+                        'paiement'
+                    ))
 
-                # Notifications
-                transaction.on_commit(lambda: create_notification(
-                    reservation.client.user,
-                    f"Votre paiement pour '{service_obj.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
-                    'paiement'
-                ))
-                transaction.on_commit(lambda: create_notification(
-                    service_obj.prestataire.user,
-                    f"Le client {client.user.username} a payé pour '{service_obj.nom}'. Le chat est ouvert.",
-                    'paiement'
-                ))
-
-                return Response({
-                    "tx_reference": f'SIM-{identifier}',
-                    "identifier":   identifier,
-                    "reservation_id": reservation.id,
-                    "simulation":   True,
-                    "message":      "Paiement simulé avec succès — réservation confirmée",
-                })
+                    return Response({
+                        "tx_reference": f'SIM-{identifier}',
+                        "identifier":   identifier,
+                        "reservation_id": reservation.id,
+                        "simulation":   True,
+                        "message":      "Paiement final simulé avec succès — réservation confirmée",
+                    })
             # ────────────────────────────────────────────────────────
     except Reservation.DoesNotExist:
         return Response({"error": "Réservation introuvable"}, status=404)
@@ -2410,10 +2526,10 @@ def initier_paiement(request):
             json={
                 "auth_token":   settings.PAYGATE_TOKEN,
                 "phone_number": phone_number,
-                "amount":       total,  # SECURE: Charge the actual service price, not the client-provided amount
+                "amount":       total,
                 "network":      network.upper() if network else "TMONEY",
                 "identifier":   identifier,
-                "description":  f"Reservation service #{service_id}",
+                "description":  description,
             },
             timeout=15
         )
@@ -2442,8 +2558,12 @@ def initier_paiement(request):
     try:
         with transaction.atomic():
             reservation = Reservation.objects.select_for_update().get(id=reservation_id)
-            if Paiement.objects.filter(reservation=reservation, statut__in=['pending', 'confirme']).exists():
-                return Response({"error": "Un paiement est déjà en cours ou a été complété pour cette réservation."}, status=400)
+            if is_frais_reservation:
+                if Paiement.objects.filter(reservation=reservation, montant_prestataire=0, statut__in=['pending', 'confirme']).exists():
+                    return Response({"error": "Un paiement des frais de mise en relation est déjà en cours ou complété."}, status=400)
+            else:
+                if Paiement.objects.filter(reservation=reservation, statut__in=['pending', 'confirme']).exclude(montant_prestataire=0).exists():
+                    return Response({"error": "Le paiement final est déjà en cours ou complété."}, status=400)
 
             paiement = Paiement.objects.create(
                 reservation=reservation,
@@ -2714,23 +2834,38 @@ def paygate_callback(request):
                 paiement.statut = 'confirme'
                 paiement.save()
 
-                reservation.statut = 'confirmee'
-                reservation.save()
+                if reservation.statut == 'en_attente_frais':
+                    reservation.statut = 'en_attente'
+                    reservation.save()
+                    
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.client.user,
+                        f"Vos frais de mise en relation (500 FCFA) pour '{reservation.service.nom}' ont été confirmés. Votre demande est maintenant envoyée au prestataire.",
+                        'paiement'
+                    ))
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.service.prestataire.user,
+                        f"Nouvelle demande de réservation de {reservation.client.user.username} pour '{reservation.service.nom}' (frais payés).",
+                        'reservation'
+                    ))
+                else:
+                    reservation.statut = 'confirmee'
+                    reservation.save()
 
-                # Système Séquestre : L'argent est conservé en séquestre et n'est pas crédité immédiatement
-                # Il sera libéré lorsque le client confirmera que le travail est terminé.
+                    # Système Séquestre : L'argent est conservé en séquestre et n'est pas crédité immédiatement
+                    # Il sera libéré lorsque le client confirmera que le travail est terminé.
 
-                # Send notifications on commit
-                transaction.on_commit(lambda: create_notification(
-                    reservation.client.user,
-                    f"Votre paiement pour '{reservation.service.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
-                    'paiement'
-                ))
-                transaction.on_commit(lambda: create_notification(
-                    reservation.service.prestataire.user,
-                    f"Le client {reservation.client.user.username} a payé pour '{reservation.service.nom}'. Le chat est ouvert.",
-                    'paiement'
-                ))
+                    # Send notifications on commit
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.client.user,
+                        f"Votre paiement pour '{reservation.service.nom}' a été confirmé. Le chat avec le prestataire est maintenant ouvert.",
+                        'paiement'
+                    ))
+                    transaction.on_commit(lambda: create_notification(
+                        reservation.service.prestataire.user,
+                        f"Le client {reservation.client.user.username} a payé pour '{reservation.service.nom}'. Le chat est ouvert.",
+                        'paiement'
+                    ))
             else:
                 paiement.statut = 'echoue'
                 paiement.save()

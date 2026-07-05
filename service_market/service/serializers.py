@@ -317,6 +317,13 @@ class ServiceSerializer(serializers.ModelSerializer):
     nb_notes = serializers.SerializerMethodField()
     images = ServiceImageSerializer(many=True, read_only=True)
 
+    prix = serializers.SerializerMethodField()
+
+    def get_prix(self, obj):
+        # Cohérence UI : le tarif est désormais communiqué sous forme de libellé
+        # "Prix sur devis" (le montant numérique du champ Service.prix n'est plus exposé).
+        return "Prix sur devis"
+
     class Meta:
         model = Service
         fields = [
@@ -464,11 +471,20 @@ class EvaluationSerializer(serializers.ModelSerializer):
 class MessageSerializer(serializers.ModelSerializer):
     sender = CompteSerializer(read_only=True)
     message = serializers.CharField(source='contenu', read_only=True)
+    image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
-        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'date_envoi', 'lu']
+        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'date_envoi', 'lu']
         read_only_fields = ['id', 'date_envoi']
+
+    def get_image_url(self, obj):
+        if obj.image:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.image.url)
+            return obj.image.url
+        return None
 
 
 # ── Notification ─────────────────────────────────────────────────
@@ -491,7 +507,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Reservation
-        fields = ['id', 'date_res', 'lieu', 'notes', 'statut', 'montant', 'confirmation',
+        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'montant', 'confirmation', 'prix_fixe',
                   'service', 'service_id', 'client', 'paiement_id', 'evaluation_id']
         read_only_fields = ['id', 'date_res', 'confirmation']
 

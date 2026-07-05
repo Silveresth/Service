@@ -300,8 +300,9 @@ class Evaluation(models.Model):
 
 class Reservation(models.Model):
     STATUT_CHOICES = (
-        ('en_attente', 'En attente'),
-        ('en_attente_paiement', 'En attente de paiement'),
+        ('en_attente_frais', 'En attente des frais de réservation'),
+        ('en_attente', 'En attente de confirmation du prestataire'),
+        ('en_attente_paiement', 'En attente de paiement final'),
         ('confirmee', 'Confirmée'),
         ('annulee', 'Annulée'),
         ('terminee', 'Terminée'),
@@ -310,10 +311,13 @@ class Reservation(models.Model):
     date_res = models.DateTimeField(auto_now_add=True)
     date_debut = models.DateTimeField(null=True, blank=True, help_text="Date et heure de début de l'intervention")
     lieu = models.CharField(max_length=300, blank=True, default='', help_text="Lieu précis de l'intervention")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Latitude du lieu d'intervention")
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Longitude du lieu d'intervention")
     notes = models.TextField(blank=True, default='', help_text="Notes supplémentaires du client")
     statut = models.CharField(max_length=25, choices=STATUT_CHOICES, default='en_attente')
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation = models.BooleanField(default=False)
+    prix_fixe = models.BooleanField(default=False, help_text="Le prestataire a-t-il déjà fixé le prix final?")
     
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='reservations')
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name='reservations')
@@ -331,7 +335,8 @@ class Reservation(models.Model):
 class Message(models.Model):
     reservation = models.ForeignKey(Reservation, on_delete=models.CASCADE, related_name='messages')
     sender = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='messages_envoyes')
-    contenu = models.TextField()
+    contenu = models.TextField(blank=True, default='')
+    image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
     date_envoi = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)
 

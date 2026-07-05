@@ -906,11 +906,7 @@ export default function PrestataireProfile() {
                         <p className="pp-svc-desc">{s.description || 'Aucune description.'}</p>
                         <div className="pp-svc-meta">
                           <div className="pp-svc-price">
-                            {s.prix ? (
-                              <>{Number(s.prix).toLocaleString('fr-FR')} <span>FCFA</span></>
-                            ) : (
-                              <span style={{ color: '#0284c7', fontWeight: 800, fontSize: '0.88rem' }}>Sur devis</span>
-                            )}
+                            <span style={{ color: '#0284c7', fontWeight: 800, fontSize: '0.88rem' }}>Sur devis</span>
                           </div>
                           {s.note_moyenne ? (
                             <div className="pp-svc-rating">

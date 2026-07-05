@@ -1076,6 +1076,39 @@ const FORM_STYLES = `
 }
 `;
 
+function ensureScript(src, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) {
+      const existing = document.getElementById(id);
+      if (existing && existing.dataset.loaded === 'true') return resolve();
+    }
+    const existingBySrc = src ? document.querySelector(`script[src="${src}"]`) : null;
+    if (existingBySrc && existingBySrc.dataset.loaded === 'true') return resolve();
+    const s = document.createElement('script');
+    if (id) s.id = id;
+    if (src) s.src = src;
+    s.async = true; s.defer = true;
+    s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
+    s.onerror = () => reject(new Error(`Failed to load script: ${src || id}`));
+    document.head.appendChild(s);
+  });
+}
+
+function ensureStyle(href, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) { const existing = document.getElementById(id); if (existing) return resolve(); }
+    const existingByHref = href ? document.querySelector(`link[href="${href}"]`) : null;
+    if (existingByHref) return resolve();
+    const l = document.createElement('link');
+    if (id) l.id = id; l.rel = 'stylesheet'; l.href = href;
+    l.onload = () => resolve();
+    l.onerror = () => reject(new Error(`Failed to load css: ${href || id}`));
+    document.head.appendChild(l);
+  });
+}
+
 export function AjouterAtelier() {
   const [form, setForm] = useState({
     nom: '', adresse: '', latitude: '', longitude: '',
@@ -1106,12 +1139,14 @@ export function AjouterAtelier() {
             const lng2 = pos.coords.longitude;
             setForm(p => ({ ...p, latitude: lat2.toFixed(6), longitude: lng2.toFixed(6) }));
             if (mapRef.current) {
-              const latlng = [lat2, lng2];
-              mapRef.current.setView(latlng, 15);
+              mapRef.current.setCenter([lng2, lat2]);
+              mapRef.current.setZoom(15);
               if (markerRef.current) {
-                markerRef.current.setLatLng(latlng);
+                markerRef.current.setLngLat([lng2, lat2]);
               } else {
-                markerRef.current = window.L.marker(latlng).addTo(mapRef.current);
+                markerRef.current = new window.maplibregl.Marker({ draggable: true })
+                  .setLngLat([lng2, lat2])
+                  .addTo(mapRef.current);
               }
             }
           },
@@ -1126,37 +1161,66 @@ export function AjouterAtelier() {
     if (lat && lng) {
       setForm(p => ({ ...p, latitude: lat.toFixed(6), longitude: lng.toFixed(6) }));
       if (mapRef.current) {
-        const latlng = [lat, lng];
-        mapRef.current.setView(latlng, 15);
+        mapRef.current.setCenter([lng, lat]);
+        mapRef.current.setZoom(15);
         if (markerRef.current) {
-          markerRef.current.setLatLng(latlng);
+          markerRef.current.setLngLat([lng, lat]);
         } else {
-          markerRef.current = window.L.marker(latlng).addTo(mapRef.current);
+          markerRef.current = new window.maplibregl.Marker({ draggable: true })
+            .setLngLat([lng, lat])
+            .addTo(mapRef.current);
         }
       }
     }
   };
 
   useEffect(() => {
-    if (!window.L) return;
-    const existing = document.getElementById('map-ajouter');
-    if (existing && existing._leaflet_id) return;
-    const map = window.L.map('map-ajouter').setView([6.125580, 1.232456], 7);
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
-    mapRef.current = map;
-    
-    if (form.latitude && form.longitude) {
-      const latlng = [parseFloat(form.latitude), parseFloat(form.longitude)];
-      map.setView(latlng, 14);
-      markerRef.current = window.L.marker(latlng).addTo(map);
-    }
+    let map;
+    let marker;
+    const initMap = async () => {
+      try {
+        await ensureStyle('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.css', 'maplibre-css');
+        await ensureScript('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.js', 'maplibre-js');
+        if (!window.maplibregl) return;
+        const container = document.getElementById('map-ajouter');
+        if (!container) return;
 
-    map.on('click', e => {
-      const { lat, lng } = e.latlng;
-      setForm(p => ({ ...p, latitude: lat.toFixed(6), longitude: lng.toFixed(6) }));
-      if (markerRef.current) markerRef.current.setLatLng(e.latlng);
-      else markerRef.current = window.L.marker(e.latlng).addTo(map);
-    });
+        const initialLat = parseFloat(form.latitude) || 6.125580;
+        const initialLng = parseFloat(form.longitude) || 1.232456;
+
+        map = new window.maplibregl.Map({
+          container: 'map-ajouter',
+          style: 'https://tiles.openfreemap.org/styles/liberty',
+          center: [initialLng, initialLat],
+          zoom: form.latitude && form.longitude ? 14 : 7
+        });
+        mapRef.current = map;
+
+        map.addControl(new window.maplibregl.NavigationControl());
+
+        marker = new window.maplibregl.Marker({ draggable: true })
+          .setLngLat([initialLng, initialLat])
+          .addTo(map);
+        markerRef.current = marker;
+
+        marker.on('dragend', () => {
+          const lngLat = marker.getLngLat();
+          setForm(p => ({ ...p, latitude: lngLat.lat.toFixed(6), longitude: lngLat.lng.toFixed(6) }));
+        });
+
+        map.on('click', e => {
+          const { lng, lat } = e.lngLat;
+          setForm(p => ({ ...p, latitude: lat.toFixed(6), longitude: lng.toFixed(6) }));
+          marker.setLngLat([lng, lat]);
+        });
+      } catch (err) {
+        console.error('Error loading MapLibre:', err);
+      }
+    };
+    initMap();
+    return () => {
+      if (map) map.remove();
+    };
   }, []);
 
   const handleSubmit = async (e) => {

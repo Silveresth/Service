@@ -15,9 +15,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
   const [loadingStep, setLoadingStep] = useState(0);
   const [error, setError] = useState('');
   const [selectedCat, setSelectedCat] = useState('');
-  const [selectedBudget, setSelectedBudget] = useState(20000);
-  const [budgetCustom, setBudgetCustom] = useState(false);
-  const [budgetMaxValue, setBudgetMaxValue] = useState(20000);
+
   const [distanceMax, setDistanceMax] = useState(20);
   const [mieuxNote, setMieuxNote] = useState(false);
 
@@ -58,7 +56,6 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       const { matches, raw } = await runMatch({
         lat: pos.lat,
         lon: pos.lon,
-        budget_max: selectedBudget,
         categories: selectedCat ? [selectedCat] : [],
         distance_max: distanceMax,
         mieux_note: mieuxNote,
@@ -76,7 +73,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
         setStep('done');
         setTimeout(() => { setShowModal?.(true); setStep('idle'); }, 700);
       } else {
-        setError(raw?.message || 'Aucun prestataire trouvé. Élargissez votre budget ou changez de zone.');
+        setError(raw?.message || 'Aucun prestataire trouvé. Essayez de changer de zone.');
         setStep('error');
       }
     } catch (err) {
@@ -176,85 +173,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
               }} />
             </div>
 
-            {/* Budget */}
-            <p style={{
-              margin: '16px 0 8px', fontSize: '0.75rem', fontWeight: 700,
-              color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.05em',
-            }}>
-              <i className="bi bi-cash-coin me-1" />Budget maximum
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              {BUDGET_OPTIONS.map(opt => (
-                <button
-                  key={opt.value}
-                  className="sm-chip"
-                  onClick={() => {
-                    setBudgetCustom(false);
-                    setSelectedBudget(opt.value);
-                    setBudgetMaxValue(opt.value);
-                  }}
-                  style={{
-                    padding: '8px', borderRadius: 10, border: '1.5px solid',
-                    borderColor: selectedBudget === opt.value && !budgetCustom ? '#0284c7' : '#e2e8f0',
-                    background: selectedBudget === opt.value && !budgetCustom ? '#e0f2fe' : '#f8fafc',
-                    color: selectedBudget === opt.value && !budgetCustom ? '#0284c7' : '#475569',
-                    fontWeight: selectedBudget === opt.value && !budgetCustom ? 700 : 500,
-                    fontSize: '0.82rem', textAlign: 'center',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
 
-            <div style={{
-              marginTop: 8,
-              padding: '10px 12px', borderRadius: 10,
-              border: '1.5px dashed #bae6fd',
-              background: '#f0f9ff',
-            }}>
-              <label style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                gap: 10, cursor: 'pointer',
-              }}>
-                <span style={{ fontWeight: 800, color: '#0369a1', fontSize: '0.82rem' }}>
-                  Personnaliser le budget
-                </span>
-                <input
-                  type="checkbox"
-                  checked={budgetCustom}
-                  onChange={(e) => {
-                    const next = e.target.checked;
-                    setBudgetCustom(next);
-                    if (next) setSelectedBudget(budgetMaxValue);
-                  }}
-                  style={{ accentColor: '#0284c7' }}
-                />
-              </label>
-
-              <div style={{ marginTop: 8, opacity: budgetCustom ? 1 : 0.6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ fontWeight: 900, color: '#0284c7', fontSize: '0.82rem' }}>
-                    {budgetCustom ? budgetMaxValue.toLocaleString() : selectedBudget.toLocaleString()} F
-                  </span>
-                  <span style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 700 }}>1 000 → 200 000</span>
-                </div>
-                <input
-                  type="range"
-                  min={1000}
-                  max={200000}
-                  step={1000}
-                  value={budgetMaxValue}
-                  disabled={!budgetCustom}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setBudgetMaxValue(v);
-                    setSelectedBudget(v);
-                  }}
-                  style={{ width: '100%', accentColor: '#0284c7' }}
-                />
-              </div>
-            </div>
 
             {/* Distance */}
             <p style={{
@@ -317,7 +236,6 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
             }}>
               <i className="bi bi-info-circle-fill me-1" />
               Recherche <strong>{categories.find(c => String(c.id) === String(selectedCat))?.nom || 'Tous services'}</strong>
-              {' · '}Budget Max : <strong>{selectedBudget === 999999 ? 'illimité' : `${selectedBudget.toLocaleString()} F`}</strong>
               {' · '}Rayon : <strong>{distanceMax} km</strong>
             </div>
 

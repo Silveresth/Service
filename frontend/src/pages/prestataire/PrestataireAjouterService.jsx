@@ -216,7 +216,7 @@ export default function PrestataireAjouterService() {
 
   const [categories, setCategories] = useState([]);
   const [form, setForm] = useState({
-    nom: '', description: '', prix: '', categorie: '', disponibilite: true,
+    nom: '', description: '', categorie: '', disponibilite: true,
   });
   const [imageFile, setImageFile]   = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -246,7 +246,6 @@ export default function PrestataireAjouterService() {
       setForm({
         nom: s.nom || '',
         description: s.description || '',
-        prix: s.prix || '',
         categorie: s.categorie?.id || '',
         disponibilite: s.disponibilite !== false,
       });
@@ -309,7 +308,7 @@ export default function PrestataireAjouterService() {
 
   const handleSubmit = async e => {
     e.preventDefault();
-    if (!form.nom.trim() || !form.prix || !form.categorie) { setError('Nom, prix et catégorie sont obligatoires.'); return; }
+    if (!form.nom.trim() || !form.categorie) { setError('Nom et catégorie sont obligatoires.'); return; }
     setLoading(true); setError('');
 
     // If there are deleted images, call API to delete them
@@ -416,15 +415,7 @@ export default function PrestataireAjouterService() {
                     </select>
                   </div>
 
-                  <div className="pas-field">
-                    <label className="pas-label">Prix de base <span className="pas-required">*</span></label>
-                    <div className="pas-input-wrap">
-                      <i className="bi bi-currency-exchange pas-icon"></i>
-                      <input type="number" className="pas-input" placeholder="15000" min="0"
-                        value={form.prix} onChange={set('prix')} required />
-                      <span className="pas-suffix">FCFA</span>
-                    </div>
-                  </div>
+
 
                   <div className="pas-field" style={{ gridColumn: '1 / -1' }}>
                     <label className="pas-label">Description détaillée <span className="pas-optional">(recommandé)</span></label>

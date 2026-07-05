@@ -21,6 +21,10 @@ const CHAT_STYLES = `
     50% { opacity: 0.5; }
   }
 
+  @keyframes ch-spin {
+    to { transform: rotate(360deg); }
+  }
+
   .ch-page-wrapper {
     font-family: 'Plus Jakarta Sans', sans-serif;
     min-height: calc(100vh - 64px);
@@ -460,6 +464,11 @@ export default function ChatPage() {
   const [wsStatus, setWsStatus]       = useState('connecting');
   const [loadError, setLoadError]     = useState(false);
   const [input, setInput]             = useState('');
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [isSending, setIsSending]     = useState(false);
+
+  const fileInputRef = useRef(null);
   const wsRef  = useRef(null);
   const reconnectTimerRef = useRef(null);
   const endRef = useRef(null);
@@ -472,7 +481,7 @@ export default function ChatPage() {
       api.get(`/reservations/${id}/`).then(r => {
         if (!cancelled) {
           setReservation(r.data);
-          if (r.data && !['confirmee', 'terminee'].includes(r.data.statut)) {
+          if (r.data && (!r.data.confirmation || r.data.statut === 'annulee')) {
             setChatUnavailable(true);
           }
         }
@@ -651,15 +660,31 @@ export default function ChatPage() {
     };
   }, [id, user]);
 
-  const sendMessage = () => {
-    if (!input.trim()) return;
-    if (wsRef.current?.readyState !== 1) return;
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setSelectedImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const sendMessage = async () => {
+    if (!input.trim() && !selectedImage) return;
 
     const content = input.trim();
+    const imageToSend = selectedImage;
+
     setInput('');
+    setSelectedImage(null);
+    setImagePreview(null);
 
     const clientRef = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
+    // Add local optimistic message
     setMessages(prev => [...prev, {
       reservation: id,
       message: content,
@@ -669,10 +694,37 @@ export default function ChatPage() {
       timestamp: new Date().toISOString(),
       is_me: true,
       client_ref: clientRef,
+      image_url: imageToSend ? URL.createObjectURL(imageToSend) : null,
       status: 'pending',
     }]);
 
-    wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content, client_ref: clientRef }));
+    if (imageToSend) {
+      setIsSending(true);
+      const formData = new FormData();
+      formData.append('contenu', content);
+      formData.append('image', imageToSend);
+      formData.append('client_ref', clientRef);
+
+      try {
+        await api.post(`/reservations/${id}/messages/`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+      } catch (err) {
+        setMessages(prev => prev.map(m => m.client_ref === clientRef ? { ...m, status: 'failed', error: "Échec de l'envoi de l'image" } : m));
+      } finally {
+        setIsSending(false);
+      }
+    } else {
+      if (wsRef.current?.readyState === 1) {
+        wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content, client_ref: clientRef }));
+      } else {
+        try {
+          await api.post(`/reservations/${id}/messages/`, { contenu: content, client_ref: clientRef });
+        } catch {
+          setMessages(prev => prev.map(m => m.client_ref === clientRef ? { ...m, status: 'failed' } : m));
+        }
+      }
+    }
   };
 
   const handleKey = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
@@ -759,10 +811,10 @@ export default function ChatPage() {
             {chatUnavailable ? (
               <div className="ch-empty">
                 <div className="ch-empty-icon">
-                  <i className="bi bi-lock-fill"></i>
+                  <i className="bi bi-lock-fill" style={{ color: '#64748b' }}></i>
                 </div>
                 <h4>Chat indisponible</h4>
-                <p>La discussion est ouverte seulement après confirmation de la réservation.</p>
+                <p>La discussion est fermée ou en attente d'acceptation de la réservation par le prestataire.</p>
               </div>
             ) : loadError ? (
               <div className="ch-empty">
@@ -797,7 +849,13 @@ export default function ChatPage() {
                     <div className="ch-msg-mini-avatar">{otherInit?.toUpperCase()}</div>
                   )}
                   <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`} style={m.status === 'failed' ? { opacity: 0.6, border: '1px solid #f87171' } : undefined}>
-                    {m.message}
+                    {m.image_url && (
+                      <div style={{ marginBottom: m.message ? 8 : 0, borderRadius: 12, overflow: 'hidden', maxWidth: '240px' }}>
+                        <img src={m.image_url} alt="Attachment" style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', cursor: 'pointer' }} 
+                          onClick={() => window.open(m.image_url, '_blank')} />
+                      </div>
+                    )}
+                    {m.message && <span>{m.message}</span>}
                     <span className="ch-bubble-time">
                       {fmtTime(m.timestamp)}
                       {m.is_me && m.status === 'pending' && <i className="bi bi-clock" style={{ marginLeft: 6 }} title="Envoi en cours…"></i>}
@@ -813,7 +871,23 @@ export default function ChatPage() {
 
           {/* Input */}
           <div className="ch-input-area">
+            {imagePreview && (
+              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: '#f1f5f9', borderRadius: 12 }}>
+                <img src={imagePreview} alt="Preview" style={{ height: 80, borderRadius: 8, objectFit: 'cover' }} />
+                <button onClick={() => { setSelectedImage(null); setImagePreview(null); }}
+                  style={{ position: 'absolute', top: -6, right: -6, background: '#ef4444', color: 'white', border: 'none', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 'bold' }}>✕</button>
+              </div>
+            )}
             <div className="ch-input-row">
+              <button onClick={() => fileInputRef.current?.click()} disabled={isChatClosed}
+                style={{ background: '#f1f5f9', border: '1.5px solid #e2e8f0', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
+                onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
+                onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+                title="Envoyer une image">
+                <i className="bi bi-image"></i>
+              </button>
+              <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" style={{ display: 'none' }} />
+
               <div className="ch-input-wrap">
                 <textarea
                   id="chat-message-input"
@@ -834,8 +908,12 @@ export default function ChatPage() {
                   rows={1}
                 />
               </div>
-              <button className="ch-send-btn" onClick={sendMessage} disabled={!input.trim() || !isConnected || isChatClosed} title="Envoyer" aria-label="Envoyer le message">
-                <i className="bi bi-send-fill" aria-hidden="true"></i>
+              <button className="ch-send-btn" onClick={sendMessage} disabled={(!input.trim() && !selectedImage) || !isConnected || isChatClosed || isSending} title="Envoyer" aria-label="Envoyer le message">
+                {isSending ? (
+                  <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,.4)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'ch-spin .7s linear infinite', display: 'inline-block' }} />
+                ) : (
+                  <i className="bi bi-send-fill" aria-hidden="true"></i>
+                )}
               </button>
             </div>
           </div>

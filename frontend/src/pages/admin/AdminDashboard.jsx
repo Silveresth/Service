@@ -56,6 +56,11 @@ export default function AdminDashboard() {
   const [retraits, setRetraits] = useState([]);
   const [retraitFilter, setRetraitFilter] = useState('all');
 
+  const [withdrawalActionModal, setWithdrawalActionModal] = useState(null); // { id, action: 'valider' | 'rejeter' }
+  const [notesAdminInput, setNotesAdminInput] = useState('');
+  const [withdrawalError, setWithdrawalError] = useState('');
+  const [withdrawalSubmitting, setWithdrawalSubmitting] = useState(false);
+
   useEffect(() => { 
     fetchStats();
     fetchRetraits();
@@ -73,23 +78,36 @@ export default function AdminDashboard() {
     api.get('/retraits/').then(r => setRetraits(r.data || [])).catch(() => {});
   };
 
-  const validerRetrait = async (id) => {
-    const note = prompt("Notes optionnelles pour le prestataire :");
-    try {
-      await api.post(`/retraits/${id}/valider/`, { notes_admin: note || '' });
-      fetchRetraits();
-      fetchStats();
-    } catch { alert('Erreur lors de la validation.'); }
+  const validerRetrait = (id) => {
+    setWithdrawalActionModal({ id, action: 'valider' });
+    setNotesAdminInput('');
+    setWithdrawalError('');
   };
 
-  const rejeterRetrait = async (id) => {
-    const note = prompt("Motif du rejet (obligatoire) :");
-    if (!note) return;
+  const rejeterRetrait = (id) => {
+    setWithdrawalActionModal({ id, action: 'rejeter' });
+    setNotesAdminInput('');
+    setWithdrawalError('');
+  };
+
+  const submitWithdrawalAction = async () => {
+    if (withdrawalActionModal.action === 'rejeter' && !notesAdminInput.trim()) {
+      setWithdrawalError('Le motif du rejet est obligatoire.');
+      return;
+    }
+    setWithdrawalSubmitting(true);
+    setWithdrawalError('');
     try {
-      await api.post(`/retraits/${id}/rejeter/`, { notes_admin: note });
+      const endpoint = withdrawalActionModal.action === 'valider' ? 'valider' : 'rejeter';
+      await api.post(`/retraits/${withdrawalActionModal.id}/${endpoint}/`, { notes_admin: notesAdminInput });
       fetchRetraits();
       fetchStats();
-    } catch { alert('Erreur lors du rejet.'); }
+      setWithdrawalActionModal(null);
+    } catch (e) {
+      setWithdrawalError(e.response?.data?.error || 'Erreur lors de la mise à jour du retrait.');
+    } finally {
+      setWithdrawalSubmitting(false);
+    }
   };
 
   const downloadPDF = () => {
@@ -945,6 +963,63 @@ export default function AdminDashboard() {
             <div style={{ background:'#fee2e2', color:'#991b1b', borderRadius:12, padding:'12px 16px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
               <span><i className="bi bi-exclamation-triangle-fill me-2"></i>{error}</span>
               <button onClick={fetchStats} style={{ background:'#ef4444', color:'#fff', border:'none', borderRadius:8, padding:'6px 14px', fontWeight:700, cursor:'pointer' }}>Réessayer</button>
+            </div>
+          </div>
+        )}
+
+        {/* Modal validation/rejet retrait */}
+        {withdrawalActionModal && (
+          <div onClick={e => e.target===e.currentTarget && setWithdrawalActionModal(null)}
+            style={{ position:'fixed', inset:0, background:'rgba(12,35,64,.55)', backdropFilter:'blur(4px)', zIndex:9999, display:'flex', alignItems:'center', justifyContent:'center', padding:16, animation:'fadeUp .2s ease' }}>
+            <div className="modal-box" style={{ background:'#fff', borderRadius:20, padding:28, maxWidth:420, width:'100%', boxShadow:'0 20px 60px rgba(0,0,0,.2)', animation:'fadeUp .25s ease' }}>
+              
+              {/* Header */}
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+                <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+                  <div style={{ width:44, height:44, borderRadius:12, background: withdrawalActionModal.action === 'valider' ? '#e0f2fe' : '#fee2e2', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                    <i className={`bi bi-${withdrawalActionModal.action === 'valider' ? 'check-circle-fill' : 'x-circle-fill'}`} style={{ color: withdrawalActionModal.action === 'valider' ? '#0284c7' : '#ef4444', fontSize:'1.2rem' }} />
+                  </div>
+                  <div>
+                    <h4 style={{ margin:0, fontWeight:800, color:'#0c2340', fontSize:'1rem' }}>
+                      {withdrawalActionModal.action === 'valider' ? 'Valider le Retrait' : 'Rejeter le Retrait'}
+                    </h4>
+                    <p style={{ margin:0, color:'#64748b', fontSize:'0.78rem' }}>
+                      {withdrawalActionModal.action === 'valider' ? 'Confirmer la libération des fonds' : 'Refuser la demande de retrait'}
+                    </p>
+                  </div>
+                </div>
+                <button onClick={() => setWithdrawalActionModal(null)} style={{ background:'#f1f5f9', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'#64748b', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
+              </div>
+
+              {/* Input Notes/Motif */}
+              <div style={{ marginBottom: withdrawalError ? 8 : 18 }}>
+                <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'#374151', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>
+                  {withdrawalActionModal.action === 'valider' ? 'Note optionnelle' : 'Motif du rejet (obligatoire)'}
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder={withdrawalActionModal.action === 'valider' ? 'Ex: Retrait effectué avec succès via Tmoney' : 'Indiquez la raison du rejet...'}
+                  value={notesAdminInput}
+                  onChange={e => setNotesAdminInput(e.target.value)}
+                  style={{ width:'100%', padding:'12px 14px', border:'1.5px solid #e2e8f0', borderRadius:10, outline:'none', fontSize:'0.92rem', color:'#0c2340', resize:'none', fontFamily:'inherit' }}
+                />
+              </div>
+
+              {withdrawalError && (
+                <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>
+                  ⚠️ {withdrawalError}
+                </div>
+              )}
+
+              <div style={{ display:'flex', gap:10 }}>
+                <button onClick={submitWithdrawalAction} disabled={withdrawalSubmitting}
+                  style={{ flex:1, padding:'13px', borderRadius:12, border:'none', background: withdrawalActionModal.action === 'valider' ? 'linear-gradient(135deg,#0c2340,#0284c7)' : 'linear-gradient(135deg,#b91c1c,#ef4444)', color:'#fff', fontWeight:800, fontSize:'0.9rem', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+                  {withdrawalSubmitting ? 'Traitement…' : 'Confirmer'}
+                </button>
+                <button onClick={() => setWithdrawalActionModal(null)} style={{ padding:'13px 16px', borderRadius:12, border:'1.5px solid #e2e8f0', background:'#f8fafc', color:'#64748b', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+                  Annuler
+                </button>
+              </div>
             </div>
           </div>
         )}

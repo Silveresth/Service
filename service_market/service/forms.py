@@ -149,7 +149,9 @@ class ServiceForm(forms.ModelForm):
 
     class Meta:
         model = Service
-        fields = ['nom', 'categorie', 'description', 'prix', 'disponibilite']
+        # Côté UI : on n'affiche plus un champ numérique 'prix'.
+        # Le tarif sera communiqué sous forme de "prix sur devis".
+        fields = ['nom', 'categorie', 'description', 'disponibilite']
         widgets = {
             'nom': forms.TextInput(attrs={
                 'class': 'form-control',
@@ -163,14 +165,18 @@ class ServiceForm(forms.ModelForm):
                 'rows': 4,
                 'placeholder': 'Décrivez votre service en détail...'
             }),
-            'prix': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Prix en Fcfa'
-            }),
             'disponibilite': forms.CheckboxInput(attrs={
                 'class': 'form-check-input'
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Lorsqu'on crée un service, on force 'prix' en base à 0
+        # car l'UI ne le modifie plus.
+        if self.instance and getattr(self.instance, 'pk', None) is None:
+            self.initial.setdefault('prix', 0)
+
 
 
 class EvaluationForm(forms.ModelForm):

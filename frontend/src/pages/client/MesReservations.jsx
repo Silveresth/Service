@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
+import LeafletGPSInterne from '../../components/LeafletGPSInterne';
 
 const STATUT = {
+  en_attente_frais:    { label:'Frais requis',color:'#7c3aed', bg:'#f3e8ff', border:'#e9d5ff', icon:'credit-card' },
   en_attente:          { label:'En attente',  color:'#d97706', bg:'#fef3c7', border:'#fde68a', icon:'clock-fill' },
   en_attente_paiement: { label:'À payer',     color:'#2563eb', bg:'#dbeafe', border:'#bfdbfe', icon:'credit-card-fill' },
   confirmee:           { label:'Confirmée',   color:'#059669', bg:'#d1fae5', border:'#a7f3d0', icon:'check-circle-fill' },
@@ -13,8 +15,9 @@ const STATUT = {
 
 const TABS = [
   { key:'toutes',              label:'Toutes',     icon:'list-ul' },
+  { key:'en_attente_frais',    label:'Frais requis', icon:'credit-card' },
   { key:'en_attente',          label:'En attente', icon:'clock' },
-  { key:'en_attente_paiement', label:'À payer',    icon:'credit-card' },
+  { key:'en_attente_paiement', label:'À payer',    icon:'credit-card-fill' },
   { key:'confirmee',           label:'Confirmées', icon:'check-circle' },
   { key:'terminee',            label:'Terminées',  icon:'flag' },
   { key:'annulee',             label:'Annulées',   icon:'x-circle' },
@@ -36,45 +39,82 @@ export default function MesReservations() {
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payError,      setPayError]      = useState('');
   const [toast,         setToast]         = useState(null);
+  const [gpsReservation, setGpsReservation] = useState(null);
+  const [priceModal,      setPriceModal]      = useState(null);
+  const [finalPriceInput, setFinalPriceInput] = useState('');
+  const [priceSubmitting, setPriceSubmitting] = useState(false);
+  const [priceError,      setPriceError]      = useState('');
+
+  const [rescheduleModal, setRescheduleModal] = useState(null);
+  const [newDateTimeInput, setNewDateTimeInput] = useState('');
+  const [rescheduleSubmitting, setRescheduleSubmitting] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState('');
+
+  const [confirmModal, setConfirmModal] = useState(null); // { id, action: 'annuler' | 'terminer' }
+  const [confirmSubmitting, setConfirmSubmitting] = useState(false);
 
   useEffect(() => {
     api.get('/reservations/').then(r => setReservations(r.data)).catch(console.error).finally(() => setLoading(false));
     
     if (user && user.type_compte === 'client') {
       api.get('/favoris/')
-        .then(r => setFavoris(r.data || []))
-        .catch(console.error);
+          .then(r => setFavoris(r.data || []))
+          .catch(console.error);
     }
   }, [user]);
 
   const showToast = (msg, type='success') => { setToast({msg,type}); setTimeout(() => setToast(null), 3500); };
 
-  const handleCancel = async (id) => {
+  const submitConfirmAction = async () => {
+    if (!confirmModal) return;
+    setConfirmSubmitting(true);
     try {
-      await api.patch(`/reservations/${id}/`, { statut:'annulee' });
-      setReservations(prev => prev.map(r => r.id===id ? {...r,statut:'annulee'} : r));
-      showToast('Réservation annulée.');
-    } catch { showToast('Erreur lors de l\'annulation.','error'); }
-  };
-
-  const handleTerminer = async (id) => {
-    try {
-      await api.patch(`/reservations/${id}/`, { statut:'terminee' });
-      setReservations(prev => prev.map(r => r.id===id ? {...r,statut:'terminee'} : r));
-      showToast('Service marqué comme terminé !');
-    } catch { showToast('Erreur.','error'); }
+      const id = confirmModal.id;
+      const isAnnuler = confirmModal.action === 'annuler';
+      const nextStatut = isAnnuler ? 'annulee' : 'terminee';
+      await api.patch(`/reservations/${id}/`, { statut: nextStatut });
+      setReservations(prev => prev.map(r => r.id===id ? {...r, statut: nextStatut} : r));
+      showToast(isAnnuler ? 'Réservation annulée.' : 'Service marqué comme terminé !');
+      setConfirmModal(null);
+    } catch { showToast('Une erreur est survenue.', 'error'); }
+    finally { setConfirmSubmitting(false); }
   };
 
   const handlePay = async () => {
     if (!payPhone) { setPayError('Entrez votre numéro.'); return; }
     setPaySubmitting(true); setPayError('');
     try {
-      await api.post('/paiement/initier/', { reservation_id:payModal.id, phone_number:payPhone, network:payMethode, montant:payModal.montant });
-      setReservations(prev => prev.map(r => r.id===payModal.id ? {...r,statut:'confirmee'} : r));
+      const isFrais = payModal.statut === 'en_attente_frais';
+      await api.post('/paiement/initier/', { reservation_id:payModal.id, phone_number:payPhone, network:payMethode, montant: isFrais ? 500 : payModal.montant });
+      setReservations(prev => prev.map(r => r.id===payModal.id ? {...r,statut: isFrais ? 'en_attente' : 'confirmee'} : r));
       setPayModal(null);
-      showToast('Paiement confirmé ! 🎉');
+      showToast(isFrais ? 'Frais de mise en relation payés !' : 'Paiement confirmé ! 🎉');
     } catch(e) { setPayError(e.response?.data?.error || 'Erreur de paiement.'); }
     finally { setPaySubmitting(false); }
+  };
+
+  const handleFixerPrix = async () => {
+    if (!finalPriceInput || Number(finalPriceInput) <= 0) { setPriceError('Entrez un montant valide.'); return; }
+    setPriceSubmitting(true); setPriceError('');
+    try {
+      await api.post(`/reservations/${priceModal.id}/fixer_prix/`, { montant: Number(finalPriceInput) });
+      setReservations(prev => prev.map(r => r.id===priceModal.id ? {...r, statut:'en_attente_paiement', montant: Number(finalPriceInput), prix_fixe: true} : r));
+      setPriceModal(null);
+      showToast('Prix fixé et envoyé au client !');
+    } catch(e) { setPriceError(e.response?.data?.error || 'Erreur lors de la fixation du prix.'); }
+    finally { setPriceSubmitting(false); }
+  };
+
+  const handleProposerCreneau = async () => {
+    if (!newDateTimeInput) { setRescheduleError('Veuillez entrer une date et heure.'); return; }
+    setRescheduleSubmitting(true); setRescheduleError('');
+    try {
+      await api.post(`/reservations/${rescheduleModal.id}/proposer_creneau/`, { date_debut: newDateTimeInput });
+      setReservations(prev => prev.map(r => r.id===rescheduleModal.id ? {...r, date_debut: newDateTimeInput} : r));
+      setRescheduleModal(null);
+      showToast('Nouveau créneau proposé !');
+    } catch(e) { setRescheduleError(e.response?.data?.error || 'Erreur lors de la proposition du créneau.'); }
+    finally { setRescheduleSubmitting(false); }
   };
 
   const filtered = activeTab === 'toutes' ? reservations : reservations.filter(r => r.statut === activeTab);
@@ -242,7 +282,7 @@ export default function MesReservations() {
 
                   <div style={{ textAlign:'right', flexShrink:0 }}>
                     <div style={{ fontWeight:900, color:'#0284c7', fontSize:'1rem', whiteSpace:'nowrap' }}>
-                      {Number(r.montant).toLocaleString()} F
+                      {r.prix_fixe ? `${Number(r.montant).toLocaleString()} F` : 'À fixer'}
                     </div>
                     <i className={`bi bi-chevron-down`} style={{ color:'#94a3b8', fontSize:'.85rem', transition:'transform .2s', transform: isOpen ? 'rotate(180deg)' : 'rotate(0)' }} />
                   </div>
@@ -265,6 +305,13 @@ export default function MesReservations() {
                       ))}
                     </div>
 
+                    {r.statut === 'en_attente_paiement' && !r.prix_fixe && user?.type_compte === 'client' && (
+                      <div style={{ background: '#fff9db', border: '1px solid #ffe3d3', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: '#b45309', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                        <i className="bi bi-hourglass-split" style={{ color: '#f59e0b', fontSize: '1rem' }}></i>
+                        <span><strong>En attente du prix final :</strong> Le prestataire doit fixer le prix final de la prestation avant que vous ne puissiez effectuer le paiement.</span>
+                      </div>
+                    )}
+
                     {r.statut === 'confirmee' && user?.type_compte === 'client' && (
                       <div style={{ background: 'var(--bg-trust-box, #f0fdf4)', border: '1px solid var(--border-trust-box, #bbf7d0)', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: 'var(--text-trust-box, #166534)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
                         <i className="bi bi-shield-fill-check" style={{ color: '#22c55e', fontSize: '1rem' }}></i>
@@ -281,50 +328,83 @@ export default function MesReservations() {
 
                     {/* Actions */}
                     <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:4 }}>
-                      {r.statut === 'en_attente_paiement' && user?.type_compte === 'client' && (
+                      {r.statut === 'en_attente_frais' && user?.type_compte === 'client' && (
+                        <button className="mr-btn" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#7c3aed,#0284c7)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-credit-card-fill" /> Payer les frais (500 F)
+                        </button>
+                      )}
+                      {r.statut === 'en_attente_paiement' && r.prix_fixe && user?.type_compte === 'client' && (
                         <button className="mr-btn" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}
                           style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-credit-card-fill" /> Payer maintenant
                         </button>
                       )}
-                      {r.statut === 'confirmee' && (
-                        <button className="mr-btn" onClick={() => handleTerminer(r.id)}
+                      {r.statut === 'confirmee' && user?.type_compte === 'client' && (
+                        <button className="mr-btn" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}
                           style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-flag-fill" /> Terminé
                         </button>
                       )}
-                      {['confirmee', 'terminee'].includes(r.statut) && (
+                      {r.confirmation && r.statut !== 'annulee' && (
                         <Link to={`/chat/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#e0f2fe', color:'#0284c7', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-chat-dots-fill" /> Chat
                         </Link>
                       )}
-                      {r.statut === 'terminee' && !r.evaluation_id && (
+                      {r.confirmation && !['terminee', 'annulee'].includes(r.statut) && user?.type_compte === 'prestataire' && (
+                        <button className="mr-btn" onClick={() => {
+                          if (r.latitude && r.longitude) {
+                            setGpsReservation({
+                              latitude: r.latitude,
+                              longitude: r.longitude,
+                              nom: `Intervention: ${r.service?.nom || 'Service'}`,
+                              adresse: r.lieu || 'Lieu d\'intervention',
+                              telephone: r.client?.user?.telephone || ''
+                            });
+                          } else {
+                            showToast("Cette réservation n'a pas de coordonnées GPS enregistrées.", "error");
+                          }
+                        }}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0284c7,#0369a1)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-compass-fill" /> Intervenir
+                        </button>
+                      )}
+                      {r.confirmation && !r.prix_fixe && user?.type_compte === 'prestataire' && (
+                        <button className="mr-btn" onClick={() => {
+                          setPriceModal(r);
+                          setFinalPriceInput(Number(r.montant).toString());
+                          setPriceError('');
+                        }}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fef3c7', color:'#d97706', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-tag-fill" /> Fixer le prix
+                        </button>
+                      )}
+                      {r.statut === 'terminee' && !r.evaluation_id && user?.type_compte === 'client' && (
                         <Link to={`/evaluer/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#fef3c7', color:'#d97706', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-star-fill" /> Évaluer
                         </Link>
                       )}
-                      {r.statut === 'en_attente' && user?.type_compte === 'prestataire' && (
+                      {r.statut === 'en_attente' && !r.confirmation && user?.type_compte === 'prestataire' && (
                         <button className="mr-btn" onClick={async () => {
                           try {
-                            await api.patch(`/reservations/${r.id}/`, { statut: 'en_attente_paiement' });
-                            setReservations(prev => prev.map(x => x.id===r.id ? {...x, statut:'en_attente_paiement'} : x));
-                            showToast('Réservation confirmée !');
-                          } catch(e) { showToast(e.response?.data?.error || 'Erreur de confirmation.', 'error'); }
+                            await api.post(`/reservations/${r.id}/confirmer/`);
+                            setReservations(prev => prev.map(x => x.id===r.id ? {...x, confirmation: true, statut: 'en_attente_paiement'} : x));
+                            showToast('Demande acceptée ! Le chat et la localisation sont disponibles.');
+                          } catch(e) { showToast(e.response?.data?.error || 'Erreur lors de la confirmation.', 'error'); }
                         }}
                           style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-check-circle-fill" /> Confirmer
+                          <i className="bi bi-check-circle-fill" /> Confirmer la demande
                         </button>
                       )}
-
-                      {['en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'prestataire' && (
-                        <button className="mr-btn" onClick={() => handleCancel(r.id)}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fee2e2', color:'#dc2626', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-x-circle" /> Annuler
+                      {['en_attente_frais', 'en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'prestataire' && (
+                        <button className="mr-btn" onClick={() => { setRescheduleModal(r); setNewDateTimeInput(''); setRescheduleError(''); }}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#faf5ff', color:'#7c3aed', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-calendar-event" /> Proposer un créneau
                         </button>
                       )}
-
-                      {['en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'client' && (
-                        <button className="mr-btn" onClick={() => handleCancel(r.id)}
+ 
+                      {['en_attente_frais', 'en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'client' && (
+                        <button className="mr-btn" onClick={() => setConfirmModal({ id: r.id, action: 'annuler' })}
                           style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fee2e2', color:'#dc2626', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-x-circle" /> Annuler
                         </button>
@@ -351,8 +431,12 @@ export default function MesReservations() {
                   <i className="bi bi-credit-card-fill" style={{ color:'var(--primary-color, #0284c7)', fontSize:'1.2rem' }} />
                 </div>
                 <div>
-                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>Paiement Mobile</h4>
-                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>Paiement sécurisé PayGate</p>
+                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>
+                    {payModal.statut === 'en_attente_frais' ? 'Frais de mise en relation' : 'Paiement Mobile'}
+                  </h4>
+                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>
+                    {payModal.statut === 'en_attente_frais' ? 'Frais fixes de service (non remboursables)' : 'Paiement sécurisé PayGate'}
+                  </p>
                 </div>
               </div>
               <button onClick={() => setPayModal(null)} style={{ background:'var(--bg-primary, #f1f5f9)', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'var(--text-muted, #64748b)', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
@@ -361,8 +445,12 @@ export default function MesReservations() {
             {/* Résumé */}
             <div style={{ background:'var(--bg-tertiary, #f0f9ff)', border:'1px solid var(--border-light, #bae6fd)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                <span style={{ color:'var(--primary-color, #0369a1)', fontSize:'0.85rem' }}>{payModal.service?.nom}</span>
-                <span style={{ fontWeight:900, color:'var(--text-dark, #0c2340)', fontSize:'1.05rem' }}>{Number(payModal.montant).toLocaleString()} Fcfa</span>
+                <span style={{ color:'var(--primary-color, #0369a1)', fontSize:'0.85rem' }}>
+                  {payModal.statut === 'en_attente_frais' ? 'Frais de mise en relation' : payModal.service?.nom}
+                </span>
+                <span style={{ fontWeight:900, color:'var(--text-dark, #0c2340)', fontSize:'1.05rem' }}>
+                  {payModal.statut === 'en_attente_frais' ? '1 000' : Number(payModal.montant).toLocaleString()} Fcfa
+                </span>
               </div>
             </div>
 
@@ -405,11 +493,175 @@ export default function MesReservations() {
         </div>
       )}
 
+      {/* Modal fixation de prix */}
+      {priceModal && (
+        <div onClick={e => e.target===e.currentTarget && setPriceModal(null)}
+          style={{ position:'fixed', inset:0, background:'rgba(12,35,64,.55)', backdropFilter:'blur(4px)', zIndex:9999, display:'flex', alignItems:'center', justifyContent:'center', padding:16, animation:'fadeUp .2s ease' }}>
+          <div className="modal-box" style={{ background:'var(--bg-secondary, #fff)', borderRadius:20, padding:28, maxWidth:420, width:'100%', boxShadow:'0 20px 60px rgba(0,0,0,.2)', animation:'fadeUp .25s ease' }}>
+
+            {/* Header modal */}
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+              <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+                <div style={{ width:44, height:44, borderRadius:12, background:'var(--primary-light, #e0f2fe)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <i className="bi bi-tag-fill" style={{ color:'var(--primary-color, #0284c7)', fontSize:'1.2rem' }} />
+                </div>
+                <div>
+                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>Fixer le Prix Final</h4>
+                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>Définir le prix du travail à effectuer</p>
+                </div>
+              </div>
+              <button onClick={() => setPriceModal(null)} style={{ background:'var(--bg-primary, #f1f5f9)', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'var(--text-muted, #64748b)', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
+            </div>
+
+            {/* Avertissement prix unique */}
+            <div style={{ background:'#fffbeb', border:'1px solid #fef3c7', borderRadius:12, padding:'12px 14px', fontSize: '0.82rem', color:'#b45309', marginBottom:18, lineHeight:1.5 }}>
+              <i className="bi bi-exclamation-triangle-fill me-1" />
+              <strong>Attention :</strong> Vous ne pouvez fixer le prix de cette intervention <strong>qu'une seule fois</strong>. Assurez-vous d'avoir bien discuté des détails avec le client dans le chat.
+            </div>
+
+            {/* Service concerné */}
+            <div style={{ background:'var(--bg-tertiary, #f8fafc)', border:'1px solid var(--border-light, #e2e8f0)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
+              <div style={{ fontSize:'0.75rem', color:'#64748b', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
+              <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'0.92rem' }}>{priceModal.service?.nom}</div>
+            </div>
+
+            {/* Input Prix */}
+            <div style={{ marginBottom:priceError ? 8 : 18 }}>
+              <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'var(--text-dark, #374151)', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>Prix final (FCFA)</label>
+              <div style={{ display:'flex', alignItems:'center', background:'var(--bg-tertiary, #fff)', border:'1.5px solid var(--border-light, #e2e8f0)', borderRadius:10, overflow:'hidden', transition:'border-color .2s' }}
+                onFocusCapture={e => e.currentTarget.style.borderColor='var(--primary-color, #0284c7)'}
+                onBlurCapture={e => e.currentTarget.style.borderColor='var(--border-light, #e2e8f0)'}>
+                <input type="number" min="1" placeholder="Ex: 15000" value={finalPriceInput} onChange={e => setFinalPriceInput(e.target.value)}
+                  style={{ flex:1, padding:'12px 16px', border:'none', outline:'none', fontSize:'0.95rem', fontWeight:'bold', color:'var(--text-dark, #0c2340)', background:'transparent' }} />
+                <span style={{ padding:'0 12px', color:'var(--text-muted, #64748b)', fontSize:'0.85rem', fontWeight:700, borderLeft:'1px solid var(--border-light, #e2e8f0)' }}>FCFA</span>
+              </div>
+            </div>
+
+            {priceError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>⚠️ {priceError}</div>}
+
+            <div style={{ display:'flex', gap:10 }}>
+              <button onClick={handleFixerPrix} disabled={priceSubmitting || !finalPriceInput}
+                style={{ flex:1, padding:'13px', borderRadius:12, border:'none', background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', fontWeight:800, fontSize:'0.9rem', cursor:(priceSubmitting || !finalPriceInput) ? 'not-allowed' : 'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+                {priceSubmitting ? <><span style={{ width:16, height:16, border:'2.5px solid rgba(255,255,255,.3)', borderTopColor:'#fff', borderRadius:'50%', animation:'spinRing .7s linear infinite', display:'inline-block' }} />Envoi…</> : <><i className="bi bi-check-circle-fill" /> Envoyer le prix final</>}
+              </button>
+              <button onClick={() => setPriceModal(null)} style={{ padding:'13px 16px', borderRadius:12, border:'1.5px solid var(--border-light, #e2e8f0)', background:'var(--bg-primary, #f8fafc)', color:'var(--text-muted, #64748b)', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal proposition de créneau */}
+      {rescheduleModal && (
+        <div onClick={e => e.target===e.currentTarget && setRescheduleModal(null)}
+          style={{ position:'fixed', inset:0, background:'rgba(12,35,64,.55)', backdropFilter:'blur(4px)', zIndex:9999, display:'flex', alignItems:'center', justifyContent:'center', padding:16, animation:'fadeUp .2s ease' }}>
+          <div className="modal-box" style={{ background:'var(--bg-secondary, #fff)', borderRadius:20, padding:28, maxWidth:420, width:'100%', boxShadow:'0 20px 60px rgba(0,0,0,.2)', animation:'fadeUp .25s ease' }}>
+
+            {/* Header modal */}
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+              <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+                <div style={{ width:44, height:44, borderRadius:12, background:'var(--primary-light, #f5f3ff)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <i className="bi bi-calendar-event" style={{ color:'#7c3aed', fontSize:'1.2rem' }} />
+                </div>
+                <div>
+                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>Proposer un Créneau</h4>
+                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>Replanifier la date et l'heure d'intervention</p>
+                </div>
+              </div>
+              <button onClick={() => setRescheduleModal(null)} style={{ background:'var(--bg-primary, #f1f5f9)', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'var(--text-muted, #64748b)', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
+            </div>
+
+            {/* Service concerné */}
+            <div style={{ background:'var(--bg-tertiary, #f8fafc)', border:'1px solid var(--border-light, #e2e8f0)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
+              <div style={{ fontSize:'0.75rem', color:'#64748b', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
+              <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'0.92rem' }}>{rescheduleModal.service?.nom}</div>
+            </div>
+
+            {/* Input Date/Heure */}
+            <div style={{ marginBottom:rescheduleError ? 8 : 18 }}>
+              <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'var(--text-dark, #374151)', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>Nouveau rendez-vous</label>
+              <div style={{ display:'flex', alignItems:'center', background:'var(--bg-tertiary, #fff)', border:'1.5px solid var(--border-light, #e2e8f0)', borderRadius:10, overflow:'hidden', transition:'border-color .2s' }}
+                onFocusCapture={e => e.currentTarget.style.borderColor='#7c3aed'}
+                onBlurCapture={e => e.currentTarget.style.borderColor='var(--border-light, #e2e8f0)'}>
+                <input type="datetime-local" value={newDateTimeInput} onChange={e => setNewDateTimeInput(e.target.value)}
+                  style={{ flex:1, padding:'12px 16px', border:'none', outline:'none', fontSize:'0.95rem', color:'var(--text-dark, #0c2340)', background:'transparent' }} />
+              </div>
+            </div>
+
+            {rescheduleError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>⚠️ {rescheduleError}</div>}
+
+            <div style={{ display:'flex', gap:10 }}>
+              <button onClick={handleProposerCreneau} disabled={rescheduleSubmitting || !newDateTimeInput}
+                style={{ flex:1, padding:'13px', borderRadius:12, border:'none', background:'linear-gradient(135deg,#7c3aed,#0284c7)', color:'#fff', fontWeight:800, fontSize:'0.9rem', cursor:(rescheduleSubmitting || !newDateTimeInput) ? 'not-allowed' : 'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+                {rescheduleSubmitting ? <><span style={{ width:16, height:16, border:'2.5px solid rgba(255,255,255,.3)', borderTopColor:'#fff', borderRadius:'50%', animation:'spinRing .7s linear infinite', display:'inline-block' }} />Envoi…</> : <><i className="bi bi-check-circle-fill" /> Envoyer la proposition</>}
+              </button>
+              <button onClick={() => setRescheduleModal(null)} style={{ padding:'13px 16px', borderRadius:12, border:'1.5px solid var(--border-light, #e2e8f0)', background:'var(--bg-primary, #f8fafc)', color:'var(--text-muted, #64748b)', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal confirmation d'annulation ou de terminaison */}
+      {confirmModal && (
+        <div onClick={e => e.target===e.currentTarget && setConfirmModal(null)}
+          style={{ position:'fixed', inset:0, background:'rgba(12,35,64,.55)', backdropFilter:'blur(4px)', zIndex:9999, display:'flex', alignItems:'center', justifyContent:'center', padding:16, animation:'fadeUp .2s ease' }}>
+          <div className="modal-box" style={{ background:'var(--bg-secondary, #fff)', borderRadius:20, padding:28, maxWidth:400, width:'100%', boxShadow:'0 20px 60px rgba(0,0,0,.2)', animation:'fadeUp .25s ease' }}>
+            
+            {/* Header */}
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+              <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+                <div style={{ width:44, height:44, borderRadius:12, background: confirmModal.action === 'annuler' ? '#fee2e2' : '#d1fae5', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <i className={`bi bi-${confirmModal.action === 'annuler' ? 'x-circle-fill' : 'flag-fill'}`} style={{ color: confirmModal.action === 'annuler' ? '#dc2626' : '#065f46', fontSize:'1.2rem' }} />
+                </div>
+                <div>
+                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>
+                    {confirmModal.action === 'annuler' ? 'Annuler la réservation' : 'Marquer comme terminé'}
+                  </h4>
+                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>
+                    {confirmModal.action === 'annuler' ? 'Confirmation de l\'annulation' : 'Fin de la prestation'}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setConfirmModal(null)} style={{ background:'var(--bg-primary, #f1f5f9)', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'var(--text-muted, #64748b)', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
+            </div>
+
+            {/* Message */}
+            <p style={{ color:'var(--text-dark, #374151)', fontSize:'0.9rem', lineHeight:1.5, marginBottom:24 }}>
+              {confirmModal.action === 'annuler' 
+                ? 'Êtes-vous sûr de vouloir annuler cette réservation ? Cette action est irréversible.' 
+                : 'Êtes-vous sûr de vouloir marquer cette prestation comme terminée ? Cette action débloquera les fonds pour le prestataire et est définitive.'
+              }
+            </p>
+
+            <div style={{ display:'flex', gap:10 }}>
+              <button onClick={submitConfirmAction} disabled={confirmSubmitting}
+                style={{ flex:1, padding:'13px', borderRadius:12, border:'none', background: confirmModal.action === 'annuler' ? 'linear-gradient(135deg,#b91c1c,#ef4444)' : 'linear-gradient(135deg,#065f46,#10b981)', color:'#fff', fontWeight:800, fontSize:'0.9rem', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+                {confirmSubmitting ? 'Traitement…' : 'Confirmer'}
+              </button>
+              <button onClick={() => setConfirmModal(null)} style={{ padding:'13px 16px', borderRadius:12, border:'1.5px solid var(--border-light, #e2e8f0)', background:'var(--bg-primary, #f8fafc)', color:'var(--text-muted, #64748b)', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Toast */}
       {toast && (
         <div style={{ position:'fixed', bottom:24, left:'50%', transform:'translateX(-50%)', background: toast.type==='error' ? '#dc2626' : '#0c2340', color:'#fff', borderRadius:14, padding:'12px 24px', fontWeight:600, fontSize:'.88rem', zIndex:10000, boxShadow:'0 8px 28px rgba(0,0,0,.25)', animation:'toastIn .3s ease', whiteSpace:'nowrap' }}>
           {toast.type === 'success' ? '✅ ' : '❌ '}{toast.msg}
         </div>
+      )}
+
+      {/* GPS Interne */}
+      {gpsReservation && (
+        <LeafletGPSInterne 
+          atelier={gpsReservation} 
+          onClose={() => setGpsReservation(null)} 
+        />
       )}
     </>
   );

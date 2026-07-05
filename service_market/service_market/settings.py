@@ -5,6 +5,7 @@ Django settings for service_market project.
 from pathlib import Path
 from decouple import config
 import os
+import logging
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -139,7 +140,64 @@ ASGI_APPLICATION = 'service_market.asgi.application'
 # que l'app tourne avec un seul worker (cas du plan gratuit Render, un seul
 # process gunicorn/uvicorn). Si vous scalez un jour a plusieurs workers/
 # dynos, il faudra provisionner un vrai Redis et definir REDIS_URL.
-REDIS_URL = config('REDIS_URL', default='')
+def _pick_healthy_redis_url():
+    """
+    Bascule (failover) entre plusieurs instances Redis Free de Render
+    (chacune plafonnée à 50 connexions). On essaie REDIS_URL_1, REDIS_URL_2,
+    REDIS_URL_3 dans l'ordre (puis REDIS_URL pour compat rétroactive) et on
+    retient la première qui répond à un PING.
+
+    IMPORTANT — ce choix n'est fait qu'UNE SEULE FOIS, au démarrage du
+    processus Django, jamais à chaque connexion WebSocket individuelle.
+    Les groupes de discussion ("chat_<reservation_id>") sont stockés DANS
+    Redis : si le client et le prestataire d'une même conversation étaient
+    basculés vers deux instances différentes en cours de route, ils ne se
+    verraient plus du tout l'un l'autre — on recréerait exactement le bug
+    d'origine (messages livrés à un seul côté). En choisissant une fois au
+    démarrage, tous les WebSocket gérés par ce processus restent cohérents
+    entre eux pendant toute sa durée de vie. Comme Render redémarre déjà
+    souvent le service gratuit (spin-down d'inactivité, redéploiements),
+    cette bascule se réévalue naturellement à chaque redémarrage.
+
+    Limite connue : si l'instance choisie au démarrage se remplit APRÈS
+    coup (en cours de vie du processus), on ne re-bascule pas tant que le
+    processus ne redémarre pas. C'est un compromis volontaire pour éviter
+    le split-brain décrit ci-dessus plutôt qu'une bascule "live" risquée.
+    """
+    logger = logging.getLogger(__name__)
+    candidates = [
+        config('REDIS_URL_1', default=''),
+        config('REDIS_URL_2', default=''),
+        config('REDIS_URL_3', default=''),
+        config('REDIS_URL', default=''),  # compat rétroactive
+    ]
+    candidates = [c for c in candidates if c]
+
+    if not candidates:
+        return ''
+
+    import redis as _redis_sync  # déjà présent comme dépendance de channels_redis
+
+    for url in candidates:
+        safe_label = url.split('@')[-1]  # masque les identifiants dans les logs
+        kwargs = {'socket_connect_timeout': 3, 'socket_timeout': 3}
+        if url.startswith('rediss://'):
+            kwargs['ssl_cert_reqs'] = None
+        try:
+            client = _redis_sync.from_url(url, **kwargs)
+            client.ping()
+            client.close()
+            logger.info(f"[Redis failover] Instance retenue au démarrage : {safe_label}")
+            return url
+        except Exception as e:
+            logger.warning(f"[Redis failover] Instance indisponible/pleine ({safe_label}), tentative suivante : {e}")
+            continue
+
+    logger.error("[Redis failover] Aucune des instances Redis n'est disponible, repli sur InMemoryChannelLayer")
+    return ''
+
+
+REDIS_URL = _pick_healthy_redis_url()
 
 if REDIS_URL:
     _redis_host_config = {"address": REDIS_URL}
@@ -160,6 +218,32 @@ if REDIS_URL:
     # que de laisser le worker bloqué en attente pendant plusieurs minutes.
     _redis_host_config['socket_connect_timeout'] = 5
     _redis_host_config['socket_timeout'] = 5
+
+    # Le plan Free de Render Key Value (Redis) plafonne à 50 connexions
+    # simultanées. À chaque redémarrage/redéploiement du service web (cold
+    # start, spin-down d'inactivité), l'ancien processus peut laisser des
+    # connexions "zombies" côté Redis quelques instants avant que celui-ci ne
+    # les détecte et les libère. Accumulées au fil des redémarrages, elles
+    # finissent par saturer les 50 connexions -> les nouvelles connexions
+    # WebSocket sont alors refusées par Redis, ce qui reproduit exactement les
+    # symptômes observés (messages livrés à un seul côté, "connexion en
+    # cours" en boucle, coupures asymétriques).
+    #
+    # Deux garde-fous pour limiter la casse en attendant un plan payant (plus
+    # de connexions) si le trafic le justifie :
+    #
+    # 1) max_connections : plafonne le pool ouvert par CE processus Django.
+    #    Sans cela, un seul processus qui fuit peut à lui seul consommer les
+    #    50 connexions disponibles. Avec un seul worker (cas du plan Free),
+    #    quelques connexions suffisent largement pour tout le chat.
+    _redis_host_config['max_connections'] = 10
+
+    # 2) health_check_interval : redis-py envoie un PING périodique sur les
+    #    connexions inactives du pool. Une connexion qui ne répond plus (ex.
+    #    coupure réseau silencieuse côté Render) est détectée et recyclée au
+    #    lieu de rester ouverte indéfiniment côté client comme une connexion
+    #    "morte" qui compte quand même dans le quota des 50.
+    _redis_host_config['health_check_interval'] = 30
 
     CHANNEL_LAYERS = {
         'default': {

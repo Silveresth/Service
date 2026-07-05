@@ -20,6 +20,7 @@ function getBadge(n) { return BADGES.find(b => (n || 0) >= b.min) || BADGES[2]; 
 function getPoints(stats) { return ((stats?.total_reservations || 0) * 10) + ((stats?.services_count || 0) * 5); }
 
 const STATUT_LABEL = {
+  en_attente_frais:    { label: 'Frais de mise en relation requis (Client)', color: '#7c3aed', bg: '#f3e8ff', icon: 'credit-card' },
   en_attente:          { label: 'En attente',  color: '#d97706', bg: '#fef3c7', icon: 'clock-fill' },
   en_attente_paiement: { label: 'À payer',     color: '#2563eb', bg: '#dbeafe', icon: 'credit-card-fill' },
   confirmee:           { label: 'Confirmée',   color: '#059669', bg: '#d1fae5', icon: 'check-circle-fill' },
@@ -301,6 +302,63 @@ export default function PrestataireDashboard() {
             </div>
           </div>
         </div>
+
+        {/* Banner Passer Pro */}
+        {(stats.type_abonnement === 'standard' || stats.type_abonnement === 'gratuit') && (
+          <div style={{
+            background: 'linear-gradient(135deg, #1e1b4b, #311042)',
+            border: '2px solid rgba(124, 58, 237, 0.45)',
+            borderRadius: 18,
+            padding: '20px 24px',
+            color: '#fff',
+            marginBottom: 24,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+            flexWrap: 'wrap',
+            boxShadow: '0 10px 25px rgba(124, 58, 237, 0.15)',
+            position: 'relative',
+            overflow: 'hidden'
+          }}>
+            <div style={{ position: 'absolute', width: 120, height: 120, background: '#7c3aed', filter: 'blur(70px)', top: -30, left: -20, opacity: 0.4 }} />
+            <div style={{ position: 'absolute', width: 120, height: 120, background: '#10b981', filter: 'blur(70px)', bottom: -30, right: -20, opacity: 0.3 }} />
+            
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, zIndex: 1, minWidth: 250, flex: 1 }}>
+              <div style={{ width: 52, height: 52, borderRadius: 14, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <i className="bi bi-lightning-charge-fill" style={{ color: '#fbbf24', fontSize: '1.6rem' }} />
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontWeight: 800, fontSize: '1.05rem', color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  Multipliez vos réservations par 5 ! 🚀
+                </h3>
+                <p style={{ margin: '4px 0 0', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.4 }}>
+                  Passez au plan <strong>Pro</strong> ou <strong>Prestige</strong> pour apparaître en tête de liste des services avec une bordure animée et réduire votre commission à <strong>3%</strong> ou <strong>0%</strong>.
+                </p>
+              </div>
+            </div>
+            
+            <Link to="/mon-abonnement" style={{
+              zIndex: 1,
+              padding: '11px 24px',
+              background: 'linear-gradient(135deg, #7c3aed, #0284c7)',
+              color: '#fff',
+              fontWeight: 800,
+              fontSize: '0.86rem',
+              borderRadius: 12,
+              border: 'none',
+              textDecoration: 'none',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              boxShadow: '0 8px 20px rgba(124, 58, 237, 0.35)',
+              transition: 'transform 0.2s'
+            }}>
+              Découvrir les plans <i className="bi bi-arrow-right" />
+            </Link>
+          </div>
+        )}
 
         {/* ── Quick Actions ── */}
         <div className="pd-actions">

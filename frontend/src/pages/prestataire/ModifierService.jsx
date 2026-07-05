@@ -4,7 +4,7 @@ import api from '../../api/axios';
 
 export default function ModifierService() {
   const { id } = useParams();
-  const [form, setForm] = useState({ nom: '', categorie_id: '', description: '', prix: '', disponibilite: true });
+  const [form, setForm] = useState({ nom: '', categorie_id: '', description: '', disponibilite: true });
   const [categories, setCategories] = useState([]);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -20,7 +20,6 @@ export default function ModifierService() {
           nom: s.nom || '',
           categorie_id: s.categorie?.id || '',
           description: s.description || '',
-          prix: s.prix || '',
           disponibilite: s.disponibilite !== false,
         });
       })
@@ -85,18 +84,11 @@ export default function ModifierService() {
                   <textarea className="form-control" value={form.description} onChange={set('description')} required />
                   {errors.description && <div className="error-text">{errors.description}</div>}
                 </div>
-                <div style={{ display:'flex', gap: 12, marginBottom: 16 }}>
-                  <div style={{ flex: 1 }}>
-                    <label className="form-label">Prix (Fcfa)</label>
-                    <input type="number" className="form-control" value={form.prix} onChange={set('prix')} required />
-                    {errors.prix && <div className="error-text">{errors.prix}</div>}
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <label className="form-label">Disponibilité</label>
-                    <div className="form-check" style={{ marginTop: 8 }}>
-                      <input type="checkbox" checked={form.disponibilite} onChange={set('disponibilite')} />
-                      <label>Service disponible</label>
-                    </div>
+                <div style={{ marginBottom: 16 }}>
+                  <label className="form-label">Disponibilité</label>
+                  <div className="form-check" style={{ marginTop: 8 }}>
+                    <input type="checkbox" checked={form.disponibilite} onChange={set('disponibilite')} />
+                    <label style={{ marginLeft: 8 }}>Service disponible</label>
                   </div>
                 </div>
                 <div style={{ display:'flex', flexDirection:'column', gap: 12 }}>
