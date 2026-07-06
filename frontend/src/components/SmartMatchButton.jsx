@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import useSmartMatch from '../hooks/useSmartMatch';
+
 
 const BUDGET_OPTIONS = [
   { label: '< 5 000 F', value: 5000 },
@@ -404,12 +406,13 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       </div>
 
       {/* Configuration overlay modal */}
-      {step !== 'idle' && (
+      {step !== 'idle' && createPortal(
         <div className="sm-modal-backdrop" onClick={reset}>
           <div className="sm-modal-container" onClick={e => e.stopPropagation()}>
             {renderModalContent()}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

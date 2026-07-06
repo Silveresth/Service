@@ -60,16 +60,16 @@ const RANK_CFG = [
 ];
 
 const FOMO_ACTIVITIES = [
-  { msg: "M. Koffi vient de réserver le service Peinture complète d'Amadou à Tokoin !", type: "reservation", icon: "bi-calendar-check-fill" },
-  { msg: "Top Prestataire : Michel (Électricité) a reçu une note de 5/5 de Mme Fatou !", type: "evaluation", icon: "bi-star-fill" },
-  { msg: "Mme Aminata vient de réserver Yao pour une rénovation de maçonnerie !", type: "reservation", icon: "bi-calendar-check-fill" },
-  { msg: "Folly vient de terminer l'entretien de 2 climatiseurs à Sogbossito !", type: "mission", icon: "bi-check-circle-fill" },
-  { msg: "Ets Kodjo Plomberie a validé un dépannage express à Agoè !", type: "mission", icon: "bi-lightning-charge-fill" },
+  { msg: "Un service de peinture complète a été réservé récemment à Tokoin !", type: "reservation", icon: "bi-calendar-check-fill" },
+  { msg: "Évaluation : Un prestataire en Électricité a reçu une note de 5/5 !", type: "evaluation", icon: "bi-star-fill" },
+  { msg: "Une réservation vient d'être complétée pour un service de maçonnerie !", type: "reservation", icon: "bi-calendar-check-fill" },
+  { msg: "Un entretien de climatiseurs a été effectué avec succès à Sogbossito !", type: "mission", icon: "bi-check-circle-fill" },
+  { msg: "Un dépannage express en plomberie a été validé à Agoè !", type: "mission", icon: "bi-lightning-charge-fill" },
   { msg: "Populaire : 14 demandes de plomberie ont été initiées ce matin à Lomé !", type: "trend", icon: "bi-graph-up" },
-  { msg: "Service Active : Peinture d'Amadou est le service le plus visité de la journée !", type: "trend", icon: "bi-fire" },
-  { msg: "Mariama a payé les frais de réservation pour un dépannage avec Michel !", type: "payment", icon: "bi-credit-card-fill" },
-  { msg: "Nouveau : Yao vient de publier 3 nouvelles réalisations dans son portfolio !", type: "portfolio", icon: "bi-image" },
-  { msg: "Qualifié : 100% des artisans de la catégorie Électricité sont certifiés !", type: "trust", icon: "bi-shield-fill-check" }
+  { msg: "Service Actif : La catégorie Peinture fait partie des services les plus consultés !", type: "trend", icon: "bi-fire" },
+  { msg: "Une réservation de dépannage a été confirmée par un client !", type: "payment", icon: "bi-credit-card-fill" },
+  { msg: "Nouveau : Un artisan vient d'ajouter de nouvelles réalisations à son portfolio !", type: "portfolio", icon: "bi-image" },
+  { msg: "Confiance : 100% des électriciens disponibles sont certifiés !", type: "trust", icon: "bi-shield-fill-check" }
 ];
 
 export default function Services() {
@@ -452,10 +452,6 @@ export default function Services() {
                           ))}
                         </div>
                       )}
-                    </div>
-                    <div className="sv-match-prix">
-                      <div className="sv-match-prix-val">{(match.prix || 0).toLocaleString()}</div>
-                      <div className="sv-match-prix-unit">FCFA</div>
                     </div>
                   </div>
 

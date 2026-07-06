@@ -418,7 +418,7 @@ export default function MesReservations() {
                           <i className="bi bi-check-circle-fill" /> Confirmer la demande
                         </button>
                       )}
-                      {['en_attente_frais', 'en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'prestataire' && (
+                      {['en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'prestataire' && (
                         <button className="mr-btn" onClick={() => { setRescheduleModal(r); setNewDateTimeInput(''); setRescheduleError(''); }}
                           style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#faf5ff', color:'#7c3aed', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-calendar-event" /> Proposer un créneau
@@ -471,7 +471,7 @@ export default function MesReservations() {
                   {payModal.statut === 'en_attente_frais' ? 'Frais de mise en relation' : payModal.service?.nom}
                 </span>
                 <span style={{ fontWeight:900, color:'var(--text-dark, #0c2340)', fontSize:'1.05rem' }}>
-                  {payModal.statut === 'en_attente_frais' ? '1 000' : Number(payModal.montant).toLocaleString()} Fcfa
+                  {payModal.statut === 'en_attente_frais' ? '500' : Number(payModal.montant).toLocaleString()} Fcfa
                 </span>
               </div>
             </div>

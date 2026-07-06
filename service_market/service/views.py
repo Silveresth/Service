@@ -1056,6 +1056,18 @@ class ReservationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def proposer_creneau(self, request, pk=None):
         reservation = self.get_object()
+        
+        try:
+            prestataire = request.user.prestataire_profile
+        except Exception:
+            return Response({'error': 'Seul le prestataire peut proposer un créneau'}, status=403)
+            
+        if reservation.service.prestataire != prestataire:
+            return Response({'error': 'Vous n\'êtes pas le prestataire de ce service'}, status=403)
+            
+        if reservation.statut == 'en_attente_frais':
+            return Response({'error': 'Impossible de proposer un créneau avant le paiement des frais de réservation.'}, status=400)
+
         date_debut = request.data.get('date_debut')
         if not date_debut:
             return Response({'error': 'Veuillez préciser le nouveau créneau'}, status=400)
