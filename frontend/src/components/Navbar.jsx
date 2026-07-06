@@ -741,6 +741,10 @@ export default function Navbar() {
         const newNotif = { id: Date.now(), message: data.message, type: data.notif_type, lue: false, created_at: data.created_at || new Date().toISOString() };
         setNotifications(prev => [newNotif, ...prev]);
         setUnreadCount(prev => prev + 1);
+        
+        // Dispatch custom event to notify other pages of real-time update
+        window.dispatchEvent(new CustomEvent('app_notification', { detail: data }));
+        
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           new Notification('Service Market', { body: data.message });
         }

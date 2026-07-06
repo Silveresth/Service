@@ -540,8 +540,48 @@ export default function ChatPage() {
   }, [id, user?.username]);
 
   useEffect(() => {
-    if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth' });
+    if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages]);
+
+  useEffect(() => {
+    if (!id || !user) return;
+
+    const handleNotif = (e) => {
+      const data = e.detail;
+      if (data && (data.notif_type === 'reservation' || data.notif_type === 'chat' || data.notif_type === 'systeme')) {
+        api.get(`/reservations/${id}/`).then(r => {
+          setReservation(r.data);
+          if (r.data) {
+            if (!r.data.confirmation || r.data.statut === 'annulee') {
+              setChatUnavailable(true);
+            } else {
+              setChatUnavailable(false);
+              // Also update messages if needed
+              api.get(`/reservations/${id}/messages/`)
+                .then(msgRes => {
+                  const normalized = (msgRes.data || []).map(m => ({
+                    ...m,
+                    message: m.message || m.contenu || '',
+                    sender: m.sender?.username || m.sender || '',
+                    sender_id: m.sender?.id ?? m.sender_id,
+                    timestamp: m.timestamp || m.date_envoi || null,
+                    is_me: (m.sender?.username || m.sender) === user?.username,
+                    status: 'sent',
+                  }));
+                  setMessages(normalized);
+                })
+                .catch(console.error);
+            }
+          }
+        }).catch(console.error);
+      }
+    };
+
+    window.addEventListener('app_notification', handleNotif);
+    return () => {
+      window.removeEventListener('app_notification', handleNotif);
+    };
+  }, [id, user]);
 
   useEffect(() => {
     if (!id || !user) return;

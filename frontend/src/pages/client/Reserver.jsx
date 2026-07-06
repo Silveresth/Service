@@ -148,12 +148,14 @@ export default function Reserver() {
             setLongitude(lng2.toFixed(6));
             reverseGeocode(lat2, lng2);
             if (mapRef.current) {
-              const latlng = [lat2, lng2];
-              mapRef.current.setView(latlng, 15);
+              mapRef.current.setCenter([lng2, lat2]);
+              mapRef.current.setZoom(15);
               if (markerRef.current) {
-                markerRef.current.setLatLng(latlng);
+                markerRef.current.setLngLat([lng2, lat2]);
               } else {
-                markerRef.current = window.L.marker(latlng).addTo(mapRef.current);
+                markerRef.current = new window.maplibregl.Marker({ draggable: true })
+                  .setLngLat([lng2, lat2])
+                  .addTo(mapRef.current);
               }
             }
           },

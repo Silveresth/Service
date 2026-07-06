@@ -54,13 +54,35 @@ export default function MesReservations() {
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
 
   useEffect(() => {
-    api.get('/reservations/').then(r => setReservations(r.data)).catch(console.error).finally(() => setLoading(false));
+    const fetchReservations = () => {
+      api.get('/reservations/')
+        .then(r => setReservations(r.data))
+        .catch(console.error)
+        .finally(() => setLoading(false));
+    };
+
+    fetchReservations();
     
     if (user && user.type_compte === 'client') {
       api.get('/favoris/')
           .then(r => setFavoris(r.data || []))
           .catch(console.error);
     }
+
+    const handleNotif = (e) => {
+      const data = e.detail;
+      // Refresh list on reservation/chat/systeme notifications
+      if (data && (data.notif_type === 'reservation' || data.notif_type === 'chat' || data.notif_type === 'systeme')) {
+        api.get('/reservations/')
+          .then(r => setReservations(r.data))
+          .catch(console.error);
+      }
+    };
+
+    window.addEventListener('app_notification', handleNotif);
+    return () => {
+      window.removeEventListener('app_notification', handleNotif);
+    };
   }, [user]);
 
   const showToast = (msg, type='success') => { setToast({msg,type}); setTimeout(() => setToast(null), 3500); };

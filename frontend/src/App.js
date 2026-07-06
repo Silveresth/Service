@@ -49,6 +49,16 @@ import './App.css';
 import './styles/global.css';
 import './styles/admin.css';
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
 function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -121,7 +131,7 @@ function AppContent() {
           <Route path="/admin/all-evaluations" element={<PrivateRoute adminOnly><AdminEvaluations /></PrivateRoute>} />
           <Route path="/admin/evaluations" element={<PrivateRoute adminOnly><AdminEvaluations /></PrivateRoute>} />
           <Route path="/admin/all-paiements" element={<PrivateRoute adminOnly><AdminAllPaiements /></PrivateRoute>} />
-           <Route path="/admin/all-categories" element={<PrivateRoute adminOnly><AdminAllCategories /></PrivateRoute>} />
+          <Route path="/admin/all-categories" element={<PrivateRoute adminOnly><AdminAllCategories /></PrivateRoute>} />
           <Route path="/admin/All-services" element={<PrivateRoute adminOnly><AdminAllServices /></PrivateRoute>} />
           <Route path="/admin/all-signalements" element={<PrivateRoute adminOnly><AdminAllSignalements /></PrivateRoute>} />
           <Route path="/inscription-client" element={<Register />} />
@@ -150,6 +160,7 @@ function App() {
 
   return (
     <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ScrollToTop />
       <AppContent />
     </HashRouter>
   );

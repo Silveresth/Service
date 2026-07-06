@@ -64,6 +64,22 @@ export default function AdminDashboard() {
   useEffect(() => { 
     fetchStats();
     fetchRetraits();
+
+    const refreshStatsAndRetraits = () => {
+      api.get('/admin/stats/')
+        .then(r => { setStats(r.data); })
+        .catch(() => {});
+      api.get('/retraits/').then(r => setRetraits(r.data || [])).catch(() => {});
+    };
+
+    const handleNotif = (e) => {
+      refreshStatsAndRetraits();
+    };
+
+    window.addEventListener('app_notification', handleNotif);
+    return () => {
+      window.removeEventListener('app_notification', handleNotif);
+    };
   }, []);
 
   const fetchStats = () => {

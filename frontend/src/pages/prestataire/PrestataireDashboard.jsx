@@ -61,6 +61,19 @@ export default function PrestataireDashboard() {
   }, []);
 
   useEffect(() => {
+    const fetchDashboardData = () => {
+      Promise.all([
+        api.get('/prestataires/stats/'),
+        api.get('/reservations/').catch(() => ({ data: [] })),
+        api.get('/retraits/').catch(() => ({ data: [] })),
+      ]).then(([s, r, rt]) => {
+        setStats(s.data);
+        setRes((r.data || []).slice(0, 6));
+        setRetraitHistory(rt.data || []);
+        setPortfolioItems(s.data.portfolio || []);
+      }).catch(console.error);
+    };
+
     Promise.all([
       api.get('/prestataires/stats/'),
       api.get('/reservations/').catch(() => ({ data: [] })),
@@ -71,6 +84,18 @@ export default function PrestataireDashboard() {
       setRetraitHistory(rt.data || []);
       setPortfolioItems(s.data.portfolio || []);
     }).catch(console.error).finally(() => setLoading(false));
+
+    const handleNotif = (e) => {
+      const data = e.detail;
+      if (data && (data.notif_type === 'reservation' || data.notif_type === 'retrait' || data.notif_type === 'chat' || data.notif_type === 'systeme')) {
+        fetchDashboardData();
+      }
+    };
+
+    window.addEventListener('app_notification', handleNotif);
+    return () => {
+      window.removeEventListener('app_notification', handleNotif);
+    };
   }, []);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
