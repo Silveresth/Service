@@ -515,114 +515,85 @@ export default function Home() {
           <div style={{ position: 'absolute', top: -50, left: '20%', width: 250, height: 250, borderRadius: '50%', background: 'radial-gradient(circle, rgba(2,132,199,0.2) 0%, transparent 70%)', pointerEvents: 'none' }} />
           
           <div className="container">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28, flexWrap: 'wrap', gap: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', marginBottom: 28 }}>
               <div>
-                <span style={{ color: '#38bdf8', fontSize: '0.9rem', fontWeight: 700, display: 'block', marginBottom: 8 }}>
+                <span style={{ color: '#38bdf8', fontSize: '0.95rem', fontWeight: 700, display: 'block', marginBottom: 8 }}>
                   Sélection Premium
                 </span>
                 <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.5rem, 3vw, 2.1rem)', color: '#fff', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>
-                  Nos Prestataires Certifiés PRO
+                  Nos Prestataires Certifiés PRO & Prestige
                 </h2>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button 
-                  onClick={() => {
-                    const el = document.getElementById('pro-services-slider');
-                    if (el) el.scrollBy({ left: -300, behavior: 'smooth' });
-                  }}
-                  style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', border: 'none', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                >
-                  <i className="bi bi-chevron-left" />
-                </button>
-                <button 
-                  onClick={() => {
-                    const el = document.getElementById('pro-services-slider');
-                    if (el) el.scrollBy({ left: 300, behavior: 'smooth' });
-                  }}
-                  style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', border: 'none', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                >
-                  <i className="bi bi-chevron-right" />
-                </button>
               </div>
             </div>
 
-            <div 
-              id="pro-services-slider"
-              style={{
-                display: 'flex',
-                gap: 20,
-                overflowX: 'auto',
-                paddingBottom: 16,
-                scrollbarWidth: 'none',
-                msOverflowStyle: 'none'
-              }}
-              className="pro-slider-track"
-            >
-              {proServices.map(s => {
-                const isPres = s.prestataire?.type_abonnement === 'prestige';
-                const color = isPres ? '#fbbf24' : '#22c55e';
-                const bgGrad = isPres 
-                  ? 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)'
-                  : 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)';
-                  
-                return (
-                  <Link 
-                    key={s.id} 
-                    to={`/services/${s.id}`} 
-                    style={{ textDecoration: 'none', flexShrink: 0, width: 280 }}
-                  >
-                    <div 
-                      style={{
-                        background: '#0f172a',
-                        borderRadius: 20,
-                        border: `1.5px solid ${isPres ? 'rgba(251,191,36,0.3)' : 'rgba(34,197,94,0.3)'}`,
-                        padding: 16,
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 12,
-                        transition: 'all 0.25s',
-                        boxShadow: `0 8px 24px rgba(0,0,0,0.2)`
-                      }}
-                      className="pro-service-card"
+            <div className="pro-slider-container">
+              <div className="pro-slider-track-animated">
+                {[...proServices, ...proServices, ...proServices].map((s, idx) => {
+                  const isPres = s.prestataire?.type_abonnement === 'prestige';
+                  const color = isPres ? '#fbbf24' : '#22c55e';
+                  const bgGrad = isPres 
+                    ? 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)'
+                    : 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)';
+                    
+                  return (
+                    <Link 
+                      key={`${s.id}-marquee-${idx}`} 
+                      to={`/services/${s.id}`} 
+                      style={{ textDecoration: 'none', flexShrink: 0, width: 280 }}
                     >
-                      <div style={{ height: 140, borderRadius: 14, overflow: 'hidden', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                        {s.image_url ? (
-                          <img src={s.image_url} alt={s.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          <i className={`bi ${s.categorie?.icone || 'bi-briefcase'}`} style={{ fontSize: '2.5rem', color: '#64748b', opacity: 0.5 }} />
-                        )}
-                        <span style={{ position: 'absolute', top: 10, left: 10, background: bgGrad, color: 'white', padding: '3px 9px', borderRadius: 20, fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.02em', border: '1px solid rgba(255,255,255,0.2)' }}>
-                          {isPres ? 'Prestige' : 'Pro'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h4 style={{ margin: '0 0 6px', fontWeight: 800, fontSize: '0.95rem', color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {s.nom}
-                        </h4>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: '#94a3b8' }}>
-                          <i className="bi bi-person-fill" style={{ color }} />
-                          <span style={{ color: '#f8fafc' }}>{s.prestataire?.user?.first_name || s.prestataire?.user?.username}</span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 12, marginTop: 'auto' }}>
-                        <div>
-                          <div style={{ fontSize: '0.62rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Tarif</div>
-                          <span style={{ fontWeight: 800, color: '#38bdf8', fontSize: '0.92rem' }}>
-                            Sur devis
+                      <div 
+                        style={{
+                          background: '#0f172a',
+                          borderRadius: 20,
+                          border: `1.5px solid ${isPres ? 'rgba(251,191,36,0.3)' : 'rgba(34,197,94,0.3)'}`,
+                          padding: 16,
+                          height: '100%',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 12,
+                          transition: 'all 0.25s',
+                          boxShadow: `0 8px 24px rgba(0,0,0,0.2)`
+                        }}
+                        className="pro-service-card"
+                      >
+                        <div style={{ height: 140, borderRadius: 14, overflow: 'hidden', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                          {s.image_url ? (
+                            <img src={s.image_url} alt={s.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <i className={`bi ${s.categorie?.icone || 'bi-briefcase'}`} style={{ fontSize: '2.5rem', color: '#64748b', opacity: 0.5 }} />
+                          )}
+                          <span style={{ position: 'absolute', top: 10, left: 10, background: bgGrad, color: 'white', padding: '3px 9px', borderRadius: 20, fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.02em', border: '1px solid rgba(255,255,255,0.2)' }}>
+                            {isPres ? 'Prestige' : 'Pro'}
                           </span>
                         </div>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color, display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
-                          Réserver <i className="bi bi-arrow-right" />
-                        </span>
-                      </div>
 
-                    </div>
-                  </Link>
-                );
-              })}
+                        <div>
+                          <h4 style={{ margin: '0 0 6px', fontWeight: 800, fontSize: '0.95rem', color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {s.nom}
+                          </h4>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: '#94a3b8' }}>
+                            <i className="bi bi-person-fill" style={{ color }} />
+                            <span style={{ color: '#f8fafc' }}>{s.prestataire?.user?.first_name || s.prestataire?.user?.username}</span>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 12, marginTop: 'auto' }}>
+                          <div>
+                            <div style={{ fontSize: '0.62rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Tarif</div>
+                            <span style={{ fontWeight: 800, color: '#38bdf8', fontSize: '0.92rem' }}>
+                              {s.tarif ? `${parseFloat(s.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
+                            </span>
+                          </div>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color, display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
+                            Réserver <i className="bi bi-arrow-right" />
+                          </span>
+                        </div>
+
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
 
           </div>

@@ -3547,3 +3547,27 @@ html, body {
   border: 1px solid rgba(56, 189, 248, 0.18) !important;
 }
 
+/* Infinite horizontal scroll for home page Pro services */
+.pro-slider-container {
+  overflow: hidden;
+  width: 100%;
+  position: relative;
+  padding: 10px 0;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+.pro-slider-track-animated {
+  display: flex;
+  gap: 20px;
+  width: max-content;
+  animation: svScrollHorizontal 35s linear infinite;
+}
+.pro-slider-track-animated:hover {
+  animation-play-state: paused;
+}
+
+@keyframes svScrollHorizontal {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
