@@ -629,8 +629,8 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 24 }}>
-              {[...Array(6)].map((_, i) => (
+            <div className="home-sv-grid">
+              {[...Array(4)].map((_, i) => (
                 <div key={i} className="home-card-white" style={{ borderRadius: 22, overflow: 'hidden', background: '#fff' }}>
                   <div className="skeleton" style={{ height: 180 }} />
                   <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -643,7 +643,7 @@ export default function Home() {
               ))}
             </div>
           ) : (
-            <div className="sv-grid">
+            <div className="home-sv-grid">
               {recommendedServices.map((s, i) => {
                 const abonneTier = s.prestataire?.type_abonnement || 'gratuit';
                 const isPremium = abonneTier === 'pro' || abonneTier === 'prestige';
