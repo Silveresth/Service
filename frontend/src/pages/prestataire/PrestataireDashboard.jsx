@@ -1,6 +1,6 @@
 import '../../styles/prestatairedashboard.css';
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area
@@ -45,7 +45,6 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function PrestataireDashboard() {
   const { user } = useAuth();
-  const location = useLocation();
   const [stats, setStats]           = useState(null);
   const [reservations, setRes]      = useState([]);
   const [retraitHistory, setRetraitHistory] = useState([]);
@@ -58,6 +57,7 @@ export default function PrestataireDashboard() {
   const [kycDocCertif, setKycDocCertif] = useState(null);
   const [kycUploading, setKycUploading] = useState(false);
   const [showKycModal, setShowKycModal] = useState(false);
+  const [showPortfolioModal, setShowPortfolioModal] = useState(false);
   const [loading, setLoading]       = useState(true);
   const [toast, setToast]           = useState('');
   const [now, setNow]               = useState(new Date());
@@ -252,7 +252,7 @@ export default function PrestataireDashboard() {
     { to: '/prestataire-ajouter-service',   icon: 'plus-circle-fill', title: 'Ajouter Service', color: '#f0fdf4', ic: '#22c55e', count: '+' },
     { to: '/mes-reservations',              icon: 'calendar-check-fill', title: 'Réservations',  color: '#fef3c7', ic: '#d97706', count: stats.total_reservations || 0 },
     { to: '/mes-ateliers',                  icon: 'geo-alt-fill',     title: 'Ateliers',         color: '#fce7f3', ic: '#ec4899', count: stats.ateliers_count || 0 },
-    { to: '#portfolio-section',             icon: 'images',           title: 'Réalisations',     color: '#ede9fe', ic: '#6366f1', count: portfolioItems.length },
+    { action: () => setShowPortfolioModal(true), icon: 'images',       title: 'Réalisations',     color: '#ede9fe', ic: '#6366f1', count: portfolioItems.length },
   ];
 
   const METRICS = [
@@ -363,21 +363,26 @@ export default function PrestataireDashboard() {
         {/* ── Quick Actions ── */}
         <div className="pd-actions">
           {QUICK.map(a => {
-            const isAnchor = a.to.startsWith('#');
-            const handleClick = (e) => {
-              if (isAnchor) {
-                e.preventDefault();
-                const el = document.getElementById(a.to.substring(1));
-                if (el) {
-                  el.scrollIntoView({ behavior: 'smooth' });
-                }
-              }
-            };
+            if (a.action) {
+              return (
+                <button
+                  key={a.title}
+                  onClick={a.action}
+                  className="pd-action"
+                  style={{ cursor: 'pointer', outline: 'none', fontFamily: 'inherit', width: '100%', border: '1.5px solid #e0f2fe' }}
+                >
+                  <div className="pd-action-icon" style={{ background: a.color }}>
+                    <i className={`bi bi-${a.icon}`} style={{ color: a.ic }}></i>
+                  </div>
+                  <span className="pd-action-title">{a.title}</span>
+                  <span className="pd-action-badge">{a.count}</span>
+                </button>
+              );
+            }
             return (
               <Link 
                 key={a.to} 
-                to={isAnchor ? location.pathname + a.to : a.to} 
-                onClick={handleClick}
+                to={a.to} 
                 className="pd-action"
               >
                 <div className="pd-action-icon" style={{ background: a.color }}>
@@ -697,64 +702,6 @@ export default function PrestataireDashboard() {
 
 
 
-        {/* ── Gestion du Portfolio ── */}
-        <div id="portfolio-section" className="pd-reservations" style={{ marginTop: 28 }}>
-          <div className="pd-res-card">
-            <div className="pd-res-head" style={{ justifyContent: 'space-between', display: 'flex', alignItems: 'center' }}>
-              <h3><i className="bi bi-images"></i> Mon Portfolio de Réalisations</h3>
-              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
-                {portfolioItems.length} photo{portfolioItems.length > 1 ? 's' : ''} publique{portfolioItems.length > 1 ? 's' : ''}
-              </span>
-            </div>
-
-            <div style={{ padding: '20px' }}>
-              {/* Formulaire d'ajout */}
-              <form onSubmit={handlePortfolioAdd} style={{ background: 'var(--bg-tertiary, #f8fafc)', borderRadius: 16, padding: 18, border: '1px solid var(--border-light, #e2e8f0)', marginBottom: 20 }}>
-                <h4 style={{ margin: '0 0 12px', fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>Ajouter des réalisations au portfolio</h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, alignItems: 'end' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #475569)', marginBottom: 6 }}>Sélectionner des images</label>
-                    <input type="file" id="portfolio-file-input" multiple accept="image/*" onChange={(e) => setPortfolioFiles(Array.from(e.target.files))} style={{ fontSize: '0.8rem', width: '100%' }} />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #475569)', marginBottom: 6 }}>Description courte (optionnel)</label>
-                    <input type="text" placeholder="Ex: Pose de carrelage salon" value={portfolioDesc} onChange={(e) => setPortfolioDesc(e.target.value)} style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border-light, #cbd5e1)', background: 'var(--bg-primary, #fff)', color: 'var(--text-dark)', fontSize: '0.8rem', width: '100%', outline: 'none' }} />
-                  </div>
-                </div>
-                <button type="submit" disabled={portfolioUploading} style={{ marginTop: 14, padding: '8px 16px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', border: 'none', borderRadius: 10, fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {portfolioUploading ? 'Téléversement...' : <><i className="bi bi-cloud-arrow-up-fill"></i> Ajouter au portfolio</>}
-                </button>
-              </form>
-
-              {/* Galerie actuelle */}
-              {portfolioItems.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '30px 10px', border: '2px dashed #cbd5e1', borderRadius: 16 }}>
-                  <i className="bi bi-camera" style={{ fontSize: '2rem', color: '#94a3b8', display: 'block', marginBottom: 8 }} />
-                  <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Votre portfolio est vide. Ajoutez vos premières photos de réalisations ci-dessus !</span>
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 14 }}>
-                  {portfolioItems.map(item => (
-                    <div key={item.id} style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', background: 'white' }}>
-                      <div style={{ width: '100%', height: 110 }}>
-                        <img src={item.image_url} alt={item.description} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      </div>
-                      {item.description && (
-                        <div style={{ padding: '6px 8px', fontSize: '0.68rem', fontWeight: 600, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.description}>
-                          {item.description}
-                        </div>
-                      )}
-                      <button type="button" onClick={() => handlePortfolioDelete(item.id)} style={{ position: 'absolute', top: 6, right: 6, background: 'rgba(239, 68, 68, 0.95)', border: 'none', color: 'white', width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '0.75rem', boxShadow: '0 2px 6px rgba(0,0,0,0.15)', padding: 0 }}>
-                        <i className="bi bi-trash-fill" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
       </div>
 
       {/* Toast */}
@@ -879,6 +826,69 @@ export default function PrestataireDashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Portfolio */}
+      {showPortfolioModal && (
+        <div style={{ position:'fixed', top:0, left:0, right:0, bottom:0, background:'rgba(12,35,64,0.6)', backdropFilter: 'blur(5px)', zIndex:10000, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }} onClick={() => setShowPortfolioModal(false)}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ background:'var(--bg-secondary, #fff)', borderRadius:24, padding:28, maxWidth:600, width:'100%', maxHeight: '90vh', overflowY: 'auto', boxShadow:'0 25px 50px rgba(0,0,0,0.22)', border: '1px solid var(--border-light, rgba(56, 189, 248, 0.15))' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <h3 style={{ fontSize:'1.25rem', fontWeight:800, color:'var(--text-dark, #0c2340)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="bi bi-images" style={{ color: '#6366f1' }}></i> Mon Portfolio de Réalisations
+              </h3>
+              <button 
+                onClick={() => setShowPortfolioModal(false)} 
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.95rem', fontWeight: 'bold' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Formulaire d'ajout */}
+            <form onSubmit={handlePortfolioAdd} style={{ background: 'var(--bg-tertiary, #f8fafc)', borderRadius: 16, padding: 18, border: '1px solid var(--border-light, #e2e8f0)', marginBottom: 20 }}>
+              <h4 style={{ margin: '0 0 12px', fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>Ajouter des réalisations au portfolio</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, alignItems: 'end' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #475569)', marginBottom: 6 }}>Sélectionner des images</label>
+                  <input type="file" id="portfolio-file-input" multiple accept="image/*" onChange={(e) => setPortfolioFiles(Array.from(e.target.files))} style={{ fontSize: '0.8rem', width: '100%' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #475569)', marginBottom: 6 }}>Description courte (optionnel)</label>
+                  <input type="text" placeholder="Ex: Pose de carrelage salon" value={portfolioDesc} onChange={(e) => setPortfolioDesc(e.target.value)} style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border-light, #cbd5e1)', background: 'var(--bg-primary, #fff)', color: 'var(--text-dark)', fontSize: '0.8rem', width: '100%', outline: 'none' }} />
+                </div>
+              </div>
+              <button type="submit" disabled={portfolioUploading} style={{ marginTop: 14, padding: '8px 16px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', border: 'none', borderRadius: 10, fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                {portfolioUploading ? 'Téléversement...' : <><i className="bi bi-cloud-arrow-up-fill"></i> Ajouter au portfolio</>}
+              </button>
+            </form>
+
+            {/* Galerie actuelle */}
+            {portfolioItems.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '30px 10px', border: '2px dashed #cbd5e1', borderRadius: 16 }}>
+                <i className="bi bi-camera" style={{ fontSize: '2rem', color: '#94a3b8', display: 'block', marginBottom: 8 }} />
+                <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Votre portfolio est vide. Ajoutez vos premières photos de réalisations ci-dessus !</span>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 14 }}>
+                {portfolioItems.map(item => (
+                  <div key={item.id} style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', background: 'white' }}>
+                    <div style={{ width: '100%', height: 110 }}>
+                      <img src={item.image_url} alt={item.description} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </div>
+                    {item.description && (
+                      <div style={{ padding: '6px 8px', fontSize: '0.68rem', fontWeight: 600, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.description}>
+                        {item.description}
+                      </div>
+                    )}
+                    <button type="button" onClick={() => handlePortfolioDelete(item.id)} style={{ position: 'absolute', top: 6, right: 6, background: 'rgba(239, 68, 68, 0.95)', border: 'none', color: 'white', width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '0.75rem', boxShadow: '0 2px 6px rgba(0,0,0,0.15)', padding: 0 }}>
+                      <i className="bi bi-trash-fill" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
