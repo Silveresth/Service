@@ -251,7 +251,6 @@ export default function PrestataireDashboard() {
     { to: '/prestataire-ajouter-service',   icon: 'plus-circle-fill', title: 'Ajouter Service', color: '#f0fdf4', ic: '#22c55e', count: '+' },
     { to: '/mes-reservations',              icon: 'calendar-check-fill', title: 'Réservations',  color: '#fef3c7', ic: '#d97706', count: stats.total_reservations || 0 },
     { to: '/mes-ateliers',                  icon: 'geo-alt-fill',     title: 'Ateliers',         color: '#fce7f3', ic: '#ec4899', count: stats.ateliers_count || 0 },
-    { to: '/mon-abonnement',                icon: 'gem',              title: 'Abonnement Pro',   color: '#ede9fe', ic: '#6366f1', count: '★' },
   ];
 
   const METRICS = [
@@ -395,7 +394,7 @@ export default function PrestataireDashboard() {
         </div>
 
         {/* ── Espace prestataire ── */}
-        <div style={{ marginBottom: 28 }}>
+        <div style={{ maxWidth: 1200, margin: '28px auto 0', padding: '0 24px', marginBottom: 28 }}>
           <h2 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
             <i className="bi bi-grid-3x3-gap-fill" style={{ color: '#0284c7' }} /> Espace prestataire
           </h2>
