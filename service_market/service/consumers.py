@@ -1,7 +1,24 @@
 import json
 import logging
 import asyncio
+import re
 logger = logging.getLogger(__name__)
+
+# ── Masquage des numéros de téléphone ─────────────────────────────────────────
+# Protège le modèle économique des 500 FCFA en empêchant l'échange direct
+# de coordonnées dans le chat avant paiement de la prestation.
+_PHONE_PATTERN = re.compile(
+    r'(?:'
+    r'(?:\+|00)\d{7,15}'           # E.164 international : +228XXXXXXXX, 00228...
+    r'|(?:(?:\d[\s\-\.]{0,2}){7,10}\d)'  # séquences de chiffres espacés (min 8 chiffres)
+    r'|(?:[2-9]\d{7})'              # numéros togolais courts 8 chiffres
+    r')',
+    re.VERBOSE
+)
+
+def _mask_phones(text):
+    """Remplace tous les numéros de téléphone du texte par [Numéro masqué]."""
+    return _PHONE_PATTERN.sub('[Numéro masqué]', text)
 
 CHANNEL_LAYER_TIMEOUT = 8  # secondes
 
@@ -59,11 +76,14 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     async def receive(self, text_data):
         data = json.loads(text_data)
-        message = data.get('message', '')
+        raw_message = data.get('message', '')
         client_ref = data.get('client_ref')  # id temporaire côté front pour accuser réception
 
-        if not message.strip():
+        if not raw_message.strip():
             return
+
+        # ── Masquer les numéros de téléphone avant tout traitement ─────────
+        message = _mask_phones(raw_message)
 
         # Vérifier si le chat est actif (uniquement en statut confirme) pour envoyer un message
         if not await self.can_send_messages(self.room_name):
@@ -177,6 +197,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
             if reservation.statut == 'annulee':
                 logger.warning(f"[ChatConsumer] Réservation {reservation_id} statut='{reservation.statut}' — chat refusé")
                 return False
+            # Les admins peuvent accéder au chat pour arbitrage des litiges
+            if self.user.is_staff or self.user.is_superuser:
+                return True
             is_client = reservation.client.user_id == self.user.id
             is_prestataire = reservation.service.prestataire.user_id == self.user.id
             if not (is_client or is_prestataire):
@@ -190,8 +213,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def can_send_messages(self, reservation_id):
         try:
             reservation = Reservation.objects.get(id=reservation_id)
-            # L'envoi de messages est autorisé sauf si la réservation est annulée
-            return reservation.statut != 'annulee'
+            # L'envoi de messages est bloqué si la réservation est terminée ou annulée
+            return reservation.statut not in ['annulee', 'terminee']
         except Reservation.DoesNotExist:
             return False
 

@@ -33,6 +33,18 @@ body {
   text-align: left;
 }
 
+/* Hide footer on mobile — bottom nav replaces it */
+@media (max-width: 900px) {
+  .footer-custom {
+    display: none !important;
+  }
+
+  /* Hide hamburger — bottom nav handles mobile navigation */
+  .nb-hamburger {
+    display: none !important;
+  }
+}
+
 /* ── THEME DARK (via data-theme on <html>) ── */
 :root[data-theme="dark"] {
   --primary-color:     #38bdf8;

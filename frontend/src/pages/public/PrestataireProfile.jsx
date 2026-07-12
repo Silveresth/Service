@@ -705,9 +705,11 @@ export default function PrestataireProfile() {
                       <i className="bi bi-tools" /> {prestataire.specialite}
                     </span>
                   )}
-                  <span className="pp-hero-tag verified">
-                    <i className="bi bi-shield-check-fill" /> Identité vérifiée
-                  </span>
+                  {prestataire.statut_verification === 'verifie' && (
+                    <span className="pp-hero-tag verified" style={{ background: '#dbeafe', color: '#1d4ed8', border: '1px solid #93c5fd', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 20, fontSize: '0.78rem', fontWeight: 700 }}>
+                      <i className="bi bi-patch-check-fill" style={{ color: '#1d4ed8' }} /> Artisan Vérifié
+                    </span>
+                  )}
                   {prestataire.badges && prestataire.badges.map(b => (
                     <span 
                       key={b.id} 

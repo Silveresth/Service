@@ -2,7 +2,7 @@ import '../../styles/prestatairedashboard.css';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
+  XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts';
 import api from '../../api/axios';
@@ -26,6 +26,7 @@ const STATUT_LABEL = {
   confirmee:           { label: 'Confirmée',   color: '#059669', bg: '#d1fae5', icon: 'check-circle-fill' },
   terminee:            { label: 'Terminée',    color: '#059669', bg: '#d1fae5', icon: 'flag-fill' },
   annulee:             { label: 'Annulée',     color: '#dc2626', bg: '#fee2e2', icon: 'x-circle-fill' },
+  en_litige:           { label: 'En litige',   color: '#b45309', bg: '#fef3c7', icon: 'exclamation-triangle-fill' },
 };
 
 const fmt = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -51,6 +52,11 @@ export default function PrestataireDashboard() {
   const [portfolioFiles, setPortfolioFiles] = useState([]);
   const [portfolioDesc, setPortfolioDesc]   = useState('');
   const [portfolioUploading, setPortfolioUploading] = useState(false);
+  const [kycVerif, setKycVerif] = useState(null); // null | 'non_verifie' | 'en_cours' | 'verifie' | 'rejete'
+  const [kycDocIdentite, setKycDocIdentite] = useState(null);
+  const [kycDocCertif, setKycDocCertif] = useState(null);
+  const [kycUploading, setKycUploading] = useState(false);
+  const [showKycModal, setShowKycModal] = useState(false);
   const [loading, setLoading]       = useState(true);
   const [toast, setToast]           = useState('');
   const [now, setNow]               = useState(new Date());
@@ -83,6 +89,7 @@ export default function PrestataireDashboard() {
       setRes((r.data || []).slice(0, 6));
       setRetraitHistory(rt.data || []);
       setPortfolioItems(s.data.portfolio || []);
+      setKycVerif(s.data.statut_verification || 'non_verifie');
     }).catch(console.error).finally(() => setLoading(false));
 
     const handleNotif = (e) => {
@@ -120,6 +127,7 @@ export default function PrestataireDashboard() {
   const [retraitMethode, setRetraitMethode] = useState('flooz');
   const [retraitNumero, setRetraitNumero] = useState('');
   const [retraitLoading, setRetraitLoading] = useState(false);
+  const [showRetraitHistory, setShowRetraitHistory] = useState(false);
 
   const handleRetrait = async (e) => {
     e.preventDefault();
@@ -182,6 +190,27 @@ export default function PrestataireDashboard() {
       showToast('Réalisation supprimée du portfolio.');
     } catch {
       showToast('Erreur lors de la suppression.');
+    }
+  };
+
+  const handleKycSubmit = async (e) => {
+    e.preventDefault();
+    if (!kycDocIdentite && !kycDocCertif) return showToast('Veuillez sélectionner au moins un document.');
+    setKycUploading(true);
+    const data = new FormData();
+    if (kycDocIdentite) data.append('document_identite', kycDocIdentite);
+    if (kycDocCertif) data.append('document_certification', kycDocCertif);
+    try {
+      const res = await api.post('/prestataires/soumettre_kyc/', data, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      setKycVerif(res.data.statut_verification);
+      setShowKycModal(false);
+      showToast('Dossier KYC soumis avec succès ! En attente de validation.');
+    } catch {
+      showToast('Erreur lors de la soumission du dossier.');
+    } finally {
+      setKycUploading(false);
     }
   };
 
@@ -328,62 +357,7 @@ export default function PrestataireDashboard() {
           </div>
         </div>
 
-        {/* Banner Passer Pro */}
-        {(stats.type_abonnement === 'standard' || stats.type_abonnement === 'gratuit') && (
-          <div style={{
-            background: 'linear-gradient(135deg, #1e1b4b, #311042)',
-            border: '2px solid rgba(124, 58, 237, 0.45)',
-            borderRadius: 18,
-            padding: '20px 24px',
-            color: '#fff',
-            marginBottom: 24,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-            flexWrap: 'wrap',
-            boxShadow: '0 10px 25px rgba(124, 58, 237, 0.15)',
-            position: 'relative',
-            overflow: 'hidden'
-          }}>
-            <div style={{ position: 'absolute', width: 120, height: 120, background: '#7c3aed', filter: 'blur(70px)', top: -30, left: -20, opacity: 0.4 }} />
-            <div style={{ position: 'absolute', width: 120, height: 120, background: '#10b981', filter: 'blur(70px)', bottom: -30, right: -20, opacity: 0.3 }} />
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, zIndex: 1, minWidth: 250, flex: 1 }}>
-              <div style={{ width: 52, height: 52, borderRadius: 14, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <i className="bi bi-lightning-charge-fill" style={{ color: '#fbbf24', fontSize: '1.6rem' }} />
-              </div>
-              <div>
-                <h3 style={{ margin: 0, fontWeight: 800, fontSize: '1.05rem', color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  Multipliez vos réservations par 5 ! 🚀
-                </h3>
-                <p style={{ margin: '4px 0 0', color: '#cbd5e1', fontSize: '0.85rem', lineHeight: 1.4 }}>
-                  Passez au plan <strong>Pro</strong> ou <strong>Prestige</strong> pour apparaître en tête de liste des services avec une bordure animée et réduire votre commission à <strong>3%</strong> ou <strong>0%</strong>.
-                </p>
-              </div>
-            </div>
-            
-            <Link to="/mon-abonnement" style={{
-              zIndex: 1,
-              padding: '11px 24px',
-              background: 'linear-gradient(135deg, #7c3aed, #0284c7)',
-              color: '#fff',
-              fontWeight: 800,
-              fontSize: '0.86rem',
-              borderRadius: 12,
-              border: 'none',
-              textDecoration: 'none',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              boxShadow: '0 8px 20px rgba(124, 58, 237, 0.35)',
-              transition: 'transform 0.2s'
-            }}>
-              Découvrir les plans <i className="bi bi-arrow-right" />
-            </Link>
-          </div>
-        )}
+
 
         {/* ── Quick Actions ── */}
         <div className="pd-actions">
@@ -418,6 +392,106 @@ export default function PrestataireDashboard() {
               </div>
             </div>
           ))}
+        </div>
+
+        {/* ── Espace prestataire ── */}
+        <div style={{ marginBottom: 28 }}>
+          <h2 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <i className="bi bi-grid-3x3-gap-fill" style={{ color: '#0284c7' }} /> Espace prestataire
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+
+            {/* Card 1 — Vérification du profil */}
+            <div style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 18, padding: '20px 22px', border: '1.5px solid var(--border-light, #e2e8f0)', boxShadow: '0 4px 16px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 42, height: 42, borderRadius: 12, background:
+                  kycVerif === 'verifie' ? '#d1fae5' :
+                  kycVerif === 'en_cours' ? '#fef3c7' :
+                  kycVerif === 'rejete'   ? '#fee2e2' : '#e0f2fe',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <i className={`bi bi-${
+                    kycVerif === 'verifie'  ? 'patch-check-fill' :
+                    kycVerif === 'en_cours' ? 'hourglass-split' :
+                    kycVerif === 'rejete'   ? 'x-octagon-fill' : 'patch-exclamation-fill'
+                  }`} style={{ fontSize: '1.2rem', color:
+                    kycVerif === 'verifie'  ? '#16a34a' :
+                    kycVerif === 'en_cours' ? '#d97706' :
+                    kycVerif === 'rejete'   ? '#dc2626' : '#0284c7'
+                  }} />
+                </div>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-dark, #0c2340)' }}>Vérification du profil</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>Statut KYC actuel</div>
+                </div>
+              </div>
+              <div style={{ padding: '8px 12px', borderRadius: 10, fontSize: '0.8rem', fontWeight: 700,
+                background:
+                  kycVerif === 'verifie'  ? '#d1fae5' :
+                  kycVerif === 'en_cours' ? '#fffbeb' :
+                  kycVerif === 'rejete'   ? '#fef2f2' : '#e0f2fe',
+                color:
+                  kycVerif === 'verifie'  ? '#15803d' :
+                  kycVerif === 'en_cours' ? '#92400e' :
+                  kycVerif === 'rejete'   ? '#991b1b' : '#0369a1',
+                display: 'flex', alignItems: 'center', gap: 6
+              }}>
+                {kycVerif === 'verifie'  && <><i className="bi bi-check-circle-fill" /> Artisan Vérifié ✓</>}
+                {kycVerif === 'en_cours' && <><i className="bi bi-hourglass-split" /> En examen — 24/48h</>}
+                {kycVerif === 'rejete'   && <><i className="bi bi-x-circle-fill" /> Dossier rejeté</>}
+                {(!kycVerif || kycVerif === 'non_verifie') && <><i className="bi bi-exclamation-circle-fill" /> Non vérifié</>}
+              </div>
+              {(kycVerif === 'non_verifie' || kycVerif === 'rejete' || !kycVerif) && (
+                <button onClick={() => setShowKycModal(true)} style={{ marginTop: 'auto', padding: '10px 14px', background: kycVerif === 'rejete' ? '#dc2626' : '#0284c7', color: 'white', border: 'none', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <i className="bi bi-cloud-upload-fill" />
+                  {kycVerif === 'rejete' ? 'Resoumettre mes documents' : 'Soumettre mes documents'}
+                </button>
+              )}
+            </div>
+
+            {/* Card 2 — Abonnement */}
+            <div style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 18, padding: '20px 22px', border: '1.5px solid var(--border-light, #e2e8f0)', boxShadow: '0 4px 16px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 42, height: 42, borderRadius: 12, background: '#ede9fe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <i className="bi bi-gem" style={{ fontSize: '1.2rem', color: '#6366f1' }} />
+                </div>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-dark, #0c2340)' }}>Abonnement</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>Votre plan actuel</div>
+                </div>
+              </div>
+              <div style={{ padding: '8px 12px', borderRadius: 10, fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6,
+                background: stats.type_abonnement === 'prestige' ? '#fef3c7' : stats.type_abonnement === 'pro' ? '#d1fae5' : '#f1f5f9',
+                color:      stats.type_abonnement === 'prestige' ? '#92400e' : stats.type_abonnement === 'pro' ? '#065f46' : '#475569'
+              }}>
+                {stats.type_abonnement === 'prestige' && <><i className="bi bi-gem" /> Plan Prestige 🌟</>}
+                {stats.type_abonnement === 'pro'      && <><i className="bi bi-patch-check-fill" /> Plan Pro ✓</>}
+                {(!stats.type_abonnement || stats.type_abonnement === 'standard' || stats.type_abonnement === 'gratuit') && <><i className="bi bi-person-fill" /> Plan Standard</>}
+              </div>
+              <Link to="/mon-abonnement" style={{ marginTop: 'auto', padding: '10px 14px', background: 'linear-gradient(135deg, #7c3aed, #0284c7)', color: 'white', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <i className="bi bi-arrow-up-circle-fill" /> Gérer mon abonnement
+              </Link>
+            </div>
+
+            {/* Card 3 — Historique des retraits */}
+            <div style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 18, padding: '20px 22px', border: '1.5px solid var(--border-light, #e2e8f0)', boxShadow: '0 4px 16px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 42, height: 42, borderRadius: 12, background: '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <i className="bi bi-cash-stack" style={{ fontSize: '1.2rem', color: '#22c55e' }} />
+                </div>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-dark, #0c2340)' }}>Historique des retraits</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>{retraitHistory.length} retrait{retraitHistory.length !== 1 ? 's' : ''} enregistré{retraitHistory.length !== 1 ? 's' : ''}</div>
+                </div>
+              </div>
+              <div style={{ padding: '8px 12px', borderRadius: 10, fontSize: '0.8rem', fontWeight: 700, background: '#f0fdf4', color: '#065f46', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <i className="bi bi-wallet2" /> Solde : {(stats.solde || 0).toLocaleString()} F
+              </div>
+              <button onClick={() => setShowRetraitHistory(true)} style={{ marginTop: 'auto', padding: '10px 14px', background: '#0f172a', color: 'white', border: 'none', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <i className="bi bi-clock-history" /> Voir l'historique
+              </button>
+            </div>
+
+          </div>
         </div>
 
         {/* Modal Retrait */}
@@ -603,80 +677,7 @@ export default function PrestataireDashboard() {
           </div>
         </div>
 
-        {/* ── Historique des retraits ── */}
-        <div className="pd-reservations" style={{ marginTop: 28 }}>
-          <div className="pd-res-card">
-            <div className="pd-res-head">
-              <h3><i className="bi bi-cash-stack"></i> Historique des retraits</h3>
-            </div>
 
-            {retraitHistory.length === 0 ? (
-              <div className="pd-res-empty" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '32px 16px', gap: 8 }}>
-                <i className="bi bi-wallet" style={{ fontSize: '2.2rem', color: '#cbd5e1' }}></i>
-                <p style={{ margin: 0, color: '#64748b', fontSize: '0.88rem' }}>Aucun retrait effectué pour le moment.</p>
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table className="pd-res-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Montant</th>
-                      <th>Méthode</th>
-                      <th>Numéro</th>
-                      <th>Statut</th>
-                      <th>Notes Admin</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {retraitHistory.map(r => {
-                      let badgeBg = '#fef3c7';
-                      let badgeColor = '#d97706';
-                      let badgeIcon = 'clock-fill';
-                      let label = 'En attente';
-                      if (r.statut === 'validee') {
-                        badgeBg = '#d1fae5';
-                        badgeColor = '#065f46';
-                        badgeIcon = 'check-circle-fill';
-                        label = 'Validée';
-                      } else if (r.statut === 'rejetee') {
-                        badgeBg = '#fee2e2';
-                        badgeColor = '#991b1b';
-                        badgeIcon = 'x-circle-fill';
-                        label = 'Rejetée';
-                      }
-
-                      return (
-                        <tr key={r.id}>
-                          <td style={{ color: '#64748b', whiteSpace: 'nowrap' }}>
-                            {fmt(r.date_demande)}
-                          </td>
-                          <td className="pd-res-amount" style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>
-                            {Number(r.montant || 0).toLocaleString()} F
-                          </td>
-                          <td style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted, #475569)' }}>
-                            {r.methode}
-                          </td>
-                          <td style={{ fontStyle: 'italic', color: 'var(--text-muted, #64748b)' }}>
-                            {r.numero_paiement}
-                          </td>
-                          <td>
-                            <span className="pd-status-badge" style={{ background: badgeBg, color: badgeColor }}>
-                              <i className={`bi bi-${badgeIcon}`}></i> {label}
-                            </span>
-                          </td>
-                          <td style={{ color: '#64748b', fontSize: '0.8rem', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.notes_admin}>
-                            {r.notes_admin || '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
 
         {/* ── Gestion du Portfolio ── */}
         <div className="pd-reservations" style={{ marginTop: 28 }}>
@@ -742,6 +743,125 @@ export default function PrestataireDashboard() {
       {toast && (
         <div className="pd-toast">
           <i className="bi bi-check-circle-fill"></i> {toast}
+        </div>
+      )}
+
+      {/* Modal Historique des retraits */}
+      {showRetraitHistory && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={() => setShowRetraitHistory(false)}>
+          <div style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 20, padding: 0, maxWidth: 760, width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid var(--border-light, transparent)' }} onClick={e => e.stopPropagation()}>
+            <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--border-light, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="bi bi-cash-stack" style={{ color: '#22c55e' }} /> Historique des retraits
+              </h2>
+              <button onClick={() => setShowRetraitHistory(false)} style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: 'var(--text-muted, #64748b)', lineHeight: 1 }}>×</button>
+            </div>
+            <div style={{ overflowY: 'auto', padding: '16px 24px 24px' }}>
+              {retraitHistory.length === 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '40px 16px', gap: 10 }}>
+                  <i className="bi bi-wallet" style={{ fontSize: '2.5rem', color: '#cbd5e1' }} />
+                  <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem', fontWeight: 600 }}>Aucun retrait effectué pour le moment.</p>
+                </div>
+              ) : (
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="pd-res-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Montant</th>
+                        <th>Méthode</th>
+                        <th>Numéro</th>
+                        <th>Statut</th>
+                        <th>Notes Admin</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {retraitHistory.map(r => {
+                        let badgeBg = '#fef3c7';
+                        let badgeColor = '#d97706';
+                        let badgeIcon = 'clock-fill';
+                        let label = 'En attente';
+                        if (r.statut === 'validee') {
+                          badgeBg = '#d1fae5';
+                          badgeColor = '#065f46';
+                          badgeIcon = 'check-circle-fill';
+                          label = 'Validée';
+                        } else if (r.statut === 'rejetee') {
+                          badgeBg = '#fee2e2';
+                          badgeColor = '#991b1b';
+                          badgeIcon = 'x-circle-fill';
+                          label = 'Rejetée';
+                        }
+                        return (
+                          <tr key={r.id}>
+                            <td style={{ color: '#64748b', whiteSpace: 'nowrap' }}>{fmt(r.date_demande)}</td>
+                            <td className="pd-res-amount" style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>{Number(r.montant || 0).toLocaleString()} F</td>
+                            <td style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted, #475569)' }}>{r.methode}</td>
+                            <td style={{ fontStyle: 'italic', color: 'var(--text-muted, #64748b)' }}>{r.numero_paiement}</td>
+                            <td>
+                              <span className="pd-status-badge" style={{ background: badgeBg, color: badgeColor }}>
+                                <i className={`bi bi-${badgeIcon}`} /> {label}
+                              </span>
+                            </td>
+                            <td style={{ color: '#64748b', fontSize: '0.8rem', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.notes_admin}>{r.notes_admin || '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal KYC */}
+      {showKycModal && (
+        <div className="modal-overlay" onClick={() => setShowKycModal(false)} style={{ background: 'rgba(12,35,64,0.6)' }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', borderRadius: '16px' }}>
+            <div className="modal-header-custom" style={{ backgroundColor: '#0c2340', color: 'white' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'white', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="bi bi-patch-check-fill"></i> Soumettre mes documents de vérification (KYC)
+              </h3>
+              <button onClick={() => setShowKycModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
+            </div>
+            <form onSubmit={handleKycSubmit}>
+              <div className="modal-body-custom" style={{ padding: 24 }}>
+                <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 12, padding: 12, marginBottom: 20, fontSize: '0.85rem', color: '#0369a1' }}>
+                  <i className="bi bi-info-circle-fill me-2"></i>
+                  Votre dossier sera examiné par notre équipe dans les 24-48h. Vous recevrez une notification dès la validation.
+                </div>
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ fontWeight: 700, fontSize: '0.85rem', display: 'block', marginBottom: 6 }}>
+                    <i className="bi bi-card-text me-2" style={{ color: '#0284c7' }}></i>
+                    Pièce d'identité (CNI, Passeport) *
+                  </label>
+                  <input type="file" accept="image/*,application/pdf"
+                    onChange={(e) => setKycDocIdentite(e.target.files[0])}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>JPG, PNG ou PDF. Taille max: 5 MB</div>
+                </div>
+                <div>
+                  <label style={{ fontWeight: 700, fontSize: '0.85rem', display: 'block', marginBottom: 6 }}>
+                    <i className="bi bi-award-fill me-2" style={{ color: '#059669' }}></i>
+                    Diplôme / Attestation de qualification (optionnel)
+                  </label>
+                  <input type="file" accept="image/*,application/pdf"
+                    onChange={(e) => setKycDocCertif(e.target.files[0])}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>Attestation professionnelle, certificat de formation, etc.</div>
+                </div>
+              </div>
+              <div className="modal-footer-custom" style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn-secondary-custom" onClick={() => setShowKycModal(false)}>Annuler</button>
+                <button type="submit" className="btn-primary-custom" disabled={kycUploading}
+                  style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {kycUploading ? <><span style={{ width: 14, height: 14, border: '2px solid white', borderTop: '2px solid transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.8s linear infinite' }}></span> Envoi...</> : <><i className="bi bi-cloud-upload"></i> Soumettre mon dossier</>}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </>

@@ -28,7 +28,7 @@ export default function Prestataires() {
   const [specialiteFiltre, setSpecialiteFiltre] = useState('all');
 
   useEffect(() => {
-    api.get('/prestataires/')
+    api.get('/prestataires/?statut_verification=verifie')
       .then(r => setPrestataires(r.data))
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -58,10 +58,7 @@ export default function Prestataires() {
   const getNom = (p) =>
     `${p.user?.first_name || ''} ${p.user?.last_name || ''}`.trim() || p.user?.username || 'Artisan';
 
-  const getNoteStars = (note) => {
-    if (!note) return '—';
-    return '★'.repeat(Math.round(note)) + '☆'.repeat(5 - Math.round(note));
-  };
+
 
   return (
     <>
@@ -215,41 +212,17 @@ export default function Prestataires() {
                         </h4>
                         <span className="pr2-handle">@{p.user?.username || 'artisan'}</span>
 
-                        <span className="pr2-verified">
-                          <i className="bi bi-shield-check-fill" style={{ color: '#10b981' }} />
-                          Identité vérifiée
-                        </span>
+                        {p.statut_verification === 'verifie' && (
+                          <span className="pr2-verified">
+                            <i className="bi bi-shield-check-fill" style={{ color: '#10b981' }} />
+                            Identité vérifiée
+                          </span>
+                        )}
 
                         {p.specialite && (
                           <span className="pr2-spec-tag">
                             <i className="bi bi-tools" style={{ fontSize: '0.75rem' }} /> {p.specialite}
                           </span>
-                        )}
-
-                        {p.badges && p.badges.length > 0 && (
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', margin: '8px 0 12px' }}>
-                            {p.badges.map(b => (
-                              <span 
-                                key={b.id} 
-                                title={b.label}
-                                style={{ 
-                                  background: b.bg, 
-                                  borderColor: b.border, 
-                                  color: b.color,
-                                  border: '1px solid',
-                                  padding: '2px 8px',
-                                  borderRadius: '12px',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px'
-                                }}
-                              >
-                                <i className={`bi ${b.icon}`} /> {b.label}
-                              </span>
-                            ))}
-                          </div>
                         )}
 
                         <p className="pr2-bio">

@@ -237,6 +237,7 @@ export default function Reserver() {
       clearTimeout(timer);
       if (map) map.remove();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etape]);
 
   if (loading) return (

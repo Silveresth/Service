@@ -1,0 +1,354 @@
+/* ══════════════════════════════════════════════════════════
+   MOBILE-NATIVE DESIGN SYSTEM
+   Pour ServiceMarket + Capacitor/Android APK
+   Touch-first, safe-areas, native-feel UX
+   ══════════════════════════════════════════════════════════ */
+
+/* ─── Safe Area Globals ─── */
+:root {
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left, 0px);
+  --safe-right:  env(safe-area-inset-right, 0px);
+
+  /* Mobile spacing scale */
+  --mobile-page-padding: 16px;
+  --mobile-card-radius:  16px;
+  --mobile-touch-min:    44px; /* Apple/Google recommended touch target */
+  --mobile-bottom-nav-h: 60px;
+
+  /* Native-feel transitions */
+  --spring-bounce:  cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-smooth:  cubic-bezier(0.22, 1, 0.36, 1);
+  --native-ease:    cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* ─── iOS/Android Momentum Scroll ─── */
+@media (max-width: 900px) {
+  html {
+    -webkit-overflow-scrolling: touch;
+    overflow-x: hidden;
+  }
+
+  body {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    overflow-x: hidden;
+  }
+
+  /* Prevent text size adjustment on orientation change */
+  * {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Better tap feedback than default blue flash */
+  * {
+    -webkit-tap-highlight-color: rgba(56, 189, 248, 0.1);
+  }
+
+  /* Minimum touch target for interactive elements */
+  button, a, [role="button"], input[type="checkbox"], input[type="radio"], select {
+    min-height: var(--mobile-touch-min);
+    min-width: var(--mobile-touch-min);
+  }
+
+  /* Exception for inline links */
+  p a, li a, span a {
+    min-height: unset;
+    min-width: unset;
+  }
+
+  /* Page padding on mobile */
+  .page-content {
+    padding: 0 var(--mobile-page-padding);
+  }
+
+  /* Remove hover states on mobile (they cause sticky states on touch) */
+  @media (hover: none) {
+    *:hover {
+      /* Let individual components handle this */
+    }
+  }
+}
+
+/* ─── Mobile Typography ─── */
+@media (max-width: 600px) {
+  /* Prevent zoom on iOS when focusing inputs */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="search"],
+  input[type="url"],
+  select,
+  textarea {
+    font-size: 16px !important; /* Must be 16px to prevent iOS zoom */
+  }
+
+  /* Tighter headings on small screens */
+  h1 { font-size: clamp(1.5rem, 6vw, 2.2rem); }
+  h2 { font-size: clamp(1.2rem, 5vw, 1.7rem); }
+  h3 { font-size: clamp(1rem, 4vw, 1.3rem); }
+}
+
+/* ─── Mobile Cards: More touch-friendly ─── */
+@media (max-width: 900px) {
+  .card-custom {
+    border-radius: var(--mobile-card-radius);
+  }
+
+  /* Stack grids to single column on small mobile */
+  .services-grid,
+  .prestataires-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Horizontal scroll for category chips */
+  .categories-scroll-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 4px;
+    margin: 0 -16px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .categories-scroll-wrap::-webkit-scrollbar { display: none; }
+}
+
+/* ─── Swipeable Sheet Modal ─── */
+.mobile-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 9000;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  animation: sheet-fade-in 0.25s var(--spring-smooth) forwards;
+}
+
+.mobile-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9001;
+  background: white;
+  border-radius: 24px 24px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 16px);
+  max-height: 92dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  transform: translateY(100%);
+  animation: sheet-slide-up 0.4s var(--spring-smooth) forwards;
+  box-shadow: 0 -8px 40px rgba(0,0,0,0.3);
+}
+
+.mobile-sheet-handle {
+  width: 40px;
+  height: 4px;
+  background: #e2e8f0;
+  border-radius: 4px;
+  margin: 12px auto 4px;
+  flex-shrink: 0;
+}
+
+@keyframes sheet-fade-in {
+  to { opacity: 1; }
+}
+
+@keyframes sheet-slide-up {
+  to { transform: translateY(0); }
+}
+
+/* ─── Pull-to-refresh hint ─── */
+.ptr-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  gap: 8px;
+}
+
+/* ─── Floating Action Button (mobile) ─── */
+.mobile-fab {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .mobile-fab {
+    display: flex;
+    position: fixed;
+    bottom: calc(var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom) + 16px);
+    right: 20px;
+    z-index: 450;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #0c2340, #0284c7);
+    color: white;
+    border: none;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    box-shadow: 0 6px 24px rgba(2,132,199,0.45);
+    transition: transform 0.2s var(--spring-bounce), box-shadow 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-fab:active {
+    transform: scale(0.92);
+    box-shadow: 0 2px 12px rgba(2,132,199,0.3);
+  }
+}
+
+/* ─── Mobile Page Header (sticky with safe area) ─── */
+.mobile-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(240, 248, 255, 0.95);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(2,132,199,0.1);
+  padding: 12px 16px 10px;
+}
+
+/* ─── Swipe gesture helpers ─── */
+.swipe-close-handle {
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+/* ─── Native input focus ring on mobile ─── */
+@media (max-width: 900px) {
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--primary-color) !important;
+    box-shadow: 0 0 0 3px rgba(2,132,199,0.18) !important;
+  }
+}
+
+/* ─── Skeleton loading (native-feel) ─── */
+@keyframes skeleton-wave {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 25%,
+    #f1f5f9 50%,
+    #e2e8f0 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-wave 1.4s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+/* ─── Smooth page transitions ─── */
+.page-enter {
+  opacity: 0;
+  transform: translateX(20px);
+}
+
+.page-enter-active {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.25s var(--spring-smooth), transform 0.25s var(--spring-smooth);
+}
+
+/* ─── Prevent desktop hover on mobile ─── */
+@media (hover: none) and (pointer: coarse) {
+  .card-custom:hover {
+    transform: none !important;
+    box-shadow: var(--card-shadow) !important;
+  }
+
+  .btn:hover {
+    transform: none !important;
+  }
+}
+
+/* ─── Mobile-only: make the main content area account for top navbar ─── */
+@media (max-width: 900px) {
+  main {
+    min-height: 100dvh;
+    /* Account for bottom nav + safe area */
+    padding-bottom: calc(var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ─── Capacitor status bar safe area ─── */
+@media (max-width: 900px) {
+  .nb-bar {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+/* ─── Better scrollbar on mobile ─── */
+@media (max-width: 900px) {
+  ::-webkit-scrollbar {
+    display: none;
+  }
+
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+}
+
+/* ─── Mobile Toast notification ─── */
+.mobile-toast {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 70px);
+  left: 16px;
+  right: 16px;
+  z-index: 8000;
+  background: #0c2340;
+  color: white;
+  padding: 14px 18px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  animation: toast-in 0.4s var(--spring-bounce) both;
+  font-weight: 600;
+  font-size: 0.88rem;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-20px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ─── High-density touch list items ─── */
+@media (max-width: 900px) {
+  .list-item-touch {
+    padding: 14px 16px;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+    cursor: pointer;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: rgba(2,132,199,0.08);
+  }
+
+  .list-item-touch:active {
+    background: rgba(2,132,199,0.06);
+  }
+}

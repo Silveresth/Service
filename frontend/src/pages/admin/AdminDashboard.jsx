@@ -2,7 +2,7 @@ import '../../styles/admindashboard.css';
 import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
+  XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell, BarChart, Bar
 } from 'recharts';
 import api from '../../api/axios';
@@ -41,6 +41,9 @@ const QUICK_LINKS = [
   { to:'/admin/all-categories',   icon:'tags-fill',        label:'Catégories',    desc:'Types de services',         color:'#6366f1', bg:'#e0e7ff' },
   { to:'/admin/all-ateliers',     icon:'geo-alt-fill',     label:'Ateliers',      desc:'Localisations',             color:'#14b8a6', bg:'#ccfbf1' },
   { to:'/admin/all-signalements', icon:'exclamation-octagon-fill', label:'Signalements', desc:'Signalements clients',    color:'#ef4444', bg:'#fee2e2' },
+  { to:'/admin/all-kyc',          icon:'patch-check-fill',  label:'Dossiers KYC',  desc:'Vérification prestataires', color:'#0ea5e9', bg:'#f0f9ff' },
+  { to:'/admin/all-litiges',      icon:'shield-exclamation', label:'Litiges',       desc:'Arbitrage & remboursements', color:'#dc2626', bg:'#fef2f2' },
+  { to:'/admin/retraits',         icon:'cash-stack',          label:'Retraits',      desc:'Demandes de retrait',        color:'#10b981', bg:'#d1fae5' },
 ];
 
 
@@ -54,12 +57,8 @@ export default function AdminDashboard() {
   const [annee, setAnnee]   = useState(new Date().getFullYear());
 
   const [retraits, setRetraits] = useState([]);
-  const [retraitFilter, setRetraitFilter] = useState('all');
-
-  const [withdrawalActionModal, setWithdrawalActionModal] = useState(null); // { id, action: 'valider' | 'rejeter' }
-  const [notesAdminInput, setNotesAdminInput] = useState('');
-  const [withdrawalError, setWithdrawalError] = useState('');
-  const [withdrawalSubmitting, setWithdrawalSubmitting] = useState(false);
+  const [kycList, setKycList] = useState([]);
+  const [litigeList, setLitigeList] = useState([]);
 
   useEffect(() => { 
     fetchStats();
@@ -70,6 +69,8 @@ export default function AdminDashboard() {
         .then(r => { setStats(r.data); })
         .catch(() => {});
       api.get('/retraits/').then(r => setRetraits(r.data || [])).catch(() => {});
+      api.get('/admin/all_kyc/').then(r => setKycList(r.data || [])).catch(() => {});
+      api.get('/admin/all_litiges/').then(r => setLitigeList(r.data || [])).catch(() => {});
     };
 
     const handleNotif = (e) => {
@@ -88,43 +89,15 @@ export default function AdminDashboard() {
       .then(r => { setStats(r.data); setError(null); })
       .catch(() => setError('Impossible de récupérer les statistiques.'))
       .finally(() => setLoading(false));
+    api.get('/admin/all_kyc/').then(r => setKycList(r.data || [])).catch(() => {});
+    api.get('/admin/all_litiges/').then(r => setLitigeList(r.data || [])).catch(() => {});
   };
 
   const fetchRetraits = () => {
     api.get('/retraits/').then(r => setRetraits(r.data || [])).catch(() => {});
   };
 
-  const validerRetrait = (id) => {
-    setWithdrawalActionModal({ id, action: 'valider' });
-    setNotesAdminInput('');
-    setWithdrawalError('');
-  };
 
-  const rejeterRetrait = (id) => {
-    setWithdrawalActionModal({ id, action: 'rejeter' });
-    setNotesAdminInput('');
-    setWithdrawalError('');
-  };
-
-  const submitWithdrawalAction = async () => {
-    if (withdrawalActionModal.action === 'rejeter' && !notesAdminInput.trim()) {
-      setWithdrawalError('Le motif du rejet est obligatoire.');
-      return;
-    }
-    setWithdrawalSubmitting(true);
-    setWithdrawalError('');
-    try {
-      const endpoint = withdrawalActionModal.action === 'valider' ? 'valider' : 'rejeter';
-      await api.post(`/retraits/${withdrawalActionModal.id}/${endpoint}/`, { notes_admin: notesAdminInput });
-      fetchRetraits();
-      fetchStats();
-      setWithdrawalActionModal(null);
-    } catch (e) {
-      setWithdrawalError(e.response?.data?.error || 'Erreur lors de la mise à jour du retrait.');
-    } finally {
-      setWithdrawalSubmitting(false);
-    }
-  };
 
   const downloadPDF = () => {
     setPdfLoading(true); setPdfMsg('');
@@ -494,21 +467,151 @@ export default function AdminDashboard() {
       }
       curY += 10;
 
-      // ── Table retraits ──
+
+      // ── PAGE 3 — KYC, Litiges & Retraits ─────────────────────────
+      doc.addPage();
+
+      // Header page 3 (compact)
+      setFill('#0c2340'); doc.rect(0, 0, W, 20, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+      setTextCol('#ffffff');
+      doc.text('SERVICE MARKET TOGO', margin, 13);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+      setTextCol('#93c5fd');
+      doc.text(`Rapport détaillé (suite) — ${nomMois} ${annee}`, W - margin, 13, { align: 'right' });
+      setFill('#0284c7'); doc.rect(0, 18, W, 2, 'F');
+
+      curY = 30;
+
+      // ── Table KYC ─────────────────────────────────────────────
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#d97706');
-      doc.text('RETRAITS DE FONDS', margin, curY);
-      setStroke('#fef3c7'); doc.setLineWidth(0.3);
+      setTextCol('#0284c7');
+      doc.text('DOSSIERS DE VÉRIFICATION (KYC)', margin, curY);
+      setStroke('#e0f2fe'); doc.setLineWidth(0.3);
+      doc.line(margin + 58, curY - 1, W - margin, curY - 1);
+      curY += 5;
+
+      const thKyc = ['#', 'Prestataire', 'Spécialité', 'Téléphone', 'Statut'];
+      const twKyc = [8, 52, 44, 34, 32];
+      setFill('#f0f9ff'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
+      setStroke('#bae6fd'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+      setTextCol('#0369a1');
+      txX = margin + 3;
+      thKyc.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += twKyc[i]; });
+      curY += 9;
+
+      const kycRows = (kycList || []).slice(0, 6);
+      kycRows.forEach((k, i) => {
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#f0f9ff';
+        setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+        setTextCol('#0c2340');
+        let kx = margin + 3;
+        const name = ((k.user?.first_name || k.user?.username || '—')).substring(0, 24);
+        const statusText = k.statut_verification === 'verifie' ? 'Vérifié' : k.statut_verification === 'rejete' ? 'Rejeté' : k.statut_verification === 'en_cours' ? 'À vérifier' : 'Non soumis';
+        const vals = [
+          String(i+1),
+          name,
+          (k.specialite || '—').substring(0, 20),
+          k.user?.telephone || '—',
+          statusText
+        ];
+        vals.forEach((v, j) => {
+          if (j === 4) {
+            const sc = k.statut_verification === 'verifie' ? '#065f46' : k.statut_verification === 'rejete' ? '#991b1b' : k.statut_verification === 'en_cours' ? '#b45309' : '#64748b';
+            setTextCol(sc); doc.setFont('helvetica', 'bold');
+            doc.text(v, kx, curY + 5.5);
+            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+          } else {
+            doc.text(v, kx, curY + 5.5);
+          }
+          kx += twKyc[j];
+        });
+        setStroke('#f1f5f9'); doc.setLineWidth(0.15);
+        doc.line(margin, curY + 7.5, margin + contentW, curY + 7.5);
+        curY += 7.5;
+      });
+      if (kycRows.length === 0) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+        setTextCol('#94a3b8');
+        doc.text('Aucun dossier de vérification.', margin + contentW/2, curY + 6, { align: 'center' });
+        curY += 12;
+      }
+      curY += 10;
+
+      // ── Table Litiges ──────────────────────────────────────────
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+      setTextCol('#ef4444');
+      doc.text('LITIGES & ARBITRAGES', margin, curY);
+      setStroke('#fee2e2'); doc.setLineWidth(0.3);
+      doc.line(margin + 42, curY - 1, W - margin, curY - 1);
+      curY += 5;
+
+      const thLit = ['#', 'Rés. #', 'Service', 'Client', 'Artisan', 'Motif'];
+      const twLit = [8, 16, 44, 34, 34, 34];
+      setFill('#fef2f2'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
+      setStroke('#fecaca'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+      setTextCol('#991b1b');
+      txX = margin + 3;
+      thLit.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += twLit[i]; });
+      curY += 9;
+
+      const litRows = (litigeList || []).slice(0, 6);
+      litRows.forEach((l, i) => {
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#fef2f2';
+        setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+        setTextCol('#0c2340');
+        let lx = margin + 3;
+        const vals = [
+          String(i+1),
+          `#${l.id}`,
+          (l.service_nom || '—').substring(0, 20),
+          (l.client_nom || '—').substring(0, 16),
+          (l.prestataire_nom || '—').substring(0, 16),
+          (l.litige_motif || '—').substring(0, 16)
+        ];
+        vals.forEach((v, j) => {
+          if (j === 1) {
+            doc.setFont('helvetica', 'bold');
+            doc.text(v, lx, curY + 5.5);
+            doc.setFont('helvetica', 'normal');
+          } else {
+            doc.text(v, lx, curY + 5.5);
+          }
+          lx += twLit[j];
+        });
+        setStroke('#f1f5f9'); doc.setLineWidth(0.15);
+        doc.line(margin, curY + 7.5, margin + contentW, curY + 7.5);
+        curY += 7.5;
+      });
+      if (litRows.length === 0) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+        setTextCol('#94a3b8');
+        doc.text('Aucun litige actif.', margin + contentW/2, curY + 6, { align: 'center' });
+        curY += 12;
+      }
+      curY += 10;
+
+      // ── Table Retraits ─────────────────────────────────────────
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+      setTextCol('#10b981');
+      doc.text('DEMANDES DE RETRAIT', margin, curY);
+      setStroke('#d1fae5'); doc.setLineWidth(0.3);
       doc.line(margin + 42, curY - 1, W - margin, curY - 1);
       curY += 5;
 
       const th3 = ['#', 'Prestataire', 'Montant', 'Méthode', 'Numéro', 'Statut'];
       const tw3 = [8, 48, 30, 24, 34, 30];
-      setFill('#fffbeb'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
-      setStroke('#fef3c7'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
+      setFill('#f0fdf4'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
+      setStroke('#a7f3d0'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-      setTextCol('#b45309');
+      setTextCol('#065f46');
       txX = margin + 3;
       th3.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += tw3[i]; });
       curY += 9;
@@ -520,7 +623,7 @@ export default function AdminDashboard() {
       }).slice(0, 6);
 
       monthRetraits.forEach((r, i) => {
-        const rowBg = i % 2 === 0 ? '#ffffff' : '#fffbeb';
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
         setTextCol('#0c2340');
@@ -561,7 +664,7 @@ export default function AdminDashboard() {
       }
 
       // ── Footer ────────────────────────────────────────────────
-      [1, 2].forEach(pNum => {
+      [1, 2, 3].forEach(pNum => {
         doc.setPage(pNum);
         setFill('#f8fafc'); doc.rect(0, H - 12, W, 12, 'F');
         setStroke('#e2e8f0'); doc.setLineWidth(0.3);
@@ -569,7 +672,7 @@ export default function AdminDashboard() {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
         setTextCol('#94a3b8');
         doc.text('Service Market Togo — Plateforme de mise en relation', margin, H - 5);
-        doc.text(`Rapport ${nomMois} ${annee} — Page ${pNum}/2`, W - margin, H - 5, { align: 'right' });
+        doc.text(`Rapport ${nomMois} ${annee} — Page ${pNum}/3`, W - margin, H - 5, { align: 'right' });
       });
 
       // ── Numérotation pages ────────────────────────────────────
@@ -645,6 +748,15 @@ export default function AdminDashboard() {
           </div>
         </div>
 
+        {error && (
+          <div className="adash-section" style={{ marginTop:16, padding: '0 24px' }}>
+            <div style={{ background:'#fee2e2', color:'#991b1b', borderRadius:12, padding:'12px 16px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+              <span><i className="bi bi-exclamation-triangle-fill me-2"></i>{error}</span>
+              <button onClick={fetchStats} style={{ background:'#ef4444', color:'#fff', border:'none', borderRadius:8, padding:'6px 14px', fontWeight:700, cursor:'pointer' }}>Réessayer</button>
+            </div>
+          </div>
+        )}
+
         {/* ── Stats cards ── */}
         <div className="adash-stats-container" style={{ 
           display:'grid', 
@@ -661,6 +773,8 @@ export default function AdminDashboard() {
             { label:'Services actifs',value:stats.total_services,     icon:'briefcase-fill', bg:'#d1fae5', ic:'#10b981', trend:'+8%' },
             { label:'Réservations',   value:stats.total_reservations, icon:'calendar-check-fill', bg:'#fef3c7', ic:'#d97706', trend:'+24%' },
             { label:'Prestataires',   value:stats.total_prestataires, icon:'person-badge-fill',   bg:'#ede9fe', ic:'#8b5cf6', trend:'+5%' },
+            { label:'Litiges actifs', value:stats.total_litiges_actifs, icon:'shield-exclamation', bg:'#fee2e2', ic:'#dc2626', trend:'À arbitrer', urgent: true },
+            { label:'KYC en attente', value:stats.total_kyc_en_attente, icon:'patch-exclamation-fill', bg:'#fef3c7', ic:'#d97706', trend:'À valider', urgent: false },
           ].map((s,i) => (
             <div key={i} className="adash-stat adash-fade" style={{ 
               display: 'flex', 
@@ -670,8 +784,12 @@ export default function AdminDashboard() {
               padding: '20px',
               borderRadius: '20px',
               background: 'var(--bg-secondary, #fff)',
-              border: '1.5px solid var(--border-light, #e0f2fe)',
-              boxShadow: '0 4px 12px rgba(2,132,199,0.05)',
+              border: s.urgent && (stats.total_litiges_actifs || 0) > 0
+                ? '2px solid #fca5a5'
+                : '1.5px solid var(--border-light, #e0f2fe)',
+              boxShadow: s.urgent && (stats.total_litiges_actifs || 0) > 0
+                ? '0 4px 12px rgba(220,38,38,0.12)'
+                : '0 4px 12px rgba(2,132,199,0.05)',
               transition: 'all 0.2s ease',
               animationDelay: `${i * 0.1}s`
             }}>
@@ -684,13 +802,22 @@ export default function AdminDashboard() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '1.5rem',
-                flexShrink: 0
+                flexShrink: 0,
+                position: 'relative',
               }}>
                 <i className={`bi bi-${s.icon}`} style={{ color:s.ic }}></i>
+                {s.urgent && (stats.total_litiges_actifs || 0) > 0 && (
+                  <span style={{ position: 'absolute', top: -6, right: -6, width: 18, height: 18, background: '#dc2626', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.6rem', fontWeight: 900, color: 'white', border: '2px solid white', boxShadow: '0 2px 6px rgba(220,38,38,0.4)' }}>
+                    {stats.total_litiges_actifs}
+                  </span>
+                )}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="adash-stat-val" style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', lineHeight: 1.1 }}><AnimatedNumber value={s.value} /></div>
+                <div className="adash-stat-val" style={{ fontSize: '1.6rem', fontWeight: 800, color: s.urgent && (stats.total_litiges_actifs || 0) > 0 ? '#dc2626' : 'var(--text-dark, #0c2340)', lineHeight: 1.1 }}><AnimatedNumber value={s.value} /></div>
                 <div className="adash-stat-lbl" style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, marginTop: 4 }}>{s.label}</div>
+                {s.value > 0 && (
+                  <div style={{ fontSize: '0.72rem', color: s.urgent ? '#dc2626' : '#d97706', fontWeight: 700, marginTop: 3 }}>{s.trend}</div>
+                )}
               </div>
             </div>
           ))}
@@ -812,95 +939,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* ── Demandes de retrait ── */}
-        <div className="adash-section" style={{ marginTop:28 }}>
-          <div className="adash-section-title"><i className="bi bi-cash-stack"></i>Demandes et historique de retrait</div>
-          <div className="adash-table-card">
-            {/* Tabs Filter */}
-            <div style={{ display: 'flex', gap: 8, padding: '12px 20px', borderBottom: '1px solid var(--border-light, #f1f5f9)', background: 'var(--bg-tertiary, #fafbfc)', flexWrap: 'wrap' }}>
-              {['all', 'en_attente', 'validee', 'rejetee'].map(f => {
-                const count = f === 'all' ? retraits.length : retraits.filter(r => r.statut === f).length;
-                const label = f === 'all' ? 'Tous' : f === 'en_attente' ? 'En attente' : f === 'validee' ? 'Validés' : 'Rejetés';
-                const isActive = retraitFilter === f;
-                return (
-                  <button
-                    key={f}
-                    onClick={() => setRetraitFilter(f)}
-                    style={{
-                      padding: '6px 14px', borderRadius: 20, border: 'none',
-                      background: isActive ? 'var(--primary-color, #0284c7)' : 'var(--bg-primary, #f1f5f9)',
-                      color: isActive ? 'white' : 'var(--text-muted, #64748b)',
-                      fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', gap: 6,
-                    }}
-                  >
-                    {label} <span style={{ opacity: 0.7, fontSize: '0.72rem', background: isActive ? 'rgba(255,255,255,0.2)' : 'var(--border-light, rgba(0,0,0,0.06))', padding: '2px 6px', borderRadius: 10 }}>{count}</span>
-                  </button>
-                );
-              })}
-            </div>
 
-            <div style={{ overflowX:'auto' }}>
-              <table className="adash-tbl">
-                <thead>
-                  <tr>
-                    <th>Prestataire</th>
-                    <th>Montant</th>
-                    <th>Méthode</th>
-                    <th>Numéro</th>
-                    <th>Statut</th>
-                    <th>Actions / Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {retraits
-                    .filter(r => retraitFilter === 'all' ? true : r.statut === retraitFilter)
-                    .map(r => {
-                      let statusBg = '#fef3c7';
-                      let statusColor = '#d97706';
-                      let statusText = 'En attente';
-                      if (r.statut === 'validee') {
-                        statusBg = '#d1fae5';
-                        statusColor = '#065f46';
-                        statusText = 'Validé';
-                      } else if (r.statut === 'rejetee') {
-                        statusBg = '#fee2e2';
-                        statusColor = '#991b1b';
-                        statusText = 'Rejeté';
-                      }
-
-                      return (
-                        <tr key={r.id}>
-                          <td style={{ fontWeight:700 }}>{r.prestataire_nom}</td>
-                          <td style={{ color:'#0284c7', fontWeight:800 }}>{Number(r.montant).toLocaleString()} F</td>
-                          <td style={{ textTransform:'uppercase', fontSize:'.75rem', fontWeight:600 }}>{r.methode}</td>
-                          <td style={{ fontStyle:'italic' }}>{r.numero_paiement}</td>
-                          <td>
-                            <span style={{ background: statusBg, color: statusColor, padding:'3px 10px', borderRadius:50, fontSize:'.72rem', fontWeight:700 }}>
-                              {statusText}
-                            </span>
-                          </td>
-                          <td>
-                            {r.statut === 'en_attente' ? (
-                              <div style={{ display:'flex', gap:6 }}>
-                                <button onClick={() => validerRetrait(r.id)} style={{ padding:'4px 10px', background:'#d1fae5', color:'#065f46', border:'none', borderRadius:6, fontSize:'.75rem', fontWeight:700, cursor:'pointer' }}>Valider</button>
-                                <button onClick={() => rejeterRetrait(r.id)} style={{ padding:'4px 10px', background:'#fee2e2', color:'#991b1b', border:'none', borderRadius:6, fontSize:'.75rem', fontWeight:700, cursor:'pointer' }}>Rejeter</button>
-                              </div>
-                            ) : (
-                              <span style={{ color:'#64748b', fontSize:'.78rem' }}>{r.notes_admin || '—'}</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  {retraits.filter(r => retraitFilter === 'all' ? true : r.statut === retraitFilter).length === 0 && (
-                    <tr><td colSpan={6} style={{ textAlign:'center', color:'#94a3b8', padding:24 }}>Aucun retrait trouvé pour ce filtre</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
 
         {/* ── Tableaux récents ── */}
         <div className="adash-section" style={{ marginTop:28 }}>
@@ -973,72 +1012,6 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
-
-        {error && (
-          <div className="adash-section" style={{ marginTop:16 }}>
-            <div style={{ background:'#fee2e2', color:'#991b1b', borderRadius:12, padding:'12px 16px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-              <span><i className="bi bi-exclamation-triangle-fill me-2"></i>{error}</span>
-              <button onClick={fetchStats} style={{ background:'#ef4444', color:'#fff', border:'none', borderRadius:8, padding:'6px 14px', fontWeight:700, cursor:'pointer' }}>Réessayer</button>
-            </div>
-          </div>
-        )}
-
-        {/* Modal validation/rejet retrait */}
-        {withdrawalActionModal && (
-          <div onClick={e => e.target===e.currentTarget && setWithdrawalActionModal(null)}
-            style={{ position:'fixed', inset:0, background:'rgba(12,35,64,.55)', backdropFilter:'blur(4px)', zIndex:9999, display:'flex', alignItems:'center', justifyContent:'center', padding:16, animation:'fadeUp .2s ease' }}>
-            <div className="modal-box" style={{ background:'#fff', borderRadius:20, padding:28, maxWidth:420, width:'100%', boxShadow:'0 20px 60px rgba(0,0,0,.2)', animation:'fadeUp .25s ease' }}>
-              
-              {/* Header */}
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
-                <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-                  <div style={{ width:44, height:44, borderRadius:12, background: withdrawalActionModal.action === 'valider' ? '#e0f2fe' : '#fee2e2', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                    <i className={`bi bi-${withdrawalActionModal.action === 'valider' ? 'check-circle-fill' : 'x-circle-fill'}`} style={{ color: withdrawalActionModal.action === 'valider' ? '#0284c7' : '#ef4444', fontSize:'1.2rem' }} />
-                  </div>
-                  <div>
-                    <h4 style={{ margin:0, fontWeight:800, color:'#0c2340', fontSize:'1rem' }}>
-                      {withdrawalActionModal.action === 'valider' ? 'Valider le Retrait' : 'Rejeter le Retrait'}
-                    </h4>
-                    <p style={{ margin:0, color:'#64748b', fontSize:'0.78rem' }}>
-                      {withdrawalActionModal.action === 'valider' ? 'Confirmer la libération des fonds' : 'Refuser la demande de retrait'}
-                    </p>
-                  </div>
-                </div>
-                <button onClick={() => setWithdrawalActionModal(null)} style={{ background:'#f1f5f9', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'#64748b', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
-              </div>
-
-              {/* Input Notes/Motif */}
-              <div style={{ marginBottom: withdrawalError ? 8 : 18 }}>
-                <label style={{ display:'block', fontWeight:700, fontSize:'0.78rem', color:'#374151', marginBottom:8, textTransform:'uppercase', letterSpacing:'.04em' }}>
-                  {withdrawalActionModal.action === 'valider' ? 'Note optionnelle' : 'Motif du rejet (obligatoire)'}
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder={withdrawalActionModal.action === 'valider' ? 'Ex: Retrait effectué avec succès via Tmoney' : 'Indiquez la raison du rejet...'}
-                  value={notesAdminInput}
-                  onChange={e => setNotesAdminInput(e.target.value)}
-                  style={{ width:'100%', padding:'12px 14px', border:'1.5px solid #e2e8f0', borderRadius:10, outline:'none', fontSize:'0.92rem', color:'#0c2340', resize:'none', fontFamily:'inherit' }}
-                />
-              </div>
-
-              {withdrawalError && (
-                <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>
-                  ⚠️ {withdrawalError}
-                </div>
-              )}
-
-              <div style={{ display:'flex', gap:10 }}>
-                <button onClick={submitWithdrawalAction} disabled={withdrawalSubmitting}
-                  style={{ flex:1, padding:'13px', borderRadius:12, border:'none', background: withdrawalActionModal.action === 'valider' ? 'linear-gradient(135deg,#0c2340,#0284c7)' : 'linear-gradient(135deg,#b91c1c,#ef4444)', color:'#fff', fontWeight:800, fontSize:'0.9rem', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
-                  {withdrawalSubmitting ? 'Traitement…' : 'Confirmer'}
-                </button>
-                <button onClick={() => setWithdrawalActionModal(null)} style={{ padding:'13px 16px', borderRadius:12, border:'1.5px solid #e2e8f0', background:'#f8fafc', color:'#64748b', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
-                  Annuler
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
       </div>
     </>

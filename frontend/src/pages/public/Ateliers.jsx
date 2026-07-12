@@ -101,9 +101,9 @@ const STYLES = `
   border-radius: 20px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 12px 36px rgba(12,35,64,0.05);
-  padding: 20px;
-  margin-top: 24px;
-  margin-bottom: 24px;
+  padding: 12px;
+  margin-top: 14px;
+  margin-bottom: 14px;
   position: relative;
   z-index: 5;
   animation: at-up 0.6s cubic-bezier(0.22,1,0.36,1) 0.1s both;
@@ -111,23 +111,23 @@ const STYLES = `
 
 .at-search-wrap {
   position: relative;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .at-search-icon {
   position: absolute;
-  left: 18px; top: 50%;
+  left: 16px; top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8; font-size: 1rem;
+  color: #94a3b8; font-size: 0.95rem;
   pointer-events: none;
 }
 
 .at-search-input {
   width: 100%;
-  padding: 14px 44px 14px 48px;
+  padding: 10px 44px 10px 40px;
   border: 1.5px solid #e2e8f0;
-  border-radius: 16px;
-  font-size: 0.92rem;
+  border-radius: 12px;
+  font-size: 0.88rem;
   background: #f8fafc;
   outline: none;
   transition: all 0.2s;
@@ -160,7 +160,7 @@ const STYLES = `
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 6px;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
   scrollbar-width: none;
 }
 .at-chips::-webkit-scrollbar { display: none; }
@@ -170,13 +170,13 @@ const STYLES = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 16px;
+  padding: 5px 12px;
   border-radius: 30px;
   border: 1.5px solid #e2e8f0;
   background: white;
   color: #64748b;
   font-weight: 600;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
@@ -196,15 +196,15 @@ const STYLES = `
 .at-filters-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .at-select {
-  padding: 8px 14px;
+  padding: 6px 12px;
   border: 1.5px solid #e2e8f0;
-  border-radius: 12px;
-  font-size: 0.83rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
   background: #f8fafc;
   color: #374151;
   cursor: pointer;
@@ -222,7 +222,7 @@ const STYLES = `
   gap: 8px;
   cursor: pointer;
   user-select: none;
-  font-size: 0.83rem;
+  font-size: 0.8rem;
   color: #374151;
   font-weight: 600;
 }
@@ -542,7 +542,9 @@ export function CarteAteliers() {
       api.get('/ateliers/'),
       api.get('/categories/'),
     ]).then(([aRes, cRes]) => {
-      setAteliers(aRes.data);
+      const allAteliers = aRes.data || [];
+      const verifiedAteliers = allAteliers.filter(a => a.prestataire?.statut_verification === 'verifie');
+      setAteliers(verifiedAteliers);
       setCategories(cRes.data);
     }).catch(console.error).finally(() => setLoading(false));
   }, []);
@@ -1221,6 +1223,7 @@ export function AjouterAtelier() {
     return () => {
       if (map) map.remove();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSubmit = async (e) => {

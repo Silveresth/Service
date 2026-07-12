@@ -21,16 +21,15 @@ export default function Footer() {
                 { icon: 'linkedin', color: '#0a66c2', label: 'LinkedIn' },
                 { icon: 'twitter-x', color: '#000000', label: 'X (Twitter)' }
               ].map(social => (
-                <a
+                <button
                   key={social.icon}
-                  href="#"
                   className="social-icon"
-                  style={{ background: 'rgba(255,255,255,0.1)', color: social.color }}
+                  style={{ background: 'rgba(255,255,255,0.1)', color: social.color, border: 'none', cursor: 'pointer' }}
                   title={social.label}
                   aria-label={`Suivez-nous sur ${social.label}`}
                 >
                   <i className={`bi bi-${social.icon}`} aria-hidden="true"></i>
-                </a>
+                </button>
               ))}
             </div>
           </div>
@@ -57,7 +56,7 @@ export default function Footer() {
             <h5>Nos services</h5>
             <ul>
               {['Plomberie', 'Électricité', 'Ménage', 'Jardinage', 'Dépannage'].map(s => (
-                <li key={s}><a href="#"><i className="bi bi-chevron-right" style={{ fontSize: '0.7rem', marginRight: 6 }}></i>{s}</a></li>
+                <li key={s}><Link to="/services"><i className="bi bi-chevron-right" style={{ fontSize: '0.7rem', marginRight: 6 }}></i>{s}</Link></li>
               ))}
             </ul>
           </div>

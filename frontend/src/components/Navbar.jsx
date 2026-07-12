@@ -651,10 +651,12 @@ const NAVBAR_STYLES = `
 
 /* ── Responsive ── */
 @media (max-width: 900px) {
-  .nb-links { display: none; }
-  .nb-logo-text { display: none; }
-  .nb-hamburger { display: flex; }
-  .nb-username { display: none; }
+  .nb-links { display: none !important; }
+  .nb-logo-text { display: none !important; }
+  .nb-hamburger { display: none !important; }
+  .nb-username { display: none !important; }
+  .nb-drawer { display: none !important; }
+  .nb-drawer-overlay { display: none !important; }
 }
 
 @media (max-width: 600px) {

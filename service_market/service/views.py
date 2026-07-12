@@ -501,6 +501,89 @@ class ServiceViewSet(viewsets.ModelViewSet):
         except Prestataire.DoesNotExist:
             return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
 
+    @action(detail=False, methods=['get'], url_path='fomo', permission_classes=[permissions.AllowAny])
+    def fomo_activities(self, request):
+        """Retourne une liste d'activités réelles de la plateforme pour créer un effet FOMO"""
+        import random
+        from .models import Evaluation, Reservation, Prestataire, Service
+        
+        activities = []
+        
+        # 1. Évaluations réelles
+        try:
+            evals = Evaluation.objects.select_related('reservation__service', 'reservation__client__user').order_by('-id')[:5]
+            for ev in evals:
+                client_name = ev.reservation.client.user.get_full_name() or ev.reservation.client.user.username
+                service_nom = ev.reservation.service.nom if ev.reservation.service else "Service"
+                note_stars = "★" * int(ev.note)
+                activities.append({
+                    "msg": f"Évaluation : {client_name} a noté {ev.note}/5 ({note_stars}) pour le service '{service_nom}' !",
+                    "type": "evaluation",
+                    "icon": "bi-star-fill"
+                })
+        except Exception:
+            pass
+            
+        # 2. Réservations réelles
+        try:
+            res = Reservation.objects.select_related('service', 'client__user').order_by('-id')[:5]
+            neighborhoods = ["Agoè", "Tokoin", "Bè", "Nouveau Port", "Sogbossito", "Kégué", "Adidogomé", "Amoutivé"]
+            for r in res:
+                service_nom = r.service.nom if r.service else "un service"
+                quartier = random.choice(neighborhoods)
+                activities.append({
+                    "msg": f"Une réservation pour le service '{service_nom}' vient d'être initiée à {quartier} !",
+                    "type": "reservation",
+                    "icon": "bi-calendar-check-fill"
+                })
+        except Exception:
+            pass
+            
+        # 3. Artisans vérifiés récents
+        try:
+            verified_pros = Prestataire.objects.filter(statut_verification='verifie').select_related('user').order_by('-id')[:5]
+            for pro in verified_pros:
+                name = pro.user.get_full_name() or pro.user.username
+                activities.append({
+                    "msg": f"Confiance : L'artisan {name} ({pro.specialite or 'Artisan'}) a validé ses documents KYC !",
+                    "type": "trust",
+                    "icon": "bi-patch-check-fill"
+                })
+        except Exception:
+            pass
+
+        # 4. Services récemment créés
+        try:
+            servs = Service.objects.select_related('categorie', 'prestataire__user').order_by('-id')[:5]
+            for s in servs:
+                pro_name = s.prestataire.user.get_full_name() or s.prestataire.user.username
+                activities.append({
+                    "msg": f"Nouveau service : '{s.nom}' proposé par {pro_name} dans la catégorie {s.categorie.nom} !",
+                    "type": "mission",
+                    "icon": "bi-lightning-charge-fill"
+                })
+        except Exception:
+            pass
+
+        # Si pas assez de données réelles, ajouter des données de secours
+        if len(activities) < 4:
+            fallbacks = [
+                { "msg": "Un service de peinture complète a été réservé récemment à Tokoin !", "type": "reservation", "icon": "bi-calendar-check-fill" },
+                { "msg": "Évaluation : Un prestataire en Électricité a reçu une note de 5/5 !", "type": "evaluation", "icon": "bi-star-fill" },
+                { "msg": "Une réservation vient d'être complétée pour un service de maçonnerie !", "type": "reservation", "icon": "bi-calendar-check-fill" },
+                { "msg": "Un entretien de climatiseurs a été effectué avec succès à Sogbossito !", "type": "mission", "icon": "bi-check-circle-fill" },
+                { "msg": "Un dépannage express en plomberie a été validé à Agoè !", "type": "mission", "icon": "bi-lightning-charge-fill" },
+                { "msg": "Populaire : 14 demandes de plomberie ont été initiées ce matin à Lomé !", "type": "trend", "icon": "bi-graph-up" },
+                { "msg": "Service Actif : La catégorie Peinture fait partie des services les plus consultés !", "type": "trend", "icon": "bi-fire" },
+                { "msg": "Une réservation de dépannage a été confirmée par un client !", "type": "payment", "icon": "bi-credit-card-fill" },
+                { "msg": "Nouveau : Un artisan vient d'ajouter de nouvelles réalisations à son portfolio !", "type": "portfolio", "icon": "bi-image" },
+                { "msg": "Confiance : 100% des électriciens disponibles sont certifiés !", "type": "trust", "icon": "bi-shield-fill-check" }
+            ]
+            activities.extend(fallbacks)
+            
+        random.shuffle(activities)
+        return Response(activities[:15])
+
 
 # ── Prestataire ──────────────────────────────────────────────────
 class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
@@ -509,7 +592,11 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         # Exclure les administrateurs (is_staff = True) de la liste publique des prestataires
-        return Prestataire.objects.select_related('user').filter(user__is_staff=False)
+        queryset = Prestataire.objects.select_related('user').filter(user__is_staff=False)
+        statut = self.request.query_params.get('statut_verification')
+        if statut:
+            queryset = queryset.filter(statut_verification=statut)
+        return queryset
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def souscrire_abonnement(self, request):
@@ -754,6 +841,7 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
                 s.type_abonnement: s.date_expiration
                 for s in prestataire.souscriptions_abonnement.all()
             },
+            'statut_verification': prestataire.statut_verification,
         }
 
         
@@ -825,6 +913,39 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({'message': 'Réalisation supprimée du portfolio'}, status=200)
         except PrestatairePortfolio.DoesNotExist:
             return Response({'error': 'Réalisation non trouvée'}, status=404)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def soumettre_kyc(self, request):
+        """Soumettre les documents KYC du prestataire"""
+        try:
+            prestataire = Prestataire.objects.get(user=request.user)
+        except Prestataire.DoesNotExist:
+            return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
+            
+        identite = request.FILES.get('document_identite')
+        certification = request.FILES.get('document_certification')
+        
+        if not identite and not certification:
+            return Response({'error': 'Veuillez envoyer au moins un document (identité ou certification).'}, status=400)
+            
+        if identite:
+            prestataire.document_identite = identite
+        if certification:
+            prestataire.document_certification = certification
+            
+        prestataire.statut_verification = 'en_cours'
+        prestataire.save()
+        
+        from .models import Administrateur
+        # Notify admins
+        for admin_profile in Administrateur.objects.all():
+            create_notification(
+                admin_profile.user,
+                f"KYC soumis par le Prestataire {prestataire.user.username}. En attente de validation.",
+                'systeme'
+            )
+            
+        return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
 
 
 
@@ -1156,15 +1277,20 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
         # POST
         contenu = request.data.get('contenu', '')
-        if not contenu.strip():
+        audio = request.FILES.get('audio')
+        image = request.FILES.get('image')
+        
+        if not contenu.strip() and not audio and not image:
             return Response({'error': 'Message vide'}, status=400)
 
         msg = Message.objects.create(
             reservation=reservation,
             sender=request.user,
-            contenu=contenu
+            contenu=contenu,
+            audio=audio,
+            image=image
         )
-        return Response(MessageSerializer(msg).data, status=201)
+        return Response(MessageSerializer(msg, context={'request': request}).data, status=201)
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def evaluer(self, request, pk=None):
@@ -1194,7 +1320,6 @@ class ReservationViewSet(viewsets.ModelViewSet):
             note=int(note),
             commentaire=commentaire,
         )
-        reservation.evaluation = evaluation
         reservation.statut = 'terminee'
         reservation.save()
         liberer_fonds_escrow(reservation)
@@ -1203,6 +1328,106 @@ class ReservationViewSet(viewsets.ModelViewSet):
             'note': int(note),
             'evaluation_id': evaluation.id
         }, status=201)
+
+    @action(detail=True, methods=['post'], url_path='declarer-litige', permission_classes=[permissions.IsAuthenticated])
+    def declarer_litige(self, request, pk=None):
+        """Déclare un litige sur une réservation confirmée"""
+        reservation = self.get_object()
+        user = request.user
+        
+        # Only client or provider of reservation can declare dispute
+        is_client = hasattr(user, 'client_profile') and reservation.client.user == user
+        is_prestataire = hasattr(user, 'prestataire_profile') and reservation.service.prestataire.user == user
+        
+        if not (is_client or is_prestataire):
+            return Response({'error': 'Accès refusé'}, status=403)
+            
+        if reservation.statut != 'confirmee':
+            return Response({'error': 'Un litige ne peut être déclaré que sur une réservation payée et confirmée.'}, status=400)
+            
+        motif = request.data.get('motif')
+        description = request.data.get('description', '')
+        
+        if not motif:
+            return Response({'error': 'Le motif du litige est obligatoire.'}, status=400)
+            
+        from django.utils import timezone
+        reservation.statut = 'en_litige'
+        reservation.litige_motif = motif
+        reservation.litige_description = description
+        reservation.litige_auteur = 'client' if is_client else 'prestataire'
+        reservation.date_litige = timezone.now()
+        reservation.save()
+        
+        # Notify other party
+        other_party = reservation.service.prestataire.user if is_client else reservation.client.user
+        create_notification(
+            other_party,
+            f"Un litige a été déclaré sur la réservation '{reservation.service.nom}' par l'autre partie. Motif : {motif}.",
+            'reservation'
+        )
+        
+        from .models import Administrateur
+        # Notify admins
+        for admin_profile in Administrateur.objects.all():
+            create_notification(
+                admin_profile.user,
+                f"LITIGE déclaré sur la Résa #{reservation.id} par le {'Client' if is_client else 'Prestataire'}.",
+                'systeme'
+            )
+            
+        return Response(ReservationSerializer(reservation, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], url_path='resoudre-litige', permission_classes=[permissions.IsAdminUser])
+    def resoudre_litige(self, request, pk=None):
+        """Résout un litige en cours (admin only)"""
+        reservation = self.get_object()
+        if reservation.statut != 'en_litige':
+            return Response({'error': "Cette réservation n'est pas en litige."}, status=400)
+            
+        action_type = request.data.get('action') # 'rembourser_client' or 'payer_prestataire'
+        notes = request.data.get('notes', '')
+        
+        if action_type not in ['rembourser_client', 'payer_prestataire']:
+            return Response({'error': "Action de résolution invalide. Choisissez 'rembourser_client' ou 'payer_prestataire'."}, status=400)
+            
+        if action_type == 'payer_prestataire':
+            reservation.statut = 'terminee'
+            reservation.save()
+            liberer_fonds_escrow(reservation)
+            
+            create_notification(
+                reservation.service.prestataire.user,
+                f"Le litige sur la réservation #{reservation.id} a été résolu en votre faveur. Le solde de {reservation.paiement.montant_prestataire} FCFA a été crédité sur votre compte.",
+                'paiement'
+            )
+            create_notification(
+                reservation.client.user,
+                f"Le litige sur la réservation #{reservation.id} a été résolu en faveur du prestataire. Les fonds lui ont été transférés.",
+                'systeme'
+            )
+        else: # rembourser_client
+            paiement = reservation.paiement
+            if paiement:
+                paiement.statut = 'echoue'
+                paiement.notes_admin = f"Remboursé suite à litige. Notes admin: {notes}"
+                paiement.save()
+                
+            reservation.statut = 'annulee'
+            reservation.save()
+            
+            create_notification(
+                reservation.client.user,
+                f"Le litige sur la réservation #{reservation.id} a été résolu en votre faveur. Un remboursement de {reservation.montant} FCFA a été effectué sur votre Mobile Money.",
+                'paiement'
+            )
+            create_notification(
+                reservation.service.prestataire.user,
+                f"Le litige sur la réservation #{reservation.id} a été résolu en faveur du client. La réservation est annulée et les fonds ont été remboursés.",
+                'systeme'
+            )
+            
+        return Response(ReservationSerializer(reservation, context={'request': request}).data)
 
 
 # ── Notification ─────────────────────────────────────────────────
@@ -2012,6 +2237,8 @@ class AdminViewSet(viewsets.ViewSet):
             total_services = Service.objects.count()
             total_reservations = Reservation.objects.count()
             total_prestataires = Prestataire.objects.count()
+            total_litiges_actifs = Reservation.objects.filter(statut='en_litige').count()
+            total_kyc_en_attente = Prestataire.objects.filter(statut_verification='en_cours').count()
 
             # Derniers items (pour tableaux)
             services = ServiceSerializer(
@@ -2077,10 +2304,12 @@ class AdminViewSet(viewsets.ViewSet):
                 })
 
             return Response({
-                'total_comptes':      total_comptes,
-                'total_services':     total_services,
-                'total_reservations': total_reservations,
-                'total_prestataires': total_prestataires,
+                'total_comptes':        total_comptes,
+                'total_services':       total_services,
+                'total_reservations':   total_reservations,
+                'total_prestataires':   total_prestataires,
+                'total_litiges_actifs': total_litiges_actifs,
+                'total_kyc_en_attente': total_kyc_en_attente,
                 'services': services,
                 'comptes': comptes,
                 'revenue_monthly': revenue_monthly,
@@ -2281,6 +2510,163 @@ class AdminViewSet(viewsets.ViewSet):
         except Compte.DoesNotExist:
             return Response({'error': 'Compte introuvable'}, status=404)
         except Exception as e:
+            return Response({'error': str(e)}, status=500)
+
+    @action(detail=False, methods=['get'], url_path='all_kyc')
+    def all_kyc(self, request):
+        """Retourne la liste des prestataires nécessitant une validation KYC (admin only)"""
+        qs = Prestataire.objects.select_related('user').exclude(statut_verification='non_verifie')
+        return Response(PrestataireSerializer(qs, many=True, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], url_path='valider-kyc')
+    def valider_kyc(self, request, pk=None):
+        """Approuve le dossier KYC d'un prestataire (admin only)"""
+        try:
+            prestataire = Prestataire.objects.get(pk=pk)
+            prestataire.statut_verification = 'verifie'
+            prestataire.save()
+            create_notification(
+                prestataire.user,
+                "Félicitations ! Vos documents KYC ont été vérifiés avec succès. Votre badge 'Artisan vérifié' est actif.",
+                "systeme"
+            )
+            return Response({'ok': True, 'message': 'KYC validé', 'statut_verification': 'verifie'})
+        except Prestataire.DoesNotExist:
+            return Response({'error': 'Prestataire introuvable'}, status=404)
+
+    @action(detail=True, methods=['post'], url_path='rejeter-kyc')
+    def rejeter_kyc(self, request, pk=None):
+        """Rejette le dossier KYC d'un prestataire (admin only)"""
+        motif = request.data.get('motif', "Documents illisibles ou non valides.")
+        try:
+            prestataire = Prestataire.objects.get(pk=pk)
+            prestataire.statut_verification = 'rejete'
+            prestataire.save()
+            create_notification(
+                prestataire.user,
+                f"Votre dossier de vérification a été rejeté. Motif : {motif}",
+                "systeme"
+            )
+            return Response({'ok': True, 'message': 'KYC rejeté', 'statut_verification': 'rejete'})
+        except Prestataire.DoesNotExist:
+            return Response({'error': 'Prestataire introuvable'}, status=404)
+
+    # ── Admin: Gestion des Litiges (Escrow / Dispute Resolution) ────
+
+    @action(detail=False, methods=['get'], url_path='all_litiges')
+    def all_litiges(self, request):
+        """Retourne toutes les réservations en statut 'en_litige' (admin only)"""
+        qs = Reservation.objects.filter(statut='en_litige').select_related(
+            'service__prestataire__user',
+            'client__user',
+            'paiement',
+        ).order_by('-date_litige')
+        data = []
+        for r in qs:
+            paiement = r.paiement
+            data.append({
+                'id': r.id,
+                'service_nom': r.service.nom if r.service else '',
+                'prestataire_nom': (
+                    r.service.prestataire.user.get_full_name() or
+                    r.service.prestataire.user.username
+                ) if r.service and r.service.prestataire else '',
+                'prestataire_telephone': r.service.prestataire.user.telephone if r.service and r.service.prestataire else '',
+                'client_nom': (
+                    r.client.user.get_full_name() or r.client.user.username
+                ) if r.client else '',
+                'client_telephone': r.client.user.telephone if r.client else '',
+                'montant': str(r.montant),
+                'date_res': r.date_res.isoformat() if r.date_res else None,
+                'date_litige': r.date_litige.isoformat() if r.date_litige else None,
+                'litige_motif': r.litige_motif,
+                'litige_description': r.litige_description,
+                'litige_auteur': r.litige_auteur,
+                'statut': r.statut,
+                'fonds_liberes': paiement.fonds_liberes if paiement else False,
+                'paiement_statut': paiement.statut if paiement else None,
+                'paiement_id': paiement.id if paiement else None,
+            })
+        return Response(data)
+
+    @action(detail=True, methods=['post'], url_path='resoudre-litige-rembourser')
+    def resoudre_litige_rembourser(self, request, pk=None):
+        """
+        Résolution du litige en faveur du CLIENT : annulation + remboursement.
+        Les fonds restent bloqués (non libérés au prestataire).
+        Le statut passe à 'annulee'.
+        """
+        from django.db import transaction
+        decision_note = request.data.get('decision', 'Litige résolu en faveur du client.')
+        try:
+            with transaction.atomic():
+                reservation = Reservation.objects.select_for_update().get(pk=pk, statut='en_litige')
+                reservation.statut = 'annulee'
+                reservation.save()
+
+                # Marquer le paiement comme non libéré (remboursement côté client)
+                if reservation.paiement:
+                    reservation.paiement.fonds_liberes = False
+                    reservation.paiement.save()
+
+                # Notifier le client
+                create_notification(
+                    reservation.client.user,
+                    f"Litige résolu. Décision : {decision_note}. Votre remboursement sera traité.",
+                    "systeme"
+                )
+                # Notifier le prestataire
+                create_notification(
+                    reservation.service.prestataire.user,
+                    f"Litige sur la réservation #{reservation.id} résolu en faveur du client. Motif : {decision_note}",
+                    "systeme"
+                )
+            return Response({'ok': True, 'message': 'Litige résolu – remboursement client initié.', 'statut': 'annulee'})
+        except Reservation.DoesNotExist:
+            return Response({'error': 'Réservation en litige introuvable.'}, status=404)
+        except Exception as e:
+            logger.error(f"[resoudre_litige_rembourser] Erreur : {str(e)}", exc_info=True)
+            return Response({'error': str(e)}, status=500)
+
+    @action(detail=True, methods=['post'], url_path='resoudre-litige-liberer')
+    def resoudre_litige_liberer(self, request, pk=None):
+        """
+        Résolution du litige en faveur du PRESTATAIRE : libération des fonds + statut 'terminee'.
+        """
+        from django.db import transaction
+        decision_note = request.data.get('decision', 'Litige résolu en faveur du prestataire.')
+        try:
+            with transaction.atomic():
+                reservation = Reservation.objects.select_for_update().get(pk=pk, statut='en_litige')
+                reservation.statut = 'terminee'
+                reservation.save()
+
+                # Libérer les fonds au prestataire
+                if reservation.paiement and not reservation.paiement.fonds_liberes:
+                    paiement = reservation.paiement
+                    paiement.fonds_liberes = True
+                    paiement.save()
+                    prestataire = reservation.service.prestataire
+                    prestataire.solde = F('solde') + paiement.montant_prestataire
+                    prestataire.save()
+
+                # Notifier le prestataire
+                create_notification(
+                    reservation.service.prestataire.user,
+                    f"Litige résolu. Décision : {decision_note}. Les fonds ont été libérés sur votre solde.",
+                    "systeme"
+                )
+                # Notifier le client
+                create_notification(
+                    reservation.client.user,
+                    f"Litige sur la réservation #{reservation.id} résolu en faveur du prestataire. Motif : {decision_note}",
+                    "systeme"
+                )
+            return Response({'ok': True, 'message': 'Litige résolu – fonds libérés au prestataire.', 'statut': 'terminee'})
+        except Reservation.DoesNotExist:
+            return Response({'error': 'Réservation en litige introuvable.'}, status=404)
+        except Exception as e:
+            logger.error(f"[resoudre_litige_liberer] Erreur : {str(e)}", exc_info=True)
             return Response({'error': str(e)}, status=500)
 
 

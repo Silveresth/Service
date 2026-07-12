@@ -132,13 +132,16 @@ class PrestataireSerializer(serializers.ModelSerializer):
     portfolio = PrestatairePortfolioSerializer(many=True, read_only=True)
     abonnements_payes = serializers.SerializerMethodField()
     badges = serializers.SerializerMethodField()
+    document_identite_url = serializers.SerializerMethodField()
+    document_certification_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Prestataire
         fields = ['id', 'user', 'specialite', 'numero_flooz', 'numero_mix', 'photo', 'photo_url', 'solde',
                   'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
                   'type_abonnement', 'date_expiration_abonnement',
-                  'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges']
+                  'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges',
+                  'statut_verification', 'document_identite', 'document_identite_url', 'document_certification', 'document_certification_url']
 
     def get_abonnements_payes(self, obj):
         from django.utils import timezone
@@ -150,6 +153,28 @@ class PrestataireSerializer(serializers.ModelSerializer):
     def get_photo_url(self, obj):
         if obj.photo:
             url = obj.photo.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
+
+    def get_document_identite_url(self, obj):
+        if obj.document_identite:
+            url = obj.document_identite.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
+
+    def get_document_certification_url(self, obj):
+        if obj.document_certification:
+            url = obj.document_certification.url
             if url.startswith('http'):
                 return url
             request = self.context.get('request')
@@ -472,10 +497,11 @@ class MessageSerializer(serializers.ModelSerializer):
     sender = CompteSerializer(read_only=True)
     message = serializers.CharField(source='contenu', read_only=True)
     image_url = serializers.SerializerMethodField()
+    audio_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
-        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'date_envoi', 'lu']
+        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'audio', 'audio_url', 'date_envoi', 'lu']
         read_only_fields = ['id', 'date_envoi']
 
     def get_image_url(self, obj):
@@ -485,6 +511,37 @@ class MessageSerializer(serializers.ModelSerializer):
                 return request.build_absolute_uri(obj.image.url)
             return obj.image.url
         return None
+
+    def get_audio_url(self, obj):
+        if obj.audio:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.audio.url)
+            return obj.audio.url
+        return None
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        reservation = instance.reservation
+        request = self.context.get('request')
+        user = request.user if request else None
+        
+        is_admin = user and (user.is_staff or user.is_superuser)
+        if reservation.statut not in ['confirmee', 'terminee'] and not is_admin:
+            import re
+            def mask(text):
+                if not text:
+                    return text
+                phone_pat = re.compile(r'(?:\+228|228)?\s*(?:[0-9]\s*){8}')
+                email_pat = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
+                t = phone_pat.sub('[NUMÉRO MASQUÉ]', text)
+                t = email_pat.sub('[EMAIL MASQUÉ]', t)
+                return t
+            if ret.get('contenu'):
+                ret['contenu'] = mask(ret['contenu'])
+            if ret.get('message'):
+                ret['message'] = mask(ret['message'])
+        return ret
 
 
 # ── Notification ─────────────────────────────────────────────────
@@ -508,7 +565,8 @@ class ReservationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Reservation
         fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'montant', 'confirmation', 'prix_fixe',
-                  'service', 'service_id', 'client', 'paiement_id', 'evaluation_id']
+                  'service', 'service_id', 'client', 'paiement_id', 'evaluation_id',
+                  'litige_motif', 'litige_description', 'litige_auteur', 'date_litige']
         read_only_fields = ['id', 'date_res', 'confirmation']
 
     def get_paiement_id(self, obj):
@@ -516,6 +574,25 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def get_evaluation_id(self, obj):
         return obj.evaluation.id if obj.evaluation else None
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        request = self.context.get('request')
+        user = request.user if request else None
+        is_admin = user and (user.is_staff or user.is_superuser)
+        if instance.statut not in ['confirmee', 'terminee'] and not is_admin:
+            import re
+            def mask(text):
+                if not text:
+                    return text
+                phone_pat = re.compile(r'(?:\+228|228)?\s*(?:[0-9]\s*){8}')
+                email_pat = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
+                t = phone_pat.sub('[NUMÉRO MASQUÉ]', text)
+                t = email_pat.sub('[EMAIL MASQUÉ]', t)
+                return t
+            if ret.get('notes'):
+                ret['notes'] = mask(ret['notes'])
+        return ret
 
 
 
@@ -611,6 +688,7 @@ class PrestataireStatsSerializer(serializers.Serializer):
     abonnement_paye_type = serializers.CharField(required=False, default='gratuit')
     abonnement_paye_expiration = serializers.DateTimeField(allow_null=True, required=False)
     abonnements_payes = serializers.DictField(child=serializers.DateTimeField(), required=False, default=dict)
+    statut_verification = serializers.CharField(required=False, default='non_verifie')
 
 
 class SignalementSerializer(serializers.ModelSerializer):

@@ -59,46 +59,45 @@ const RANK_CFG = [
   { emoji: '🥉', label: '3ᵉ choix',       scoreColor: '#b45309', scoreBg: '#fef3c7', cardBg: '#fafafa',  border: '#e5e7eb' },
 ];
 
-const FOMO_ACTIVITIES = [
-  { msg: "Un service de peinture complète a été réservé récemment à Tokoin !", type: "reservation", icon: "bi-calendar-check-fill" },
-  { msg: "Évaluation : Un prestataire en Électricité a reçu une note de 5/5 !", type: "evaluation", icon: "bi-star-fill" },
-  { msg: "Une réservation vient d'être complétée pour un service de maçonnerie !", type: "reservation", icon: "bi-calendar-check-fill" },
-  { msg: "Un entretien de climatiseurs a été effectué avec succès à Sogbossito !", type: "mission", icon: "bi-check-circle-fill" },
-  { msg: "Un dépannage express en plomberie a été validé à Agoè !", type: "mission", icon: "bi-lightning-charge-fill" },
-  { msg: "Populaire : 14 demandes de plomberie ont été initiées ce matin à Lomé !", type: "trend", icon: "bi-graph-up" },
-  { msg: "Service Actif : La catégorie Peinture fait partie des services les plus consultés !", type: "trend", icon: "bi-fire" },
-  { msg: "Une réservation de dépannage a été confirmée par un client !", type: "payment", icon: "bi-credit-card-fill" },
-  { msg: "Nouveau : Un artisan vient d'ajouter de nouvelles réalisations à son portfolio !", type: "portfolio", icon: "bi-image" },
-  { msg: "Confiance : 100% des électriciens disponibles sont certifiés !", type: "trust", icon: "bi-shield-fill-check" }
-];
+
 
 export default function Services() {
   const [services,    setServices]    = useState([]);
   const [categories,  setCategories]  = useState([]);
   const [activeFomo,  setActiveFomo]  = useState(null);
+  const [fomoList,    setFomoList]    = useState([]);
 
   useEffect(() => {
-    const firstTimeout = setTimeout(() => {
-      const randomIdx = Math.floor(Math.random() * FOMO_ACTIVITIES.length);
-      setActiveFomo(FOMO_ACTIVITIES[randomIdx]);
-      setTimeout(() => {
-        setActiveFomo(null);
-      }, 6000);
-    }, 5000);
+    api.get('/services/fomo/')
+      .then(res => setFomoList(res.data || []))
+      .catch(err => console.error("Error fetching FOMO:", err));
+  }, []);
 
-    const interval = setInterval(() => {
-      const randomIdx = Math.floor(Math.random() * FOMO_ACTIVITIES.length);
-      setActiveFomo(FOMO_ACTIVITIES[randomIdx]);
-      setTimeout(() => {
+  useEffect(() => {
+    if (fomoList.length === 0) return;
+
+    let index = 0;
+    const showFomo = () => {
+      setActiveFomo(fomoList[index]);
+      index = (index + 1) % fomoList.length;
+      
+      const hideTimeout = setTimeout(() => {
         setActiveFomo(null);
       }, 6000);
-    }, 25000);
+      
+      return hideTimeout;
+    };
+
+    let activeTimeout = setTimeout(showFomo, 4000);
+    const interval = setInterval(() => {
+      activeTimeout = showFomo();
+    }, 22000);
 
     return () => {
-      clearTimeout(firstTimeout);
+      clearTimeout(activeTimeout);
       clearInterval(interval);
     };
-  }, []);
+  }, [fomoList]);
   const [loading,     setLoading]     = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -167,6 +166,7 @@ export default function Services() {
       setSearchParams({ q: qVal }, { replace: true });
       handleNLPSearch(null, qVal);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, setSearchParams]);
 
   /* ── fetch ── */
@@ -858,31 +858,41 @@ export default function Services() {
 
       {/* Pop-up Live Fomo */}
       {activeFomo && (
-        <div style={{
-          position: 'fixed',
-          top: 90,
-          right: 24,
-          background: 'rgba(15, 23, 42, 0.95)',
-          backdropFilter: 'blur(8px)',
-          border: '1.5px solid rgba(255, 255, 255, 0.1)',
-          borderRadius: 16,
-          padding: '12px 18px',
-          color: '#fff',
-          maxWidth: 340,
-          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.35)',
-          zIndex: 99999,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          animation: 'slideInFomo 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
-          cursor: 'pointer'
-        }}
-        onClick={() => setActiveFomo(null)}
-        >
+        <div className="fomo-popup-custom" onClick={() => setActiveFomo(null)}>
           <style>{`
             @keyframes slideInFomo {
               from { opacity: 0; transform: translateY(-24px) scale(0.95); }
               to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+            .fomo-popup-custom {
+              position: fixed;
+              top: 90px;
+              right: 24px;
+              background: rgba(15, 23, 42, 0.95);
+              backdrop-filter: blur(8px);
+              border: 1.5px solid rgba(255, 255, 255, 0.1);
+              border-radius: 16px;
+              padding: 12px 18px;
+              color: #fff;
+              max-width: 340px;
+              width: calc(100% - 48px);
+              box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+              z-index: 99999;
+              display: flex;
+              align-items: center;
+              gap: 12px;
+              animation: slideInFomo 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+              cursor: pointer;
+              transition: all 0.3s ease;
+            }
+            @media (max-width: 600px) {
+              .fomo-popup-custom {
+                top: calc(env(safe-area-inset-top, 0px) + 16px);
+                right: 16px;
+                left: 16px;
+                width: calc(100% - 32px);
+                max-width: none;
+              }
             }
           `}</style>
           

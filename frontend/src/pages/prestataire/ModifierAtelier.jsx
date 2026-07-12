@@ -165,6 +165,7 @@ export default function ModifierAtelier() {
     return () => {
       if (map) map.remove();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchLoading]);
 
   const handleSubmit = async (e) => {

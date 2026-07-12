@@ -83,6 +83,31 @@ class Prestataire(models.Model):
         help_text="Date d'expiration de l'abonnement payant mémorisé"
     )
     
+    STATUT_VERIF_CHOICES = (
+        ('non_verifie', 'Non vérifié'),
+        ('en_cours', 'En cours de vérification'),
+        ('verifie', 'Vérifié'),
+        ('rejete', 'Rejeté'),
+    )
+    statut_verification = models.CharField(
+        max_length=20,
+        choices=STATUT_VERIF_CHOICES,
+        default='non_verifie',
+        help_text="Statut de vérification de l'identité / KYC"
+    )
+    document_identite = models.ImageField(
+        upload_to='kyc/identite/',
+        blank=True,
+        null=True,
+        help_text="Pièce d'identité (CNI, Passeport, etc.)"
+    )
+    document_certification = models.ImageField(
+        upload_to='kyc/certifs/',
+        blank=True,
+        null=True,
+        help_text="Diplômes, certifications ou attestation d'atelier"
+    )
+
     def __str__(self):
         return f"Prestataire: {self.user.username}"
 
@@ -306,6 +331,7 @@ class Reservation(models.Model):
         ('confirmee', 'Confirmée'),
         ('annulee', 'Annulée'),
         ('terminee', 'Terminée'),
+        ('en_litige', 'En litige / Dispute'),
     )
 
     date_res = models.DateTimeField(auto_now_add=True)
@@ -318,6 +344,11 @@ class Reservation(models.Model):
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation = models.BooleanField(default=False)
     prix_fixe = models.BooleanField(default=False, help_text="Le prestataire a-t-il déjà fixé le prix final?")
+    
+    litige_motif = models.CharField(max_length=255, blank=True, default='', help_text="Motif du litige")
+    litige_description = models.TextField(blank=True, default='', help_text="Description du litige")
+    litige_auteur = models.CharField(max_length=20, blank=True, default='', help_text="Qui a déclaré le litige (client/prestataire)")
+    date_litige = models.DateTimeField(null=True, blank=True)
     
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='reservations')
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name='reservations')
@@ -337,6 +368,7 @@ class Message(models.Model):
     sender = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='messages_envoyes')
     contenu = models.TextField(blank=True, default='')
     image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
+    audio = models.FileField(upload_to='chat_audios/', blank=True, null=True, help_text="Note vocale (optionnel)")
     date_envoi = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)
 

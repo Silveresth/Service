@@ -441,8 +441,31 @@ const CHAT_STYLES = `
     .ch-bubble { max-width: 82%; }
     .ch-messages { padding: 16px 12px; }
   }
-`;
 
+  @keyframes ch-rec-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+    50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+  }
+  .ch-mic-btn {
+    background: #f1f5f9;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #64748b; font-size: 1.2rem;
+    transition: all 0.2s; flex-shrink: 0;
+  }
+  .ch-mic-btn:hover:not(:disabled) { background: #e2e8f0; }
+  .ch-mic-btn.recording {
+    background: #fee2e2; border-color: #fca5a5; color: #ef4444;
+    animation: ch-rec-pulse 1.2s infinite;
+  }
+  .ch-audio-preview {
+    display: flex; align-items: center; gap: 10px;
+    background: #f0fdf4; border: 1px solid #bbf7d0;
+    border-radius: 14px; padding: 8px 14px; margin-bottom: 10px;
+  }
+`;
 const fmtTime = d => d ? new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
 const fmtDate = d => {
   if (!d) return '';
@@ -467,11 +490,66 @@ export default function ChatPage() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [isSending, setIsSending]     = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioBlob, setAudioBlob]     = useState(null);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef   = useRef([]);
 
   const fileInputRef = useRef(null);
   const wsRef  = useRef(null);
   const reconnectTimerRef = useRef(null);
   const endRef = useRef(null);
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        setAudioBlob(blob);
+        stream.getTracks().forEach(t => t.stop());
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setIsRecording(true);
+    } catch (err) {
+      console.error('Microphone access denied:', err);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const sendAudio = async (blob) => {
+    if (!blob) return;
+    setIsSending(true);
+    const clientRef = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const audioUrl = URL.createObjectURL(blob);
+    setMessages(prev => [...prev, {
+      reservation: id, message: '🎙️ Note vocale', sender: user?.username, sender_id: user?.id,
+      timestamp: new Date().toISOString(), is_me: true, client_ref: clientRef,
+      audio_url: audioUrl, status: 'pending',
+    }]);
+    const formData = new FormData();
+    formData.append('contenu', '🎙️ Note vocale');
+    formData.append('audio', blob, 'voice_note.webm');
+    formData.append('client_ref', clientRef);
+    try {
+      await api.post(`/reservations/${id}/messages/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setAudioBlob(null);
+    } catch {
+      setMessages(prev => prev.map(m => m.client_ref === clientRef ? { ...m, status: 'failed', error: "Échec envoi note vocale" } : m));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
 
   useEffect(() => {
     let cancelled = false;
@@ -895,7 +973,13 @@ export default function ChatPage() {
                           onClick={() => window.open(m.image_url, '_blank')} />
                       </div>
                     )}
-                    {m.message && <span>{m.message}</span>}
+                    {(m.audio_url) && (
+                      <div style={{ marginBottom: m.message && m.message !== '🎙️ Note vocale' ? 8 : 0, marginTop: 4 }}>
+                        <audio controls src={m.audio_url} style={{ height: 34, outline: 'none', borderRadius: 8, maxWidth: '220px' }} />
+                      </div>
+                    )}
+                    {m.message && m.message !== '🎙️ Note vocale' && <span>{m.message}</span>}
+                    {m.message === '🎙️ Note vocale' && !m.audio_url && <span style={{ opacity: 0.8, fontStyle: 'italic' }}>🎙️ Note vocale</span>}
                     <span className="ch-bubble-time">
                       {fmtTime(m.timestamp)}
                       {m.is_me && m.status === 'pending' && <i className="bi bi-clock" style={{ marginLeft: 6 }} title="Envoi en cours…"></i>}
@@ -911,6 +995,18 @@ export default function ChatPage() {
 
           {/* Input */}
           <div className="ch-input-area">
+            {audioBlob && (
+              <div className="ch-audio-preview">
+                <i className="bi bi-soundwave" style={{ color: '#16a34a', fontSize: '1.1rem' }}></i>
+                <audio controls src={URL.createObjectURL(audioBlob)} style={{ height: 36, flex: 1, outline: 'none' }} />
+                <button onClick={() => sendAudio(audioBlob)} disabled={isSending}
+                  style={{ padding: '6px 14px', borderRadius: 10, border: 'none', background: '#16a34a', color: 'white', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <i className="bi bi-send-fill"></i> Envoyer
+                </button>
+                <button onClick={() => setAudioBlob(null)}
+                  style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid #e2e8f0', background: 'transparent', color: '#64748b', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
+              </div>
+            )}
             {imagePreview && (
               <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: '#f1f5f9', borderRadius: 12 }}>
                 <img src={imagePreview} alt="Preview" style={{ height: 80, borderRadius: 8, objectFit: 'cover' }} />
@@ -927,6 +1023,16 @@ export default function ChatPage() {
                 <i className="bi bi-image"></i>
               </button>
               <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" style={{ display: 'none' }} />
+
+              {/* Mic button */}
+              <button
+                className={`ch-mic-btn${isRecording ? ' recording' : ''}`}
+                disabled={isChatClosed || isSending}
+                title={isRecording ? 'Arrêter l\'enregistrement' : 'Note vocale'}
+                onClick={isRecording ? stopRecording : startRecording}
+              >
+                <i className={`bi bi-${isRecording ? 'stop-circle-fill' : 'mic-fill'}`}></i>
+              </button>
 
               <div className="ch-input-wrap">
                 <textarea

@@ -52,16 +52,6 @@ export default function EvaluationsCRUD() {
     }
   };
 
-  // Correction : Gestion des cas où note n'est pas un nombre
-  const renderStars = (note) => {
-    const val = parseInt(note) || 0;
-    return (
-      <div style={{ color: '#ffc107', whiteSpace: 'nowrap' }}>
-        {'★'.repeat(val)}{'☆'.repeat(5 - val)}
-        <span className="ms-1 text-muted">({val}/5)</span>
-      </div>
-    );
-  };
 
 
 const columns = [

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { HashRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
 import Navbar from './components/Navbar';
+import MobileBottomNav from './components/MobileBottomNav';
 import Footer from './components/Footer';
 import Chatbot from './components/Chatbot';
 import OfflineBanner from './components/OfflineBanner';
@@ -41,6 +42,9 @@ import AdminAllPaiements from './pages/admin/AdminAllPaiements';
 import AdminAllCategories from './pages/admin/AdminAllCategories';
 import AdminAllServices from './pages/admin/AdminAllServices';
 import AdminAllSignalements from './pages/admin/AdminAllSignalements';
+import AdminAllKYC from './pages/admin/AdminAllKYC';
+import AdminAllLitiges from './pages/admin/AdminAllLitiges';
+import AdminAllRetraits from './pages/admin/AdminAllRetraits';
 import PrivateRoute from './components/PrivateRoute';
 import PrestataireProfile from './pages/public/PrestataireProfile';
 
@@ -48,6 +52,7 @@ import PrestataireProfile from './pages/public/PrestataireProfile';
 import './App.css';
 import './styles/global.css';
 import './styles/admin.css';
+import './styles/mobile.css';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -62,6 +67,25 @@ function ScrollToTop() {
 function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Listen for unread count updates from Navbar WebSocket
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.detail?.type === 'notification') {
+        setUnreadCount(prev => prev + 1);
+      }
+    };
+    window.addEventListener('app_notification', handler);
+    return () => window.removeEventListener('app_notification', handler);
+  }, []);
+
+  // Reset unread when user visits account/profile page
+  useEffect(() => {
+    if (location.pathname === '/mon-compte') {
+      setUnreadCount(0);
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     let backButtonListener;
@@ -132,14 +156,19 @@ function AppContent() {
           <Route path="/admin/evaluations" element={<PrivateRoute adminOnly><AdminEvaluations /></PrivateRoute>} />
           <Route path="/admin/all-paiements" element={<PrivateRoute adminOnly><AdminAllPaiements /></PrivateRoute>} />
           <Route path="/admin/all-categories" element={<PrivateRoute adminOnly><AdminAllCategories /></PrivateRoute>} />
-          <Route path="/admin/All-services" element={<PrivateRoute adminOnly><AdminAllServices /></PrivateRoute>} />
+          <Route path="/admin/all-services" element={<PrivateRoute adminOnly><AdminAllServices /></PrivateRoute>} />
           <Route path="/admin/all-signalements" element={<PrivateRoute adminOnly><AdminAllSignalements /></PrivateRoute>} />
+          <Route path="/admin/all-kyc" element={<PrivateRoute adminOnly><AdminAllKYC /></PrivateRoute>} />
+          <Route path="/admin/all-litiges" element={<PrivateRoute adminOnly><AdminAllLitiges /></PrivateRoute>} />
+          <Route path="/admin/retraits" element={<PrivateRoute adminOnly><AdminAllRetraits /></PrivateRoute>} />
           <Route path="/inscription-client" element={<Register />} />
           <Route path="/inscription-prestataire" element={<RegisterPrestataire />} />
         </Routes>
       </main>
       <Footer />
       <Chatbot />
+      {/* Mobile Bottom Navigation — visible only on small screens */}
+      <MobileBottomNav unreadCount={unreadCount} />
     </div>
   );
 }

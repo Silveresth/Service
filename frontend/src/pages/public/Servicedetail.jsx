@@ -1,6 +1,6 @@
 import '../../styles/servicedetail.css';
 import { useEffect, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 
@@ -192,7 +192,7 @@ function EvalCard({ ev }) {
 export default function ServiceDetail() {
   const { id }   = useParams();
   const { user } = useAuth();
-  const navigate  = useNavigate();
+
 
   const [service,     setService]    = useState(null);
   const [evaluations, setEvals]      = useState([]);
@@ -219,6 +219,7 @@ export default function ServiceDetail() {
     }).catch(console.error).finally(() => setLoading(false));
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fetchData, [id]);
 
   if (loading) return (
@@ -238,7 +239,7 @@ export default function ServiceDetail() {
   );
 
   const avgNote = evaluations.length ? (evaluations.reduce((a,e) => a+e.note, 0)/evaluations.length).toFixed(1) : null;
-  const prix    = parseFloat(service.prix) || 0;
+  const prix    = parseFloat(service.prix) || 0; // eslint-disable-line no-unused-vars
   const noteDist = [5,4,3,2,1].map(n => ({ 
     n, 
     count: evaluations.filter(e=>e.note===n).length, 
@@ -303,10 +304,10 @@ export default function ServiceDetail() {
 
                     return (
                       <>
-                        <div className="sd-mini-slide-track" style={{ ['--sd-count']: urls.length }}>
+                        <div className="sd-mini-slide-track" style={{ '--sd-count': urls.length }}>
                           {urls.map((u, idx) => (
                             <div key={`${u}-${idx}`} className="sd-mini-slide-item">
-                              <img src={u} alt={`${service.nom} - image ${idx + 1}`} />
+                              <img src={u} alt={`${service.nom} - vue ${idx + 1}`} />
                               <div className="sd-mini-slide-overlay" />
                             </div>
                           ))}

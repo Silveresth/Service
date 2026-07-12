@@ -11,6 +11,7 @@ const STATUT = {
   confirmee:           { label:'Confirmée',   color:'#059669', bg:'#d1fae5', border:'#a7f3d0', icon:'check-circle-fill' },
   terminee:            { label:'Terminée',    color:'#059669', bg:'#d1fae5', border:'#a7f3d0', icon:'flag-fill' },
   annulee:             { label:'Annulée',     color:'#dc2626', bg:'#fee2e2', border:'#fecaca', icon:'x-circle-fill' },
+  en_litige:           { label:'En litige',   color:'#b45309', bg:'#fef3c7', border:'#fde68a', icon:'exclamation-triangle-fill' },
 };
 
 const TABS = [
@@ -52,6 +53,10 @@ export default function MesReservations() {
 
   const [confirmModal, setConfirmModal] = useState(null); // { id, action: 'annuler' | 'terminer' }
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
+  const [litigeModal, setLitigeModal] = useState(null); // reservation object
+  const [litigeMotif, setLitigeMotif] = useState('');
+  const [litigeDesc, setLitigeDesc] = useState('');
+  const [litigeSubmitting, setLitigeSubmitting] = useState(false);
 
   useEffect(() => {
     const fetchReservations = () => {
@@ -100,6 +105,26 @@ export default function MesReservations() {
       setConfirmModal(null);
     } catch { showToast('Une erreur est survenue.', 'error'); }
     finally { setConfirmSubmitting(false); }
+  };
+
+  const handleDeclarerLitige = async () => {
+    if (!litigeMotif.trim()) return showToast('Le motif est obligatoire.', 'error');
+    setLitigeSubmitting(true);
+    try {
+      await api.post(`/reservations/${litigeModal.id}/declarer-litige/`, {
+        motif: litigeMotif,
+        description: litigeDesc
+      });
+      setReservations(prev => prev.map(r => r.id === litigeModal.id ? { ...r, statut: 'en_litige' } : r));
+      setLitigeModal(null);
+      setLitigeMotif('');
+      setLitigeDesc('');
+      showToast('Litige déclaré. L\'administrateur va prendre en charge votre dossier.', 'success');
+    } catch (e) {
+      showToast(e.response?.data?.error || 'Erreur lors de la déclaration.', 'error');
+    } finally {
+      setLitigeSubmitting(false);
+    }
   };
 
   const handlePay = async () => {
@@ -431,6 +456,12 @@ export default function MesReservations() {
                           <i className="bi bi-x-circle" /> Annuler
                         </button>
                       )}
+                      {r.statut === 'confirmee' && user?.type_compte === 'client' && (
+                        <button className="mr-btn" onClick={() => { setLitigeModal(r); setLitigeMotif(''); setLitigeDesc(''); }}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fef3c7', color:'#b45309', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-exclamation-triangle" /> Déclarer un litige
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -684,6 +715,57 @@ export default function MesReservations() {
           atelier={gpsReservation} 
           onClose={() => setGpsReservation(null)} 
         />
+      )}
+
+      {/* ─── Modal Déclaration Litige ─── */}
+      {litigeModal && (
+        <div onClick={e => e.target === e.currentTarget && setLitigeModal(null)}
+          style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.55)', zIndex:10001, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
+          <div style={{ background:'var(--bg-primary,#fff)', borderRadius:18, padding:28, width:'100%', maxWidth:480, boxShadow:'0 20px 60px rgba(0,0,0,.3)', border:'2px solid #fde68a' }}>
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
+              <h3 style={{ margin:0, fontWeight:800, fontSize:'1.05rem', display:'flex', alignItems:'center', gap:10 }}>
+                <span style={{ width:36, height:36, borderRadius:10, background:'#fef3c7', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                  <i className="bi bi-exclamation-triangle-fill" style={{ color:'#d97706', fontSize:'1.1rem' }} />
+                </span>
+                Déclarer un litige
+              </h3>
+              <button onClick={() => setLitigeModal(null)} style={{ background:'none', border:'none', fontSize:'1.2rem', cursor:'pointer', color:'#64748b' }}>✕</button>
+            </div>
+            <div style={{ background:'#fef9f0', border:'1px solid #fde68a', borderRadius:12, padding:12, marginBottom:20, fontSize:'0.82rem', color:'#92400e', lineHeight:1.5 }}>
+              <i className="bi bi-info-circle-fill me-2"></i>
+              En cas de litige, les fonds sont bloqués jusqu'à résolution par l'administrateur. Soyez précis dans votre description pour accélérer le traitement.
+            </div>
+            <div style={{ marginBottom:14 }}>
+              <label style={{ fontWeight:700, fontSize:'0.82rem', display:'block', marginBottom:6 }}>Motif du litige *</label>
+              <select value={litigeMotif} onChange={e => setLitigeMotif(e.target.value)}
+                style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1.5px solid #e2e8f0', background:'var(--bg-primary,#fff)', color:'var(--text-dark,#0f172a)', fontSize:'0.85rem', outline:'none' }}>
+                <option value="">-- Sélectionner le motif --</option>
+                <option value="artisan_absent">L'artisan ne s'est pas présenté</option>
+                <option value="travail_defectueux">Travail de mauvaise qualité</option>
+                <option value="montant_excessif">Montant excessif non convenu</option>
+                <option value="service_incomplet">Service incomplet / non terminé</option>
+                <option value="autre">Autre (préciser ci-dessous)</option>
+              </select>
+            </div>
+            <div style={{ marginBottom:20 }}>
+              <label style={{ fontWeight:700, fontSize:'0.82rem', display:'block', marginBottom:6 }}>Description détaillée</label>
+              <textarea value={litigeDesc} onChange={e => setLitigeDesc(e.target.value)}
+                placeholder="Décrivez précisément le problème rencontré..."
+                rows={4}
+                style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1.5px solid #e2e8f0', background:'var(--bg-primary,#fff)', color:'var(--text-dark,#0f172a)', fontSize:'0.85rem', outline:'none', resize:'vertical', boxSizing:'border-box' }} />
+            </div>
+            <div style={{ display:'flex', gap:10 }}>
+              <button onClick={() => setLitigeModal(null)}
+                style={{ flex:1, padding:'13px', borderRadius:12, border:'1.5px solid #e2e8f0', background:'#f8fafc', color:'#64748b', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+                Annuler
+              </button>
+              <button onClick={handleDeclarerLitige} disabled={litigeSubmitting || !litigeMotif}
+                style={{ flex:1, padding:'13px', borderRadius:12, border:'none', background: litigeSubmitting || !litigeMotif ? '#e2e8f0' : '#d97706', color:'white', fontWeight:800, fontSize:'0.88rem', cursor: litigeSubmitting || !litigeMotif ? 'not-allowed' : 'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+                {litigeSubmitting ? <><span className="spinner-border spinner-border-sm"></span> Envoi...</> : <><i className="bi bi-send-fill"></i> Soumettre</>}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
