@@ -474,7 +474,26 @@
 }
 @media (max-width: 576px) {
   .sv-grid {
-    grid-template-columns: repeat(1, 1fr);
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+/* Mobile infinite scroll marquee for PRO & Prestige */
+.sv-mobile-showcase {
+  display: none;
+  background: #0c2340;
+  padding: 14px 12px;
+  border-radius: 20px;
+  margin-bottom: 24px;
+  overflow: hidden;
+  border: 1.5px solid rgba(56, 189, 248, 0.15);
+  box-shadow: 0 8px 24px rgba(12,35,64,0.1);
+}
+
+@media (max-width: 992px) {
+  .sv-mobile-showcase {
+    display: block;
   }
 }
 

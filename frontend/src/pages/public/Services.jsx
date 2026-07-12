@@ -725,6 +725,50 @@ export default function Services() {
             </div>
           )}
 
+          {/* Mobile horizontal marquee for PRO & Prestige */}
+          {!loading && services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')).length > 0 && (
+            <div className="sv-mobile-showcase">
+              <div style={{ color: '#fff', fontSize: '0.78rem', fontWeight: 800, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 4 }}>
+                <i className="bi bi-patch-check-fill" style={{ color: '#38bdf8' }} />
+                <span>Artisans à la Une</span>
+              </div>
+              <div className="pro-slider-container" style={{ padding: 0 }}>
+                <div className="pro-slider-track-animated">
+                  {[
+                    ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')),
+                    ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')),
+                    ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige'))
+                  ].map((svc, idx) => {
+                    const isPres = svc.prestataire?.type_abonnement === 'prestige';
+                    return (
+                      <Link key={`${svc.id}-mob-scroll-${idx}`} to={`/services/${svc.id}`} style={{ textDecoration: 'none', flexShrink: 0, width: 220 }}>
+                        <div style={{
+                          background: '#1e293b',
+                          borderRadius: 12,
+                          border: `1px solid ${isPres ? '#fbbf24' : '#22c55e'}`,
+                          padding: 8,
+                          display: 'flex',
+                          gap: 8,
+                          alignItems: 'center',
+                          textAlign: 'left'
+                        }}>
+                          <img src={svc.image_url || "/SM.jpg"} alt={svc.nom} style={{ width: 45, height: 45, borderRadius: 8, objectFit: 'cover' }} />
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ color: '#fff', fontWeight: 700, fontSize: '0.72rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
+                            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.62rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Par {svc.prestataire_nom || svc.prestataire?.user?.username}</div>
+                            <div style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.7rem', marginTop: 2 }}>
+                              {svc.tarif ? `${parseFloat(svc.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
+                            </div>
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* ── MAIN LAYOUT WITH SHOWCASE SIDEBAR ── */}
           <div className="sv-main-layout">
             <div className="sv-grid-column">
