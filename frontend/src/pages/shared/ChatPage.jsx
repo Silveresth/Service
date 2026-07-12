@@ -230,7 +230,7 @@ const CHAT_STYLES = `
   .ch-empty h4 { 
     font-family: 'Outfit', sans-serif;
     font-weight: 700; 
-    color: #475569; 
+    color: var(--text-muted); 
     margin-bottom: 6px; 
     font-size: 1.1rem;
   }
@@ -278,7 +278,7 @@ const CHAT_STYLES = `
     border-radius: 50%; 
     flex-shrink: 0;
     background: #e2e8f0; 
-    color: #475569;
+    color: var(--text-muted);
     display: flex; 
     align-items: center; 
     justify-content: center;
@@ -309,7 +309,7 @@ const CHAT_STYLES = `
 
   .ch-bubble.other {
     background: white; 
-    color: #0c2340;
+    color: var(--text-dark);
     border: 1.5px solid #e2e8f0; 
     border-radius: 20px 20px 20px 4px;
   }
@@ -367,7 +367,7 @@ const CHAT_STYLES = `
     background: transparent;
     padding: 6px 0; 
     font-size: 0.92rem; 
-    color: #0c2340;
+    color: var(--text-dark);
     outline: none; 
     font-family: inherit; 
     resize: none;
@@ -452,7 +452,7 @@ const CHAT_STYLES = `
     border-radius: 16px;
     width: 44px; height: 44px;
     display: flex; align-items: center; justify-content: center;
-    cursor: pointer; color: #64748b; font-size: 1.2rem;
+    cursor: pointer; color: var(--text-muted); font-size: 1.2rem;
     transition: all 0.2s; flex-shrink: 0;
   }
   .ch-mic-btn:hover:not(:disabled) { background: #e2e8f0; }
@@ -516,6 +516,7 @@ export default function ChatPage() {
       setIsRecording(true);
     } catch (err) {
       console.error('Microphone access denied:', err);
+      alert("Impossible d'accéder au microphone. Veuillez vérifier les autorisations de votre application ou navigateur.");
     }
   };
 
@@ -911,7 +912,7 @@ export default function ChatPage() {
       <style>{`@keyframes ch-spin{to{transform:rotate(360deg)}}`}</style>
       <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f8fafc' }}>
         <div style={{ width: 44, height: 44, border: '4px solid #e2e8f0', borderTopColor: '#0284c7', borderRadius: '50%', animation: 'ch-spin .8s linear infinite' }}></div>
-        <p style={{ color: '#64748b', fontWeight: 600, fontSize: '0.9rem' }}>Chargement de la messagerie…</p>
+        <p style={{ color: 'var(--text-muted, #64748b)', fontWeight: 600, fontSize: '0.9rem' }}>Chargement de la messagerie…</p>
       </div>
     </>
   );
@@ -967,7 +968,7 @@ export default function ChatPage() {
             {chatUnavailable ? (
               <div className="ch-empty">
                 <div className="ch-empty-icon">
-                  <i className="bi bi-lock-fill" style={{ color: '#64748b' }}></i>
+                  <i className="bi bi-lock-fill" style={{ color: 'var(--text-muted, #64748b)' }}></i>
                 </div>
                 <h4>Chat indisponible</h4>
                 <p>La discussion est fermée ou en attente d'acceptation de la réservation par le prestataire.</p>
@@ -1042,7 +1043,7 @@ export default function ChatPage() {
                   <i className="bi bi-send-fill"></i> Envoyer
                 </button>
                 <button onClick={() => setAudioBlob(null)}
-                  style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid #e2e8f0', background: 'transparent', color: '#64748b', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
+                  style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid #e2e8f0', background: 'transparent', color: 'var(--text-muted, #64748b)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
               </div>
             )}
             {imagePreview && (
@@ -1054,7 +1055,7 @@ export default function ChatPage() {
             )}
             <div className="ch-input-row">
               <button onClick={() => fileInputRef.current?.click()} disabled={isChatClosed}
-                style={{ background: '#f1f5f9', border: '1.5px solid #e2e8f0', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
+                style={{ background: '#f1f5f9', border: '1.5px solid #e2e8f0', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted, #64748b)', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
                 onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
                 onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
                 title="Envoyer une image">

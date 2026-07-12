@@ -30,7 +30,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 2.2rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0;
   display: flex;
   align-items: center;
@@ -38,7 +38,7 @@ const STYLE = `
 }
 
 .ma-title-box p {
-  color: #64748b;
+  color: var(--text-muted);
   margin: 6px 0 0;
   font-size: 0.95rem;
 }
@@ -103,12 +103,12 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.8rem;
-  color: #0c2340;
+  color: var(--text-dark);
   line-height: 1.1;
 }
 
 .ma-kpi-lbl {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -171,7 +171,7 @@ const STYLE = `
   font-size: 0.88rem;
   background: #f8fafc;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-muted);
   cursor: pointer;
   min-width: 160px;
 }
@@ -229,7 +229,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.15rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0;
   line-height: 1.3;
 }
@@ -253,7 +253,7 @@ const STYLE = `
 }
 
 .ma-card-desc {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.84rem;
   line-height: 1.6;
   margin: 0 0 18px;
@@ -274,7 +274,7 @@ const STYLE = `
   align-items: center;
   gap: 10px;
   font-size: 0.82rem;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .ma-detail-item i {
@@ -313,7 +313,7 @@ const STYLE = `
   text-decoration: none;
   border: 1.5px solid #e2e8f0;
   background: white;
-  color: #475569;
+  color: var(--text-muted);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -349,7 +349,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.25rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0 0 16px;
   display: flex;
   align-items: center;
@@ -382,12 +382,12 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.3rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0 0 8px;
 }
 
 .ma-empty p {
-  color: #64748b;
+  color: var(--text-muted);
   max-width: 380px;
   margin: 0 auto 24px;
   font-size: 0.9rem;
@@ -432,7 +432,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.15rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0;
 }
 
@@ -446,14 +446,14 @@ const STYLE = `
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 1.1rem;
   transition: all 0.15s;
 }
 
 .ma-modal-close:hover {
   background: #e2e8f0;
-  color: #0c2340;
+  color: var(--text-dark);
 }
 
 .ma-modal-body {
@@ -462,7 +462,7 @@ const STYLE = `
 
 .ma-modal-body p {
   margin: 0 0 16px;
-  color: #475569;
+  color: var(--text-muted);
   font-size: 0.92rem;
   line-height: 1.6;
 }
@@ -494,7 +494,7 @@ const STYLE = `
   border-radius: 10px;
   border: 1.5px solid #cbd5e1;
   background: white;
-  color: #475569;
+  color: var(--text-muted);
   font-weight: 700;
   font-size: 0.84rem;
   cursor: pointer;
@@ -503,7 +503,7 @@ const STYLE = `
 
 .ma-btn-modal-cancel:hover {
   background: #f1f5f9;
-  color: #0c2340;
+  color: var(--text-dark);
 }
 
 .ma-btn-modal-delete {
@@ -643,7 +643,7 @@ export default function MesAteliers() {
                 <Link to="/ajouter-atelier" className="ma-btn-add">
                   <i className="bi bi-plus-circle-fill" /> Ajouter un atelier
                 </Link>
-                <Link to="/ateliers" className="ma-btn-add" style={{ background: '#0c2340', boxShadow: '0 10px 20px rgba(12,35,64,0.15)' }}>
+                <Link to="/ateliers" className="ma-btn-add" style={{ background: 'var(--text-dark, #0c2340)', boxShadow: '0 10px 20px rgba(12,35,64,0.15)' }}>
                   <i className="bi bi-map-fill" /> Carte publique
                 </Link>
               </div>
@@ -671,7 +671,7 @@ export default function MesAteliers() {
               </div>
             </div>
             <div className="ma-kpi-card">
-              <div className="ma-kpi-icon" style={{ background: '#f8fafc', color: '#64748b' }}>
+              <div className="ma-kpi-icon" style={{ background: '#f8fafc', color: 'var(--text-muted, #64748b)' }}>
                 <i className="bi bi-eye-slash" />
               </div>
               <div>
@@ -716,7 +716,7 @@ export default function MesAteliers() {
                     </div>
                     <span className="ma-status-badge" style={{ 
                       background: a.est_actif ? '#f0fdf4' : '#f1f5f9', 
-                      color: a.est_actif ? '#16a34a' : '#475569' 
+                      color: a.est_actif ? '#16a34a' : 'var(--text-muted, #475569)' 
                     }}>
                       <span className="ma-status-dot" style={{ background: a.est_actif ? '#16a34a' : '#94a3b8' }} />
                       {a.est_actif ? 'Actif' : 'Inactif'}

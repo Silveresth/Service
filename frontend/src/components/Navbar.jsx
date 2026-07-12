@@ -300,21 +300,21 @@ const NAVBAR_STYLES = `
 
 .nb-notif-date {
   font-size: 0.7rem;
-  color: #475569;
+  color: var(--text-muted);
   margin-top: 4px;
 }
 
 .nb-notif-empty {
   padding: 32px 20px;
   text-align: center;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .nb-notif-empty i {
   font-size: 1.8rem;
   display: block;
   margin-bottom: 10px;
-  color: #334155;
+  color: var(--text-dark);
 }
 
 .nb-notif-footer {
@@ -450,7 +450,7 @@ const NAVBAR_STYLES = `
 
 .nb-user-panel-role {
   font-size: 0.72rem;
-  color: #475569;
+  color: var(--text-muted);
   margin-top: 2px;
   font-weight: 600;
   text-transform: uppercase;
@@ -695,6 +695,7 @@ export default function Navbar() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [updateData, setUpdateData] = useState(null);
   const dropdownRef = useRef(null);
   const notifRef = useRef(null);
   const location = useLocation();
@@ -750,6 +751,11 @@ export default function Navbar() {
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           new Notification('Service Market', { body: data.message });
         }
+      } else if (data.type === 'app_update') {
+        setUpdateData(data);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('Mise à jour requise', { body: data.message });
+        }
       }
     };
     return () => ws.close();
@@ -804,33 +810,6 @@ export default function Navbar() {
       <nav className="nb-root">
         <div className="nb-bar">
           <div className="nb-inner">
-            {/* Back Button (Capacitor/Mobile optimization) */}
-            {location.pathname !== '/' && (
-              <button 
-                onClick={() => window.history.back()} 
-                className="nb-back-btn"
-                style={{ 
-                  background: 'none', 
-                  border: 'none', 
-                  cursor: 'pointer', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center', 
-                  color: 'var(--text-dark, #0c2340)', 
-                  fontSize: '1.25rem', 
-                  padding: '8px', 
-                  marginRight: '4px',
-                  borderRadius: '50%',
-                  transition: 'background 0.2s'
-                }}
-                onMouseOver={(e) => e.currentTarget.style.background = 'rgba(2, 132, 199, 0.08)'}
-                onMouseOut={(e) => e.currentTarget.style.background = 'none'}
-                title="Retour"
-              >
-                <i className="bi bi-arrow-left" />
-              </button>
-            )}
-
             {/* Logo */}
             <Link to="/" className="nb-logo">
               <img src="/SM.jpg" alt="SM" className="nb-logo-img" />
@@ -1129,6 +1108,27 @@ export default function Navbar() {
           </>
         )}
       </nav>
+
+      {/* App Update Modal */}
+      {updateData && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.8)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ background: 'var(--text-dark, #0f172a)', padding: '32px 24px', borderRadius: 16, border: '1px solid #38bdf8', maxWidth: 400, width: '90%', textAlign: 'center', boxShadow: '0 20px 50px rgba(0,0,0,0.5)' }}>
+            <i className="bi bi-cloud-arrow-down" style={{ fontSize: '3.5rem', color: '#38bdf8' }}></i>
+            <h2 style={{ color: '#fff', marginTop: 16, fontSize: '1.5rem', fontWeight: 800 }}>Mise à jour disponible</h2>
+            <p style={{ color: '#cbd5e1', marginTop: 12, fontSize: '0.95rem', lineHeight: 1.5 }}>
+              {updateData.message || "Une nouvelle version de l'application est disponible. Veuillez la télécharger pour continuer à profiter de nos services de manière optimale."}
+            </p>
+            {updateData.download_link && (
+              <a href={updateData.download_link} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: 24, padding: '12px 24px', background: 'linear-gradient(135deg, #0284c7, #4f46e5)', color: '#fff', textDecoration: 'none', borderRadius: 12, fontWeight: 700, fontSize: '1rem', boxShadow: '0 4px 12px rgba(2, 132, 199, 0.3)' }}>
+                <i className="bi bi-download"></i> Télécharger maintenant
+              </a>
+            )}
+            <button onClick={() => setUpdateData(null)} style={{ display: 'block', margin: '20px auto 0', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem' }}>
+              Plus tard
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

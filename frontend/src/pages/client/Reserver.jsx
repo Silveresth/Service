@@ -135,7 +135,7 @@ export default function Reserver() {
     let lat = null;
     let lng = null;
     try {
-      const coordinates = await Geolocation.getCurrentPosition();
+      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
       lat = coordinates.coords.latitude;
       lng = coordinates.coords.longitude;
     } catch {
@@ -159,7 +159,8 @@ export default function Reserver() {
               }
             }
           },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => alert('Erreur de localisation : ' + err.message),
+          { enableHighAccuracy: false, timeout: 3500 }
         );
         return;
       } else {
@@ -244,7 +245,7 @@ export default function Reserver() {
     <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f0f8ff' }}>
       <style>{`.rv-spinner{width:44px;height:44px;border-radius:50%;border:4px solid #e0f2fe;border-top-color:#0284c7;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}`}</style>
       <div className="rv-spinner"></div>
-      <p style={{ color: '#64748b', fontWeight: 600 }}>Chargement de la réservation…</p>
+      <p style={{ color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>Chargement de la réservation…</p>
     </div>
   );
 
@@ -385,7 +386,7 @@ export default function Reserver() {
         <div className="container" style={{ paddingTop: 36 }}>
 
           {/* Breadcrumb Premium */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 28, fontSize: '0.85rem', color: '#64748b', fontWeight: 500 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 28, fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', fontWeight: 500 }}>
             <Link to="/" style={{ color: '#0284c7', textDecoration: 'none' }}>Accueil</Link>
             <i className="bi bi-chevron-right" style={{ fontSize: '0.7rem' }} />
             <Link to="/services" style={{ color: '#0284c7', textDecoration: 'none' }}>Services</Link>
@@ -639,14 +640,14 @@ export default function Reserver() {
                           {/* Coordonnées détectées */}
                           <div style={{ display: 'flex', gap: 12, marginBottom: '12px' }}>
                             <div style={{ flex: 1 }}>
-                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: '#64748b', marginBottom: 4 }}>Latitude</label>
+                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', marginBottom: 4 }}>Latitude</label>
                               <input type="text" readOnly value={latitude} placeholder="Non détectée" 
-                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: '#334155' }} />
+                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: 'var(--text-dark, #334155)' }} />
                             </div>
                             <div style={{ flex: 1 }}>
-                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: '#64748b', marginBottom: 4 }}>Longitude</label>
+                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', marginBottom: 4 }}>Longitude</label>
                               <input type="text" readOnly value={longitude} placeholder="Non détectée"
-                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: '#334155' }} />
+                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: 'var(--text-dark, #334155)' }} />
                             </div>
                           </div>
 
@@ -684,7 +685,7 @@ export default function Reserver() {
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
-                        <button onClick={() => setEtape('calendrier')} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
+                        <button onClick={() => setEtape('calendrier')} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: 'var(--text-muted, #64748b)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
                         <button disabled={!lieu.trim() || !latitude || !longitude} onClick={() => setEtape('recap')} style={{ 
@@ -720,14 +721,14 @@ export default function Reserver() {
                           ['Notes complémentaires', notes || 'Aucune note spécifique'],
                         ].map(([k, v]) => (
                           <div key={k} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: '0.9rem' }}>
-                            <span style={{ color: '#64748b', fontWeight: 500 }}>{k}</span>
-                            <span style={{ fontWeight: 700, color: '#0c2340', maxWidth: 240, textAlign: 'right', wordBreak: 'break-word' }}>{v}</span>
+                            <span style={{ color: 'var(--text-muted, #64748b)', fontWeight: 500 }}>{k}</span>
+                            <span style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)', maxWidth: 240, textAlign: 'right', wordBreak: 'break-word' }}>{v}</span>
                           </div>
                         ))}
                         <div style={{ height: 1.5, background: '#e2e8f0', margin: '14px 0' }} />
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', marginBottom: 8 }}>
-                          <span style={{ color: '#64748b', fontWeight: 500 }}>Montant du service</span>
-                          <span style={{ fontWeight: 700, color: '#0c2340' }}>{prix.toLocaleString()} FCFA</span>
+                          <span style={{ color: 'var(--text-muted, #64748b)', fontWeight: 500 }}>Montant du service</span>
+                          <span style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>{prix.toLocaleString()} FCFA</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                           <span style={{ color: '#94a3b8', fontWeight: 500 }}>Frais plateforme inclus ({ratePercent}%)</span>
@@ -735,7 +736,7 @@ export default function Reserver() {
                         </div>
                         <div style={{ height: 1.5, background: '#e2e8f0', margin: '14px 0' }} />
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#0c2340', fontWeight: 800, fontSize: '0.95rem' }}>Total net</span>
+                          <span style={{ color: 'var(--text-dark, #0c2340)', fontWeight: 800, fontSize: '0.95rem' }}>Total net</span>
                           <span style={{ color: '#0284c7', fontSize: '1.25rem', fontWeight: 900 }}>{total.toLocaleString()} FCFA</span>
                         </div>
                       </div>
@@ -765,7 +766,7 @@ export default function Reserver() {
                       )}
 
                       <div style={{ display: 'flex', gap: 12 }}>
-                        <button onClick={() => setEtape('details')} style={{ padding: '13px 20px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
+                        <button onClick={() => setEtape('details')} style={{ padding: '13px 20px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: 'var(--text-muted, #64748b)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
                         <button disabled={submitting} onClick={envoyer} style={{ flex: 1, padding: '14px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: '#fff', fontWeight: 800, fontSize: '0.98rem', cursor: submitting ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 8px 24px rgba(2,132,199,0.3)', opacity: submitting ? 0.75 : 1 }}>

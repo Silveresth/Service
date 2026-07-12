@@ -22,6 +22,7 @@ function SkeletonCard() {
 }
 
 export default function Prestataires() {
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [prestataires, setPrestataires] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -96,22 +97,34 @@ export default function Prestataires() {
 
           {/* ── FILTER CARD ── */}
           <div className="pr2-filter-card">
-            <div className="pr2-search-wrap">
-              <i className="bi bi-search pr2-search-icon" />
-              <input
-                type="text"
-                placeholder="Rechercher un artisan, une spécialité (ex: plombier, électricien)…"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="pr2-search-input"
-              />
-              {search && (
-                <button onClick={() => setSearch('')} className="pr2-search-clear">
-                  <i className="bi bi-x" />
+            <div className="pr2-search-row">
+              <div className="pr2-search-and-filter">
+                <div className="pr2-search-wrap">
+                  <i className="bi bi-search pr2-search-icon" />
+                  <input
+                    type="text"
+                    placeholder="Rechercher un artisan, une spécialité (ex: plombier, électricien)…"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    className="pr2-search-input"
+                  />
+                  {search && (
+                    <button onClick={() => setSearch('')} className="pr2-search-clear">
+                      <i className="bi bi-x" />
+                    </button>
+                  )}
+                </div>
+                <button 
+                  className="sv-mobile-filter-btn" 
+                  onClick={() => setShowMobileFilters(!showMobileFilters)}
+                  title="Filtres"
+                >
+                  <i className="bi bi-sliders" />
                 </button>
-              )}
+              </div>
             </div>
-            <div className="pr2-chips">
+            
+            <div className={`pr2-sec-filters ${showMobileFilters ? 'show' : ''}`}>
               {specialites.map(s => (
                 <button
                   key={s}
@@ -149,10 +162,10 @@ export default function Prestataires() {
                     <div style={{ width: 72, height: 72, borderRadius: 20, background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: '2rem', color: '#0284c7' }}>
                       <i className="bi bi-people" />
                     </div>
-                    <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.3rem', marginBottom: 8 }}>
+                    <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark, #0c2340)', fontSize: '1.3rem', marginBottom: 8 }}>
                       Aucun prestataire trouvé
                     </h5>
-                    <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>
+                    <p style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.9rem', marginBottom: 20 }}>
                       Essayez de modifier vos critères de recherche.
                     </p>
                     {(search || specialiteFiltre !== 'all') && (
@@ -231,18 +244,18 @@ export default function Prestataires() {
 
                         <div className="pr2-stats" style={{ display: 'flex', width: '100%', background: '#f8fafc', borderRadius: '16px', padding: '8px 0', marginBottom: '16px' }}>
                           <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0' }}>
-                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: '#0c2340' }}>{p.services_count || 0}</span>
+                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark, #0c2340)' }}>{p.services_count || 0}</span>
                             <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Services</span>
                           </div>
                           <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0', borderLeft: '1.5px solid #e2e8f0', borderRight: '1.5px solid #e2e8f0' }}>
-                            <span className="pr2-stat-val" style={{ display: 'flex', alignItems: 'center', gap: 3, fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: '#0c2340' }}>
+                            <span className="pr2-stat-val" style={{ display: 'flex', alignItems: 'center', gap: 3, fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark, #0c2340)' }}>
                               <i className="bi bi-star-fill" style={{ color: '#f59e0b', fontSize: '0.8rem' }} />
                               {p.note_moyenne ? p.note_moyenne.toFixed(1) : '—'}
                             </span>
                             <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Note</span>
                           </div>
                           <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0' }}>
-                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: '#0c2340' }}>{p.reservations_count || 0}</span>
+                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark, #0c2340)' }}>{p.reservations_count || 0}</span>
                             <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>RDV</span>
                           </div>
                         </div>
@@ -255,7 +268,8 @@ export default function Prestataires() {
                           className="pr2-btn-detail"
                         >
                           <i className="bi bi-person-lines-fill" />
-Voir son profil & services
+                          <span className="pr2-btn-detail-text">Voir son profil & services</span>
+                          <span className="pr2-btn-detail-text-mobile">Voir profil</span>
                         </Link>
 
                         {p.telephone && (
@@ -265,7 +279,7 @@ Voir son profil & services
                             rel="noreferrer"
                             className="pr2-btn-wa"
                           >
-                            <i className="bi bi-whatsapp" /> WhatsApp
+                            <i className="bi bi-whatsapp" /> <span className="pr2-btn-wa-text">WhatsApp</span>
                           </a>
                         )}
                       </div>

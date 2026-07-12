@@ -1,3 +1,4 @@
+import '../../styles/admin.css';
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/axios";
@@ -52,18 +53,18 @@ export default function AdminAllLitiges() {
   const renderChatTranscript = (resId) => {
     return (
       <div style={{ marginTop: 20, background: "white", borderRadius: 10, border: "1px solid #e2e8f0", overflow: "hidden", textAlign: "left" }}>
-        <div style={{ padding: "12px 16px", background: "#f1f5f9", borderBottom: "1px solid #e2e8f0", fontWeight: 700, color: "#1e293b", display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ padding: "12px 16px", background: "#f1f5f9", borderBottom: "1px solid #e2e8f0", fontWeight: 700, color: 'var(--text-dark, #1e293b)', display: "flex", alignItems: "center", gap: 8 }}>
           <i className="bi bi-chat-left-text-fill" style={{ color: "#3b82f6" }}></i>
           Discussion entre le client et l'artisan
         </div>
         <div style={{ padding: 16, maxHeight: "230px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 10, background: "#f8fafc" }}>
           {loadingChat ? (
-            <div style={{ textAlign: "center", color: "#64748b", fontSize: "0.85rem", padding: "10px 0" }}>
+            <div style={{ textAlign: "center", color: 'var(--text-muted, #64748b)', fontSize: "0.85rem", padding: "10px 0" }}>
               <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" style={{ width: "1rem", height: "1rem", border: "2px solid currentColor", borderRightColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.75s linear infinite" }}></span>
               Chargement des messages...
             </div>
           ) : chatMessages.length === 0 ? (
-            <div style={{ textAlign: "center", color: "#64748b", fontStyle: "italic", fontSize: "0.85rem", padding: "10px 0" }}>
+            <div style={{ textAlign: "center", color: 'var(--text-muted, #64748b)', fontStyle: "italic", fontSize: "0.85rem", padding: "10px 0" }}>
               Aucun message échangé dans le chat.
             </div>
           ) : (
@@ -73,7 +74,7 @@ export default function AdminAllLitiges() {
               
               return (
                 <div key={idx} style={{ display: "flex", flexDirection: "column", alignItems: isClient ? "flex-start" : "flex-end" }}>
-                  <div style={{ fontSize: "0.7rem", color: "#64748b", marginBottom: 2, fontWeight: 600 }}>
+                  <div style={{ fontSize: "0.7rem", color: 'var(--text-muted, #64748b)', marginBottom: 2, fontWeight: 600 }}>
                     {senderName} ({isClient ? "Client" : "Prestataire"}) • {new Date(m.timestamp || m.date_envoi).toLocaleTimeString("fr-FR", { hour: '2-digit', minute: '2-digit' })}
                   </div>
                   <div style={{ 
@@ -261,13 +262,13 @@ export default function AdminAllLitiges() {
                         <td><strong>{l.service_nom || "—"}</strong></td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{l.client_nom}</div>
-                          <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                          <div style={{ fontSize: "0.78rem", color: 'var(--text-muted, #64748b)' }}>
                             <i className="bi bi-phone"></i> {l.client_telephone || "—"}
                           </div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{l.prestataire_nom}</div>
-                          <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                          <div style={{ fontSize: "0.78rem", color: 'var(--text-muted, #64748b)' }}>
                             <i className="bi bi-phone"></i> {l.prestataire_telephone || "—"}
                           </div>
                         </td>
@@ -281,7 +282,7 @@ export default function AdminAllLitiges() {
                           <strong style={{ color: "#ef4444", fontSize: "1rem" }}>
                             {parseFloat(l.montant).toLocaleString("fr-FR")} F
                           </strong>
-                          <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                          <div style={{ fontSize: "0.75rem", color: 'var(--text-muted, #64748b)' }}>
                             {l.fonds_liberes ? (
                               <span style={{ color: "#16a34a" }}><i className="bi bi-unlock-fill"></i> Liberes</span>
                             ) : (
@@ -343,10 +344,10 @@ export default function AdminAllLitiges() {
                   { icon: "bi-tag", label: "Motif", value: detailModal.litige_motif || "—" },
                 ].map((b, i) => (
                   <div key={i} style={{ background: "white", borderRadius: 10, padding: "12px 16px", border: "1px solid #e2e8f0" }}>
-                    <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 4 }}>
+                    <div style={{ fontSize: "0.75rem", color: 'var(--text-muted, #64748b)', marginBottom: 4 }}>
                       <i className={`bi ${b.icon} me-1`}></i>{b.label}
                     </div>
-                    <div style={{ fontWeight: 700, color: b.hl ? "#ef4444" : "#1e293b", fontSize: b.hl ? "1.1rem" : "0.95rem" }}>
+                    <div style={{ fontWeight: 700, color: b.hl ? "#ef4444" : 'var(--text-dark, #1e293b)', fontSize: b.hl ? "1.1rem" : "0.95rem" }}>
                       {b.value || "—"}
                     </div>
                   </div>
@@ -357,7 +358,7 @@ export default function AdminAllLitiges() {
                   <div style={{ fontWeight: 700, marginBottom: 6, color: "#374151" }}>
                     <i className="bi bi-chat-text me-2"></i>Description :
                   </div>
-                  <p style={{ margin: 0, color: "#475569", lineHeight: 1.6 }}>{detailModal.litige_description}</p>
+                  <p style={{ margin: 0, color: 'var(--text-muted, #475569)', lineHeight: 1.6 }}>{detailModal.litige_description}</p>
                 </div>
               )}
               {renderChatTranscript(detailModal.id)}
@@ -401,7 +402,7 @@ export default function AdminAllLitiges() {
                   <div><strong>Declare par :</strong> {arbitrageModal.litige_auteur === "client" ? "Client" : "Artisan"}</div>
                 </div>
                 {arbitrageModal.litige_description && (
-                  <p style={{ margin: "8px 0 0", padding: "8px 12px", background: "white", borderRadius: 8, color: "#475569", fontSize: "0.85rem" }}>
+                  <p style={{ margin: "8px 0 0", padding: "8px 12px", background: "white", borderRadius: 8, color: 'var(--text-muted, #475569)', fontSize: "0.85rem" }}>
                     {arbitrageModal.litige_description}
                   </p>
                 )}

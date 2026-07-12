@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
+import { useAuth } from '../../context/AuthContext';
 
 /* ─── InputField hors du parent ─── */
 function InputField({ label, name, type = 'text', placeholder, icon, value, onChange, error }) {
@@ -142,7 +143,7 @@ const RP_STYLES = `
     cursor: pointer;
     border: none; 
     background: none; 
-    color: #475569;
+    color: var(--text-muted);
     transition: all 0.25s; 
     text-decoration: none;
     display: flex; 
@@ -185,7 +186,7 @@ const RP_STYLES = `
 
   .rp-progress-label { 
     font-size: 0.75rem; 
-    color: #64748b; 
+    color: var(--text-muted); 
     font-weight: 700; 
     text-align: right; 
     text-transform: uppercase;
@@ -244,7 +245,7 @@ const RP_STYLES = `
 
   .rp-icon { 
     padding: 0 0 0 16px; 
-    color: #475569; 
+    color: var(--text-muted); 
     font-size: 1.05rem; 
     flex-shrink: 0; 
     transition: color 0.25s; 
@@ -264,14 +265,14 @@ const RP_STYLES = `
     font-family: inherit;
   }
 
-  .rp-input::placeholder { color: #475569; }
+  .rp-input::placeholder { color: var(--text-muted); }
 
   .rp-eye {
     background: none; 
     border: none; 
     cursor: pointer;
     padding: 0 16px; 
-    color: #475569; 
+    color: var(--text-muted); 
     font-size: 1.05rem;
     transition: color 0.2s; 
     flex-shrink: 0;
@@ -439,7 +440,7 @@ const RP_STYLES = `
     padding-top: 20px;
     border-top: 1px solid #1e293b; 
     font-size: 0.88rem; 
-    color: #64748b;
+    color: var(--text-muted);
   }
 
   .rp-footer a { color: #34d399; font-weight: 700; text-decoration: none; }
@@ -495,6 +496,16 @@ export default function RegisterPrestataire() {
   const [showPwd, setShowPwd]       = useState(false);
   const [showPwd2, setShowPwd2]     = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      const type = user?.type_compte;
+      if (user?.is_staff || type === 'admin') navigate('/admin-dashboard', { replace: true });
+      else if (type === 'prestataire') navigate('/prestataire-dashboard', { replace: true });
+      else navigate('/services', { replace: true });
+    }
+  }, [user, navigate]);
 
   const set = (field) => (e) => {
     setForm(p => ({ ...p, [field]: e.target.value }));
@@ -644,7 +655,7 @@ export default function RegisterPrestataire() {
                       onChange={set('specialite')}
                       style={{ background: 'transparent', color: '#f1f5f9' }}
                     >
-                      <option value="" style={{ background: '#0b1219', color: '#475569' }}>
+                      <option value="" style={{ background: '#0b1219', color: 'var(--text-muted, #475569)' }}>
                         {categoriesLoading ? 'Chargement...' : 'Choisir une spécialité...'}
                       </option>
                       {(categories || []).map(c => (
@@ -686,7 +697,7 @@ export default function RegisterPrestataire() {
                       e.target.style.background = '#0f1c16'; 
                     }}
                     onBlur={e => { 
-                      e.target.style.borderColor = '#1e293b'; 
+                      e.target.style.borderColor = 'var(--text-dark, #1e293b)'; 
                       e.target.style.boxShadow = 'none'; 
                       e.target.style.background = '#0b1219'; 
                     }} 

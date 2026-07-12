@@ -97,6 +97,25 @@ export default function AdminDashboard() {
     api.get('/retraits/').then(r => setRetraits(r.data || [])).catch(() => {});
   };
 
+  const [broadcastLoading, setBroadcastLoading] = useState(false);
+  const handleBroadcastUpdate = async () => {
+    if (!window.confirm("Voulez-vous vraiment notifier tous les utilisateurs d'une mise à jour de l'application ?")) return;
+    setBroadcastLoading(true);
+    try {
+      await api.post('/auth/broadcast_update/', {
+        version: "Nouvelle version",
+        message: "Une nouvelle mise à jour de l'application est disponible. Veuillez la télécharger pour profiter des dernières fonctionnalités et corrections.",
+        download_link: "/download/service_market.apk"
+      });
+      alert("Notification de mise à jour envoyée à tous les utilisateurs connectés.");
+    } catch (err) {
+      console.error(err);
+      alert("Erreur lors de l'envoi de la notification.");
+    } finally {
+      setBroadcastLoading(false);
+    }
+  };
+
 
 
   const downloadPDF = () => {
@@ -125,7 +144,7 @@ export default function AdminDashboard() {
       // ── PAGE 1 ── COVER ───────────────────────────────────────
 
       // Fond header dégradé (simulé par 2 rectangles)
-      setFill('#0c2340'); doc.rect(0, 0, W, 68, 'F');
+      setFill('var(--text-dark, #0c2340)'); doc.rect(0, 0, W, 68, 'F');
       setFill('#0284c7'); doc.rect(0, 52, W, 16, 'F');
 
       // Ligne accent
@@ -147,7 +166,7 @@ export default function AdminDashboard() {
       doc.roundedRect(margin, 43, 52, 8, 2, 2, 'F');
       doc.setFontSize(8);
       doc.setFont('helvetica', 'bold');
-      setTextCol('#0c2340');
+      setTextCol('var(--text-dark, #0c2340)');
       doc.text('RAPPORT MENSUEL', margin + 26, 48.2, { align: 'center' });
 
       // Mois / Année à droite
@@ -184,11 +203,11 @@ export default function AdminDashboard() {
         doc.setFontSize(8); doc.text(k.icon, x + 11, cardY + 15, { align: 'center' });
         // Value
         doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         doc.text(String(k.value ?? 0), x + cardW / 2 + 2, cardY + 14, { align: 'center' });
         // Label
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-        setTextCol('#64748b');
+        setTextCol('var(--text-muted, #64748b)');
         doc.text(k.label, x + cardW / 2 + 2, cardY + 22, { align: 'center' });
         // Trend
         doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
@@ -240,7 +259,7 @@ export default function AdminDashboard() {
         }
         // Label mois
         doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
-        setTextCol('#64748b');
+        setTextCol('var(--text-muted, #64748b)');
         doc.text(d.month, bX + barW2/2, chartY + chartH2 + 5, { align: 'center' });
       });
 
@@ -270,7 +289,7 @@ export default function AdminDashboard() {
 
         // Nom service
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         const nomTronc = (s.nom || `Service ${i+1}`).substring(0, 28);
         doc.text(nomTronc, margin + 9, rowY + 0.5);
 
@@ -324,11 +343,11 @@ export default function AdminDashboard() {
         doc.text(`${pct2}%`, x + repartW/2, y + 11, { align: 'center' });
         // Label
         doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
-        setTextCol('#64748b');
+        setTextCol('var(--text-muted, #64748b)');
         doc.text(r.label, x + repartW/2, y + 16.5, { align: 'center' });
         // Valeur brute
         doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         doc.text(String(r.value), x + repartW/2, y + 21, { align: 'center' });
       });
 
@@ -336,7 +355,7 @@ export default function AdminDashboard() {
       doc.addPage();
 
       // Header page 2 (compact)
-      setFill('#0c2340'); doc.rect(0, 0, W, 20, 'F');
+      setFill('var(--text-dark, #0c2340)'); doc.rect(0, 0, W, 20, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
       setTextCol('#ffffff');
       doc.text('SERVICE MARKET TOGO', margin, 13);
@@ -364,7 +383,7 @@ export default function AdminDashboard() {
       doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-      setTextCol('#64748b');
+      setTextCol('var(--text-muted, #64748b)');
       let txX = margin + 3;
       th1.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += tw1[i]; });
       curY += 9;
@@ -374,7 +393,7 @@ export default function AdminDashboard() {
         const rowBg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         let cx = margin + 3;
         const nom = ((`${c.first_name||''} ${c.last_name||''}`).trim() || c.username || '—').substring(0, 22);
         const vals = [String(i+1), nom, (c.email||'—').substring(0,26), c.type_compte || 'client', c.is_active ? 'Actif' : 'Inactif'];
@@ -385,14 +404,14 @@ export default function AdminDashboard() {
             setFill(bc); doc.roundedRect(cx - 1, curY + 1.5, tw1[j] - 2, 5, 1, 1, 'F');
             setTextCol(tc); doc.setFont('helvetica', 'bold');
             doc.text(v, cx + (tw1[j]-4)/2, curY + 5, { align: 'center' });
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('var(--text-dark, #0c2340)');
           } else if (j === 4) {
             const dotCol = c.is_active ? '#22c55e' : '#ef4444';
             const [dr,dg,db] = hex2rgb(dotCol);
             doc.setFillColor(dr,dg,db); doc.circle(cx + 2, curY + 4, 1.5, 'F');
             setTextCol(dotCol); doc.setFont('helvetica', 'bold');
             doc.text(v, cx + 5.5, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('var(--text-dark, #0c2340)');
           } else {
             doc.text(v, cx, curY + 5.5);
           }
@@ -435,7 +454,7 @@ export default function AdminDashboard() {
         const rowBg = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         let sx = margin + 3;
         const prest = ((`${s.prestataire?.user?.first_name||''} ${s.prestataire?.user?.last_name||''}`).trim() || s.prestataire?.user?.username || '—').substring(0, 20);
         const vals2 = [
@@ -449,7 +468,7 @@ export default function AdminDashboard() {
           if (j === 3) {
             doc.setFont('helvetica', 'bold'); setTextCol('#0284c7');
             doc.text(v, sx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('var(--text-dark, #0c2340)');
           } else {
             doc.text(v, sx, curY + 5.5);
           }
@@ -472,7 +491,7 @@ export default function AdminDashboard() {
       doc.addPage();
 
       // Header page 3 (compact)
-      setFill('#0c2340'); doc.rect(0, 0, W, 20, 'F');
+      setFill('var(--text-dark, #0c2340)'); doc.rect(0, 0, W, 20, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
       setTextCol('#ffffff');
       doc.text('SERVICE MARKET TOGO', margin, 13);
@@ -507,7 +526,7 @@ export default function AdminDashboard() {
         const rowBg = i % 2 === 0 ? '#ffffff' : '#f0f9ff';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         let kx = margin + 3;
         const name = ((k.user?.first_name || k.user?.username || '—')).substring(0, 24);
         const statusText = k.statut_verification === 'verifie' ? 'Vérifié' : k.statut_verification === 'rejete' ? 'Rejeté' : k.statut_verification === 'en_cours' ? 'À vérifier' : 'Non soumis';
@@ -520,10 +539,10 @@ export default function AdminDashboard() {
         ];
         vals.forEach((v, j) => {
           if (j === 4) {
-            const sc = k.statut_verification === 'verifie' ? '#065f46' : k.statut_verification === 'rejete' ? '#991b1b' : k.statut_verification === 'en_cours' ? '#b45309' : '#64748b';
+            const sc = k.statut_verification === 'verifie' ? '#065f46' : k.statut_verification === 'rejete' ? '#991b1b' : k.statut_verification === 'en_cours' ? '#b45309' : 'var(--text-muted, #64748b)';
             setTextCol(sc); doc.setFont('helvetica', 'bold');
             doc.text(v, kx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('var(--text-dark, #0c2340)');
           } else {
             doc.text(v, kx, curY + 5.5);
           }
@@ -565,7 +584,7 @@ export default function AdminDashboard() {
         const rowBg = i % 2 === 0 ? '#ffffff' : '#fef2f2';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         let lx = margin + 3;
         const vals = [
           String(i+1),
@@ -626,7 +645,7 @@ export default function AdminDashboard() {
         const rowBg = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('var(--text-dark, #0c2340)');
         let rx = margin + 3;
         const statusText = r.statut === 'validee' ? 'Validé' : r.statut === 'rejetee' ? 'Rejeté' : 'En attente';
         const vals3 = [
@@ -641,12 +660,12 @@ export default function AdminDashboard() {
           if (j === 2) {
             doc.setFont('helvetica', 'bold'); setTextCol('#0284c7');
             doc.text(v, rx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('var(--text-dark, #0c2340)');
           } else if (j === 5) {
             const sc = r.statut === 'validee' ? '#065f46' : r.statut === 'rejetee' ? '#991b1b' : '#b45309';
             setTextCol(sc); doc.setFont('helvetica', 'bold');
             doc.text(v, rx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('var(--text-dark, #0c2340)');
           } else {
             doc.text(v, rx, curY + 5.5);
           }
@@ -708,7 +727,7 @@ export default function AdminDashboard() {
     <div className="admin-page">
       <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', minHeight:'60vh', gap:16 }}>
         <div className="admin-loading-spinner"></div>
-        <p style={{ color:'#64748b', fontWeight:500 }}>Chargement du dashboard…</p>
+        <p style={{ color:'var(--text-muted, #64748b)', fontWeight:500 }}>Chargement du dashboard…</p>
       </div>
     </div>
   );
@@ -738,6 +757,14 @@ export default function AdminDashboard() {
               <p>Vue d'ensemble en temps réel — Service Market Togo</p>
             </div>
             <div className="adash-hero-btns">
+              <button 
+                onClick={handleBroadcastUpdate} 
+                disabled={broadcastLoading}
+                className="adash-btn-white" 
+                style={{ background: '#38bdf8', color: 'var(--text-dark, #0c2340)', border: 'none', fontWeight: 700 }}
+              >
+                {broadcastLoading ? <span className="spinner-border spinner-border-sm"></span> : <i className="bi bi-broadcast"></i>} Notifier M.À.J App
+              </button>
               <a href={getAdminUrl()} target="_blank" rel="noopener noreferrer" className="adash-btn-white">
                 <i className="bi bi-gear-fill"></i> Django Admin
               </a>
@@ -998,7 +1025,7 @@ export default function AdminDashboard() {
                       <tr key={s.id}>
                         <td style={{ fontWeight:700 }}>{s.nom}</td>
                         <td style={{ color:'#0284c7', fontWeight:700 }}>{Number(s.prix).toLocaleString()} F</td>
-                        <td style={{ fontSize:'.8rem', color:'#64748b' }}>
+                        <td style={{ fontSize:'.8rem', color:'var(--text-muted, #64748b)' }}>
                           {(`${s.prestataire?.user?.first_name||''} ${s.prestataire?.user?.last_name||''}`).trim() || s.prestataire?.user?.username || '—'}
                         </td>
                       </tr>

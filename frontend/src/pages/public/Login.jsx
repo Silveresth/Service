@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
@@ -142,7 +142,7 @@ const LOGIN_STYLES = `
 }
 
 .login-stat-label {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -183,7 +183,7 @@ const LOGIN_STYLES = `
 }
 
 .login-right-desc {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.92rem;
   margin-bottom: 32px;
 }
@@ -226,7 +226,7 @@ const LOGIN_STYLES = `
 
 .login-input-icon {
   padding: 0 14px 0 18px;
-  color: #475569;
+  color: var(--text-muted);
   font-size: 1.1rem;
   transition: color 0.25s;
 }
@@ -247,7 +247,7 @@ const LOGIN_STYLES = `
 }
 
 .login-input-field::placeholder {
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .login-pw-toggle {
@@ -255,7 +255,7 @@ const LOGIN_STYLES = `
   background: none;
   border: none;
   cursor: pointer;
-  color: #475569;
+  color: var(--text-muted);
   font-size: 1.1rem;
   display: flex;
   align-items: center;
@@ -324,7 +324,7 @@ const LOGIN_STYLES = `
 }
 
 .login-divider-text {
-  color: #475569;
+  color: var(--text-muted);
   font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -384,7 +384,7 @@ const LOGIN_STYLES = `
 }
 
 .login-back-home-link {
-  color: #475569;
+  color: var(--text-muted);
   font-size: 0.88rem;
   text-decoration: none;
   display: inline-flex;
@@ -420,8 +420,17 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (user) {
+      const type = user?.type_compte;
+      if (user?.is_staff || type === 'admin') navigate('/admin-dashboard', { replace: true });
+      else if (type === 'prestataire') navigate('/prestataire-dashboard', { replace: true });
+      else navigate('/services', { replace: true });
+    }
+  }, [user, navigate]);
 
   const redirectAfterLogin = (data) => {
     login(data);

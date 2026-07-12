@@ -1,3 +1,4 @@
+import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -167,7 +168,7 @@ export default function AdminAllCategories() {
                         transition: 'all 0.15s',
                       }}
                     >
-                      <i className={`bi ${ic}`} style={{ fontSize: '1.1rem', color: form.icone === ic ? 'var(--primary-color)' : '#64748b' }}></i>
+                      <i className={`bi ${ic}`} style={{ fontSize: '1.1rem', color: form.icone === ic ? 'var(--primary-color)' : 'var(--text-muted, #64748b)' }}></i>
                     </button>
                   ))}
                 </div>

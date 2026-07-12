@@ -71,7 +71,7 @@ export default function ModifierAtelier() {
     let lat = null;
     let lng = null;
     try {
-      const coordinates = await Geolocation.getCurrentPosition();
+      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
       lat = coordinates.coords.latitude;
       lng = coordinates.coords.longitude;
     } catch {
@@ -93,7 +93,8 @@ export default function ModifierAtelier() {
               }
             }
           },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => alert('Erreur de localisation : ' + err.message),
+          { enableHighAccuracy: false, timeout: 3500 }
         );
         return;
       } else {

@@ -158,7 +158,7 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
       // petite info
       if (atelier?.adresse || atelier?.nom) {
         const info = new window.google.maps.InfoWindow({
-          content: `<div style="font-family:sans-serif;max-width:240px"><div style="font-weight:700;color:#0c2340;font-size:14px;margin-bottom:4px">${atelier?.nom || ''}</div><div style="color:#64748b;font-size:12px">${atelier?.adresse || ''}</div></div>`,
+          content: `<div style="font-family:sans-serif;max-width:240px"><div style="font-weight:700;color: var(--text-dark);font-size:14px;margin-bottom:4px">${atelier?.nom || ''}</div><div style="color: var(--text-muted);font-size:12px">${atelier?.adresse || ''}</div></div>`,
         });
         destMarkerRef.current.addListener('click', () => info.open({ map: mapRef.current, anchor: destMarkerRef.current }));
       }
@@ -331,7 +331,7 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
             ].map((item, i) => (
               <div key={i} style={{ flex: 1, textAlign: 'center', padding: '12px 8px', background: i === 2 && arrived ? '#f0fdf4' : 'white', borderRight: i < 2 ? '1px solid #e2e8f0' : 'none' }}>
                 <i className={item.icon} style={{ fontSize: '1.2rem', color: i === 2 && arrived ? '#22c55e' : 'var(--primary-color)', display: 'block', marginBottom: 4 }}></i>
-                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: i === 2 && arrived ? '#166534' : '#0c2340' }}>{item.val}</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: i === 2 && arrived ? '#166534' : 'var(--text-dark, #0c2340)' }}>{item.val}</div>
                 <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{item.label}</div>
               </div>
             ))}

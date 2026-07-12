@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
+import { useAuth } from '../../context/AuthContext';
+import GoogleLoginButton from '../../components/GoogleLoginButton';
 
 /* ─── InputField hors du parent (évite la perte de focus) ─── */
 function InputField({ label, name, type = 'text', placeholder, icon, value, onChange, error }) {
@@ -148,7 +150,7 @@ const RF_STYLES = `
     font-size: 0.85rem;
     border: none; 
     background: none;
-    color: #475569; 
+    color: var(--text-muted); 
     transition: all 0.25s;
     text-decoration: none;
     display: flex; 
@@ -189,7 +191,7 @@ const RF_STYLES = `
 
   .rf-progress-label { 
     font-size: 0.75rem; 
-    color: #64748b; 
+    color: var(--text-muted); 
     font-weight: 700; 
     text-align: right; 
     text-transform: uppercase;
@@ -249,7 +251,7 @@ const RF_STYLES = `
   
   .rf-icon {
     padding: 0 0 0 16px; 
-    color: #475569; 
+    color: var(--text-muted); 
     font-size: 1.05rem;
     flex-shrink: 0; 
     transition: color 0.25s;
@@ -269,14 +271,14 @@ const RF_STYLES = `
     font-family: inherit;
   }
 
-  .rf-input::placeholder { color: #475569; }
+  .rf-input::placeholder { color: var(--text-muted); }
 
   .rf-eye {
     background: none; 
     border: none; 
     cursor: pointer;
     padding: 0 16px; 
-    color: #475569; 
+    color: var(--text-muted); 
     font-size: 1.05rem;
     transition: color 0.2s; 
     flex-shrink: 0;
@@ -403,7 +405,7 @@ const RF_STYLES = `
     padding-top: 20px;
     border-top: 1px solid #1e293b;
     font-size: 0.88rem; 
-    color: #64748b;
+    color: var(--text-muted);
   }
 
   .rf-footer a { color: #38bdf8; font-weight: 700; text-decoration: none; }
@@ -456,6 +458,16 @@ export default function Register() {
   const [showPwd, setShowPwd]       = useState(false);
   const [showPwd2, setShowPwd2]     = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      const type = user?.type_compte;
+      if (user?.is_staff || type === 'admin') navigate('/admin-dashboard', { replace: true });
+      else if (type === 'prestataire') navigate('/prestataire-dashboard', { replace: true });
+      else navigate('/services', { replace: true });
+    }
+  }, [user, navigate]);
 
   const set = (field) => (e) => {
     setForm(p => ({ ...p, [field]: e.target.value }));

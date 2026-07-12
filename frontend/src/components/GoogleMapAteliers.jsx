@@ -104,9 +104,9 @@ export default function GoogleMapAteliers({
 
           const popupContent = `
             <div style="font-family: sans-serif; max-width:240px; padding: 4px">
-              <div style="font-weight:700; color:#0c2340; font-size:14px; margin-bottom:4px">${escapeHtml(a.nom || '')}</div>
-              <div style="color:#64748b; font-size:12px; margin-bottom:2px"><b>Adresse:</b> ${escapeHtml(a.adresse || '')}</div>
-              <div style="color:#64748b; font-size:12px; margin-bottom:4px"><b>Prestataire:</b> ${escapeHtml(a?.prestataire?.user?.username || '')}</div>
+              <div style="font-weight:700; color: var(--text-dark); font-size:14px; margin-bottom:4px">${escapeHtml(a.nom || '')}</div>
+              <div style="color: var(--text-muted); font-size:12px; margin-bottom:2px"><b>Adresse:</b> ${escapeHtml(a.adresse || '')}</div>
+              <div style="color: var(--text-muted); font-size:12px; margin-bottom:4px"><b>Prestataire:</b> ${escapeHtml(a?.prestataire?.user?.username || '')}</div>
               ${a?.prestataire?.specialite ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:20px;font-size:11px">${escapeHtml(a.prestataire.specialite)}</span>` : ''}
             </div>
           `;

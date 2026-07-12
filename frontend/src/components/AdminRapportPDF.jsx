@@ -46,18 +46,18 @@ export default function AdminRapportPDF() {
           📊
         </div>
         <div>
-          <div style={{ fontWeight:800, color:'#0c2340', fontSize:'1rem' }}>Rapport PDF mensuel</div>
-          <div style={{ fontSize:'.78rem', color:'#64748b' }}>Statistiques complètes à télécharger</div>
+          <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>Rapport PDF mensuel</div>
+          <div style={{ fontSize:'.78rem', color:'var(--text-muted, #64748b)' }}>Statistiques complètes à télécharger</div>
         </div>
       </div>
 
       <div style={{ display:'flex', gap:10, marginBottom:14 }}>
         <div style={{ flex:1 }}>
-          <label style={{ fontSize:'.78rem', color:'#64748b', fontWeight:600, display:'block', marginBottom:4 }}>Mois</label>
+          <label style={{ fontSize:'.78rem', color:'var(--text-muted, #64748b)', fontWeight:600, display:'block', marginBottom:4 }}>Mois</label>
           <select
             value={mois}
             onChange={e => setMois(Number(e.target.value))}
-            style={{ width:'100%', border:'1.5px solid #bae6fd', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'#0c2340', outline:'none' }}
+            style={{ width:'100%', border:'1.5px solid #bae6fd', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'var(--text-dark, #0c2340)', outline:'none' }}
           >
             {moisNoms.slice(1).map((m, i) => (
               <option key={i+1} value={i+1}>{m}</option>
@@ -65,11 +65,11 @@ export default function AdminRapportPDF() {
           </select>
         </div>
         <div style={{ flex:1 }}>
-          <label style={{ fontSize:'.78rem', color:'#64748b', fontWeight:600, display:'block', marginBottom:4 }}>Année</label>
+          <label style={{ fontSize:'.78rem', color:'var(--text-muted, #64748b)', fontWeight:600, display:'block', marginBottom:4 }}>Année</label>
           <select
             value={annee}
             onChange={e => setAnnee(Number(e.target.value))}
-            style={{ width:'100%', border:'1.5px solid #bae6fd', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'#0c2340', outline:'none' }}
+            style={{ width:'100%', border:'1.5px solid #bae6fd', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'var(--text-dark, #0c2340)', outline:'none' }}
           >
             {[2024, 2025, 2026].map(a => <option key={a} value={a}>{a}</option>)}
           </select>

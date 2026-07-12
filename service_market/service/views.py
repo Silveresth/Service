@@ -180,6 +180,27 @@ class AuthViewSet(viewsets.ViewSet):
             return self.register_prestataire(request)
         return self.register_client(request)
 
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAdminUser])
+    def broadcast_update(self, request):
+        """
+        Envoie une notification de mise à jour à tous les utilisateurs connectés.
+        """
+        version = request.data.get('version', '1.0.0')
+        message = request.data.get('message', 'Une nouvelle mise à jour est disponible.')
+        download_link = request.data.get('download_link', '')
+        
+        channel_layer = get_channel_layer()
+        async_to_sync(channel_layer.group_send)(
+            "all_users",
+            {
+                "type": "app_update",
+                "version": version,
+                "message": message,
+                "download_link": download_link
+            }
+        )
+        return Response({"message": "Notification de mise à jour envoyée à tous les utilisateurs en temps réel."})
+
     @action(detail=False, methods=['post'])
     def google(self, request):
         """

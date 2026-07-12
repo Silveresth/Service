@@ -72,12 +72,12 @@ const EV_STYLES = `
     display: flex; align-items: center; justify-content: center;
     font-size: 1.4rem; color: #0284c7;
   }
-  .ev-service-name { font-weight: 800; color: #0c2340; font-size: 0.95rem; margin-bottom: 3px; font-family: inherit; }
-  .ev-service-meta { font-size: 0.78rem; color: #64748b; display: flex; gap: 12px; }
+  .ev-service-name { font-weight: 800; color: var(--text-dark); font-size: 0.95rem; margin-bottom: 3px; font-family: inherit; }
+  .ev-service-meta { font-size: 0.78rem; color: var(--text-muted); display: flex; gap: 12px; }
 
   /* Star section */
   .ev-stars-section { padding: 24px 22px 20px; }
-  .ev-stars-label { font-weight: 800; font-size: 0.92rem; color: #0c2340; margin-bottom: 16px; display: block; }
+  .ev-stars-label { font-weight: 800; font-size: 0.92rem; color: var(--text-dark); margin-bottom: 16px; display: block; }
   .ev-stars-row {
     display: flex; justify-content: center; gap: 10px;
     padding: 18px 12px; border-radius: 16px;
@@ -97,11 +97,11 @@ const EV_STYLES = `
 
   /* Comment */
   .ev-comment-section { padding: 0 22px 22px; }
-  .ev-comment-label { font-weight: 800; font-size: 0.92rem; color: #0c2340; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .ev-comment-label { font-weight: 800; font-size: 0.92rem; color: var(--text-dark); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
   .ev-comment-req { font-size: 0.72rem; color: #ef4444; font-weight: 700; }
   .ev-textarea {
     width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
+    padding: 12px 14px; font-size: 0.9rem; color: var(--text-dark);
     background: #fafbfc; outline: none; resize: vertical; font-family: inherit;
     transition: border-color .2s, box-shadow .2s;
   }
@@ -130,10 +130,10 @@ const EV_STYLES = `
   .ev-btn-cancel {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     padding: 12px; border-radius: 12px; border: 1.5px solid #e2e8f0;
-    background: white; color: #64748b; font-weight: 700; font-size: 0.88rem;
+    background: white; color: var(--text-muted); font-weight: 700; font-size: 0.88rem;
     text-decoration: none; transition: all .2s;
   }
-  .ev-btn-cancel:hover { border-color: #94a3b8; color: #374151; }
+  .ev-btn-cancel:hover { border-color: #94a3b8; color: var(--text-dark); }
 
   /* Success */
   .ev-success {
@@ -232,15 +232,15 @@ export default function Evaluer() {
         </div>
         <div className="ev-success">
           <div className="ev-success-icon"><i className="bi bi-check-lg"></i></div>
-          <h2 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 8 }}>Avis publié !</h2>
-          <p style={{ color: '#64748b', lineHeight: 1.7, marginBottom: 24 }}>
+          <h2 style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', marginBottom: 8 }}>Avis publié !</h2>
+          <p style={{ color: 'var(--text-muted, #64748b)', lineHeight: 1.7, marginBottom: 24 }}>
             Merci pour votre retour. Votre avis aide d'autres clients à choisir les meilleurs services.
           </p>
           <div style={{ display: 'flex', gap: 10, flexDirection: 'column' }}>
             <Link to="/services" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800 }}>
               <i className="bi bi-search"></i> Découvrir d'autres services
             </Link>
-            <Link to="/mes-reservations" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'white', color: '#64748b', borderRadius: 12, textDecoration: 'none', fontWeight: 700, border: '1.5px solid #e2e8f0' }}>
+            <Link to="/mes-reservations" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'white', color: 'var(--text-muted, #64748b)', borderRadius: 12, textDecoration: 'none', fontWeight: 700, border: '1.5px solid #e2e8f0' }}>
               <i className="bi bi-arrow-left"></i> Mes réservations
             </Link>
           </div>

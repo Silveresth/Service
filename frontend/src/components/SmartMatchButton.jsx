@@ -34,14 +34,15 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
           throw new Error('geoloc_permission_denied');
         }
       }
-      const coordinates = await Geolocation.getCurrentPosition();
+      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
       return { lat: coordinates.coords.latitude, lon: coordinates.coords.longitude };
     } catch (e) {
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) { reject('Géolocalisation non supportée.'); return; }
         navigator.geolocation.getCurrentPosition(
           pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-          err => reject(err)
+          err => reject(err),
+          { enableHighAccuracy: false, timeout: 3500 }
         );
       });
     }
@@ -219,7 +220,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       border:2px solid #e2e8f0; background:#f8fafc;
       cursor:pointer; text-align:left;
       display:flex; align-items:center; gap:8px;
-      font-size:0.8rem; font-weight:600; color:#0c2340;
+      font-size:0.8rem; font-weight:600; color: var(--text-dark);
       transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1);
       font-family:inherit; min-height:48px;
     }
@@ -241,9 +242,9 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       display:flex; align-items:baseline; gap:4px; margin-bottom:12px;
     }
     .sm-distance-value {
-      font-size:2.5rem; font-weight:900; color:#0c2340; line-height:1;
+      font-size:2.5rem; font-weight:900; color: var(--text-dark); line-height:1;
     }
-    .sm-distance-unit { font-size:1rem; font-weight:700; color:#64748b; }
+    .sm-distance-unit { font-size:1rem; font-weight:700; color: var(--text-muted); }
     .sm-slider {
       width:100%; -webkit-appearance:none; appearance:none;
       height:6px; border-radius:6px; cursor:pointer;
@@ -283,7 +284,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       transition:background 0.2s;
     }
     .sm-toggle-row.on .sm-toggle-icon { background:#e0f2fe; }
-    .sm-toggle-text { font-size:0.84rem; font-weight:600; color:#1e293b; }
+    .sm-toggle-text { font-size:0.84rem; font-weight:600; color: var(--text-dark); }
     .sm-toggle-desc { font-size:0.7rem; color:#94a3b8; font-weight:500; }
     .sm-switch {
       width:44px; height:25px; border-radius:20px; border:none;
@@ -316,13 +317,13 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       display:flex; gap:10px; padding:0 16px 16px; margin-top:4px;
     }
     .sm-btn-back {
-      flex:0; padding:13px 18px; border-radius:14px;
+      flex: 0 0 auto; padding:13px 18px; border-radius:14px;
       border:1.5px solid #e2e8f0; background:#f8fafc;
-      color:#64748b; font-weight:700; font-size:0.85rem;
+      color: var(--text-muted); font-weight:700; font-size:0.85rem;
       cursor:pointer; font-family:inherit; display:flex; align-items:center; gap:6px;
       transition:all 0.2s; white-space:nowrap;
     }
-    .sm-btn-back:hover { border-color:#94a3b8; color:#0c2340; }
+    .sm-btn-back:hover { border-color:#94a3b8; color: var(--text-dark); }
     .sm-btn-next {
       flex:1; padding:13px; border-radius:14px; border:none;
       background:linear-gradient(135deg, #0c2340, #0284c7);
@@ -342,7 +343,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       border:4px solid #e0f2fe; border-top-color:#0284c7;
       margin:0 auto 16px; animation:sm-spin 0.8s linear infinite;
     }
-    .sm-loading-title { font-weight:800; color:#0c2340; font-size:1rem; margin-bottom:4px; }
+    .sm-loading-title { font-weight:800; color: var(--text-dark); font-size:1rem; margin-bottom:4px; }
     .sm-loading-sub { font-size:0.78rem; color:#94a3b8; font-weight:600; }
     .sm-loading-steps {
       display:flex; justify-content:center; gap:24px; margin-top:20px;
@@ -373,9 +374,9 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       animation:sm-success-ring 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
     }
     .sm-done-count {
-      font-size:1.6rem; font-weight:900; color:#0c2340;
+      font-size:1.6rem; font-weight:900; color: var(--text-dark);
     }
-    .sm-done-label { font-size:0.88rem; color:#64748b; font-weight:600; text-align:center; }
+    .sm-done-label { font-size:0.88rem; color: var(--text-muted); font-weight:600; text-align:center; }
 
     /* Error state */
     .sm-error { padding:16px; display:flex; flex-direction:column; gap:12px; }
@@ -396,7 +397,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     .sm-btn-cancel {
       padding:12px 16px; border-radius:12px;
       border:1.5px solid #e2e8f0; background:#f8fafc;
-      color:#64748b; font-weight:600; font-size:0.84rem; cursor:pointer;
+      color: var(--text-muted); font-weight:600; font-size:0.84rem; cursor:pointer;
       font-family:inherit;
     }
 

@@ -80,13 +80,13 @@ const PAS_STYLES = `
     color: white; font-weight: 800; font-size: 0.82rem;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-.pas-section-title { font-family: inherit; font-weight: 800; font-size: 0.93rem; color: #0c2340; }
+.pas-section-title { font-family: inherit; font-weight: 800; font-size: 0.93rem; color: var(--text-dark); }
   .pas-section-sub { font-size: 0.75rem; color: #94a3b8; margin-left: auto; }
   .pas-card-body { padding: 22px; }
 
   /* Fields */
   .pas-field { margin-bottom: 18px; }
-  .pas-label { display: block; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 7px; letter-spacing: .02em; }
+  .pas-label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-dark); margin-bottom: 7px; letter-spacing: .02em; }
   .pas-optional { color: #94a3b8; font-weight: 500; }
   .pas-required { color: #ef4444; }
 
@@ -103,15 +103,15 @@ const PAS_STYLES = `
   .pas-input-wrap:focus-within .pas-icon { color: #0284c7; }
   .pas-input {
     flex: 1; border: none; background: transparent;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
+    padding: 12px 14px; font-size: 0.9rem; color: var(--text-dark);
     outline: none; font-family: inherit; min-width: 0;
   }
   .pas-input::placeholder { color: #9ca3af; }
-  .pas-suffix { padding: 0 14px; color: #64748b; font-weight: 700; font-size: 0.88rem; flex-shrink: 0; }
+  .pas-suffix { padding: 0 14px; color: var(--text-muted); font-weight: 700; font-size: 0.88rem; flex-shrink: 0; }
 
   .pas-textarea {
     width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
+    padding: 12px 14px; font-size: 0.9rem; color: var(--text-dark);
     background: #fafbfc; outline: none; resize: vertical; font-family: inherit;
     transition: border-color .2s, box-shadow .2s;
   }
@@ -119,7 +119,7 @@ const PAS_STYLES = `
 
   .pas-select {
     width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
+    padding: 12px 14px; font-size: 0.9rem; color: var(--text-dark);
     background: #fafbfc; outline: none; font-family: inherit; cursor: pointer;
     transition: border-color .2s, box-shadow .2s;
     appearance: none;
@@ -145,7 +145,7 @@ const PAS_STYLES = `
     border-color: #0284c7; background: #e0f2fe;
   }
   .pas-upload-icon { font-size: 2rem; }
-  .pas-upload-label { font-weight: 700; font-size: 0.84rem; color: #374151; }
+  .pas-upload-label { font-weight: 700; font-size: 0.84rem; color: var(--text-dark); }
   .pas-upload-hint { font-size: 0.72rem; color: #94a3b8; }
   .pas-upload-preview { max-height: 80px; border-radius: 8px; object-fit: cover; }
 
@@ -154,7 +154,7 @@ const PAS_STYLES = `
     display: flex; align-items: center; justify-content: space-between;
     background: #f8fbff; border: 1.5px solid #e0f2fe; border-radius: 12px; padding: 14px 18px;
   }
-  .pas-toggle-label { font-weight: 700; font-size: 0.9rem; color: #0c2340; display: flex; align-items: center; gap: 9px; }
+  .pas-toggle-label { font-weight: 700; font-size: 0.9rem; color: var(--text-dark); display: flex; align-items: center; gap: 9px; }
   .pas-toggle-label i { color: #0284c7; }
   .pas-toggle-desc { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
   .pas-switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
@@ -193,10 +193,10 @@ const PAS_STYLES = `
   .pas-btn-cancel {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     padding: 12px; border-radius: 12px; border: 1.5px solid #e2e8f0;
-    background: white; color: #64748b; font-weight: 700; font-size: 0.9rem;
+    background: white; color: var(--text-muted); font-weight: 700; font-size: 0.9rem;
     text-decoration: none; transition: all .2s;
   }
-  .pas-btn-cancel:hover { border-color: #94a3b8; color: #374151; background: #f8fafc; }
+  .pas-btn-cancel:hover { border-color: #94a3b8; color: var(--text-dark); background: #f8fafc; }
 
   /* Spinner */
   .pas-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.4); border-top-color: white; border-radius: 50%; animation: pas-spin .7s linear infinite; display: inline-block; }
@@ -488,7 +488,7 @@ export default function PrestataireAjouterService() {
 
                 <div style={{ marginTop: 24, borderTop: '1px solid #f1f5f9', paddingTop: 18 }}>
                   <label className="pas-label" style={{ fontWeight: 700 }}>Galerie de photos du service (Optionnel)</label>
-                  <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '4px 0 12px' }}>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', margin: '4px 0 12px' }}>
                     Ajoutez d'autres photos sous différents angles pour mieux présenter votre réalisation.
                   </p>
                   
@@ -497,7 +497,7 @@ export default function PrestataireAjouterService() {
                     <div onClick={() => document.getElementById('pas-gallery-input').click()} style={{
                       width: 80, height: 80, border: '2px dashed #cbd5e1', borderRadius: 12,
                       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                      cursor: 'pointer', color: '#64748b'
+                      cursor: 'pointer', color: 'var(--text-muted, #64748b)'
                     }}>
                       <input type="file" id="pas-gallery-input" hidden multiple accept="image/*" onChange={handleMultipleImages} />
                       <i className="bi bi-plus-lg" style={{ fontSize: '1.4rem' }} />

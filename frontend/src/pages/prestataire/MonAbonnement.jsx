@@ -21,12 +21,12 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 2.2rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0 0 10px;
 }
 
 .sub-header p {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 1rem;
   max-width: 500px;
   margin: 0 auto;
@@ -77,7 +77,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.6rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0 0 6px;
   display: flex;
   align-items: center;
@@ -85,7 +85,7 @@ const STYLE = `
 }
 
 .sub-current-expiry {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.85rem;
   margin: 0;
   font-weight: 500;
@@ -179,7 +179,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.4rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0 0 14px;
 }
 
@@ -187,7 +187,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 900;
   font-size: 2.2rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0 0 24px;
   display: flex;
   align-items: baseline;
@@ -197,7 +197,7 @@ const STYLE = `
 .sub-card-price span {
   font-size: 0.9rem;
   font-weight: 700;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .sub-features-list {
@@ -215,7 +215,7 @@ const STYLE = `
   align-items: flex-start;
   gap: 12px;
   font-size: 0.88rem;
-  color: #475569;
+  color: var(--text-muted);
   line-height: 1.4;
 }
 
@@ -241,11 +241,11 @@ const STYLE = `
 
 .sub-btn-buy-gratuit {
   background: #f1f5f9;
-  color: #64748b;
+  color: var(--text-muted);
 }
 .sub-btn-buy-gratuit:hover {
   background: #e2e8f0;
-  color: #0c2340;
+  color: var(--text-dark);
 }
 
 .sub-btn-buy-pro {
@@ -320,7 +320,7 @@ const STYLE = `
   font-family: 'Outfit', sans-serif;
   font-weight: 800;
   font-size: 1.15rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin: 0;
 }
 
@@ -334,7 +334,7 @@ const STYLE = `
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 1.1rem;
 }
 
@@ -349,7 +349,7 @@ const STYLE = `
   padding: 10px 0;
   border-bottom: 1px dashed #e2e8f0;
   font-size: 0.88rem;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .sub-receipt-total {
@@ -357,7 +357,7 @@ const STYLE = `
   justify-content: space-between;
   padding: 14px 0 0;
   font-weight: 800;
-  color: #0c2340;
+  color: var(--text-dark);
   font-size: 1rem;
 }
 
@@ -387,7 +387,7 @@ const STYLE = `
   border-radius: 10px;
   border: 1.5px solid #cbd5e1;
   background: white;
-  color: #475569;
+  color: var(--text-muted);
   font-weight: 700;
   font-size: 0.84rem;
   cursor: pointer;
@@ -547,7 +547,7 @@ export default function MonAbonnement() {
   const isGratuit = !isPro && !isPrestige;
 
   const currentPlanLabel = isPrestige ? 'Prestige' : isPro ? 'Pro' : 'Gratuit';
-  const currentPlanColor = isPrestige ? '#d97706' : isPro ? '#16a34a' : '#64748b';
+  const currentPlanColor = isPrestige ? '#d97706' : isPro ? '#16a34a' : 'var(--text-muted, #64748b)';
   const currentPlanBg = isPrestige ? '#fef3c7' : isPro ? '#f0fdf4' : '#f1f5f9';
 
   return (
@@ -559,7 +559,7 @@ export default function MonAbonnement() {
           <button 
             onClick={() => navigate('/dashboard')} 
             style={{ 
-              background: 'none', border: 'none', color: '#64748b', fontWeight: 700, 
+              background: 'none', border: 'none', color: 'var(--text-muted, #64748b)', fontWeight: 700, 
               fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', 
               gap: 8, marginBottom: 24, padding: 0 
             }}
@@ -788,13 +788,13 @@ export default function MonAbonnement() {
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                           <button
                             onClick={() => setPayMode('solde')}
-                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'solde' ? '#0284c7' : '#e2e8f0'}`, background: payMode === 'solde' ? '#e0f2fe' : '#f8fafc', color: payMode === 'solde' ? '#0284c7' : '#475569', fontWeight: payMode === 'solde' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
+                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'solde' ? '#0284c7' : '#e2e8f0'}`, background: payMode === 'solde' ? '#e0f2fe' : '#f8fafc', color: payMode === 'solde' ? '#0284c7' : 'var(--text-muted, #475569)', fontWeight: payMode === 'solde' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
                           >
                             Solde disponible
                           </button>
                           <button
                             onClick={() => setPayMode('mobile_money')}
-                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'mobile_money' ? '#0284c7' : '#e2e8f0'}`, background: payMode === 'mobile_money' ? '#e0f2fe' : '#f8fafc', color: payMode === 'mobile_money' ? '#0284c7' : '#475569', fontWeight: payMode === 'mobile_money' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
+                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'mobile_money' ? '#0284c7' : '#e2e8f0'}`, background: payMode === 'mobile_money' ? '#e0f2fe' : '#f8fafc', color: payMode === 'mobile_money' ? '#0284c7' : 'var(--text-muted, #475569)', fontWeight: payMode === 'mobile_money' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
                           >
                             Mobile Money
                           </button>
@@ -822,7 +822,7 @@ export default function MonAbonnement() {
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
                             {[{ val: 'flooz', label: 'Flooz' }, { val: 'tmoney', label: 'Mix By Yas' }].map(m => (
                               <button key={m.val} onClick={() => setPayNetwork(m.val)}
-                                style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payNetwork === m.val ? '#0284c7' : '#e2e8f0'}`, background: payNetwork === m.val ? '#e0f2fe' : '#f8fafc', color: payNetwork === m.val ? '#0284c7' : '#475569', fontWeight: payNetwork === m.val ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}>
+                                style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payNetwork === m.val ? '#0284c7' : '#e2e8f0'}`, background: payNetwork === m.val ? '#e0f2fe' : '#f8fafc', color: payNetwork === m.val ? '#0284c7' : 'var(--text-muted, #475569)', fontWeight: payNetwork === m.val ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}>
                                 {m.label}
                               </button>
                             ))}
@@ -834,9 +834,9 @@ export default function MonAbonnement() {
                           <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
                             <span style={{ padding: '0 12px', color: '#94a3b8', fontSize: '0.88rem', borderRight: '1px solid #e2e8f0', lineHeight: '46px' }}>+228</span>
                             <input type="tel" placeholder="90 12 34 56" value={payPhone} onChange={e => setPayPhone(e.target.value)}
-                              style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: '#0c2340' }} />
+                              style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: 'var(--text-dark, #0c2340)' }} />
                           </div>
-                          <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                          <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: 'var(--text-muted, #64748b)' }}>
                             Idéal si votre solde est insuffisant ou nul : le paiement se fait directement depuis votre compte Mobile Money.
                           </p>
                         </div>
@@ -872,7 +872,7 @@ export default function MonAbonnement() {
                   (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'mobile_money' && !payPhone)
                 }
                 style={{
-                  background: buyModal === 'gratuit' ? '#64748b' : buyModal === 'pro' ? '#16a34a' : '#d97706',
+                  background: buyModal === 'gratuit' ? 'var(--text-muted, #64748b)' : buyModal === 'pro' ? '#16a34a' : '#d97706',
                   opacity: (
                     submitting ||
                     (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'solde' && !soldeSuffisant) ||

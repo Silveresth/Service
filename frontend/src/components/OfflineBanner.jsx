@@ -6,7 +6,7 @@ export default function OfflineBanner() {
   return (
     <div style={{
       position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)',
-      background: '#0c2340', color: '#fff', borderRadius: 12,
+      background: 'var(--text-dark, #0c2340)', color: '#fff', borderRadius: 12,
       padding: '10px 20px', zIndex: 9999,
       display: 'flex', alignItems: 'center', gap: 10,
       boxShadow: '0 4px 20px rgba(0,0,0,.3)', fontSize: '.88rem', fontWeight: 600,

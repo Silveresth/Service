@@ -1,3 +1,4 @@
+import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import DataTable from '../../components/DataTable';
 import SearchFilter from '../../components/SearchFilter';

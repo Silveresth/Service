@@ -62,6 +62,7 @@ const RANK_CFG = [
 
 
 export default function Services() {
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [services,    setServices]    = useState([]);
   const [categories,  setCategories]  = useState([]);
   const [activeFomo,  setActiveFomo]  = useState(null);
@@ -83,15 +84,15 @@ export default function Services() {
       
       const hideTimeout = setTimeout(() => {
         setActiveFomo(null);
-      }, 6000);
+      }, 2000);
       
       return hideTimeout;
     };
 
-    let activeTimeout = setTimeout(showFomo, 4000);
+    let activeTimeout = setTimeout(showFomo, 2000);
     const interval = setInterval(() => {
       activeTimeout = showFomo();
-    }, 22000);
+    }, 20000);
 
     return () => {
       clearTimeout(activeTimeout);
@@ -132,7 +133,7 @@ export default function Services() {
       if (permStatus.location !== 'granted' && permStatus.coarseLocation !== 'granted') {
         await Geolocation.requestPermissions();
       }
-      const coordinates = await Geolocation.getCurrentPosition({ timeout: 5000 });
+      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
       coords = { lat: coordinates.coords.latitude, lon: coordinates.coords.longitude };
     } catch (err) {
       console.warn('Geolocation failed, falling back to Lome defaults:', err);
@@ -403,7 +404,7 @@ export default function Services() {
           )}
 
           {matches.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#64748b', padding: '30px 10px', fontSize: '0.85rem' }}>
+            <div style={{ textAlign: 'center', color: 'var(--text-muted, #64748b)', padding: '30px 10px', fontSize: '0.85rem' }}>
               <i className="bi bi-exclamation-circle" style={{ fontSize: '2rem', color: '#94a3b8', display: 'block', marginBottom: 8 }} />
               Aucun prestataire ne correspond à ces critères dans notre base de données.
             </div>
@@ -496,7 +497,7 @@ export default function Services() {
                       className="sv-match-btn"
                       style={{
                         background: isTop ? 'linear-gradient(135deg,#0c2340,#0284c7)' : '#f1f5f9',
-                        color: isTop ? 'white' : '#475569',
+                        color: isTop ? 'white' : 'var(--text-muted, #475569)',
                         boxShadow: isTop ? '0 4px 14px rgba(2,132,199,0.3)' : 'none',
                       }}
                     >
@@ -557,9 +558,10 @@ export default function Services() {
           {/* ── FILTER CARD ── */}
           <div className="sv-filter-card">
 
-            {/* Search + SmartMatch */}
+            {/* Search + SmartMatch + Filters */}
             <div className="sv-search-row">
-              <div className="sv-search-wrap" ref={searchWrapRef}>
+              <div className="sv-search-and-filter">
+                <div className="sv-search-wrap" ref={searchWrapRef}>
                 <i className="bi bi-search sv-search-icon-left" />
                 <input
                   type="text"
@@ -629,14 +631,23 @@ export default function Services() {
                     {suggestions.map((s, i) => (
                       <div key={i} className="sv-sugg-item" onClick={() => applySearch(s.label)}>
                         <i className="bi bi-search" style={{ color: '#94a3b8', fontSize: '0.85rem', flexShrink: 0 }} />
-                        <span style={{ fontWeight: 600, color: '#0c2340' }}>{s.label}</span>
+                        <span style={{ fontWeight: 600, color: 'var(--text-dark, #0c2340)' }}>{s.label}</span>
                         {s.cat && <span className="sv-sugg-cat">{s.cat}</span>}
                       </div>
                     ))}
                   </div>
                 )}
               </div>
+              <button 
+                className="sv-mobile-filter-btn" 
+                onClick={() => setShowMobileFilters(!showMobileFilters)}
+                title="Filtres"
+              >
+                <i className="bi bi-sliders" />
+              </button>
+            </div>
 
+            <div className="sv-smart-match-wrap">
               <SmartMatchButton
                 onMatches={handleSmartMatches}
                 setMatches={setMatches}
@@ -644,9 +655,10 @@ export default function Services() {
                 categories={categories}
               />
             </div>
+          </div>
 
-            {/* Secondary filters */}
-            <div className="sv-sec-filters">
+          {/* Secondary filters */}
+          <div className={`sv-sec-filters ${showMobileFilters ? 'show' : ''}`}>
               <select
                 value={catFiltre}
                 onChange={e => setCatFiltre(e.target.value)}
@@ -743,7 +755,7 @@ export default function Services() {
                     return (
                       <Link key={`${svc.id}-mob-scroll-${idx}`} to={`/services/${svc.id}`} style={{ textDecoration: 'none', flexShrink: 0, width: 220 }}>
                         <div style={{
-                          background: '#1e293b',
+                          background: 'var(--text-dark, #1e293b)',
                           borderRadius: 12,
                           border: `1px solid ${isPres ? '#fbbf24' : '#22c55e'}`,
                           padding: 8,
@@ -781,10 +793,10 @@ export default function Services() {
                         <div className="sv-empty-icon">
                           <i className="bi bi-inbox" />
                         </div>
-                        <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.4rem', margin: '0 0 10px' }}>
+                        <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark, #0c2340)', fontSize: '1.4rem', margin: '0 0 10px' }}>
                           Aucun service trouvé
                         </h3>
-                        <p style={{ color: '#64748b', fontSize: '0.92rem', marginBottom: 24 }}>
+                        <p style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.92rem', marginBottom: 24 }}>
                           Essayez de modifier vos filtres ou simplifier vos termes de recherche.
                         </p>
                         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -799,7 +811,7 @@ export default function Services() {
                           {hasActiveFilters && (
                             <button
                               onClick={resetFilters}
-                              style={{ padding: '11px 24px', background: '#f1f5f9', color: '#475569', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
+                              style={{ padding: '11px 24px', background: '#f1f5f9', color: 'var(--text-muted, #475569)', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
                             >
                               Réinitialiser les filtres
                             </button>
@@ -955,7 +967,7 @@ export default function Services() {
                         return (
                           <Link key={`${svc.id}-scroll-${idx}`} to={`/services/${svc.id}`} style={{ textDecoration: 'none' }}>
                             <div style={{
-                              background: '#1e293b',
+                              background: 'var(--text-dark, #1e293b)',
                               borderRadius: 16,
                               border: `1.5px solid ${isPres ? '#fbbf24' : '#22c55e'}`,
                               padding: 12,
@@ -1080,7 +1092,7 @@ export default function Services() {
             </p>
           </div>
           
-          <button style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.9rem', cursor: 'pointer', padding: 0, alignSelf: 'flex-start' }} onClick={(e) => { e.stopPropagation(); setActiveFomo(null); }}>✕</button>
+          <button style={{ background: 'none', border: 'none', color: 'var(--text-muted, #64748b)', fontSize: '0.9rem', cursor: 'pointer', padding: 0, alignSelf: 'flex-start' }} onClick={(e) => { e.stopPropagation(); setActiveFomo(null); }}>✕</button>
         </div>
       )}
     </>

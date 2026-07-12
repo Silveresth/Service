@@ -90,7 +90,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
             </div>`;
             destMarkerRef.current = new window.maplibregl.Marker({ element: destIcon })
               .setLngLat([dest.lng, dest.lat])
-              .setPopup(new window.maplibregl.Popup({ offset: 25 }).setHTML(`<strong style="color:#0c2340">${atelier?.nom || ''}</strong><br><small>${atelier?.adresse || ''}</small>`))
+              .setPopup(new window.maplibregl.Popup({ offset: 25 }).setHTML(`<strong style="color: var(--text-dark)">${atelier?.nom || ''}</strong><br><small>${atelier?.adresse || ''}</small>`))
               .addTo(map);
           }
 
@@ -407,7 +407,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                   <i className={item.icon} style={{ fontSize: '1.1rem', color: item.color }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0c2340', lineHeight: 1.1 }}>{item.val}</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', lineHeight: 1.1 }}>{item.val}</div>
                   <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginTop: 2 }}>{item.label}</div>
                 </div>
               </div>
@@ -474,7 +474,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               <button onClick={stopNavigation} style={{
                 flex: 1, padding: '11px 16px',
                 background: '#f1f5f9',
-                color: '#475569', border: '1.5px solid #e2e8f0',
+                color: 'var(--text-muted, #475569)', border: '1.5px solid #e2e8f0',
                 borderRadius: 12, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 transition: 'background 0.15s',

@@ -66,7 +66,7 @@ const PMS_STYLES = `
   .pms-stat {
     background: white; border-radius: 12px; padding: 10px 18px;
     border: 1.5px solid #e0f2fe; font-size: 0.83rem; font-weight: 700;
-    display: flex; align-items: center; gap: 8px; color: #374151;
+    display: flex; align-items: center; gap: 8px; color: var(--text-dark);
     box-shadow: 0 2px 8px rgba(2,132,199,0.07);
   }
   .pms-stat i { font-size: 0.95rem; }
@@ -174,7 +174,7 @@ const PMS_STYLES = `
 
   /* Body */
   .pms-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
-pms-name { font-family: inherit; font-weight: 800; color: #0c2340; font-size: 1rem; line-height: 1.3; }
+pms-name { font-family: inherit; font-weight: 800; color: var(--text-dark); font-size: 1rem; line-height: 1.3; }
   .pms-cat {
     display: inline-flex; align-items: center; gap: 5px;
     background: #e0f2fe; color: #0369a1;
@@ -183,7 +183,7 @@ pms-name { font-family: inherit; font-weight: 800; color: #0c2340; font-size: 1r
   }
   .pms-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
 .pms-price { font-family: inherit; font-weight: 800; color: #0284c7; font-size: 1.05rem; }
-  .pms-rating { font-size: 0.8rem; color: #64748b; display: flex; align-items: center; gap: 5px; }
+  .pms-rating { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
   .pms-rating i { color: #f59e0b; }
 
   /* Footer */
@@ -205,7 +205,7 @@ pms-name { font-family: inherit; font-weight: 800; color: #0c2340; font-size: 1r
   .pms-btn-edit:hover { background: #bae6fd; color: #0284c7; }
   .pms-btn-del { background: #fee2e2; color: #ef4444; }
   .pms-btn-del:hover { background: #fecaca; }
-  .pms-btn-view { background: #f1f5f9; color: #64748b; }
+  .pms-btn-view { background: #f1f5f9; color: var(--text-muted); }
   .pms-btn-view:hover { background: #e2e8f0; }
 
   /* Empty */
@@ -215,7 +215,7 @@ pms-name { font-family: inherit; font-weight: 800; color: #0c2340; font-size: 1r
     grid-column: 1 / -1;
   }
   .pms-empty i { font-size: 3rem; display: block; margin-bottom: 12px; color: #bae6fd; }
-  .pms-empty h5 { font-weight: 800; color: #64748b; margin-bottom: 6px; }
+  .pms-empty h5 { font-weight: 800; color: var(--text-muted); margin-bottom: 6px; }
   .pms-empty p { font-size: 0.85rem; margin: 0 0 16px; }
 
   /* Toast */
@@ -284,7 +284,7 @@ export default function PrestataireMesServices() {
       <style>{PMS_STYLES}</style>
       <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         <div className="pms-spin"></div>
-        <p style={{ color: '#64748b' }}>Chargement de vos services…</p>
+        <p style={{ color: 'var(--text-muted, #64748b)' }}>Chargement de vos services…</p>
       </div>
     </>
   );

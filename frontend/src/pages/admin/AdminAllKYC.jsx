@@ -1,3 +1,4 @@
+import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
@@ -126,28 +127,28 @@ export default function AdminAllKYC() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button 
               className={filter === 'en_cours' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'en_cours' ? { background: 'transparent', border: '2px solid #64748b', color: '#64748b' } : {}}
+              style={filter !== 'en_cours' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' } : {}}
               onClick={() => setFilter('en_cours')}
             >
               À vérifier ({kycs.filter(k => k.statut_verification === 'en_cours').length})
             </button>
             <button 
               className={filter === 'verifie' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter === 'verifie' ? { background: '#10b981' } : { background: 'transparent', border: '2px solid #64748b', color: '#64748b' }}
+              style={filter === 'verifie' ? { background: '#10b981' } : { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' }}
               onClick={() => setFilter('verifie')}
             >
               Vérifiés ({kycs.filter(k => k.statut_verification === 'verifie').length})
             </button>
             <button 
               className={filter === 'rejete' ? 'btn-danger-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'rejete' ? { background: 'transparent', border: '2px solid #64748b', color: '#64748b' } : {}}
+              style={filter !== 'rejete' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' } : {}}
               onClick={() => setFilter('rejete')}
             >
               Rejetés ({kycs.filter(k => k.statut_verification === 'rejete').length})
             </button>
             <button 
               className={filter === 'all' ? 'btn-secondary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'all' ? { background: 'transparent', border: '2px solid #64748b', color: '#64748b' } : {}}
+              style={filter !== 'all' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' } : {}}
               onClick={() => setFilter('all')}
             >
               Tous ({kycs.length})
@@ -192,13 +193,13 @@ export default function AdminAllKYC() {
                             )}
                             <div>
                               <strong>{k.user?.first_name || k.user?.username}</strong>
-                              <div style={{ fontSize: '0.78rem', color: '#64748b' }}>@{k.user?.username}</div>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #64748b)' }}>@{k.user?.username}</div>
                             </div>
                           </div>
                         </td>
                         <td>
                           <div><strong>{k.specialite}</strong></div>
-                          <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)' }}>
                             <i className="bi bi-phone"></i> {k.user?.telephone || 'Non renseigné'}
                           </div>
                         </td>
@@ -266,7 +267,7 @@ export default function AdminAllKYC() {
       {selectedKyc && (
         <div className="modal-overlay" onClick={() => setSelectedKyc(null)} style={{ background: 'rgba(12,35,64,0.6)' }}>
           <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px', borderRadius: '16px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="modal-header-custom" style={{ backgroundColor: '#0c2340', color: 'white' }}>
+            <div className="modal-header-custom" style={{ backgroundColor: 'var(--text-dark, #0c2340)', color: 'white' }}>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>{selectedKyc.type}</h3>
               <button onClick={() => setSelectedKyc(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
             </div>

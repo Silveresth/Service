@@ -74,8 +74,8 @@ const ANIM = `
 
 /* Styles pour le FAQ */
 .faq-item { border-bottom: 1px solid rgba(12, 35, 64, 0.08); padding: 20px 0; cursor: pointer; transition: all 0.2s; }
-.faq-question { display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: #0c2340; font-size: 1.05rem; letter-spacing: -0.01em; }
-.faq-answer { max-height: 0; overflow: hidden; transition: max-height 0.3s ease, margin-top 0.3s ease; color: #64748b; font-size: 0.92rem; line-height: 1.6; }
+.faq-question { display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: var(--text-dark); font-size: 1.05rem; letter-spacing: -0.01em; }
+.faq-answer { max-height: 0; overflow: hidden; transition: max-height 0.3s ease, margin-top 0.3s ease; color: var(--text-muted); font-size: 0.92rem; line-height: 1.6; }
 .faq-answer.open { max-height: 150px; margin-top: 10px; }
 .faq-icon { transition: transform 0.3s; color: #0284c7; font-size: 1.1rem; }
 .faq-icon.open { transform: rotate(180deg); }
@@ -111,7 +111,7 @@ const ANIM = `
 }
 .hcat-label {
   font-weight: 700;
-  color: #0c2340;
+  color: var(--text-dark);
   font-size: 0.92rem;
 }
 @media (max-width: 576px) {
@@ -382,7 +382,7 @@ export default function Home() {
                   border: '6px solid rgba(255,255,255,0.1)', 
                   boxShadow: '0 30px 60px rgba(0,0,0,0.3)',
                   aspectRatio: '1/1',
-                  background: '#0c2340'
+                  background: 'var(--text-dark, #0c2340)'
                 }}>
                   <img src="/hero_marketplace.jpg" alt="Prestataires Togo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
@@ -426,8 +426,8 @@ export default function Home() {
                 }}>
                   <div style={{ background: '#d1fae5', width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><i className="bi bi-shield-check" style={{ color: '#10b981', fontSize: '1.2rem' }}></i></div>
                   <div>
-                    <div style={{ color: '#0c2340', fontWeight: 800, fontSize: '0.88rem' }}>Profils Vérifiés</div>
-                    <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 600 }}>Identités 100% sûres</div>
+                    <div style={{ color: 'var(--text-dark, #0c2340)', fontWeight: 800, fontSize: '0.88rem' }}>Profils Vérifiés</div>
+                    <div style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.72rem', fontWeight: 600 }}>Identités 100% sûres</div>
                   </div>
                 </div>
 
@@ -511,7 +511,7 @@ export default function Home() {
 
       {/* ── SECTION PRO & PRESTIGE SERVICES (SHOWCASE) ── */}
       {proServices.length > 0 && (
-        <section style={{ padding: 'clamp(40px, 6vw, 70px) 0', background: '#0c2340', color: '#fff', position: 'relative', overflow: 'hidden' }}>
+        <section style={{ padding: 'clamp(40px, 6vw, 70px) 0', background: 'var(--text-dark, #0c2340)', color: '#fff', position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', top: -50, left: '20%', width: 250, height: 250, borderRadius: '50%', background: 'radial-gradient(circle, rgba(2,132,199,0.2) 0%, transparent 70%)', pointerEvents: 'none' }} />
           
           <div className="container">
@@ -543,7 +543,7 @@ export default function Home() {
                     >
                       <div 
                         style={{
-                          background: '#0f172a',
+                          background: 'var(--text-dark, #0f172a)',
                           borderRadius: 20,
                           border: `1.5px solid ${isPres ? 'rgba(251,191,36,0.3)' : 'rgba(34,197,94,0.3)'}`,
                           padding: 16,
@@ -556,11 +556,11 @@ export default function Home() {
                         }}
                         className="pro-service-card"
                       >
-                        <div style={{ height: 140, borderRadius: 14, overflow: 'hidden', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                        <div style={{ height: 140, borderRadius: 14, overflow: 'hidden', background: 'var(--text-dark, #1e293b)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                           {s.image_url ? (
                             <img src={s.image_url} alt={s.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
-                            <i className={`bi ${s.categorie?.icone || 'bi-briefcase'}`} style={{ fontSize: '2.5rem', color: '#64748b', opacity: 0.5 }} />
+                            <i className={`bi ${s.categorie?.icone || 'bi-briefcase'}`} style={{ fontSize: '2.5rem', color: 'var(--text-muted, #64748b)', opacity: 0.5 }} />
                           )}
                           <span style={{ position: 'absolute', top: 10, left: 10, background: bgGrad, color: 'white', padding: '3px 9px', borderRadius: 20, fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.02em', border: '1px solid rgba(255,255,255,0.2)' }}>
                             {isPres ? 'Prestige' : 'Pro'}
@@ -579,7 +579,7 @@ export default function Home() {
 
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 12, marginTop: 'auto' }}>
                           <div>
-                            <div style={{ fontSize: '0.62rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Tarif</div>
+                            <div style={{ fontSize: '0.62rem', color: 'var(--text-muted, #64748b)', fontWeight: 700, textTransform: 'uppercase' }}>Tarif</div>
                             <span style={{ fontWeight: 800, color: '#38bdf8', fontSize: '0.92rem' }}>
                               {s.tarif ? `${parseFloat(s.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
                             </span>
@@ -608,7 +608,7 @@ export default function Home() {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 44, flexWrap: 'wrap', gap: 16 }}>
             <div>
               <span style={{ color: '#1d4ed8', fontSize: '0.9rem', fontWeight: 700, display: 'block', marginBottom: 8 }}>Recommandations</span>
-              <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: '#0c2340', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Services les plus demandés</h2>
+              <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: 'var(--text-dark, #0c2340)', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Services les plus demandés</h2>
             </div>
             <Link to="/services" className="hcta-link home-card-white" style={{ 
               padding: '11px 24px', 
@@ -741,8 +741,8 @@ export default function Home() {
         <div className="container">
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
             <span style={{ color: '#7c3aed', fontSize: '0.9rem', fontWeight: 700, display: 'block', marginBottom: 8 }}>Simplicité</span>
-            <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: '#0c2340', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Comment fonctionne Service Market ?</h2>
-            <p style={{ color: '#64748b', marginTop: 8, fontSize: '0.95rem', textWrap: 'pretty' }}>Une mise en relation rapide et sécurisée en 3 étapes</p>
+            <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: 'var(--text-dark, #0c2340)', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Comment fonctionne Service Market ?</h2>
+            <p style={{ color: 'var(--text-muted, #64748b)', marginTop: 8, fontSize: '0.95rem', textWrap: 'pretty' }}>Une mise en relation rapide et sécurisée en 3 étapes</p>
           </div>
           
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 32 }}>
@@ -756,8 +756,8 @@ export default function Home() {
                     {step.n}
                   </div>
                 </div>
-                <h4 className="how-step-title" style={{ fontWeight: 700, color: '#0c2340', marginBottom: 10, fontSize: '1.15rem', letterSpacing: '-0.01em' }}>{step.title}</h4>
-                <p className="how-step-desc" style={{ color: '#64748b', lineHeight: 1.7, fontSize: '0.9rem', margin: 0, textWrap: 'pretty' }}>{step.desc}</p>
+                <h4 className="how-step-title" style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)', marginBottom: 10, fontSize: '1.15rem', letterSpacing: '-0.01em' }}>{step.title}</h4>
+                <p className="how-step-desc" style={{ color: 'var(--text-muted, #64748b)', lineHeight: 1.7, fontSize: '0.9rem', margin: 0, textWrap: 'pretty' }}>{step.desc}</p>
               </div>
             ))}
           </div>
@@ -769,8 +769,8 @@ export default function Home() {
         <div className="container">
           <div style={{ textAlign: 'center', marginBottom: 40 }}>
             <span style={{ color: '#db2777', fontSize: '0.9rem', fontWeight: 700, display: 'block', marginBottom: 8 }}>Témoignages</span>
-            <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: '#0c2340', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Ce que disent nos utilisateurs</h2>
-            <p style={{ color: '#64748b', marginTop: 8, fontSize: '0.95rem', textWrap: 'pretty' }}>Découvrez l'avis des clients et artisans qui utilisent notre plateforme au Togo</p>
+            <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: 'var(--text-dark, #0c2340)', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Ce que disent nos utilisateurs</h2>
+            <p style={{ color: 'var(--text-muted, #64748b)', marginTop: 8, fontSize: '0.95rem', textWrap: 'pretty' }}>Découvrez l'avis des clients et artisans qui utilisent notre plateforme au Togo</p>
           </div>
 
           <div style={{ maxWidth: 680, margin: '0 auto', position: 'relative', padding: '0 44px' }}>
@@ -793,7 +793,7 @@ export default function Home() {
                   ))}
                 </div>
                 
-                <p style={{ color: '#334155', fontSize: '1.05rem', lineHeight: 1.7, flex: 1, margin: 0, fontStyle: 'italic', textAlign: 'center', textWrap: 'pretty' }}>
+                <p style={{ color: 'var(--text-dark, #334155)', fontSize: '1.05rem', lineHeight: 1.7, flex: 1, margin: 0, fontStyle: 'italic', textAlign: 'center', textWrap: 'pretty' }}>
                   "{testimonials[activeTestimonial]?.text}"
                 </p>
 
@@ -814,7 +814,7 @@ export default function Home() {
                     {testimonials[activeTestimonial]?.avatar}
                   </div>
                   <div style={{ textAlign: 'left' }}>
-                    <h5 style={{ margin: 0, fontWeight: 700, color: '#0c2340', fontSize: '0.95rem' }}>{testimonials[activeTestimonial]?.name}</h5>
+                    <h5 style={{ margin: 0, fontWeight: 700, color: 'var(--text-dark, #0c2340)', fontSize: '0.95rem' }}>{testimonials[activeTestimonial]?.name}</h5>
                     <span style={{ color: '#94a3b8', fontSize: '0.78rem', fontWeight: 600 }}>{testimonials[activeTestimonial]?.role}</span>
                   </div>
                 </div>
@@ -828,10 +828,10 @@ export default function Home() {
                 position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)',
                 width: 44, height: 44, borderRadius: '50%', background: '#fff', border: '1px solid #f1f5f9',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                boxShadow: '0 4px 10px rgba(0,0,0,0.05)', color: '#64748b', fontSize: '1.1rem', transition: 'all 0.2s',
+                boxShadow: '0 4px 10px rgba(0,0,0,0.05)', color: 'var(--text-muted, #64748b)', fontSize: '1.1rem', transition: 'all 0.2s',
               }}
               onMouseOver={e => e.currentTarget.style.color = '#0284c7'}
-              onMouseOut={e => e.currentTarget.style.color = '#64748b'}
+              onMouseOut={e => e.currentTarget.style.color = 'var(--text-muted, #64748b)'}
             >
               <i className="bi bi-chevron-left" />
             </button>
@@ -841,10 +841,10 @@ export default function Home() {
                 position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)',
                 width: 44, height: 44, borderRadius: '50%', background: '#fff', border: '1px solid #f1f5f9',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                boxShadow: '0 4px 10px rgba(0,0,0,0.05)', color: '#64748b', fontSize: '1.1rem', transition: 'all 0.2s',
+                boxShadow: '0 4px 10px rgba(0,0,0,0.05)', color: 'var(--text-muted, #64748b)', fontSize: '1.1rem', transition: 'all 0.2s',
               }}
               onMouseOver={e => e.currentTarget.style.color = '#0284c7'}
-              onMouseOut={e => e.currentTarget.style.color = '#64748b'}
+              onMouseOut={e => e.currentTarget.style.color = 'var(--text-muted, #64748b)'}
             >
               <i className="bi bi-chevron-right" />
             </button>
@@ -877,8 +877,8 @@ export default function Home() {
         <div className="container" style={{ maxWidth: 760 }}>
           <div style={{ textAlign: 'center', marginBottom: 44 }}>
             <span style={{ color: '#059669', fontSize: '0.9rem', fontWeight: 700, display: 'block', marginBottom: 8 }}>Questions fréquentes</span>
-            <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: '#0c2340', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Foire aux Questions</h2>
-            <p style={{ color: '#64748b', marginTop: 8, fontSize: '0.95rem', textWrap: 'pretty' }}>Tout ce que vous devez savoir pour démarrer</p>
+            <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: 'var(--text-dark, #0c2340)', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Foire aux Questions</h2>
+            <p style={{ color: 'var(--text-muted, #64748b)', marginTop: 8, fontSize: '0.95rem', textWrap: 'pretty' }}>Tout ce que vous devez savoir pour démarrer</p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -950,7 +950,7 @@ export default function Home() {
 
           <Link to="/inscription-prestataire" className="hcta-link" style={{ 
             background: '#fff', 
-            color: '#0c2340', 
+            color: 'var(--text-dark, #0c2340)', 
             padding: '16px 36px', 
             borderRadius: 16, 
             fontWeight: 700, 

@@ -254,9 +254,14 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             return
 
         self.user_group_name = f"user_{self.user.id}"
+        self.global_group_name = "all_users"
         try:
             await asyncio.wait_for(
                 self.channel_layer.group_add(self.user_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+            await asyncio.wait_for(
+                self.channel_layer.group_add(self.global_group_name, self.channel_name),
                 timeout=CHANNEL_LAYER_TIMEOUT,
             )
         except (asyncio.TimeoutError, Exception) as e:
@@ -274,6 +279,14 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                 )
             except (asyncio.TimeoutError, Exception) as e:
                 logger.error(f"[NotificationConsumer] group_discard a échoué/expiré : {e}")
+        if hasattr(self, 'global_group_name'):
+            try:
+                await asyncio.wait_for(
+                    self.channel_layer.group_discard(self.global_group_name, self.channel_name),
+                    timeout=CHANNEL_LAYER_TIMEOUT,
+                )
+            except Exception:
+                pass
 
     async def receive(self, text_data):
         pass  # Le client n'envoie rien, il reçoit seulement
@@ -285,6 +298,14 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'notif_type': event.get('notif_type', 'systeme'),
             'level': event.get('level', 'info'),
             'created_at': event.get('created_at'),
+        }))
+
+    async def app_update(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'app_update',
+            'version': event.get('version', '1.0.0'),
+            'message': event.get('message', ''),
+            'apk_url': event.get('apk_url', '/download/service_market.apk'),
         }))
 
     @database_sync_to_async

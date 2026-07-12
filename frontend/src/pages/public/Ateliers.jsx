@@ -131,7 +131,7 @@ const STYLES = `
   background: #f8fafc;
   outline: none;
   transition: all 0.2s;
-  color: #0c2340;
+  color: var(--text-dark);
   font-family: inherit;
 }
 
@@ -148,11 +148,11 @@ const STYLES = `
   background: #e2e8f0; border: none;
   border-radius: 8px; width: 26px; height: 26px;
   display: flex; align-items: center; justify-content: center;
-  cursor: pointer; color: #64748b; font-size: 0.8rem;
+  cursor: pointer; color: var(--text-muted); font-size: 0.8rem;
   transition: all 0.15s;
 }
 
-.at-search-clear:hover { background: #cbd5e1; color: #0c2340; }
+.at-search-clear:hover { background: #cbd5e1; color: var(--text-dark); }
 
 /* chips */
 .at-chips {
@@ -174,7 +174,7 @@ const STYLES = `
   border-radius: 30px;
   border: 1.5px solid #e2e8f0;
   background: white;
-  color: #64748b;
+  color: var(--text-muted);
   font-weight: 600;
   font-size: 0.8rem;
   cursor: pointer;
@@ -206,7 +206,7 @@ const STYLES = `
   border-radius: 10px;
   font-size: 0.8rem;
   background: #f8fafc;
-  color: #374151;
+  color: var(--text-dark);
   cursor: pointer;
   outline: none;
   font-family: inherit;
@@ -223,7 +223,7 @@ const STYLES = `
   cursor: pointer;
   user-select: none;
   font-size: 0.8rem;
-  color: #374151;
+  color: var(--text-dark);
   font-weight: 600;
 }
 
@@ -381,7 +381,7 @@ const STYLES = `
 .at-item-name {
   font-weight: 800;
   font-size: 0.9rem;
-  color: #0c2340;
+  color: var(--text-dark);
   margin-bottom: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -390,7 +390,7 @@ const STYLES = `
 
 .at-item-addr {
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -482,7 +482,7 @@ const STYLES = `
 /* ── RESPONSIVE HERO ── */
 @media (max-width: 640px) {
   .at-hero { padding: 24px 0 16px !important; }
-  .at-hero-sub, .at-hero-eyebrow, .at-hero-kpis { display: none !important; }
+  .at-compact-header { display: none !important; }
   .at-filter-card { padding: 12px; border-radius: 18px; margin-bottom: 16px; }
   .at-search-input {
     padding: 10px 36px 10px 38px !important;
@@ -523,6 +523,7 @@ const STYLES = `
 
 // ─── CarteAteliers ─────────────────────────────────────────────
 export function CarteAteliers() {
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [ateliers, setAteliers] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -667,7 +668,7 @@ export function CarteAteliers() {
 
   const handleUseCurrentPosition = async () => {
     try {
-      const coordinates = await Geolocation.getCurrentPosition();
+      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
       setCenter({ lat: coordinates.coords.latitude, lng: coordinates.coords.longitude });
       setGoogleZoom(13);
       setSelectedAtelier(null);
@@ -675,7 +676,8 @@ export function CarteAteliers() {
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           pos => { setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGoogleZoom(13); setSelectedAtelier(null); },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => alert('Erreur de localisation : ' + err.message),
+          { enableHighAccuracy: false, timeout: 3500 }
         );
       }
     }
@@ -740,25 +742,35 @@ export function CarteAteliers() {
 
           {/* ── FILTER CARD ── */}
           <div className="at-filter-card">
-            {/* Search */}
-            <div className="at-search-wrap">
-              <i className="bi bi-search at-search-icon" />
-              <input
-                type="text"
-                placeholder="Rechercher un atelier, une adresse, un artisan…"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="at-search-input"
-              />
-              {search && (
-                <button onClick={() => setSearch('')} className="at-search-clear">
-                  <i className="bi bi-x" />
+            <div className="at-search-row">
+              <div className="at-search-and-filter">
+                <div className="at-search-wrap">
+                  <i className="bi bi-search at-search-icon" />
+                  <input
+                    type="text"
+                    placeholder="Rechercher un atelier, une adresse, un artisan…"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    className="at-search-input"
+                  />
+                  {search && (
+                    <button onClick={() => setSearch('')} className="at-search-clear">
+                      <i className="bi bi-x" />
+                    </button>
+                  )}
+                </div>
+                <button 
+                  className="sv-mobile-filter-btn" 
+                  onClick={() => setShowMobileFilters(!showMobileFilters)}
+                  title="Filtres"
+                >
+                  <i className="bi bi-sliders" />
                 </button>
-              )}
+              </div>
             </div>
 
             {/* Secondary filters */}
-            <div className="at-filters-row">
+            <div className={`at-filters-row ${showMobileFilters ? 'show' : ''}`}>
               <select
                 value={catFiltre}
                 onChange={e => setCatFiltre(e.target.value)}
@@ -834,7 +846,7 @@ export function CarteAteliers() {
               {ateliersFiltres.length === 0 ? (
                 <div className="at-empty">
                   <div style={{ fontSize: '2rem', marginBottom: 10 }}>📍</div>
-                  <p style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.9rem', margin: '0 0 6px', fontFamily: "'Outfit',sans-serif" }}>
+                  <p style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)', fontSize: '0.9rem', margin: '0 0 6px', fontFamily: "'Outfit',sans-serif" }}>
                     Aucun atelier trouvé
                   </p>
                   <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0 }}>
@@ -973,7 +985,7 @@ const FORM_STYLES = `
 .atf-field-label {
   font-weight: 700;
   font-size: 0.83rem;
-  color: #374151;
+  color: var(--text-dark);
   margin-bottom: 6px;
   display: block;
   letter-spacing: 0.01em;
@@ -988,7 +1000,7 @@ const FORM_STYLES = `
   background: #f8fafc;
   outline: none;
   transition: all 0.2s;
-  color: #0c2340;
+  color: var(--text-dark);
   font-family: inherit;
 }
 
@@ -1019,7 +1031,7 @@ const FORM_STYLES = `
 
 .atf-info-title {
   font-weight: 800;
-  color: #0c2340;
+  color: var(--text-dark);
   margin-bottom: 14px;
   display: flex;
   align-items: center;
@@ -1034,7 +1046,7 @@ const FORM_STYLES = `
   padding: 11px 20px;
   background: #f1f5f9;
   border: 1.5px solid #e2e8f0;
-  color: #475569;
+  color: var(--text-muted);
   border-radius: 14px;
   font-weight: 700;
   font-size: 0.9rem;
@@ -1043,7 +1055,7 @@ const FORM_STYLES = `
   font-family: inherit;
 }
 
-.atf-btn-back:hover { background: #e2e8f0; color: #0c2340; }
+.atf-btn-back:hover { background: #e2e8f0; color: var(--text-dark); }
 
 .atf-btn-submit {
   display: inline-flex;
@@ -1130,7 +1142,7 @@ export function AjouterAtelier() {
     let lat = null;
     let lng = null;
     try {
-      const coordinates = await Geolocation.getCurrentPosition();
+      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
       lat = coordinates.coords.latitude;
       lng = coordinates.coords.longitude;
     } catch {
@@ -1152,7 +1164,8 @@ export function AjouterAtelier() {
               }
             }
           },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => alert('Erreur de localisation : ' + err.message),
+          { enableHighAccuracy: false, timeout: 3500 }
         );
         return;
       } else {
@@ -1356,7 +1369,7 @@ export function AjouterAtelier() {
                       <div style={{ fontWeight: 700, fontSize: '0.88rem', color: form.est_actif ? '#15803d' : '#374151' }}>
                         {form.est_actif ? '✓ Atelier actif' : 'Atelier inactif'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
                         {form.est_actif ? 'Visible par les clients sur la carte' : 'Masqué de la carte clients'}
                       </div>
                     </div>
@@ -1385,13 +1398,13 @@ export function AjouterAtelier() {
                   <i className="bi bi-info-circle-fill" style={{ color: '#0284c7' }} />
                   Trouver les coordonnées GPS
                 </div>
-                <ol style={{ paddingLeft: 18, lineHeight: 2.1, fontSize: '0.84rem', color: '#475569', marginBottom: 20 }}>
+                <ol style={{ paddingLeft: 18, lineHeight: 2.1, fontSize: '0.84rem', color: 'var(--text-muted, #475569)', marginBottom: 20 }}>
                   <li>Ouvrez <strong>Google Maps</strong></li>
                   <li>Naviguez vers l'emplacement</li>
                   <li>Appuyez longtemps sur le point</li>
                   <li>Copiez les coordonnées</li>
                 </ol>
-                <div style={{ fontWeight: 800, color: '#0c2340', marginBottom: 12, fontSize: '0.88rem' }}>Villes principales du Togo</div>
+                <div style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', marginBottom: 12, fontSize: '0.88rem' }}>Villes principales du Togo</div>
                 {VILLES.map(([v, c]) => (
                   <div
                     key={v}
@@ -1401,8 +1414,8 @@ export function AjouterAtelier() {
                       setForm(p => ({ ...p, latitude: lat, longitude: lng }));
                     }}
                   >
-                    <span style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.84rem', cursor: 'pointer' }}>{v}</span>
-                    <span style={{ color: '#64748b', fontFamily: 'monospace', fontSize: '0.75rem' }}>{c}</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)', fontSize: '0.84rem', cursor: 'pointer' }}>{v}</span>
+                    <span style={{ color: 'var(--text-muted, #64748b)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{c}</span>
                   </div>
                 ))}
                 <div style={{ marginTop: 12, fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>

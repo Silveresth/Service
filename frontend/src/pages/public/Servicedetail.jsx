@@ -64,13 +64,13 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
             <div style={{ width: 44, height: 44, borderRadius: 14, background: '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #fde68a' }}>
               <i className="bi bi-star-fill" style={{ color: '#f59e0b', fontSize: '1.2rem' }} />
             </div>
-            <h4 style={{ fontWeight: 800, color: '#0c2340', margin: 0, fontFamily: 'Outfit, sans-serif' }}>Laisser un avis</h4>
+            <h4 style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', margin: 0, fontFamily: 'Outfit, sans-serif' }}>Laisser un avis</h4>
           </div>
           <button onClick={onClose} className="sd-modal-close-btn">✕</button>
         </div>
 
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <p style={{ color: '#64748b', marginBottom: 12, fontSize: '0.9rem', fontWeight: 500 }}>Quelle note donnez-vous à ce service ?</p>
+          <p style={{ color: 'var(--text-muted, #64748b)', marginBottom: 12, fontSize: '0.9rem', fontWeight: 500 }}>Quelle note donnez-vous à ce service ?</p>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <StarRating value={note} onChange={setNote} size="2.4rem" />
           </div>
@@ -123,7 +123,7 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
         )}
 
         <div style={{ display: 'flex', gap: 12 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: 16, border: '1.5px solid #e2e8f0', background: 'transparent', color: '#64748b', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}>Annuler</button>
+          <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: 16, border: '1.5px solid #e2e8f0', background: 'transparent', color: 'var(--text-muted, #64748b)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}>Annuler</button>
           <button
             onClick={submit}
             disabled={sub || !note}
@@ -172,7 +172,6 @@ export default function ServiceDetail() {
   const [evaluations, setEvals]      = useState([]);
   const [loading,     setLoading]    = useState(true);
   const [showEval,    setShowEval]   = useState(false);
-  const [activeTab,   setActiveTab]  = useState('description');
   const [eligibleId,  setEligibleId] = useState(null);
 
   const fetchData = () => {
@@ -199,7 +198,7 @@ export default function ServiceDetail() {
   if (loading) return (
     <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, background: '#f8fafc' }}>
       <div style={{ width: 44, height: 44, borderRadius: '50%', border: '4px solid #e2e8f0', borderTopColor: '#0284c7', animation: 'sd-spin .8s linear infinite' }} />
-      <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 600 }}>Chargement du service...</span>
+      <span style={{ fontSize: '0.9rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>Chargement du service...</span>
     </div>
   );
 
@@ -219,12 +218,6 @@ export default function ServiceDetail() {
     count: evaluations.filter(e=>e.note===n).length, 
     pct: evaluations.length ? Math.round(evaluations.filter(e=>e.note===n).length/evaluations.length*100) : 0 
   }));
-
-  const TABS = [
-    { id: 'description', label: 'Description', icon: 'file-text' },
-    { id: 'prestataire', label: 'Prestataire', icon: 'person-badge' },
-    { id: 'evaluations', label: `Avis (${evaluations.length})`, icon: 'star' },
-  ];
 
   // Calculer une couleur de gradient abstraite et élégante si le service n'a pas d'image
   const gradients = [
@@ -334,192 +327,212 @@ export default function ServiceDetail() {
         <div className="sd-container">
           <div className="sd-main-layout-grid">
             
-            {/* Left Column (Main Info Tabs) */}
+            {/* Left Column (Main Info - Stacked Sections) */}
             <div className="sd-main-content-col">
-              {/* Modern Tab Bar */}
-              <div className="sd-tabs-container">
-                {TABS.map(tab => (
-                  <button 
-                    key={tab.id} 
-                    className={`sd-tab-select-btn ${activeTab === tab.id ? 'active' : ''}`}
-                    onClick={() => setActiveTab(tab.id)}
-                  >
-                    <i className={`bi bi-${tab.icon}`} />
-                    <span>{tab.label}</span>
+              
+              {/* Mobile Inline Booking Card (displays instead of floating bar to avoid covering bottom menu and chatbot) */}
+              <div className="sd-mobile-inline-booking-card">
+                <div className="sd-widget-price-section">
+                  <span className="sd-widget-price-label">Tarif</span>
+                  <span className="sd-widget-price-value">Sur devis</span>
+                  <span className="sd-widget-price-subtext">Négociation directe avec l'artisan</span>
+                </div>
+
+                {user ? (
+                  service.disponibilite ? (
+                    <Link to={`/reserver/${service.id}`} className="sd-btn-primary-gradient">
+                      <i className="bi bi-calendar-check-fill" /> Réserver ce service
+                    </Link>
+                  ) : (
+                    <div className="sd-widget-unavailable-tag">
+                      <i className="bi bi-calendar-x-fill" /> Prestataire indisponible
+                    </div>
+                  )
+                ) : (
+                  <Link to="/login" className="sd-btn-primary-gradient">
+                    <i className="bi bi-box-arrow-in-right" /> Se connecter
+                  </Link>
+                )}
+
+                {user?.type_compte === 'client' && eligibleId && (
+                  <button onClick={() => setShowEval(true)} className="sd-btn-outline-primary" style={{ marginTop: 12, width: '100%' }}>
+                    <i className="bi bi-star-fill" /> Laisser un avis
                   </button>
-                ))}
+                )}
+
+                <div className="sd-secure-pay-badge">
+                  <i className="bi bi-shield-fill-check" />
+                  <span>Paiements sécurisés via PayGate</span>
+                </div>
               </div>
 
-              {/* Tab Content Panels */}
-              <div className="sd-tab-content-panel">
-                {activeTab === 'description' && (
-                  <div className="sd-panel-slide">
-                    <div className="sd-description-section">
-                      <h3>Description du service</h3>
-                      <p className="sd-description-text">{service.description || 'Aucune description disponible pour ce service.'}</p>
+              {/* 1. Description Section */}
+              <div className="sd-tab-content-panel" style={{ marginBottom: 20 }}>
+                <div className="sd-description-section">
+                  <h3>Description du service</h3>
+                  <p className="sd-description-text">{service.description || 'Aucune description disponible pour ce service.'}</p>
+                </div>
+
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', margin: '32px 0 16px' }}>Détails clés</h3>
+                <div className="sd-features-grid">
+                  {[
+                    { icon: 'clock',         title: 'Durée moyenne', value: '1h à 3h',              color: '#0284c7', bg: 'rgba(2, 132, 199, 0.05)' },
+                    { icon: 'geo-alt',        title: 'Zone d\'action', value: 'Tout le Togo',        color: '#10b981', bg: 'rgba(16, 185, 129, 0.05)' },
+                    { icon: 'shield-check',   title: 'Garantie Pro',  value: 'Satisfaction assurée', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.05)' },
+                    { icon: 'bell',           title: 'Temps de réponse', value: 'Sous 24h',          color: '#ea580c', bg: 'rgba(234, 88, 12, 0.05)' },
+                  ].map(feat => (
+                    <div key={feat.title} className="sd-feature-card">
+                      <div className="sd-feature-icon-box" style={{ background: feat.bg }}>
+                        <i className={`bi bi-${feat.icon}`} style={{ color: feat.color }} />
+                      </div>
+                      <div>
+                        <span className="sd-feature-title">{feat.title}</span>
+                        <span className="sd-feature-value">{feat.value}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Prestataire Section */}
+              <div className="sd-tab-content-panel" style={{ marginBottom: 20 }}>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', margin: '0 0 16px' }}>À propos du prestataire</h3>
+                <div className="sd-provider-profile-card">
+                  <div className="sd-prov-avatar-large">
+                    {service.prestataire?.photo_url ? (
+                      <img src={service.prestataire?.photo_url} alt="" />
+                    ) : (
+                      (service.prestataire?.user?.first_name?.[0] || service.prestataire?.user?.username?.[0] || 'P').toUpperCase()
+                    )}
+                  </div>
+                  
+                  <div className="sd-prov-details-main">
+                    <div className="sd-prov-name-row">
+                      <h2>{`${service.prestataire?.user?.first_name || ''} ${service.prestataire?.user?.last_name || ''}`.trim() || service.prestataire?.user?.username}</h2>
+                      {service.prestataire?.type_abonnement === 'pro' && (
+                        <span className="sd-badge-pro"><i className="bi bi-patch-check-fill" /> PRO</span>
+                      )}
+                      {service.prestataire?.type_abonnement === 'prestige' && (
+                        <span className="sd-badge-prestige"><i className="bi bi-gem" /> PRESTIGE</span>
+                      )}
                     </div>
 
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', margin: '32px 0 16px' }}>Détails clés</h3>
-                    <div className="sd-features-grid">
-                      {[
-                        { icon: 'clock',         title: 'Durée moyenne', value: '1h à 3h',              color: '#0284c7', bg: 'rgba(2, 132, 199, 0.05)' },
-                        { icon: 'geo-alt',        title: 'Zone d\'action', value: 'Tout le Togo',        color: '#10b981', bg: 'rgba(16, 185, 129, 0.05)' },
-                        { icon: 'shield-check',   title: 'Garantie Pro',  value: 'Satisfaction assurée', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.05)' },
-                        { icon: 'bell',           title: 'Temps de réponse', value: 'Sous 24h',          color: '#ea580c', bg: 'rgba(234, 88, 12, 0.05)' },
-                      ].map(feat => (
-                        <div key={feat.title} className="sd-feature-card">
-                          <div className="sd-feature-icon-box" style={{ background: feat.bg }}>
-                            <i className={`bi bi-${feat.icon}`} style={{ color: feat.color }} />
+                    {service.prestataire?.specialite && (
+                      <div className="sd-prov-specialty">{service.prestataire?.specialite}</div>
+                    )}
+
+                    {service.prestataire?.badges && service.prestataire?.badges.length > 0 && (
+                      <div className="sd-prov-badges-container">
+                        {service.prestataire?.badges.map(b => b && (
+                          <span key={b.id} title={b.label} className="sd-prov-badge-item" style={{ background: b.bg, borderColor: b.border, color: b.color }}>
+                            <i className={`bi ${b.icon}`} /> {b.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {service.prestataire?.bio && (
+                      <p className="sd-prov-bio-text">{service.prestataire?.bio}</p>
+                    )}
+
+                    <div className="sd-prov-contact-actions">
+                      {service.prestataire?.id && (
+                        <Link to={`/prestataire/${service.prestataire?.id}`} className="sd-btn-secondary">
+                          <i className="bi bi-person-badge" /> Profil complet
+                        </Link>
+                      )}
+                      {service.prestataire?.telephone && (
+                        <a href={`tel:${service.prestataire?.telephone}`} className="sd-btn-secondary phone">
+                          <i className="bi bi-telephone-fill" /> Téléphone
+                        </a>
+                      )}
+                      {service.prestataire?.telephone && (
+                        <a 
+                          href={`https://wa.me/228${service.prestataire?.telephone}?text=${encodeURIComponent(`Bonjour, je vous contacte depuis Service Market pour votre service : ${service.nom}`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="sd-btn-secondary whatsapp"
+                        >
+                          <i className="bi bi-whatsapp" /> WhatsApp
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Evaluations Section */}
+              <div className="sd-tab-content-panel">
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', margin: '0 0 16px' }}>Avis et évaluations</h3>
+                {evaluations.length > 0 && (
+                  <div className="sd-reviews-summary-card" style={{ marginBottom: 24 }}>
+                    <div className="sd-rev-summary-score">
+                      <div className="sd-score-big">{avgNote}</div>
+                      <div className="sd-stars-wrapper">
+                        <StarRating value={Math.round(parseFloat(avgNote))} readOnly size="1rem" />
+                      </div>
+                      <div className="sd-reviews-count-label">{evaluations.length} avis</div>
+                    </div>
+
+                    <div className="sd-score-bars-container">
+                      {noteDist.map(d => (
+                        <div key={d.n} className="sd-score-bar-row">
+                          <span className="sd-bar-number">{d.n}</span>
+                          <i className="bi bi-star-fill" />
+                          <div className="sd-bar-track">
+                            <div className="sd-bar-fill" style={{ width: `${d.pct}%` }} />
                           </div>
-                          <div>
-                            <span className="sd-feature-title">{feat.title}</span>
-                            <span className="sd-feature-value">{feat.value}</span>
-                          </div>
+                          <span className="sd-bar-count">{d.count}</span>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {activeTab === 'prestataire' && (
-                  <div className="sd-panel-slide">
-                    <div className="sd-provider-profile-card">
-                      <div className="sd-prov-avatar-large">
-                        {service.prestataire?.photo_url ? (
-                          <img src={service.prestataire.photo_url} alt="" />
-                        ) : (
-                          (service.prestataire?.user?.first_name?.[0] || service.prestataire?.user?.username?.[0] || 'P').toUpperCase()
-                        )}
-                      </div>
-                      
-                      <div className="sd-prov-details-main">
-                        <div className="sd-prov-name-row">
-                          <h2>{`${service.prestataire?.user?.first_name || ''} ${service.prestataire?.user?.last_name || ''}`.trim() || service.prestataire?.user?.username}</h2>
-                          {service.prestataire?.type_abonnement === 'pro' && (
-                            <span className="sd-badge-pro"><i className="bi bi-patch-check-fill" /> PRO</span>
-                          )}
-                          {service.prestataire?.type_abonnement === 'prestige' && (
-                            <span className="sd-badge-prestige"><i className="bi bi-gem" /> PRESTIGE</span>
-                          )}
-                        </div>
+                <div className="sd-reviews-header-row">
+                  <h3>{evaluations.length === 0 ? 'Aucun avis rédigé' : 'Avis clients'}</h3>
+                  {user?.type_compte === 'client' && eligibleId && (
+                    <button onClick={() => setShowEval(true)} className="sd-write-review-btn">
+                      <i className="bi bi-pencil" /> Écrire un avis
+                    </button>
+                  )}
+                </div>
 
-                        {service.prestataire?.specialite && (
-                          <div className="sd-prov-specialty">{service.prestataire.specialite}</div>
-                        )}
-
-                        {service.prestataire?.badges && service.prestataire.badges.length > 0 && (
-                          <div className="sd-prov-badges-container">
-                            {service.prestataire.badges.map(b => (
-                              <span key={b.id} title={b.label} className="sd-prov-badge-item" style={{ background: b.bg, borderColor: b.border, color: b.color }}>
-                                <i className={`bi ${b.icon}`} /> {b.label}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {service.prestataire?.bio && (
-                          <p className="sd-prov-bio-text">{service.prestataire.bio}</p>
-                        )}
-
-                        <div className="sd-prov-contact-actions">
-                          {service.prestataire?.id && (
-                            <Link to={`/prestataire/${service.prestataire.id}`} className="sd-btn-secondary">
-                              <i className="bi bi-person-badge" /> Profil complet
-                            </Link>
-                          )}
-                          {service.prestataire?.telephone && (
-                            <a href={`tel:${service.prestataire.telephone}`} className="sd-btn-secondary phone">
-                              <i className="bi bi-telephone-fill" /> Téléphone
-                            </a>
-                          )}
-                          {service.prestataire?.telephone && (
-                            <a 
-                              href={`https://wa.me/228${service.prestataire.telephone}?text=${encodeURIComponent(`Bonjour, je vous contacte depuis Service Market pour votre service : ${service.nom}`)}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="sd-btn-secondary whatsapp"
-                            >
-                              <i className="bi bi-whatsapp" /> WhatsApp
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                {evaluations.length === 0 ? (
+                  <div className="sd-reviews-empty-state">
+                    <i className="bi bi-chat-square-quote" />
+                    <p>Il n'y a pas encore d'évaluations pour ce service. Réservez-le pour laisser le premier avis !</p>
                   </div>
-                )}
-
-                {activeTab === 'evaluations' && (
-                  <div className="sd-panel-slide">
-                    {evaluations.length > 0 && (
-                      <div className="sd-reviews-summary-card">
-                        <div className="sd-rev-summary-score">
-                          <div className="sd-score-big">{avgNote}</div>
-                          <div className="sd-stars-wrapper">
-                            <StarRating value={Math.round(parseFloat(avgNote))} readOnly size="1rem" />
+                ) : (
+                  <div className="sd-reviews-list-container">
+                    {evaluations.map((ev, idx) => (
+                      <div key={idx} className="sd-premium-review-card">
+                        <div className="sd-rev-card-header">
+                          <div className="sd-rev-avatar-box">
+                            {typeof ev.client === 'string' ? ev.client[0].toUpperCase() : (ev.client?.user?.first_name?.[0]?.toUpperCase() || ev.client?.user?.username?.[0]?.toUpperCase() || '?')}
                           </div>
-                          <div className="sd-reviews-count-label">{evaluations.length} avis</div>
-                        </div>
-
-                        <div className="sd-score-bars-container">
-                          {noteDist.map(d => (
-                            <div key={d.n} className="sd-score-bar-row">
-                              <span className="sd-bar-number">{d.n}</span>
-                              <i className="bi bi-star-fill" />
-                              <div className="sd-bar-track">
-                                <div className="sd-bar-fill" style={{ width: `${d.pct}%` }} />
-                              </div>
-                              <span className="sd-bar-count">{d.count}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="sd-reviews-header-row">
-                      <h3>{evaluations.length === 0 ? 'Aucun avis rédigé' : 'Avis clients'}</h3>
-                      {user?.type_compte === 'client' && eligibleId && (
-                        <button onClick={() => setShowEval(true)} className="sd-write-review-btn">
-                          <i className="bi bi-pencil" /> Écrire un avis
-                        </button>
-                      )}
-                    </div>
-
-                    {evaluations.length === 0 ? (
-                      <div className="sd-reviews-empty-state">
-                        <i className="bi bi-chat-square-quote" />
-                        <p>Il n'y a pas encore d'évaluations pour ce service. Réservez-le pour laisser le premier avis !</p>
-                      </div>
-                    ) : (
-                      <div className="sd-reviews-list-container">
-                        {evaluations.map((ev, idx) => (
-                          <div key={idx} className="sd-premium-review-card">
-                            <div className="sd-rev-card-header">
-                              <div className="sd-rev-avatar-box">
-                                {typeof ev.client === 'string' ? ev.client[0].toUpperCase() : (ev.client?.user?.first_name?.[0]?.toUpperCase() || ev.client?.user?.username?.[0]?.toUpperCase() || '?')}
-                              </div>
-                              <div className="sd-rev-meta-info">
-                                <span className="sd-rev-user-name">
-                                  {typeof ev.client === 'string' ? ev.client : (ev.client?.user?.first_name 
-                                    ? `${ev.client.user.first_name} ${ev.client.user.last_name || ''}`.trim() 
-                                    : ev.client?.user?.username || 'Client')}
-                                </span>
-                                <span className="sd-rev-date-text">
-                                  {new Date(ev.date_eval || ev.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-                                </span>
-                              </div>
-                              <div className="sd-rev-score-badge">
-                                <i className="bi bi-star-fill" />
-                                <span>{ev.note}/5</span>
-                              </div>
-                            </div>
-                            {ev.commentaire && <p className="sd-rev-comment-text">{ev.commentaire}</p>}
+                          <div className="sd-rev-meta-info">
+                            <span className="sd-rev-user-name">
+                              {typeof ev.client === 'string' ? ev.client : (ev.client?.user?.first_name 
+                                ? `${ev.client.user.first_name} ${ev.client.user.last_name || ''}`.trim() 
+                                : ev.client?.user?.username || 'Client')}
+                            </span>
+                            <span className="sd-rev-date-text">
+                              {new Date(ev.date_eval || ev.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                            </span>
                           </div>
-                        ))}
+                          <div className="sd-rev-score-badge">
+                            <i className="bi bi-star-fill" />
+                            <span>{ev.note}/5</span>
+                          </div>
+                        </div>
+                        {ev.commentaire && <p className="sd-rev-comment-text">{ev.commentaire}</p>}
                       </div>
-                    )}
+                    ))}
                   </div>
                 )}
               </div>
+
             </div>
 
             {/* Right Column (Sticky Booking Widgets) */}
@@ -566,11 +579,11 @@ export default function ServiceDetail() {
                   <p>Obtenez une réponse rapide en envoyant un message ou en appelant directement.</p>
                   
                   <div className="sd-contact-action-list">
-                    <a href={`tel:${service.prestataire.telephone}`} className="sd-widget-contact-btn phone">
+                    <a href={`tel:${service.prestataire?.telephone}`} className="sd-widget-contact-btn phone">
                       <i className="bi bi-telephone-fill" /> Appeler le prestataire
                     </a>
                     <a 
-                      href={`https://wa.me/228${service.prestataire.telephone}?text=${encodeURIComponent(`Bonjour, je viens de voir votre service "${service.nom}" sur Service Market...`)}`}
+                      href={`https://wa.me/228${service.prestataire?.telephone}?text=${encodeURIComponent(`Bonjour, je viens de voir votre service "${service.nom}" sur Service Market...`)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="sd-widget-contact-btn whatsapp"
@@ -602,6 +615,7 @@ export default function ServiceDetail() {
 
           </div>
         </div>
+
       </div>
     </>
   );

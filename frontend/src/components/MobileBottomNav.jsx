@@ -229,12 +229,12 @@ export default function MobileBottomNav({ unreadCount = 0 }) {
 
   const isActive = (path) => location.pathname === path;
 
-  const handleNav = async (to, e) => {
-    await triggerHaptic(ImpactStyle.Light);
+  const handleNav = (to, e) => {
     // ripple effect
     const rect = e.currentTarget.getBoundingClientRect();
     setRipple({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: Date.now() });
     setTimeout(() => setRipple(null), 500);
+    triggerHaptic(ImpactStyle.Light).catch(() => {});
     navigate(to);
   };
 

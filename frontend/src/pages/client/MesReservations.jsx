@@ -171,7 +171,7 @@ export default function MesReservations() {
     <div style={{ minHeight:'70vh', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:16 }}>
       <div style={{ width:44, height:44, borderRadius:'50%', border:'4px solid #e0f2fe', borderTopColor:'#0284c7', animation:'spin .8s linear infinite' }} />
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-      <p style={{ color:'#64748b', fontWeight:500 }}>Chargement des réservations…</p>
+      <p style={{ color:'var(--text-muted, #64748b)', fontWeight:500 }}>Chargement des réservations…</p>
     </div>
   );
 
@@ -213,7 +213,7 @@ export default function MesReservations() {
             <div style={{ display:'flex', gap:6, overflowX:'auto', paddingBottom:4, scrollbarWidth:'none' }}>
               {TABS.map(t => (
                 <button key={t.key} className="mr-tab" onClick={() => setActiveTab(t.key)}
-                  style={{ flexShrink:0, padding:'8px 14px', borderRadius:50, background: activeTab===t.key ? '#0284c7' : '#fff', border:'1.5px solid', borderColor: activeTab===t.key ? '#0284c7' : '#e0f2fe', color: activeTab===t.key ? '#fff' : '#64748b', fontSize:'.78rem', fontWeight:600, cursor:'pointer', display:'flex', alignItems:'center', gap:6, whiteSpace:'nowrap', boxShadow:'0 2px 10px rgba(2,132,199,.1)' }}>
+                  style={{ flexShrink:0, padding:'8px 14px', borderRadius:50, background: activeTab===t.key ? '#0284c7' : '#fff', border:'1.5px solid', borderColor: activeTab===t.key ? '#0284c7' : '#e0f2fe', color: activeTab===t.key ? '#fff' : 'var(--text-muted, #64748b)', fontSize:'.78rem', fontWeight:600, cursor:'pointer', display:'flex', alignItems:'center', gap:6, whiteSpace:'nowrap', boxShadow:'0 2px 10px rgba(2,132,199,.1)' }}>
                   <i className={`bi bi-${t.icon}`} />
                   {t.label}
                   <span style={{ background: activeTab===t.key ? 'rgba(255,255,255,.2)' : '#e0f2fe', color: activeTab===t.key ? '#fff' : '#0284c7', borderRadius:50, padding:'1px 7px', fontSize:'.7rem', fontWeight:700 }}>
@@ -233,7 +233,7 @@ export default function MesReservations() {
                 <div style={{ width:72, height:72, borderRadius:20, background:'#fee2e2', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px' }}>
                   <i className="bi bi-heart-fill" style={{ fontSize:'2.2rem', color:'#f43f5e' }} />
                 </div>
-                <h4 style={{ fontWeight:800, color:'#0c2340', marginBottom:8 }}>Aucun favori</h4>
+                <h4 style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', marginBottom:8 }}>Aucun favori</h4>
                 <p style={{ color:'#94a3b8' }}>Vous n'avez pas encore de prestataires favoris.</p>
                 <Link to="/prestataires" style={{ display:'inline-flex', alignItems:'center', gap:8, marginTop:16, padding:'11px 24px', borderRadius:12, background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', textDecoration:'none', fontWeight:700, fontSize:'0.88rem' }}>
                   <i className="bi bi-people" /> Voir les prestataires
@@ -252,7 +252,7 @@ export default function MesReservations() {
                           {p.photo_url ? <img src={p.photo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : name[0]}
                         </div>
                         <div style={{ minWidth: 0 }}>
-                          <h5 style={{ margin: '0 0 2px', fontWeight: 800, color: '#0c2340', fontSize: '0.92rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <h5 style={{ margin: '0 0 2px', fontWeight: 800, color: 'var(--text-dark, #0c2340)', fontSize: '0.92rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {name}
                           </h5>
                           <span style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
@@ -260,7 +260,7 @@ export default function MesReservations() {
                           </span>
                         </div>
                       </div>
-                      <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-muted, #64748b)' }}>
                         {p.ville ? `📍 ${p.ville}` : '—'}
                       </div>
                       <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
@@ -292,7 +292,7 @@ export default function MesReservations() {
               <div style={{ width:72, height:72, borderRadius:20, background:'#e0f2fe', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px' }}>
                 <i className="bi bi-calendar-x" style={{ fontSize:'2.2rem', color:'#0284c7' }} />
               </div>
-              <h4 style={{ fontWeight:800, color:'#0c2340', marginBottom:8 }}>Aucune réservation</h4>
+              <h4 style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', marginBottom:8 }}>Aucune réservation</h4>
               <p style={{ color:'#94a3b8' }}>
                 {activeTab !== 'toutes' ? `Aucune réservation "${STATUT[activeTab]?.label?.toLowerCase()}"` : 'Vous n\'avez pas encore de réservation.'}
               </p>
@@ -315,10 +315,10 @@ export default function MesReservations() {
                   </div>
 
                   <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontWeight:800, color:'#0c2340', fontSize:'.95rem', marginBottom:3, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                    <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'.95rem', marginBottom:3, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                       {r.service?.nom || 'Service'}
                     </div>
-                    <div style={{ fontSize:'.78rem', color:'#64748b', display:'flex', gap:10, flexWrap:'wrap', marginBottom:5 }}>
+                    <div style={{ fontSize:'.78rem', color:'var(--text-muted, #64748b)', display:'flex', gap:10, flexWrap:'wrap', marginBottom:5 }}>
                       <span><i className="bi bi-person me-1" />{r.service?.prestataire?.user?.username || '—'}</span>
                       <span><i className="bi bi-clock me-1" />{fmt(r.date_res || r.created_at)}</span>
                     </div>
@@ -574,7 +574,7 @@ export default function MesReservations() {
 
             {/* Service concerné */}
             <div style={{ background:'var(--bg-tertiary, #f8fafc)', border:'1px solid var(--border-light, #e2e8f0)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
-              <div style={{ fontSize:'0.75rem', color:'#64748b', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
+              <div style={{ fontSize:'0.75rem', color:'var(--text-muted, #64748b)', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
               <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'0.92rem' }}>{priceModal.service?.nom}</div>
             </div>
 
@@ -627,7 +627,7 @@ export default function MesReservations() {
 
             {/* Service concerné */}
             <div style={{ background:'var(--bg-tertiary, #f8fafc)', border:'1px solid var(--border-light, #e2e8f0)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
-              <div style={{ fontSize:'0.75rem', color:'#64748b', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
+              <div style={{ fontSize:'0.75rem', color:'var(--text-muted, #64748b)', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
               <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'0.92rem' }}>{rescheduleModal.service?.nom}</div>
             </div>
 
@@ -704,7 +704,7 @@ export default function MesReservations() {
 
       {/* Toast */}
       {toast && (
-        <div style={{ position:'fixed', bottom:24, left:'50%', transform:'translateX(-50%)', background: toast.type==='error' ? '#dc2626' : '#0c2340', color:'#fff', borderRadius:14, padding:'12px 24px', fontWeight:600, fontSize:'.88rem', zIndex:10000, boxShadow:'0 8px 28px rgba(0,0,0,.25)', animation:'toastIn .3s ease', whiteSpace:'nowrap' }}>
+        <div style={{ position:'fixed', bottom:24, left:'50%', transform:'translateX(-50%)', background: toast.type==='error' ? '#dc2626' : 'var(--text-dark, #0c2340)', color:'#fff', borderRadius:14, padding:'12px 24px', fontWeight:600, fontSize:'.88rem', zIndex:10000, boxShadow:'0 8px 28px rgba(0,0,0,.25)', animation:'toastIn .3s ease', whiteSpace:'nowrap' }}>
           {toast.type === 'success' ? '✅ ' : '❌ '}{toast.msg}
         </div>
       )}
@@ -729,7 +729,7 @@ export default function MesReservations() {
                 </span>
                 Déclarer un litige
               </h3>
-              <button onClick={() => setLitigeModal(null)} style={{ background:'none', border:'none', fontSize:'1.2rem', cursor:'pointer', color:'#64748b' }}>✕</button>
+              <button onClick={() => setLitigeModal(null)} style={{ background:'none', border:'none', fontSize:'1.2rem', cursor:'pointer', color:'var(--text-muted, #64748b)' }}>✕</button>
             </div>
             <div style={{ background:'#fef9f0', border:'1px solid #fde68a', borderRadius:12, padding:12, marginBottom:20, fontSize:'0.82rem', color:'#92400e', lineHeight:1.5 }}>
               <i className="bi bi-info-circle-fill me-2"></i>
@@ -756,7 +756,7 @@ export default function MesReservations() {
             </div>
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={() => setLitigeModal(null)}
-                style={{ flex:1, padding:'13px', borderRadius:12, border:'1.5px solid #e2e8f0', background:'#f8fafc', color:'#64748b', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+                style={{ flex:1, padding:'13px', borderRadius:12, border:'1.5px solid #e2e8f0', background:'#f8fafc', color:'var(--text-muted, #64748b)', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
                 Annuler
               </button>
               <button onClick={handleDeclarerLitige} disabled={litigeSubmitting || !litigeMotif}

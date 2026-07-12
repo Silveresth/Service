@@ -305,7 +305,7 @@
 
 .admin-badge.secondary {
   background: #f1f5f9;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 /* ── Loading State ── */
