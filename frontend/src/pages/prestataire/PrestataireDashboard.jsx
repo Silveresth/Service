@@ -1,6 +1,6 @@
 import '../../styles/prestatairedashboard.css';
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area
@@ -45,6 +45,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function PrestataireDashboard() {
   const { user } = useAuth();
+  const location = useLocation();
   const [stats, setStats]           = useState(null);
   const [reservations, setRes]      = useState([]);
   const [retraitHistory, setRetraitHistory] = useState([]);
@@ -251,6 +252,7 @@ export default function PrestataireDashboard() {
     { to: '/prestataire-ajouter-service',   icon: 'plus-circle-fill', title: 'Ajouter Service', color: '#f0fdf4', ic: '#22c55e', count: '+' },
     { to: '/mes-reservations',              icon: 'calendar-check-fill', title: 'Réservations',  color: '#fef3c7', ic: '#d97706', count: stats.total_reservations || 0 },
     { to: '/mes-ateliers',                  icon: 'geo-alt-fill',     title: 'Ateliers',         color: '#fce7f3', ic: '#ec4899', count: stats.ateliers_count || 0 },
+    { to: '#portfolio-section',             icon: 'images',           title: 'Réalisations',     color: '#ede9fe', ic: '#6366f1', count: portfolioItems.length },
   ];
 
   const METRICS = [
@@ -360,15 +362,32 @@ export default function PrestataireDashboard() {
 
         {/* ── Quick Actions ── */}
         <div className="pd-actions">
-          {QUICK.map(a => (
-            <Link key={a.to} to={a.to} className="pd-action">
-              <div className="pd-action-icon" style={{ background: a.color }}>
-                <i className={`bi bi-${a.icon}`} style={{ color: a.ic }}></i>
-              </div>
-              <span className="pd-action-title">{a.title}</span>
-              <span className="pd-action-badge">{a.count}</span>
-            </Link>
-          ))}
+          {QUICK.map(a => {
+            const isAnchor = a.to.startsWith('#');
+            const handleClick = (e) => {
+              if (isAnchor) {
+                e.preventDefault();
+                const el = document.getElementById(a.to.substring(1));
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth' });
+                }
+              }
+            };
+            return (
+              <Link 
+                key={a.to} 
+                to={isAnchor ? location.pathname + a.to : a.to} 
+                onClick={handleClick}
+                className="pd-action"
+              >
+                <div className="pd-action-icon" style={{ background: a.color }}>
+                  <i className={`bi bi-${a.icon}`} style={{ color: a.ic }}></i>
+                </div>
+                <span className="pd-action-title">{a.title}</span>
+                <span className="pd-action-badge">{a.count}</span>
+              </Link>
+            );
+          })}
         </div>
 
         {/* ── Metrics ── */}
@@ -679,7 +698,7 @@ export default function PrestataireDashboard() {
 
 
         {/* ── Gestion du Portfolio ── */}
-        <div className="pd-reservations" style={{ marginTop: 28 }}>
+        <div id="portfolio-section" className="pd-reservations" style={{ marginTop: 28 }}>
           <div className="pd-res-card">
             <div className="pd-res-head" style={{ justifyContent: 'space-between', display: 'flex', alignItems: 'center' }}>
               <h3><i className="bi bi-images"></i> Mon Portfolio de Réalisations</h3>
