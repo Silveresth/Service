@@ -3547,37 +3547,3 @@ html, body {
   border: 1px solid rgba(56, 189, 248, 0.18) !important;
 }
 
-/* Customizations for Google Translate dropdown to match design system */
-.nb-translate-box {
-  display: inline-flex;
-  align-items: center;
-}
-.goog-te-gadget {
-  font-family: 'Outfit', sans-serif !important;
-  font-size: 0px !important;
-  color: transparent !important;
-}
-.goog-te-gadget .goog-te-combo {
-  padding: 6px 10px !important;
-  font-size: 0.78rem !important;
-  font-weight: 700 !important;
-  color: var(--text-dark, #0c2340) !important;
-  background-color: var(--bg-tertiary, #f8fafc) !important;
-  border: 1.5px solid var(--border-light, #cbd5e1) !important;
-  border-radius: 10px !important;
-  outline: none !important;
-  cursor: pointer !important;
-  font-family: 'Outfit', sans-serif !important;
-  transition: all 0.2s ease;
-}
-.goog-te-gadget .goog-te-combo:hover {
-  border-color: var(--primary-color, #0284c7) !important;
-}
-.goog-te-banner-frame.skiptranslate, 
-iframe.goog-te-banner-frame, 
-.goog-te-balloon-frame {
-  display: none !important;
-}
-body {
-  top: 0px !important;
-}

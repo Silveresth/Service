@@ -861,8 +861,6 @@ export default function Navbar() {
                 <i className={`bi ${darkMode ? 'bi-sun-fill' : 'bi-moon-fill'}`} />
               </button>
 
-              {/* Translate widget */}
-              <div id="google_translate_element" className="nb-translate-box" />
 
               {/* Bell */}
 

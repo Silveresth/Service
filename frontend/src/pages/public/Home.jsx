@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import '../../styles/services.css';
 
@@ -170,14 +170,7 @@ const ANIM = `
 }
 `;
 
-const CATS = [
-  { label: 'Plomberie', icon: 'droplet-fill', color: '#0ea5e9', bg: '#e0f9ff' },
-  { label: 'Électricité', icon: 'lightning-charge-fill', color: '#f59e0b', bg: '#fef3c7' },
-  { label: 'Ménage', icon: 'house-fill', color: '#10b981', bg: '#d1fae5' },
-  { label: 'Jardinage', icon: 'flower1', color: '#ec4899', bg: '#fce7f3' },
-  { label: 'Peinture', icon: 'palette-fill', color: '#8b5cf6', bg: '#ede9fe' },
-  { label: 'Déménagement', icon: 'truck', color: '#6366f1', bg: '#e0e7ff' },
-];
+
 
 const STEPS = [
   { n: '01', icon: 'search', color: '#0284c7', bg: '#e0f2fe', title: 'Recherchez', desc: "Parcourez notre catalogue ou localisez un atelier près de chez vous en quelques secondes." },
@@ -214,14 +207,10 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState(null);
   const [testimonials, setTestimonials] = useState(TESTIMONIALS);
   const [activeTestimonial, setActiveTestimonial] = useState(0);
-  const [homeSearchVal, setHomeSearchVal] = useState('');
-  const navigate = useNavigate();
 
-  const handleHomeSearch = (e) => {
-    e.preventDefault();
-    if (!homeSearchVal.trim()) return;
-    navigate(`/services?q=${encodeURIComponent(homeSearchVal.trim())}&nlp=true`);
-  };
+
+
+
 
   const proServices = useMemo(() => {
     return allServices.filter(s => 
@@ -346,56 +335,7 @@ export default function Home() {
                 Ménage, plomberie, électricité, jardinage et bien plus encore. Commandes fiables, tarifs transparents et prestataires locaux vérifiés.
               </p>
 
-              {/* Natural Language Search Input */}
-              <form onSubmit={handleHomeSearch} style={{
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1.5px solid rgba(255, 255, 255, 0.15)',
-                borderRadius: '18px',
-                padding: '6px 6px 6px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                marginBottom: '26px',
-                maxWidth: '560px',
-                backdropFilter: 'blur(10px)',
-                boxShadow: '0 8px 24px rgba(12, 35, 64, 0.15)',
-                transition: 'all 0.3s ease',
-              }} className="home-search-form">
-                <i className="bi bi-search" style={{ color: '#38bdf8', fontSize: '1.25rem' }} />
-                <input
-                  type="text"
-                  placeholder="Que cherchez-vous ? Ex: Un plombier pas cher proche de Bè..."
-                  value={homeSearchVal}
-                  onChange={(e) => setHomeSearchVal(e.target.value)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    outline: 'none',
-                    color: '#fff',
-                    flex: 1,
-                    fontSize: '0.95rem',
-                    fontWeight: 600,
-                  }}
-                  className="home-search-input"
-                />
-                <button type="submit" style={{
-                  background: '#0284c7',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '10px 20px',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: '0 4px 12px rgba(2, 132, 199, 0.25)',
-                  transition: 'all 0.2s',
-                }}>
-                  <i className="bi bi-stars" /> Recherche IA
-                </button>
-              </form>
+
 
               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                 <Link to="/services" className="btn-primary-custom" style={{ 
@@ -689,29 +629,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* ── CATÉGORIES ── */}
-      <section className="home-sec-white" style={{ padding: 'clamp(60px, 8vw, 90px) 0', background: '#fff' }}>
-        <div className="container">
-          <div style={{ textAlign: 'center', marginBottom: 48 }}>
-            <span style={{ color: '#0284c7', fontSize: '0.9rem', fontWeight: 700, display: 'block', marginBottom: 8 }}>Secteurs d'activité</span>
-            <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.75rem, 4vw, 2.25rem)', color: '#0c2340', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>Catégories les plus recherchées</h2>
-            <p style={{ color: '#64748b', marginTop: 8, fontSize: '0.95rem', textWrap: 'pretty' }}>Accédez directement à nos services qualifiés par catégorie</p>
-          </div>
-          
-          <div className="home-cats-grid">
-            {CATS.map((c, i) => (
-              <Link key={c.label} to={`/services?q=${c.label.toLowerCase()}`} style={{ textDecoration: 'none' }}>
-                <div className="hcat" style={{ animation: `fadeUp .5s ease ${i * 0.06}s both` }}>
-                  <div className="hcat-icon-box" style={{ background: c.bg, boxShadow: `0 8px 20px ${c.color}12` }}>
-                    <i className={`bi bi-${c.icon}`} style={{ color: c.color }} />
-                  </div>
-                  <span className="hcat-label" style={{ fontWeight: 600 }}>{c.label}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+
 
       {/* ── SERVICES POPULAIRES ── */}
       <section className="home-sec-gray" style={{ padding: 'clamp(60px, 8vw, 90px) 0', background: '#f8fafc' }}>

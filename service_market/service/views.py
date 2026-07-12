@@ -980,6 +980,9 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        if user.is_staff or user.is_superuser or getattr(user, 'type_compte', None) == 'admin':
+            return Reservation.objects.all().select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages')
+
         if user.type_compte == 'prestataire':
             prestataire = Prestataire.objects.select_related('user').get(user=user)
             return Reservation.objects.filter(
@@ -1000,7 +1003,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         # Ownership check
         is_client_owner = hasattr(user, 'client_profile') and obj.client.user == user
         is_prestataire_owner = hasattr(user, 'prestataire_profile') and obj.service.prestataire.user == user
-        if not (is_client_owner or is_prestataire_owner or user.is_staff):
+        if not (is_client_owner or is_prestataire_owner or user.is_staff or user.is_superuser or getattr(user, 'type_compte', None) == 'admin'):
             # IMPORTANT : get_object() doit renvoyer une instance de modèle ou
             # lever une exception, jamais un objet Response. Avant, un
             # Response était retourné ici, ce qui faisait planter en 500
