@@ -495,13 +495,13 @@ export default function ServiceDetail() {
                           <div key={idx} className="sd-premium-review-card">
                             <div className="sd-rev-card-header">
                               <div className="sd-rev-avatar-box">
-                                {ev.client?.user?.first_name?.[0]?.toUpperCase() || ev.client?.user?.username?.[0]?.toUpperCase() || '?'}
+                                {typeof ev.client === 'string' ? ev.client[0].toUpperCase() : (ev.client?.user?.first_name?.[0]?.toUpperCase() || ev.client?.user?.username?.[0]?.toUpperCase() || '?')}
                               </div>
                               <div className="sd-rev-meta-info">
                                 <span className="sd-rev-user-name">
-                                  {ev.client?.user?.first_name 
+                                  {typeof ev.client === 'string' ? ev.client : (ev.client?.user?.first_name 
                                     ? `${ev.client.user.first_name} ${ev.client.user.last_name || ''}`.trim() 
-                                    : ev.client?.user?.username || 'Client'}
+                                    : ev.client?.user?.username || 'Client')}
                                 </span>
                                 <span className="sd-rev-date-text">
                                   {new Date(ev.date_eval || ev.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}

@@ -47,6 +47,7 @@ import AdminAllLitiges from './pages/admin/AdminAllLitiges';
 import AdminAllRetraits from './pages/admin/AdminAllRetraits';
 import PrivateRoute from './components/PrivateRoute';
 import PrestataireProfile from './pages/public/PrestataireProfile';
+import PolitiqueConfidentialite from './pages/public/PolitiqueConfidentialite';
 import api from './api/axios';
 
 
@@ -169,6 +170,7 @@ function AppContent() {
           <Route path="/admin/retraits" element={<PrivateRoute adminOnly><AdminAllRetraits /></PrivateRoute>} />
           <Route path="/inscription-client" element={<Register />} />
           <Route path="/inscription-prestataire" element={<RegisterPrestataire />} />
+          <Route path="/politique-confidentialite" element={<PolitiqueConfidentialite />} />
         </Routes>
       </main>
       <Footer />

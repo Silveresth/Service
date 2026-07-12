@@ -653,7 +653,7 @@ export default function Register() {
                   <input type="checkbox" id="rf-terms" checked={terms}
                     onChange={e => { setTerms(e.target.checked); setErrors(p => ({ ...p, terms: null })); }} />
                   <label htmlFor="rf-terms">
-                    J'accepte les <a href="#terms" onClick={e => e.preventDefault()}>conditions d'utilisation</a> et la <a href="#privacy" onClick={e => e.preventDefault()}>politique de confidentialité</a>.
+                    J'accepte les conditions d'utilisation et la <Link to="/politique-confidentialite" target="_blank" style={{ textDecoration: 'underline', color: '#0284c7' }}>politique de confidentialité</Link>.
                   </label>
                 </div>
                 {errors.terms && <span className="rf-err" style={{ marginBottom: 12, display: 'flex' }}><i className="bi bi-exclamation-circle-fill"></i> {errors.terms}</span>}

@@ -766,7 +766,7 @@ export default function RegisterPrestataire() {
                   <input type="checkbox" id="rp-terms" checked={terms}
                     onChange={e => { setTerms(e.target.checked); setErrors(p => ({ ...p, terms: null })); }} />
                   <label htmlFor="rp-terms">
-                    J'accepte les <a href="#terms" onClick={e => e.preventDefault()}>conditions d'utilisation</a> et la <a href="#privacy" onClick={e => e.preventDefault()}>politique de confidentialité</a> de Service Market.
+                    J'accepte les conditions d'utilisation et la <Link to="/politique-confidentialite" target="_blank" style={{ textDecoration: 'underline', color: '#0284c7' }}>politique de confidentialité</Link> de Service Market.
                   </label>
                 </div>
                 {errors.terms && <span className="rp-err" style={{ marginBottom: 12, display: 'flex' }}><i className="bi bi-exclamation-circle-fill"></i> {errors.terms}</span>}
