@@ -127,9 +127,22 @@ class AuthViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=['post'])
     def login(self, request):
+        login_input = request.data.get('username')
+        password = request.data.get('password')
+        
+        username = login_input
+        if login_input:
+            from django.db.models import Q
+            try:
+                compte = Compte.objects.filter(Q(username__iexact=login_input) | Q(telephone=login_input)).first()
+                if compte:
+                    username = compte.username
+            except Exception:
+                pass
+
         user = authenticate(
-            username=request.data.get('username'),
-            password=request.data.get('password')
+            username=username,
+            password=password
         )
         if user:
             refresh = RefreshToken.for_user(user)

@@ -128,8 +128,8 @@ function AppContent() {
           <Route path="/" element={<Home />} />
           <Route path="/services" element={<Services />} />
           <Route path="/services/:id" element={<Servicedetail />} />
-          <Route path="/ateliers" element={<CarteAteliers />} />
-          <Route path="/prestataires" element={<Prestataires />} />
+          <Route path="/ateliers" element={<PrivateRoute><CarteAteliers /></PrivateRoute>} />
+          <Route path="/prestataires" element={<PrivateRoute><Prestataires /></PrivateRoute>} />
           <Route path="/dashboard" element={<PrivateRoute prestataireOnly><PrestataireDashboard /></PrivateRoute>} />
           <Route path="/mon-compte" element={<MonCompte />} />
           <Route path="/admin-dashboard" element={<PrivateRoute adminOnly><AdminDashboard /></PrivateRoute>} />

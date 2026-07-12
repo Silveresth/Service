@@ -521,13 +521,13 @@ export default function Login() {
             <form onSubmit={handleSubmit} className="login-input-group">
               {/* Username */}
               <div className="login-field">
-                <label className="login-field-label">Nom d'utilisateur</label>
+                <label className="login-field-label">Nom d'utilisateur ou Téléphone</label>
                 <div className="login-input-wrapper">
                   <i className="bi bi-person login-input-icon" />
                   <input
                     type="text"
                     required
-                    placeholder="Ex: jean_dupont"
+                    placeholder="Ex: jean_dupont ou 90XXXXXX"
                     value={form.username}
                     onChange={e => setForm({ ...form, username: e.target.value })}
                     className="login-input-field"
