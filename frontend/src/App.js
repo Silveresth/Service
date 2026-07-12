@@ -47,6 +47,7 @@ import AdminAllLitiges from './pages/admin/AdminAllLitiges';
 import AdminAllRetraits from './pages/admin/AdminAllRetraits';
 import PrivateRoute from './components/PrivateRoute';
 import PrestataireProfile from './pages/public/PrestataireProfile';
+import api from './api/axios';
 
 
 import './App.css';
@@ -68,6 +69,11 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    // Pre-emptive background ping to wake up the Django backend on Render (avoid cold start latency)
+    api.get('/services/').catch(() => {});
+  }, []);
 
   // Listen for unread count updates from Navbar WebSocket
   useEffect(() => {

@@ -99,6 +99,7 @@ export default function Services() {
     };
   }, [fomoList]);
   const [loading,     setLoading]     = useState(true);
+  const [showWakeupBanner, setShowWakeupBanner] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [matches,    setMatches]    = useState([]);
@@ -172,13 +173,25 @@ export default function Services() {
   /* ── fetch ── */
   useEffect(() => {
     setLoading(true);
+    setShowWakeupBanner(false);
+    
+    const timer = setTimeout(() => {
+      setShowWakeupBanner(true);
+    }, 2500);
+
     Promise.all([
       api.get(`/services/${query ? `?search=${encodeURIComponent(query)}` : ''}`),
       api.get('/categories/'),
     ]).then(([sRes, cRes]) => {
       setServices(sRes.data);
       setCategories(cRes.data);
-    }).catch(console.error).finally(() => setLoading(false));
+    }).catch(console.error).finally(() => {
+      clearTimeout(timer);
+      setLoading(false);
+      setShowWakeupBanner(false);
+    });
+
+    return () => clearTimeout(timer);
   }, [query]);
 
   /* ── suggestions autocomplete ── */
@@ -693,165 +706,261 @@ export default function Services() {
             </div>
           )}
 
-          {/* ── GRID ── */}
-          <div className="sv-grid">
-            {loading
-              ? Array(8).fill(0).map((_, i) => <SkeletonCard key={i} />)
-              : servicesFiltres.length === 0
-                ? (
-                  <div className="sv-empty">
-                    <div className="sv-empty-icon">
-                      <i className="bi bi-inbox" />
-                    </div>
-                    <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.4rem', margin: '0 0 10px' }}>
-                      Aucun service trouvé
-                    </h3>
-                    <p style={{ color: '#64748b', fontSize: '0.92rem', marginBottom: 24 }}>
-                      Essayez de modifier vos filtres ou simplifier vos termes de recherche.
-                    </p>
-                    <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-                      {query && (
-                        <button
-                          onClick={() => applySearch('')}
-                          style={{ padding: '11px 24px', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: 'white', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', boxShadow: '0 4px 14px rgba(2,132,199,0.2)', fontFamily: 'inherit' }}
-                        >
-                          Voir tout le catalogue
-                        </button>
-                      )}
-                      {hasActiveFilters && (
-                        <button
-                          onClick={resetFilters}
-                          style={{ padding: '11px 24px', background: '#f1f5f9', color: '#475569', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
-                        >
-                          Réinitialiser les filtres
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )
-                : servicesFiltres.map((svc, idx) => {
-                  const isMatch = matchIds.has(svc.id);
-                  const gradIdx = (svc.id || 0) % GRADIENTS.length;
-                  const abonneTier = svc.prestataire?.type_abonnement || 'gratuit';
-                  const isPremium = abonneTier === 'pro' || abonneTier === 'prestige';
-                  return (
-                    <div
-                      key={svc.id}
-                      className={`sv-card ${abonneTier !== 'gratuit' ? `sv-premium-${abonneTier}` : ''} ${isMatch ? 'sv-matched-highlight' : ''}`}
-                      style={{ animationDelay: `${Math.min(idx, 8) * 0.045}s` }}
-                    >
-                      {isMatch && (
-                        <div className="sv-match-banner">
-                          <i className="bi bi-stars" /> IA RECOMMANDÉ
+          {showWakeupBanner && (
+            <div style={{
+              background: 'rgba(2, 132, 199, 0.08)',
+              border: '1.5px dashed rgba(2, 132, 199, 0.3)',
+              borderRadius: '16px',
+              padding: '14px 20px',
+              marginBottom: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              color: '#0369a1',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+            }}>
+              <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '1.1rem', height: '1.1rem', color: '#0284c7', border: '2px solid currentColor', borderRightColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.75s linear infinite' }}></span>
+              <span>💡 Connexion en cours : réveil du serveur sécurisé (veuillez patienter quelques secondes lors du premier chargement)...</span>
+            </div>
+          )}
+
+          {/* ── MAIN LAYOUT WITH SHOWCASE SIDEBAR ── */}
+          <div className="sv-main-layout">
+            <div className="sv-grid-column">
+              <div className="sv-grid">
+                {loading
+                  ? Array(8).fill(0).map((_, i) => <SkeletonCard key={i} />)
+                  : servicesFiltres.length === 0
+                    ? (
+                      <div className="sv-empty">
+                        <div className="sv-empty-icon">
+                          <i className="bi bi-inbox" />
                         </div>
-                      )}
-
-                      {/* Image */}
-                      <div className="sv-card-img">
-                        {svc.image_url
-                          ? <img src={svc.image_url} alt={svc.nom} />
-                          : (
-                            <div
-                              className="sv-card-img-placeholder"
-                              style={{ background: GRADIENTS[gradIdx] }}
+                        <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.4rem', margin: '0 0 10px' }}>
+                          Aucun service trouvé
+                        </h3>
+                        <p style={{ color: '#64748b', fontSize: '0.92rem', marginBottom: 24 }}>
+                          Essayez de modifier vos filtres ou simplifier vos termes de recherche.
+                        </p>
+                        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+                          {query && (
+                            <button
+                              onClick={() => applySearch('')}
+                              style={{ padding: '11px 24px', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: 'white', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', boxShadow: '0 4px 14px rgba(2,132,199,0.2)', fontFamily: 'inherit' }}
                             >
-                              <i className={`bi ${svc.categorie?.icone || 'bi-briefcase'}`} />
-                            </div>
-                          )
-                        }
-
-                        {isPremium && (
-                          <span className={`sv-tier-badge badge-${abonneTier}`}>
-                            {abonneTier === 'prestige' ? (
-                              <><i className="bi bi-gem" /> Prestige</>
-                            ) : (
-                              <><i className="bi bi-patch-check-fill" /> Pro</>
-                            )}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Body */}
-                      <div className="sv-card-body">
-                        {/* Provider information */}
-                        <div className="sv-provider-row">
-                          <div className="sv-provider-avatar-container">
-                            {svc.prestataire?.photo_url ? (
-                              <img src={svc.prestataire.photo_url} alt="" className="sv-provider-avatar" />
-                            ) : (
-                              <div className="sv-provider-avatar-text">
-                                {(svc.prestataire_nom || svc.prestataire?.user?.first_name || svc.prestataire?.user?.username || 'P')[0].toUpperCase()}
-                              </div>
-                            )}
-                            {svc.disponibilite && (
-                              <span className="sv-provider-status-dot" title="Disponible" />
-                            )}
-                          </div>
-                          
-                          <span className="sv-provider-name-text">
-                            {svc.prestataire_nom || svc.prestataire?.user?.first_name || svc.prestataire?.user?.username || 'Prestataire'}
-                          </span>
-
-                          {svc.note_avg && (
-                            <span className="sv-card-rating-badge">
-                              <i className="bi bi-star-fill" /> {parseFloat(svc.note_avg).toFixed(1)}
-                            </span>
+                              Voir tout le catalogue
+                            </button>
+                          )}
+                          {hasActiveFilters && (
+                            <button
+                              onClick={resetFilters}
+                              style={{ padding: '11px 24px', background: '#f1f5f9', color: '#475569', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
+                            >
+                              Réinitialiser les filtres
+                            </button>
                           )}
                         </div>
+                      </div>
+                    )
+                    : servicesFiltres.map((svc, idx) => {
+                      const isMatch = matchIds.has(svc.id);
+                      const gradIdx = (svc.id || 0) % GRADIENTS.length;
+                      const abonneTier = svc.prestataire?.type_abonnement || 'gratuit';
+                      const isPremium = abonneTier === 'pro' || abonneTier === 'prestige';
+                      return (
+                        <div
+                          key={svc.id}
+                          className={`sv-card ${abonneTier !== 'gratuit' ? `sv-premium-${abonneTier}` : ''} ${isMatch ? 'sv-matched-highlight' : ''}`}
+                          style={{ animationDelay: `${Math.min(idx, 8) * 0.045}s` }}
+                        >
+                          {isMatch && (
+                            <div className="sv-match-banner">
+                              <i className="bi bi-stars" /> IA RECOMMANDÉ
+                            </div>
+                          )}
 
-                        {/* Category text above title */}
-                        <div className="sv-card-category-text">
-                          {svc.categorie?.nom || 'Général'}
-                        </div>
+                          {/* Image */}
+                          <div className="sv-card-img">
+                            {svc.image_url
+                              ? <img src={svc.image_url} alt={svc.nom} />
+                              : (
+                                <div
+                                  className="sv-card-img-placeholder"
+                                  style={{ background: GRADIENTS[gradIdx] }}
+                                >
+                                  <i className={`bi ${svc.categorie?.icone || 'bi-briefcase'}`} />
+                                </div>
+                              )
+                            }
 
-                        {/* Badges / Reputation */}
-                        {svc.prestataire?.badges && svc.prestataire.badges.length > 0 && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '4px 0 8px' }}>
-                            {svc.prestataire.badges.filter(b => b.id !== 'disponible' && b.id !== 'pro' && b.id !== 'prestige').map(b => (
-                              <span
-                                key={b.id}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 3,
-                                  background: b.bg,
-                                  border: `1px solid ${b.border}`,
-                                  color: b.color,
-                                  padding: '2px 6px',
-                                  borderRadius: '6px',
-                                  fontSize: '0.65rem',
-                                  fontWeight: 800,
-                                  textTransform: 'uppercase',
-                                  letterSpacing: '0.02em'
-                                }}
-                              >
-                                <i className={`bi ${b.icon}`} /> {b.label}
+                            {isPremium && (
+                              <span className={`sv-tier-badge badge-${abonneTier}`}>
+                                {abonneTier === 'prestige' ? (
+                                  <><i className="bi bi-gem" /> Prestige</>
+                                ) : (
+                                  <><i className="bi bi-patch-check-fill" /> Pro</>
+                                )}
                               </span>
-                            ))}
+                            )}
                           </div>
-                        )}
 
-                        <h4 className="sv-card-title">{svc.nom}</h4>
-                        <p className="sv-card-desc">
-                          {svc.description || 'Aucune description disponible pour ce service.'}
-                        </p>
+                          {/* Body */}
+                          <div className="sv-card-body">
+                            {/* Provider information */}
+                            <div className="sv-provider-row">
+                              <div className="sv-provider-avatar-container">
+                                {svc.prestataire?.photo_url ? (
+                                  <img src={svc.prestataire.photo_url} alt="" className="sv-provider-avatar" />
+                                ) : (
+                                  <div className="sv-provider-avatar-text">
+                                    {(svc.prestataire_nom || svc.prestataire?.user?.first_name || svc.prestataire?.user?.username || 'P')[0].toUpperCase()}
+                                  </div>
+                                )}
+                                {svc.disponibilite && (
+                                  <span className="sv-provider-status-dot" title="Disponible" />
+                                )}
+                              </div>
+                              
+                              <span className="sv-provider-name-text">
+                                {svc.prestataire_nom || svc.prestataire?.user?.first_name || svc.prestataire?.user?.username || 'Prestataire'}
+                              </span>
 
-                        <div className="sv-card-footer">
-                          <div>
-                            <div className="sv-price-lbl">Tarif</div>
-                            <div className="sv-price-val" style={{ fontSize: '0.95rem' }}>
-                              Sur devis
+                              {svc.note_avg && (
+                                <span className="sv-card-rating-badge">
+                                  <i className="bi bi-star-fill" /> {parseFloat(svc.note_avg).toFixed(1)}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Category text above title */}
+                            <div className="sv-card-category-text">
+                              {svc.categorie?.nom || 'Général'}
+                            </div>
+
+                            {/* Badges / Reputation */}
+                            {svc.prestataire?.badges && svc.prestataire.badges.length > 0 && (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '4px 0 8px' }}>
+                                {svc.prestataire.badges.filter(b => b.id !== 'disponible' && b.id !== 'pro' && b.id !== 'prestige').map(b => (
+                                  <span
+                                    key={b.id}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 3,
+                                      background: b.bg,
+                                      border: `1px solid ${b.border}`,
+                                      color: b.color,
+                                      padding: '2px 6px',
+                                      borderRadius: '6px',
+                                      fontSize: '0.65rem',
+                                      fontWeight: 800,
+                                      textTransform: 'uppercase',
+                                      letterSpacing: '0.02em'
+                                    }}
+                                  >
+                                    <i className={`bi ${b.icon}`} /> {b.label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            <h4 className="sv-card-title">{svc.nom}</h4>
+                            <p className="sv-card-desc">
+                              {svc.description || 'Aucune description disponible pour ce service.'}
+                            </p>
+
+                            <div className="sv-card-footer">
+                              <div>
+                                <div className="sv-price-lbl">Tarif</div>
+                                <div className="sv-price-val" style={{ fontSize: '0.95rem' }}>
+                                  {svc.tarif ? `${parseFloat(svc.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
+                                </div>
+                              </div>
+                              <Link to={`/services/${svc.id}`} className="sv-btn-detail">
+                                Réserver <i className="bi bi-arrow-right-short" />
+                              </Link>
                             </div>
                           </div>
-                          <Link to={`/services/${svc.id}`} className="sv-btn-detail">
-                            Réserver <i className="bi bi-arrow-right-short" />
-                          </Link>
                         </div>
+                      );
+                    })
+                }
+              </div>
+            </div>
+
+            {/* Sidebar Infinite Showcase for PRO & Prestige */}
+            {!loading && (
+              <div className="sv-sidebar-showcase">
+                <div className="sv-sidebar-title">
+                  <i className="bi bi-patch-check-fill" style={{ color: '#0284c7' }} />
+                  <span>Artisans à la Une</span>
+                </div>
+                <div className="sv-sidebar-scroll-wrapper">
+                  <div className="sv-sidebar-track">
+                    {services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')).length === 0 ? (
+                      <div style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'center', fontSize: '0.8rem', padding: '20px 0' }}>
+                        Aucun artisan PRO/Prestige disponible.
                       </div>
-                    </div>
-                  );
-                })
-            }
+                    ) : (
+                      [
+                        ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')), 
+                        ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige'))
+                      ].map((svc, idx) => {
+                        const isPres = svc.prestataire?.type_abonnement === 'prestige';
+                        return (
+                          <Link key={`${svc.id}-scroll-${idx}`} to={`/services/${svc.id}`} style={{ textDecoration: 'none' }}>
+                            <div style={{
+                              background: '#1e293b',
+                              borderRadius: 16,
+                              border: `1.5px solid ${isPres ? '#fbbf24' : '#22c55e'}`,
+                              padding: 12,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 8,
+                              transition: 'all 0.25s',
+                              cursor: 'pointer'
+                            }} className="pro-sidebar-card">
+                              <div style={{ height: 100, borderRadius: 10, overflow: 'hidden', position: 'relative' }}>
+                                <img src={svc.image_url || "/SM.jpg"} alt={svc.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <span style={{
+                                  position: 'absolute',
+                                  top: 6,
+                                  left: 6,
+                                  background: isPres ? 'linear-gradient(135deg,#fbbf24,#d97706)' : 'linear-gradient(135deg,#22c55e,#15803d)',
+                                  color: '#fff',
+                                  padding: '2px 8px',
+                                  borderRadius: 4,
+                                  fontSize: '0.62rem',
+                                  fontWeight: 800,
+                                  textTransform: 'uppercase'
+                                }}>
+                                  {svc.prestataire?.type_abonnement}
+                                </span>
+                              </div>
+                              <div>
+                                <div style={{ color: '#fff', fontWeight: 700, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
+                                <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.72rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Par {svc.prestataire_nom || svc.prestataire?.user?.username}</div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                                  <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.82rem' }}>
+                                    {svc.tarif ? `${parseFloat(svc.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
+                                  </span>
+                                  {svc.note_avg && (
+                                    <span style={{ color: '#fbbf24', fontSize: '0.72rem', fontWeight: 700 }}>
+                                      ★ {parseFloat(svc.note_avg).toFixed(1)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </Link>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

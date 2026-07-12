@@ -373,24 +373,28 @@
   color: #0369a1;
 }
 
+/* ─── MAIN LAYOUT WITH SHOWCASE SIDEBAR ─── */
+.sv-main-layout {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.sv-grid-column {
+  min-width: 0;
+}
+
 /* ─── GRID ─── */
 .sv-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 24px;
 }
 
-@media (max-width: 1100px) {
-  .sv-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-  }
-}
-
-@media (max-width: 820px) {
+@media (max-width: 1200px) {
   .sv-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
+    gap: 20px;
   }
 }
 
@@ -398,6 +402,79 @@
   .sv-grid {
     grid-template-columns: repeat(1, 1fr);
     gap: 12px;
+  }
+}
+
+/* ─── SIDEBAR SHOWCASE ─── */
+.sv-sidebar-showcase {
+  background: #0c2340;
+  border-radius: 24px;
+  padding: 20px 16px;
+  position: sticky;
+  top: 90px;
+  overflow: hidden;
+  height: 720px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 30px rgba(12,35,64,0.15);
+  border: 1px solid rgba(56, 189, 248, 0.15);
+}
+.sv-sidebar-title {
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.05rem;
+  margin-bottom: 16px;
+  font-family: 'Outfit', sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  padding-bottom: 12px;
+}
+.sv-sidebar-scroll-wrapper {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+}
+.sv-sidebar-track {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: svScrollVertical 30s linear infinite;
+}
+.sv-sidebar-track:hover {
+  animation-play-state: paused;
+}
+.pro-sidebar-card {
+  transition: all 0.25s ease !important;
+}
+.pro-sidebar-card:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: #0284c7 !important;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+}
+
+@keyframes svScrollVertical {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-50%); }
+}
+
+@media (max-width: 992px) {
+  .sv-main-layout {
+    grid-template-columns: 1fr;
+  }
+  .sv-sidebar-showcase {
+    display: none;
+  }
+  .sv-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 576px) {
+  .sv-grid {
+    grid-template-columns: repeat(1, 1fr);
   }
 }
 

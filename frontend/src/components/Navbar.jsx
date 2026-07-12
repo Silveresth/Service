@@ -861,6 +861,39 @@ export default function Navbar() {
                 <i className={`bi ${darkMode ? 'bi-sun-fill' : 'bi-moon-fill'}`} />
               </button>
 
+              {/* Download Mobile App Button */}
+              <a
+                href="/download/service_market.apk"
+                download="service_market.apk"
+                className="nb-download-btn"
+                title="Télécharger l'application mobile (APK)"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  background: 'rgba(2, 132, 199, 0.08)',
+                  color: 'var(--primary-color, #0284c7)',
+                  border: '1.5px solid rgba(2, 132, 199, 0.2)',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  marginLeft: '8px',
+                  textDecoration: 'none'
+                }}
+                onMouseOver={(e) => {
+                  e.currentTarget.style.background = 'var(--primary-color, #0284c7)';
+                  e.currentTarget.style.color = '#fff';
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.background = 'rgba(2, 132, 199, 0.08)';
+                  e.currentTarget.style.color = 'var(--primary-color, #0284c7)';
+                }}
+              >
+                <i className="bi bi-phone" style={{ fontSize: '1.15rem' }} />
+              </a>
+
 
               {/* Bell */}
 
@@ -1029,6 +1062,16 @@ export default function Navbar() {
                     </Link>
                   </li>
                 ))}
+                <li>
+                  <a 
+                    href="/download/service_market.apk" 
+                    download="service_market.apk" 
+                    className="nb-drawer-link" 
+                    style={{ color: '#0284c7', fontWeight: 700 }}
+                  >
+                    <i className="bi bi-phone" /> Télécharger l'application mobile
+                  </a>
+                </li>
               </ul>
 
               {user && (
