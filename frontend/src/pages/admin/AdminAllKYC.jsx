@@ -265,7 +265,7 @@ export default function AdminAllKYC() {
       {/* Modal Visualiseur Documents */}
       {selectedKyc && (
         <div className="modal-overlay" onClick={() => setSelectedKyc(null)} style={{ background: 'rgba(12,35,64,0.6)' }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px', borderRadius: '16px' }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px', borderRadius: '16px', maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header-custom" style={{ backgroundColor: '#0c2340', color: 'white' }}>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>{selectedKyc.type}</h3>
               <button onClick={() => setSelectedKyc(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
@@ -290,7 +290,7 @@ export default function AdminAllKYC() {
       {/* Modal Rejet */}
       {rejectionModal && (
         <div className="modal-overlay" onClick={() => setRejectionModal(null)} style={{ background: 'rgba(12,35,64,0.6)' }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', borderRadius: '16px' }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', borderRadius: '16px', maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header-custom" style={{ backgroundColor: '#ef4444', color: 'white' }}>
               <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Rejeter le dossier de {rejectionModal.user?.first_name || rejectionModal.user?.username}</h3>
               <button onClick={() => setRejectionModal(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>

@@ -235,7 +235,7 @@ export default function AdminAllRetraits() {
       {/* Modal Valider / Rejeter Retrait */}
       {actionModal && (
         <div className="modal-overlay" onClick={() => setActionModal(null)} style={{ background: 'rgba(12,35,64,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999 }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '100%', borderRadius: '16px', background: 'white', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.15)' }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '100%', borderRadius: '16px', background: 'white', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.15)', maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-header-custom" style={{ backgroundColor: actionModal.action === 'valider' ? '#10b981' : '#dc2626', color: 'white', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'white', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <i className={`bi bi-${actionModal.action === 'valider' ? 'check-circle-fill' : 'x-circle-fill'}`}></i>

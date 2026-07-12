@@ -10,6 +10,8 @@ export default function AdminAllLitiges() {
   const [decision, setDecision] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [detailModal, setDetailModal] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [loadingChat, setLoadingChat] = useState(false);
 
   useEffect(() => {
     loadLitiges();
@@ -26,6 +28,80 @@ export default function AdminAllLitiges() {
     } finally {
       setLoading(false);
     }
+  };
+
+  useEffect(() => {
+    const activeRes = detailModal || arbitrageModal;
+    if (activeRes) {
+      setLoadingChat(true);
+      setChatMessages([]);
+      api.get(`/reservations/${activeRes.id}/messages/`)
+        .then(res => {
+          setChatMessages(res.data || []);
+          setLoadingChat(false);
+        })
+        .catch(err => {
+          console.error(err);
+          setLoadingChat(false);
+        });
+    } else {
+      setChatMessages([]);
+    }
+  }, [detailModal, arbitrageModal]);
+
+  const renderChatTranscript = (resId) => {
+    return (
+      <div style={{ marginTop: 20, background: "white", borderRadius: 10, border: "1px solid #e2e8f0", overflow: "hidden", textAlign: "left" }}>
+        <div style={{ padding: "12px 16px", background: "#f1f5f9", borderBottom: "1px solid #e2e8f0", fontWeight: 700, color: "#1e293b", display: "flex", alignItems: "center", gap: 8 }}>
+          <i className="bi bi-chat-left-text-fill" style={{ color: "#3b82f6" }}></i>
+          Discussion entre le client et l'artisan
+        </div>
+        <div style={{ padding: 16, maxHeight: "230px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 10, background: "#f8fafc" }}>
+          {loadingChat ? (
+            <div style={{ textAlign: "center", color: "#64748b", fontSize: "0.85rem", padding: "10px 0" }}>
+              <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" style={{ width: "1rem", height: "1rem", border: "2px solid currentColor", borderRightColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.75s linear infinite" }}></span>
+              Chargement des messages...
+            </div>
+          ) : chatMessages.length === 0 ? (
+            <div style={{ textAlign: "center", color: "#64748b", fontStyle: "italic", fontSize: "0.85rem", padding: "10px 0" }}>
+              Aucun message échangé dans le chat.
+            </div>
+          ) : (
+            chatMessages.map((m, idx) => {
+              const senderName = typeof m.sender === 'object' ? (m.sender.first_name ? `${m.sender.first_name} ${m.sender.last_name}`.trim() : m.sender.username) : m.sender;
+              const isClient = m.sender?.type_compte === 'client';
+              
+              return (
+                <div key={idx} style={{ display: "flex", flexDirection: "column", alignItems: isClient ? "flex-start" : "flex-end" }}>
+                  <div style={{ fontSize: "0.7rem", color: "#64748b", marginBottom: 2, fontWeight: 600 }}>
+                    {senderName} ({isClient ? "Client" : "Prestataire"}) • {new Date(m.timestamp || m.date_envoi).toLocaleTimeString("fr-FR", { hour: '2-digit', minute: '2-digit' })}
+                  </div>
+                  <div style={{ 
+                    background: isClient ? "#e0f2fe" : "#d1fae5", 
+                    color: isClient ? "#0369a1" : "#065f46", 
+                    borderRadius: 12, 
+                    padding: "8px 12px", 
+                    fontSize: "0.85rem", 
+                    maxWidth: "80%", 
+                    boxShadow: "0 2px 4px rgba(0,0,0,0.02)",
+                    whiteSpace: "pre-line"
+                  }}>
+                    {m.message || m.contenu}
+                    {m.image_url && (
+                      <div style={{ marginTop: 8 }}>
+                        <a href={m.image_url} target="_blank" rel="noreferrer">
+                          <img src={m.image_url} alt="Pièce jointe" style={{ maxWidth: "100%", maxHeight: "150px", borderRadius: 8 }} />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    );
   };
 
   const handleResoudre = async (type) => {
@@ -246,7 +322,7 @@ export default function AdminAllLitiges() {
       {/* Modal Detail */}
       {detailModal && (
         <div className="modal-overlay" onClick={() => setDetailModal(null)} style={{ background: "rgba(12,35,64,0.6)" }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: "800px", borderRadius: "16px" }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: "800px", borderRadius: "16px", maxHeight: "90vh", overflowY: "auto" }}>
             <div className="modal-header-custom" style={{ background: "linear-gradient(135deg,#ef4444,#dc2626)", color: "white" }}>
               <h3 style={{ margin: 0, fontSize: "1.1rem", color: "white" }}>
                 <i className="bi bi-shield-exclamation me-2"></i>
@@ -284,6 +360,7 @@ export default function AdminAllLitiges() {
                   <p style={{ margin: 0, color: "#475569", lineHeight: 1.6 }}>{detailModal.litige_description}</p>
                 </div>
               )}
+              {renderChatTranscript(detailModal.id)}
             </div>
             <div className="modal-footer-custom" style={{ padding: "16px 24px", borderTop: "1px solid #e2e8f0", display: "flex", gap: "12px", justifyContent: "flex-end", background: "#f8fafc" }}>
               <button
@@ -302,7 +379,7 @@ export default function AdminAllLitiges() {
       {/* Modal Arbitrage */}
       {arbitrageModal && (
         <div className="modal-overlay" onClick={() => setArbitrageModal(null)} style={{ background: "rgba(12,35,64,0.75)" }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: "800px", borderRadius: "16px" }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: "800px", borderRadius: "16px", maxHeight: "90vh", overflowY: "auto" }}>
             <div className="modal-header-custom" style={{ background: "linear-gradient(135deg,#1e293b,#334155)", color: "white" }}>
               <h3 style={{ margin: 0, fontSize: "1.1rem", color: "white" }}>
                 <i className="bi bi-hammer me-2"></i>
@@ -329,6 +406,7 @@ export default function AdminAllLitiges() {
                   </p>
                 )}
               </div>
+              {renderChatTranscript(arbitrageModal.id)}
 
               <div style={{ marginBottom: 20 }}>
                 <label className="form-label" style={{ fontWeight: 700, display: "block", marginBottom: 8 }}>

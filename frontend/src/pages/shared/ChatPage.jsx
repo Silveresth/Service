@@ -778,6 +778,44 @@ export default function ChatPage() {
     };
   }, [id, user]);
 
+  useEffect(() => {
+    if (!id || !user || wsStatus === 'connected') return;
+
+    // Fallback polling every 5 seconds if WebSocket is not connected
+    const interval = setInterval(() => {
+      api.get(`/reservations/${id}/messages/`)
+        .then(r => {
+          const normalized = (r.data || []).map(m => ({
+            ...m,
+            message: m.message || m.contenu || '',
+            sender: m.sender?.username || m.sender || '',
+            sender_id: m.sender?.id ?? m.sender_id,
+            timestamp: m.timestamp || m.date_envoi || null,
+            is_me: (m.sender?.username || m.sender) === user?.username,
+            status: 'sent',
+          }));
+
+          setMessages(prev => {
+            const next = [...prev];
+            normalized.forEach(nm => {
+              const alreadyExists = next.some(m => 
+                (nm.id && m.id === nm.id) ||
+                (nm.client_ref && m.client_ref === nm.client_ref) ||
+                (m.message === nm.message && m.sender === nm.sender && Math.abs(new Date(m.timestamp) - new Date(nm.timestamp)) < 4000)
+              );
+              if (!alreadyExists) {
+                next.push(nm);
+              }
+            });
+            return next;
+          });
+        })
+        .catch(console.error);
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [id, user, wsStatus]);
+
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
