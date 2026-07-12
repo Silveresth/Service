@@ -1258,11 +1258,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
         # reservation etait bien confirmee et payee.
         is_prestataire = hasattr(request.user, 'prestataire_profile') and reservation.service.prestataire.user == request.user
 
-        if not (is_client or is_prestataire or request.user.is_staff):
+        if not (is_client or is_prestataire or request.user.is_staff or request.user.is_superuser or getattr(request.user, 'type_compte', None) == 'admin'):
             return Response({'error': 'Accès refusé'}, status=403)
 
-        # Le chat n'est pas disponible si la réservation n'est pas confirmée ou terminée (sauf pour le staff)
-        if not reservation.confirmation and reservation.statut not in ['confirmee', 'terminee'] and not request.user.is_staff:
+        # Le chat n'est pas disponible si la réservation n'est pas confirmée ou terminée (sauf pour le staff/admin)
+        if not reservation.confirmation and reservation.statut not in ['confirmee', 'terminee'] and not (request.user.is_staff or request.user.is_superuser or getattr(request.user, 'type_compte', None) == 'admin'):
             return Response({'error': 'Le chat est indisponible tant que la réservation n\'est pas confirmée'}, status=403)
 
         # Chat fermé aux nouveaux messages si la réservation est terminée ou annulée

@@ -804,6 +804,33 @@ export default function Navbar() {
       <nav className="nb-root">
         <div className="nb-bar">
           <div className="nb-inner">
+            {/* Back Button (Capacitor/Mobile optimization) */}
+            {location.pathname !== '/' && (
+              <button 
+                onClick={() => window.history.back()} 
+                className="nb-back-btn"
+                style={{ 
+                  background: 'none', 
+                  border: 'none', 
+                  cursor: 'pointer', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center', 
+                  color: 'var(--text-dark, #0c2340)', 
+                  fontSize: '1.25rem', 
+                  padding: '8px', 
+                  marginRight: '4px',
+                  borderRadius: '50%',
+                  transition: 'background 0.2s'
+                }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'rgba(2, 132, 199, 0.08)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'none'}
+                title="Retour"
+              >
+                <i className="bi bi-arrow-left" />
+              </button>
+            )}
+
             {/* Logo */}
             <Link to="/" className="nb-logo">
               <img src="/SM.jpg" alt="SM" className="nb-logo-img" />
@@ -833,6 +860,9 @@ export default function Navbar() {
               >
                 <i className={`bi ${darkMode ? 'bi-sun-fill' : 'bi-moon-fill'}`} />
               </button>
+
+              {/* Translate widget */}
+              <div id="google_translate_element" className="nb-translate-box" />
 
               {/* Bell */}
 
