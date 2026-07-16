@@ -199,7 +199,7 @@ class Service(models.Model):
     nom = models.CharField(max_length=200)
     categorie = models.ForeignKey(Categorie, on_delete=models.SET_NULL, null=True, related_name='services')
     description = models.TextField()
-    prix = models.DecimalField(max_digits=10, decimal_places=2)
+    prix = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, default=0)
     disponibilite = models.BooleanField(default=True)
     image = models.ImageField(upload_to='services/', blank=True, null=True, help_text="Image du service")
     model_3d = models.FileField(upload_to='models_3d/', blank=True, null=True, help_text="Modèle 3D glTF pour AR Preview (optionnel)")
