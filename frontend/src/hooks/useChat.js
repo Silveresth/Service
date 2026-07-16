@@ -549,6 +549,44 @@ export default function useChat(id, user) {
 
     connect();
 
+    // ─── Reprise d'app / onglet visible : forcer une reconnexion fraîche ────
+    // Sans ça, sur mobile (APK Capacitor), quand l'app repasse en arrière-plan
+    // puis revient au premier plan, le WebSocket peut rester dans un état
+    // "zombie" (ni fermé proprement, ni fonctionnel) — plus aucun message ne
+    // s'affiche tant que l'utilisateur ne recharge pas la page manuellement.
+    const forceReconnect = () => {
+      attempt = 0;
+      wsRef.current?.close();
+      connect();
+      loadMessages();
+    };
+
+    window.addEventListener('online', forceReconnect);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        forceReconnect();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let nativeListener = null;
+    const setupNativeListener = async () => {
+      if (Capacitor.isNativePlatform()) {
+        try {
+          const { App } = await import('@capacitor/app');
+          nativeListener = await App.addListener('appStateChange', (state) => {
+            if (state.isActive) {
+              forceReconnect();
+            }
+          });
+        } catch (e) {
+          console.warn('[Chat WS] Failed to add native resume listener:', e);
+        }
+      }
+    };
+    setupNativeListener();
+
     return () => {
       stopped = true;
       if (reconnectTimerRef.current) {
@@ -559,10 +597,15 @@ export default function useChat(id, user) {
         clearInterval(pingInterval);
         pingInterval = null;
       }
+      window.removeEventListener('online', forceReconnect);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (nativeListener) {
+        nativeListener.remove();
+      }
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [id, user]);
+  }, [id, user, loadMessages]);
 
   // Fallback Polling
   useEffect(() => {

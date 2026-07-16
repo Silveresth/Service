@@ -405,8 +405,7 @@
     flex: 1;
     background: #060d19;
     padding: 40px 24px;
-    justify-content: flex-start;
-    padding-top: 48px;
+    justify-content: center;
   }
   .login-mobile-logo {
     display: block;
