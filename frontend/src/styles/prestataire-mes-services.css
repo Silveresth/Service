@@ -3,7 +3,7 @@
 
   /* Hero */
   .pms-hero {
-    background: linear-gradient(135deg, var(--text-dark) 0%, #0a3d6b 50%, var(--primary-color) 100%);
+    background: linear-gradient(135deg, var(--navy-static) 0%, #0a3d6b 50%, var(--primary-color) 100%);
     padding: 28px 0 48px; color: white; position: relative; overflow: hidden;
   }
   .pms-hero::after {
@@ -216,7 +216,7 @@ pms-name { font-family: inherit; font-weight: 800; color: var(--text-dark); font
   /* Toast */
   .pms-toast {
     position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
-    background: var(--text-dark); color: white; border-radius: 14px;
+    background: var(--navy-static); color: white; border-radius: 14px;
     padding: 12px 22px; font-weight: 700; font-size: 0.86rem;
     z-index: 9999; box-shadow: 0 8px 28px rgba(0,0,0,0.25);
     display: flex; align-items: center; gap: 9px; white-space: nowrap;

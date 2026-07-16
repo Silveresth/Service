@@ -1421,7 +1421,7 @@
   justify-content: center;
   gap: 8px;
   font-family: inherit;
-  background: linear-gradient(135deg, var(--text-dark), var(--primary-color));
+  background: linear-gradient(135deg, var(--navy-static), var(--primary-color));
 }
 .sd-eval-modal-btn-submit:disabled {
   background: #cbd5e1;

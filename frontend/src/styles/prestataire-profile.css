@@ -16,7 +16,7 @@
 
 /* ── HERO BANNER ── */
 .pp-hero {
-  background: linear-gradient(135deg, var(--text-dark) 0%, #0a3060 55%, var(--primary-color) 100%);
+  background: linear-gradient(135deg, var(--navy-static) 0%, #0a3060 55%, var(--primary-color) 100%);
   padding: 48px 0 80px;
   position: relative;
   overflow: hidden;

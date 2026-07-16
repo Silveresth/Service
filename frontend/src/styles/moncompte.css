@@ -4,7 +4,7 @@
   }
   /* Hero */
   .mc-hero {
-    background: linear-gradient(135deg, var(--text-dark) 0%, #0a3d6b 50%, var(--primary-color) 100%);
+    background: linear-gradient(135deg, var(--navy-static) 0%, #0a3d6b 50%, var(--primary-color) 100%);
     padding: 40px 0 70px; color: white; position: relative; overflow: hidden;
   }
   .mc-hero::after {

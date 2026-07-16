@@ -9,7 +9,7 @@
 
   /* Hero */
   .pas-hero {
-    background: linear-gradient(135deg, var(--text-dark) 0%, #0a3d6b 50%, var(--primary-color) 100%);
+    background: linear-gradient(135deg, var(--navy-static) 0%, #0a3d6b 50%, var(--primary-color) 100%);
     padding: 28px 0 52px; color: white; position: relative; overflow: hidden;
   }
   .pas-hero::after {

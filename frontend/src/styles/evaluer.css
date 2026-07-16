@@ -11,7 +11,7 @@
   /* Hero band */
   .ev-hero {
     width: 100%;
-    background: linear-gradient(135deg, var(--text-dark) 0%, #0a3d6b 50%, var(--primary-color) 100%);
+    background: linear-gradient(135deg, var(--navy-static) 0%, #0a3d6b 50%, var(--primary-color) 100%);
     padding: 32px 24px 56px; text-align: center; color: white;
     position: relative; overflow: hidden;
   }

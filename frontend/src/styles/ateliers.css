@@ -17,7 +17,7 @@
 
 /* ── COMPACT HEADER ── */
 .at-compact-header {
-  background: linear-gradient(135deg, var(--text-dark) 0%, #0a3060 50%, var(--primary-dark) 100%);
+  background: linear-gradient(135deg, var(--navy-static) 0%, #0a3060 50%, var(--primary-dark) 100%);
   padding: 36px 0 28px;
   color: white;
   position: relative;

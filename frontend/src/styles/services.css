@@ -1206,7 +1206,7 @@
 }
 
 :root[data-theme="dark"] .sv-select {
-  background-color: var(--text-dark);
+  background-color: var(--navy-static);
   border-color: rgba(56, 189, 248, 0.15);
   color: #e5e7eb;
 }
@@ -1466,7 +1466,7 @@
   border: 1px solid #bfdbfe;
 }
 .sv-match-btn-top {
-  background: linear-gradient(135deg,var(--text-dark),var(--primary-color)) !important;
+  background: linear-gradient(135deg,var(--navy-static),var(--primary-color)) !important;
   color: white !important;
   box-shadow: 0 4px 14px rgba(2,132,199,0.3) !important;
 }
@@ -1774,7 +1774,7 @@
 }
 .sv-empty-btn-primary {
   padding: 11px 24px;
-  background: linear-gradient(135deg,var(--text-dark),var(--primary-color));
+  background: linear-gradient(135deg,var(--navy-static),var(--primary-color));
   color: white;
   border: none;
   border-radius: 14px;

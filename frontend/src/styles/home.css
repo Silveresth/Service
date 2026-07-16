@@ -227,7 +227,7 @@
 
 /* --- Hero Section Refactor CSS --- */
 .hero-section-wrap {
-  background: linear-gradient(135deg, var(--text-dark) 0%, #0a3060 55%, var(--primary-color) 100%); 
+  background: linear-gradient(135deg, var(--navy-static) 0%, #0a3060 55%, var(--primary-color) 100%); 
   padding: clamp(60px, 10vw, 120px) 0; 
   position: relative; 
   overflow: hidden;
@@ -376,7 +376,7 @@
   border: 6px solid rgba(255,255,255,0.1); 
   box-shadow: 0 30px 60px rgba(0,0,0,0.3);
   aspect-ratio: 1/1;
-  background: var(--text-dark);
+  background: var(--navy-static);
 }
 .hero-image-frame img {
   width: 100%;
@@ -461,7 +461,7 @@
 /* Pro & Prestige showcase section */
 .pro-showcase-section {
   padding: clamp(40px, 6vw, 70px) 0;
-  background: var(--text-dark);
+  background: var(--navy-static);
   color: #fff;
   position: relative;
   overflow: hidden;

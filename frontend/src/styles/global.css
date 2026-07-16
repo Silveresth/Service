@@ -8,6 +8,11 @@
   --secondary-color: var(--text-dark);
   --accent-color:      #fb7185;
   --text-dark:         #0c2340;
+  /* Bleu marine de marque STABLE, à utiliser pour les FONDS (bandeaux,
+     boutons, toasts). Ne pas utiliser --text-dark pour un fond : cette
+     variable s'inverse en mode sombre (elle devient claire, car destinée
+     au texte), ce qui rend illisible tout texte blanc codé en dur dessus. */
+  --navy-static:       #0c2340;
   --text-muted:        #64748b;
   --border-color:      #bae6fd;
   --border-light:      #e2e8f0;
@@ -58,6 +63,7 @@ body {
   --secondary-color:   #cbd5e1;
   --accent-color:      #fb7185;
   --text-dark:         #e5e7eb;
+  --navy-static:       #0c2340;
   --text-muted:        #94a3b8;
   --border-color:      rgba(56, 189, 248, 0.25);
   --border-light:      rgba(56, 189, 248, 0.18);

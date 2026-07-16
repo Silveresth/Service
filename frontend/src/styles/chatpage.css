@@ -52,7 +52,7 @@
 
   /* ── Header ── */
   .ch-header {
-    background: linear-gradient(135deg, var(--text-dark) 0%, var(--primary-color) 100%);
+    background: linear-gradient(135deg, var(--navy-static) 0%, var(--primary-color) 100%);
     padding: 18px 20px;
     display: flex; 
     align-items: center; 

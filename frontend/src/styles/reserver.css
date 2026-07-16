@@ -136,7 +136,7 @@
   padding: 15px;
   border-radius: 14px;
   border: none;
-  background: linear-gradient(135deg,var(--text-dark),var(--primary-color));
+  background: linear-gradient(135deg,var(--navy-static),var(--primary-color));
   color: #fff;
   font-weight: 800;
   font-size: 0.98rem;
@@ -195,7 +195,7 @@
 
 /* Card Header */
 .rv-card-header {
-  background: linear-gradient(135deg,var(--text-dark) 0%, var(--primary-dark) 100%);
+  background: linear-gradient(135deg,var(--navy-static) 0%, var(--primary-dark) 100%);
   padding: 24px 28px;
   display: flex;
   align-items: center;
@@ -655,7 +655,7 @@
   padding: 14px;
   border-radius: 14px;
   border: none;
-  background: linear-gradient(135deg,var(--text-dark),var(--primary-color));
+  background: linear-gradient(135deg,var(--navy-static),var(--primary-color));
   color: #fff;
   font-weight: 800;
   font-size: 0.98rem;
