@@ -21,8 +21,11 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
     if (isNative) {
       // Initialise Capacitor Google Auth sur mobile
       try {
+        // On mobile, on doit utiliser les IDs configurées côté Capacitor (cap.config)
+        // et ne pas dépendre d'un env var web (souvent absent sur APK).
         GoogleAuth.initialize({
-          clientId: GOOGLE_CLIENT_ID,
+          clientId: '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com',
+          serverClientId: '933749606851-REPLACE_ME.apps.googleusercontent.com',
           scopes: ['profile', 'email'],
           grantOfflineAccess: true,
         });
