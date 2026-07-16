@@ -279,10 +279,16 @@
   }
 }
 
-/* ─── Mobile-only: make the main content area account for top navbar ─── */
+/* ─── Mobile-only: make the main content area account for top navbar ───
+   NOTE: on ne force plus min-height: 100dvh ici. .App (min-height:100vh)
+   + .App > main (flex:1) suffisent déjà à faire remplir "main" sur toute
+   la hauteur disponible sous la navbar. Ajouter un min-height:100dvh en
+   plus faisait déborder "main" d'une hauteur égale à celle de la navbar,
+   ce qui créait l'espace blanc visible sous les formulaires (Login,
+   Register) uniquement en mobile, puisque cette règle est scoped
+   max-width:900px et n'existe pas sur desktop. */
 @media (max-width: 900px) {
   main {
-    min-height: 100dvh;
     /* Account for bottom nav + safe area */
     padding-bottom: calc(var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
   }

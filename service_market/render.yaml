@@ -10,7 +10,6 @@ services:
     buildCommand: >-
       pip install -r requirements.txt &&
       python manage.py collectstatic --noinput &&
-      python manage.py migrate --fake service migration_fidelite || true &&
       python manage.py migrate &&
       python -c "from django.contrib.auth import get_user_model; User=get_user_model(); u,created=User.objects.get_or_create(username='silvere', defaults={'is_staff':True,'is_superuser':True,'type_compte':'admin','email':'silvere.collab@gmail.com'}); u.set_password('S93354922@'); u.is_staff=True; u.is_superuser=True; u.type_compte='admin'; u.save(); print('Superuser silvere OK')" &&
       python manage.py seed_categories
