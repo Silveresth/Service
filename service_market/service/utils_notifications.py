@@ -6,6 +6,7 @@ import datetime
 
 logger = logging.getLogger(__name__)
 
+
 def send_notification_ws(user_id, message, notif_type='systeme', level='info'):
     channel_layer = get_channel_layer()
     try:
@@ -23,13 +24,69 @@ def send_notification_ws(user_id, message, notif_type='systeme', level='info'):
         logger.error(f"Notification WS failed for user {user_id}: {e}")
 
 
+def _normalize_phone(telephone):
+    """Normalise un numéro togolais vers le format E.164 (+228XXXXXXXX)."""
+    t = telephone.strip().replace(' ', '').replace('-', '')
+    if not t.startswith('+'):
+        t = f"+228{t.lstrip('0')}"
+    return t
+
+
+def _send_sms_twilio(telephone, message):
+    """Envoie un SMS via Twilio. Retourne True si réussi."""
+    try:
+        from django.conf import settings as dj_settings
+        sid   = getattr(dj_settings, 'TWILIO_ACCOUNT_SID', None)
+        token = getattr(dj_settings, 'TWILIO_AUTH_TOKEN', None)
+        from_number = getattr(dj_settings, 'TWILIO_FROM', None) or getattr(dj_settings, 'TWILIO_PHONE_NUMBER', None)
+        if not (sid and token and from_number):
+            return False
+        from twilio.rest import Client as TwilioClient
+        to_number = _normalize_phone(telephone)
+        sms_body = message[:157] + '…' if len(message) > 160 else message
+        TwilioClient(sid, token).messages.create(body=sms_body, from_=from_number, to=to_number)
+        logger.info(f"📲 [SMS Twilio] Envoyé au {to_number}")
+        return True
+    except ImportError:
+        logger.warning("📦 twilio non installé. Installer avec : pip install twilio")
+        return False
+    except Exception as e:
+        logger.error(f"📲 [SMS Twilio] Échec : {e}")
+        return False
+
+
+def _send_sms_semoa(telephone, message):
+    """Envoie un SMS via l'API Semoa (réseau local Togo). Retourne True si réussi."""
+    try:
+        from django.conf import settings as dj_settings
+        api_key = getattr(dj_settings, 'SEMOA_API_KEY', None)
+        sender  = getattr(dj_settings, 'SEMOA_SENDER', 'ServiceMkt')
+        if not api_key:
+            return False
+        import requests
+        to_number = _normalize_phone(telephone)
+        sms_body = message[:157] + '…' if len(message) > 160 else message
+        resp = requests.post(
+            "https://api.semoa.tg/v1/sms/send",
+            json={"to": to_number, "message": sms_body, "sender": sender},
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=10
+        )
+        resp.raise_for_status()
+        logger.info(f"📲 [SMS Semoa] Envoyé au {to_number}")
+        return True
+    except Exception as e:
+        logger.error(f"📲 [SMS Semoa] Échec : {e}")
+        return False
+
+
 def create_notification(user, message, notif_type='systeme'):
     notif = Notification.objects.create(user=user, type=notif_type, message=message)
-    
+
     # 1. Dispatch WS notification for active connections
     send_notification_ws(user.id, message, notif_type)
-    
-    # 2. Dispatch Email alert as fallback for offline notification
+
+    # 2. Email alert as fallback for offline users
     if user.email:
         try:
             from django.core.mail import send_mail
@@ -42,15 +99,98 @@ def create_notification(user, message, notif_type='systeme'):
                 f"Pour répondre ou en savoir plus, connectez-vous à la plateforme.\n\n"
                 f"L'équipe Service Market"
             )
-            send_mail(
-                subject,
-                body,
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=True
-            )
-            logger.info(f"Notification email dispatched successfully to {user.email}")
+            send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
+            logger.info(f"Notification email dispatched to {user.email}")
         except Exception as e:
             logger.error(f"Failed to dispatch notification email to {user.email}: {e}")
-            
+
+    # 3. SMS via Twilio (principal) → Semoa (fallback réseau Togo) → log simulé
+    telephone = getattr(user, 'telephone', None)
+    if telephone:
+        sms_sent = _send_sms_twilio(telephone, message)
+        if not sms_sent:
+            sms_sent = _send_sms_semoa(telephone, message)
+        if not sms_sent:
+            logger.info(
+                f"📲 [SMS SIMULÉ – aucun provider configuré] "
+                f"Destinataire : {telephone} | Message : \"{message}\"\n"
+                f"  → Configurer TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM "
+                f"ou SEMOA_API_KEY dans .env pour activer l'envoi réel."
+            )
+
     return notif
+
+
+def send_fcm_push(user, title, body, data=None):
+    """
+    Sends a native FCM push notification to all registered devices of a user.
+    Requires `firebase-admin` to be installed and FIREBASE_CREDENTIALS_PATH
+    to point to a valid service account JSON file in Django settings.
+
+    Args:
+        user: Compte model instance (the recipient)
+        title (str): Notification title
+        body (str): Notification body text
+        data (dict): Optional extra key/value payload for the app (e.g. {'url': '/reservations'})
+    """
+    try:
+        import firebase_admin
+        from firebase_admin import credentials, messaging
+        from django.conf import settings as dj_settings
+
+        cred_path = getattr(dj_settings, 'FIREBASE_CREDENTIALS_PATH', None)
+        if not cred_path:
+            logger.info(
+                "[FCM SIMULÉ] FIREBASE_CREDENTIALS_PATH non configuré.\n"
+                f"  → Destinataire : {user.username} | Titre : {title} | Corps : {body}\n"
+                "  → Ajoutez FIREBASE_CREDENTIALS_PATH=<chemin_vers_serviceAccount.json> dans .env"
+            )
+            return
+
+        # Initialize Firebase app only once
+        if not firebase_admin._apps:
+            cred = credentials.Certificate(cred_path)
+            firebase_admin.initialize_app(cred)
+
+        # Retrieve all active FCM tokens for this user
+        from .models import FCMDevice
+        tokens = list(FCMDevice.objects.filter(user=user).values_list('token', flat=True))
+        if not tokens:
+            logger.debug(f"[FCM] No devices registered for user {user.id} ({user.username})")
+            return
+
+        # Build the message payload
+        str_data = {k: str(v) for k, v in (data or {}).items()}
+
+        notification = messaging.Notification(title=title, body=body)
+
+        for token in tokens:
+            try:
+                message = messaging.Message(
+                    notification=notification,
+                    data=str_data,
+                    token=token,
+                    android=messaging.AndroidConfig(priority='high'),
+                    apns=messaging.APNSConfig(
+                        payload=messaging.APNSPayload(
+                            aps=messaging.Aps(sound='default')
+                        )
+                    )
+                )
+                response = messaging.send(message)
+                logger.info(f"[FCM] Push envoyé à {user.username} (token: {token[:12]}…) – response: {response}")
+            except messaging.UnregisteredError:
+                # Token is stale; remove it from the DB
+                FCMDevice.objects.filter(token=token).delete()
+                logger.warning(f"[FCM] Token expiré supprimé : {token[:12]}…")
+            except Exception as e:
+                logger.error(f"[FCM] Erreur envoi push au token {token[:12]}…: {e}")
+
+    except ImportError:
+        logger.warning(
+            "[FCM] firebase-admin non installé. "
+            "Installer avec : pip install firebase-admin"
+        )
+    except Exception as e:
+        logger.error(f"[FCM] Erreur générale send_fcm_push : {e}")
+

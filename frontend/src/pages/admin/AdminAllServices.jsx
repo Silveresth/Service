@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import '../../styles/admin.css';
 import DataTable from '../../components/DataTable';

@@ -37,12 +37,14 @@
   .pd-greeting-time {
     background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
     border-radius: 12px; padding: 10px 16px; font-size: 0.82rem;
+    -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px); white-space: nowrap; flex-shrink: 0;
     display: flex; align-items: center; gap: 8px;
   }
 
   /* Badge card */
   .pd-badge-card {
+    -webkit-backdrop-filter: blur(10px);
     background: rgba(255,255,255,0.10); backdrop-filter: blur(10px);
     border: 1px solid rgba(255,255,255,0.18); border-radius: 18px;
     padding: 20px 24px; margin-top: 24px;
@@ -95,7 +97,7 @@
     width: 52px; height: 52px; border-radius: 14px;
     display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
   }
-  .pd-action-title { font-weight: 700; font-size: 0.87rem; color: #0c2340; }
+  .pd-action-title { font-weight: 700; font-size: 0.87rem; color: var(--text-dark); }
   .pd-action-badge {
     background: #e0f2fe; color: #0284c7;
     border-radius: 50px; padding: 2px 10px;
@@ -152,8 +154,8 @@
     display: flex; align-items: center; justify-content: center;
     font-size: 1.3rem; flex-shrink: 0;
   }
-  .pd-metric-lbl { font-size: 0.76rem; color: #64748b; font-weight: 500; margin-bottom: 3px; }
-  .pd-metric-val { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.2rem; color: #0c2340; }
+  .pd-metric-lbl { font-size: 0.76rem; color: var(--text-muted); font-weight: 500; margin-bottom: 3px; }
+  .pd-metric-val { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.2rem; color: var(--text-dark); }
 
   .pd-metric-trend { font-size: 0.73rem; font-weight: 700; margin-top: 2px; }
   .pd-metric-trend.up   { color: #22c55e; }
@@ -179,7 +181,7 @@
   .pd-chart-head h3 {
     font-family: 'Plus Jakarta Sans', sans-serif;
 
-    font-size: 0.95rem; font-weight: 800; color: #0c2340;
+    font-size: 0.95rem; font-weight: 800; color: var(--text-dark);
     margin: 0; display: flex; align-items: center; gap: 8px;
   }
   .pd-chart-head i { color: #0284c7; }
@@ -206,7 +208,7 @@
   .pd-res-head h3 {
     font-family: 'Plus Jakarta Sans', sans-serif;
 
-    font-size: 0.95rem; font-weight: 800; color: #0c2340;
+    font-size: 0.95rem; font-weight: 800; color: var(--text-dark);
     margin: 0; display: flex; align-items: center; gap: 8px;
   }
   .pd-res-head i { color: #0284c7; }
@@ -225,7 +227,7 @@
   }
   .pd-res-table td {
     padding: 13px 16px; border-bottom: 1px solid #f8faff;
-    font-size: 0.86rem; color: #374151; vertical-align: middle;
+    font-size: 0.86rem; color: var(--text-dark); vertical-align: middle;
   }
   .pd-res-table tr:last-child td { border-bottom: none; }
   .pd-res-table tr:hover td { background: #f8faff; }
@@ -237,7 +239,7 @@
     display: flex; align-items: center; justify-content: center;
     color: white; font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
   }
-  .pd-res-client-name { font-weight: 700; color: #0c2340; font-size: 0.87rem; }
+  .pd-res-client-name { font-weight: 700; color: var(--text-dark); font-size: 0.87rem; }
   .pd-res-client-date { font-size: 0.74rem; color: #94a3b8; margin-top: 1px; }
 
   .pd-status-badge {
@@ -272,8 +274,8 @@
   }
   .pd-pie-item:last-child { border-bottom: none; }
   .pd-pie-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-  .pd-pie-name { flex: 1; color: #374151; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pd-pie-rev { font-weight: 800; color: #0c2340; font-size: 0.82rem; }
+  .pd-pie-name { flex: 1; color: var(--text-dark); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pd-pie-rev { font-weight: 800; color: var(--text-dark); font-size: 0.82rem; }
 
   /* ── Toast ── */
   .pd-toast {
@@ -306,3 +308,54 @@
   }
   .pd-tt-label { font-size: 0.75rem; color: #94a3b8; font-weight: 600; margin-bottom: 4px; }
   .pd-tt-val { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; color: #0284c7; font-size: 0.95rem; }
+
+  /* ── DashboardInfoCards — Espace prestataire ── */
+  .pd-info-section {
+    max-width: 1200px; margin: 28px auto 0; padding: 0 24px 28px;
+  }
+  .pd-info-section-title {
+    font-size: 1rem; font-weight: 800; color: var(--text-dark);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .pd-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .pd-info-card {
+    background: var(--bg-secondary, #fff);
+    border-radius: 18px; padding: 20px 22px;
+    border: 1.5px solid var(--border-light);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .pd-info-card-header {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .pd-info-icon-wrap {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .pd-info-card-title { font-weight: 800; font-size: 0.9rem; color: var(--text-dark); }
+  .pd-info-card-sub   { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+  .pd-info-badge {
+    padding: 8px 12px; border-radius: 10px;
+    font-size: 0.8rem; font-weight: 700;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pd-info-action-btn {
+    margin-top: auto; padding: 10px 14px;
+    color: white; border: none; border-radius: 12px;
+    font-weight: 700; font-size: 0.82rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px; font-family: inherit;
+    transition: filter 0.18s;
+  }
+  .pd-info-action-btn:hover { filter: brightness(1.12); }
+  .pd-info-action-link { text-decoration: none; }
+  @media (max-width: 480px) {
+    .pd-info-section { padding: 0 16px 24px; }
+    .pd-info-grid    { grid-template-columns: 1fr; }
+  }
+

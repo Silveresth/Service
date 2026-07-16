@@ -1,423 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
-
-const STYLE = `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
-
-.sub-container {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  background: #f8fafc;
-  min-height: 100vh;
-  padding: 40px 0 80px;
-}
-
-.sub-header {
-  margin-bottom: 36px;
-  text-align: center;
-}
-
-.sub-header h2 {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 800;
-  font-size: 2.2rem;
-  color: #0c2340;
-  margin: 0 0 10px;
-}
-
-.sub-header p {
-  color: #64748b;
-  font-size: 1rem;
-  max-width: 500px;
-  margin: 0 auto;
-}
-
-/* CURRENT PLAN BANNER */
-.sub-current-card {
-  background: white;
-  border-radius: 24px;
-  border: 1.5px solid #e2e8f0;
-  padding: 30px;
-  max-width: 800px;
-  margin: 0 auto 40px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 24px;
-  box-shadow: 0 10px 30px rgba(12, 35, 64, 0.03);
-}
-
-.sub-current-info {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.sub-current-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2rem;
-}
-
-.sub-current-title {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin: 0 0 4px;
-}
-
-.sub-current-plan-name {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 800;
-  font-size: 1.6rem;
-  color: #0c2340;
-  margin: 0 0 6px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sub-current-expiry {
-  color: #64748b;
-  font-size: 0.85rem;
-  margin: 0;
-  font-weight: 500;
-}
-
-.sub-current-balance {
-  text-align: right;
-}
-
-@media (max-width: 768px) {
-  .sub-current-card { flex-direction: column; align-items: stretch; text-align: center; }
-  .sub-current-info { flex-direction: column; }
-  .sub-current-balance { text-align: center; border-top: 1.5px solid #f1f5f9; padding-top: 20px; }
-}
-
-.sub-balance-lbl {
-  font-size: 0.8rem;
-  color: #94a3b8;
-  font-weight: 700;
-  text-transform: uppercase;
-  margin-bottom: 4px;
-}
-
-.sub-balance-val {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 800;
-  font-size: 1.5rem;
-  color: #0d9488;
-}
-
-/* CARDS GRID */
-.sub-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 28px;
-  max-width: 1000px;
-  margin: 0 auto;
-}
-
-.sub-card {
-  background: white;
-  border-radius: 28px;
-  border: 1.5px solid #e2e8f0;
-  padding: 36px 30px;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
-  transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
-.sub-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 20px 40px rgba(12, 35, 64, 0.06);
-}
-
-.sub-card.pro {
-  border-color: #bbf7d0;
-  box-shadow: 0 10px 30px rgba(34, 197, 94, 0.03);
-}
-.sub-card.pro:hover {
-  border-color: #22c55e;
-  box-shadow: 0 20px 40px rgba(34, 197, 94, 0.08);
-}
-
-.sub-card.prestige {
-  border-color: #fde68a;
-  box-shadow: 0 10px 30px rgba(217, 119, 6, 0.03);
-}
-.sub-card.prestige:hover {
-  border-color: #fbbf24;
-  box-shadow: 0 20px 40px rgba(217, 119, 6, 0.09);
-}
-
-.sub-badge-pop {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  background: #fef3c7;
-  color: #d97706;
-  font-size: 0.68rem;
-  font-weight: 800;
-  padding: 4px 10px;
-  border-radius: 20px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.sub-card-title {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 800;
-  font-size: 1.4rem;
-  color: #0c2340;
-  margin: 0 0 14px;
-}
-
-.sub-card-price {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 900;
-  font-size: 2.2rem;
-  color: #0c2340;
-  margin: 0 0 24px;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.sub-card-price span {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #64748b;
-}
-
-.sub-features-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  flex-grow: 1;
-}
-
-.sub-feature-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-size: 0.88rem;
-  color: #475569;
-  line-height: 1.4;
-}
-
-.sub-feature-item i {
-  color: #10b981;
-  font-size: 1.1rem;
-}
-
-.sub-btn-buy {
-  width: 100%;
-  padding: 14px 20px;
-  border-radius: 14px;
-  border: none;
-  font-weight: 800;
-  font-size: 0.92rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.sub-btn-buy-gratuit {
-  background: #f1f5f9;
-  color: #64748b;
-}
-.sub-btn-buy-gratuit:hover {
-  background: #e2e8f0;
-  color: #0c2340;
-}
-
-.sub-btn-buy-pro {
-  background: linear-gradient(135deg, #22c55e, #15803d);
-  color: white;
-  box-shadow: 0 6px 16px rgba(34, 197, 94, 0.25);
-}
-.sub-btn-buy-pro:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(34, 197, 94, 0.35);
-}
-
-.sub-btn-buy-prestige {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-  color: white;
-  box-shadow: 0 6px 16px rgba(217, 119, 6, 0.25);
-}
-.sub-btn-buy-prestige:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(217, 119, 6, 0.35);
-}
-
-.sub-btn-active {
-  background: #f0fdf4 !important;
-  color: #16a34a !important;
-  border: 1.5px solid #bbf7d0 !important;
-  box-shadow: none !important;
-  cursor: default !important;
-  font-weight: 800;
-}
-
-/* TRANSACTION MODAL */
-.sub-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(12, 35, 64, 0.4);
-  backdrop-filter: blur(8px);
-  z-index: 999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-.sub-modal-box {
-  background: white;
-  border-radius: 24px;
-  width: 100%;
-  max-width: 460px;
-  box-shadow: 0 25px 50px -12px rgba(12, 35, 64, 0.25);
-  border: 1px solid rgba(255,255,255,0.8);
-  overflow: hidden;
-  animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.sub-modal-header {
-  padding: 20px 24px;
-  border-bottom: 1.5px solid #f1f5f9;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.sub-modal-header h5 {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 800;
-  font-size: 1.15rem;
-  color: #0c2340;
-  margin: 0;
-}
-
-.sub-modal-close {
-  background: #f1f5f9;
-  border: none;
-  border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: #64748b;
-  font-size: 1.1rem;
-}
-
-.sub-modal-body {
-  padding: 24px;
-}
-
-.sub-receipt-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px dashed #e2e8f0;
-  font-size: 0.88rem;
-  color: #475569;
-}
-
-.sub-receipt-total {
-  display: flex;
-  justify-content: space-between;
-  padding: 14px 0 0;
-  font-weight: 800;
-  color: #0c2340;
-  font-size: 1rem;
-}
-
-.sub-modal-alert {
-  padding: 12px 16px;
-  border-radius: 12px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.sub-modal-footer {
-  padding: 16px 24px;
-  background: #f8fafc;
-  border-top: 1.5px solid #f1f5f9;
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.sub-btn-modal-cancel {
-  padding: 10px 18px;
-  border-radius: 10px;
-  border: 1.5px solid #cbd5e1;
-  background: white;
-  color: #475569;
-  font-weight: 700;
-  font-size: 0.84rem;
-  cursor: pointer;
-}
-
-.sub-btn-modal-confirm {
-  padding: 10px 18px;
-  border-radius: 10px;
-  border: none;
-  background: #0284c7;
-  color: white;
-  font-weight: 700;
-  font-size: 0.84rem;
-  cursor: pointer;
-}
-
-.sub-toast {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  background: #0c2340;
-  color: white;
-  padding: 12px 24px;
-  border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
-  font-weight: 700;
-  font-size: 0.85rem;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
-}
-
-@keyframes slideUp {
-  from { transform: translateY(20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-`;
+import '../../styles/mon-abonnement.css';
 
 export default function MonAbonnement() {
   const [profile, setProfile] = useState(null);
@@ -425,6 +9,10 @@ export default function MonAbonnement() {
   const [submitting, setSubmitting] = useState(false);
   const [buyModal, setBuyModal] = useState(null); // 'pro' or 'prestige' or 'gratuit'
   const [toastMessage, setToastMessage] = useState('');
+  const [payMode, setPayMode] = useState('solde'); // 'solde' ou 'mobile_money'
+  const [payPhone, setPayPhone] = useState('');
+  const [payNetwork, setPayNetwork] = useState('flooz');
+  const [payError, setPayError] = useState('');
   const navigate = useNavigate();
 
   const triggerToast = (msg) => {
@@ -439,20 +27,83 @@ export default function MonAbonnement() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleSubscribe = async (plan) => {
+  // Un plan payant déjà réglé et dont les 30 jours ne sont pas terminés peut
+  // être réactivé gratuitement, même si l'abonnement affiché est repassé sur
+  // Gratuit entre-temps. Chaque plan (pro/prestige) est vérifié
+  // indépendamment : payer Prestige ne fait plus perdre un Pro déjà payé.
+  const isReactivationGratuite = (plan) => {
+    if (!profile || plan === 'gratuit') return false;
+    const exp = profile.abonnements_payes?.[plan];
+    if (!exp) return false;
+    return new Date(exp) > new Date();
+  };
+
+  const openBuyModal = (plan) => {
+    setPayMode('solde');
+    setPayPhone('');
+    setPayNetwork('flooz');
+    setPayError('');
+    setBuyModal(plan);
+  };
+
+  const handleToggleActivate = async (plan) => {
     setSubmitting(true);
     try {
-      const res = await api.post('/prestataires/souscrire_abonnement/', { plan });
-      setProfile(prev => ({
-        ...prev,
-        type_abonnement: res.data.type_abonnement,
-        date_expiration_abonnement: res.data.date_expiration_abonnement,
-        solde: res.data.solde
-      }));
+      await api.post('/prestataires/souscrire_abonnement/', { plan });
+      const refreshed = await api.get('/prestataires/stats/');
+      setProfile(refreshed.data);
+      triggerToast(
+        plan === 'gratuit'
+          ? "Abonnement désactivé. Vous êtes repassé sur la formule Gratuite."
+          : `Abonnement ${plan.toUpperCase()} réactivé sans frais !`
+      );
+    } catch (err) {
+      triggerToast(err.response?.data?.error || "Erreur de communication avec le serveur.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubscribe = async (plan) => {
+    setSubmitting(true);
+    setPayError('');
+    try {
+      await api.post('/prestataires/souscrire_abonnement/', { plan });
+      const refreshed = await api.get('/prestataires/stats/');
+      setProfile(refreshed.data);
       setBuyModal(null);
       triggerToast(`Abonnement ${plan.toUpperCase()} activé avec succès !`);
     } catch (err) {
-      alert(err.response?.data?.error || "Erreur de communication avec le serveur.");
+      setPayError(err.response?.data?.error || "Erreur de communication avec le serveur.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubscribeMobileMoney = async (plan) => {
+    if (!payPhone) { setPayError('Entrez votre numéro de téléphone.'); return; }
+    setSubmitting(true);
+    setPayError('');
+    try {
+      const res = await api.post('/paiement/abonnement/initier/', {
+        plan,
+        phone_number: payPhone,
+        network: payNetwork,
+      });
+      // En mode simulation (ou réactivation gratuite détectée côté serveur),
+      // la réponse contient directement le nouvel état de l'abonnement.
+      if (res.data.type_abonnement) {
+        const refreshed = await api.get('/prestataires/stats/');
+        setProfile(refreshed.data);
+        setBuyModal(null);
+        triggerToast(res.data.message || `Abonnement ${plan.toUpperCase()} activé avec succès !`);
+      } else {
+        // Mode production : le paiement est en attente de confirmation Paygate
+        setBuyModal(null);
+        triggerToast("Paiement Mobile Money initié. Validez la demande reçue sur votre téléphone.");
+      }
+    } catch (err) {
+      setPayError(err.response?.data?.error || "Erreur de communication avec le serveur.");
     } finally {
       setSubmitting(false);
     }
@@ -460,8 +111,8 @@ export default function MonAbonnement() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#f8fafc' }}>
-        <i className="bi bi-hourglass-split" style={{ fontSize: '3rem', color: '#0284c7', animation: 'spinRing 1.5s linear infinite' }} />
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--bg-tertiary)' }}>
+        <i className="bi bi-hourglass-split" style={{ fontSize: '3rem', color: 'var(--primary-color)', animation: 'spinRing 1.5s linear infinite' }} />
       </div>
     );
   }
@@ -471,19 +122,18 @@ export default function MonAbonnement() {
   const isGratuit = !isPro && !isPrestige;
 
   const currentPlanLabel = isPrestige ? 'Prestige' : isPro ? 'Pro' : 'Gratuit';
-  const currentPlanColor = isPrestige ? '#d97706' : isPro ? '#16a34a' : '#64748b';
-  const currentPlanBg = isPrestige ? '#fef3c7' : isPro ? '#f0fdf4' : '#f1f5f9';
+  const currentPlanColor = isPrestige ? '#d97706' : isPro ? '#16a34a' : 'var(--text-muted)';
+  const currentPlanBg = isPrestige ? '#fef3c7' : isPro ? '#f0fdf4' : 'var(--bg-primary)';
 
   return (
     <>
-      <style>{STYLE}</style>
       <div className="sub-container">
         <div className="container">
           
           <button 
             onClick={() => navigate('/dashboard')} 
             style={{ 
-              background: 'none', border: 'none', color: '#64748b', fontWeight: 700, 
+              background: 'none', border: 'none', color: 'var(--text-muted)', fontWeight: 700, 
               fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', 
               gap: 8, marginBottom: 24, padding: 0 
             }}
@@ -554,8 +204,12 @@ export default function MonAbonnement() {
                 </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isGratuit ? 'sub-btn-active' : 'sub-btn-buy-gratuit'}`} disabled={isGratuit} onClick={() => setBuyModal('gratuit')}>
-                {isGratuit ? '✓ Actif' : 'Choisir gratuit'}
+              <button
+                className={`sub-btn-buy ${isGratuit ? 'sub-btn-active' : 'sub-btn-buy-gratuit'}`}
+                disabled={isGratuit || submitting}
+                onClick={() => handleToggleActivate('gratuit')}
+              >
+                {isGratuit ? '✓ Actif' : 'Activer Gratuit'}
               </button>
             </div>
 
@@ -578,17 +232,31 @@ export default function MonAbonnement() {
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
-                  <span>Badge vert <strong>PRO</strong> vérifié</span>
+                  <span>Badge vert <strong>PRO</strong> ou <strong>Particulier</strong></span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
                   <span>Mise en avant sur la <strong>homepage</strong></span>
                 </li>
+                <li className="sub-feature-item">
+                  <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
+                  <span style={{ fontSize: '0.82rem', color: '#16a34a', fontWeight: 600 }}>Affichage public et carte garanti sans diplôme requis</span>
+                </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isPro ? 'sub-btn-active' : 'sub-btn-buy-pro'}`} disabled={isPro} onClick={() => setBuyModal('pro')}>
-                {isPro ? '✓ Actif' : 'S\'abonner Pro'}
-              </button>
+              {isPro ? (
+                <button className="sub-btn-buy sub-btn-buy-gratuit" disabled={submitting} onClick={() => handleToggleActivate('gratuit')}>
+                  Désactiver
+                </button>
+              ) : isReactivationGratuite('pro') ? (
+                <button className="sub-btn-buy sub-btn-buy-pro" disabled={submitting} onClick={() => handleToggleActivate('pro')}>
+                  Activer (déjà payé)
+                </button>
+              ) : (
+                <button className="sub-btn-buy sub-btn-buy-pro" onClick={() => openBuyModal('pro')}>
+                  S'abonner Pro
+                </button>
+              )}
             </div>
 
             {/* PRESTIGE */}
@@ -610,17 +278,31 @@ export default function MonAbonnement() {
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
-                  <span>Badge doré <strong>PRESTIGE</strong> premium</span>
+                  <span>Badge doré <strong>PRESTIGE</strong> ou <strong>Particulier</strong></span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
                   <span>Mise en avant <strong>prioritaire</strong> max</span>
                 </li>
+                <li className="sub-feature-item">
+                  <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
+                  <span style={{ fontSize: '0.82rem', color: '#d97706', fontWeight: 600 }}>Affichage public et carte garanti sans diplôme requis</span>
+                </li>
               </ul>
 
-              <button className={`sub-btn-buy ${isPrestige ? 'sub-btn-active' : 'sub-btn-buy-prestige'}`} disabled={isPrestige} onClick={() => setBuyModal('prestige')}>
-                {isPrestige ? '✓ Actif' : 'S\'abonner Prestige'}
-              </button>
+              {isPrestige ? (
+                <button className="sub-btn-buy sub-btn-buy-gratuit" disabled={submitting} onClick={() => handleToggleActivate('gratuit')}>
+                  Désactiver
+                </button>
+              ) : isReactivationGratuite('prestige') ? (
+                <button className="sub-btn-buy sub-btn-buy-prestige" disabled={submitting} onClick={() => handleToggleActivate('prestige')}>
+                  Activer (déjà payé)
+                </button>
+              ) : (
+                <button className="sub-btn-buy sub-btn-buy-prestige" onClick={() => openBuyModal('prestige')}>
+                  S'abonner Prestige
+                </button>
+              )}
             </div>
 
           </div>
@@ -637,7 +319,12 @@ export default function MonAbonnement() {
       )}
 
       {/* TRANSACTION MODAL */}
-      {buyModal && (
+      {buyModal && (() => {
+        const cost = buyModal === 'pro' ? 5000 : buyModal === 'prestige' ? 10000 : 0;
+        const dejaPayeGratuit = isReactivationGratuite(buyModal);
+        const soldeSuffisant = profile.solde >= cost;
+
+        return (
         <div className="sub-modal-overlay" onClick={() => setBuyModal(null)}>
           <div className="sub-modal-box" onClick={e => e.stopPropagation()}>
             
@@ -651,29 +338,99 @@ export default function MonAbonnement() {
                 Vous êtes sur le point de souscrire à la formule d'abonnement <strong>{buyModal.toUpperCase()}</strong> pour 30 jours.
               </p>
 
-              <div style={{ background: '#f8fafc', padding: 18, borderRadius: 16, border: '1.5px solid #e2e8f0' }}>
-                <div className="sub-receipt-item">
-                  <span>Abonnement 30 jours</span>
-                  <span>{buyModal === 'pro' ? '5 000' : buyModal === 'prestige' ? '10 000' : '0'} FCFA</span>
-                </div>
-                <div className="sub-receipt-total">
-                  <span>Montant total débité</span>
-                  <span>{buyModal === 'pro' ? '5 000' : buyModal === 'prestige' ? '10 000' : '0'} FCFA</span>
-                </div>
-              </div>
-
-              {buyModal !== 'gratuit' && (
-                <div className="sub-modal-alert" style={{
-                  background: profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? '#f0fdf4' : '#fff5f5',
-                  border: `1.5px solid ${profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? '#bbf7d0' : '#fca5a5'}`,
-                  color: profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? '#16a34a' : '#dc2626'
-                }}>
-                  <i className={profile.solde >= (buyModal === 'pro' ? 5000 : 10000) ? 'bi bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} />
+              {dejaPayeGratuit ? (
+                <div className="sub-modal-alert" style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', color: '#16a34a' }}>
+                  <i className="bi bi-check-circle-fill" />
                   <span>
-                    {profile.solde >= (buyModal === 'pro' ? 5000 : 10000)
-                      ? "Solde suffisant. Le montant sera déduit de votre solde disponible."
-                      : "Solde insuffisant. Veuillez d'abord réaliser des prestations pour alimenter votre solde."}
+                    Vous avez déjà payé cet abonnement, valide jusqu'au{' '}
+                    <strong>{new Date(profile.abonnements_payes?.[buyModal]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
+                    Vous pouvez le réactiver gratuitement.
                   </span>
+                </div>
+              ) : (
+                <>
+                  <div style={{ background: 'var(--bg-tertiary)', padding: 18, borderRadius: 16, border: '1.5px solid var(--border-light)' }}>
+                    <div className="sub-receipt-item">
+                      <span>Abonnement 30 jours</span>
+                      <span>{cost.toLocaleString()} FCFA</span>
+                    </div>
+                    <div className="sub-receipt-total">
+                      <span>Montant total à payer</span>
+                      <span>{cost.toLocaleString()} FCFA</span>
+                    </div>
+                  </div>
+
+                  {buyModal !== 'gratuit' && (
+                    <>
+                      {/* Choix du mode de paiement */}
+                      <div style={{ marginTop: 18 }}>
+                        <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                          Mode de paiement
+                        </label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                          <button
+                            onClick={() => setPayMode('solde')}
+                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'solde' ? 'var(--primary-color)' : 'var(--border-light)'}`, background: payMode === 'solde' ? 'var(--primary-light)' : 'var(--bg-tertiary)', color: payMode === 'solde' ? 'var(--primary-color)' : 'var(--text-muted, #475569)', fontWeight: payMode === 'solde' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
+                          >
+                            Solde disponible
+                          </button>
+                          <button
+                            onClick={() => setPayMode('mobile_money')}
+                            style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payMode === 'mobile_money' ? 'var(--primary-color)' : 'var(--border-light)'}`, background: payMode === 'mobile_money' ? 'var(--primary-light)' : 'var(--bg-tertiary)', color: payMode === 'mobile_money' ? 'var(--primary-color)' : 'var(--text-muted, #475569)', fontWeight: payMode === 'mobile_money' ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}
+                          >
+                            Mobile Money
+                          </button>
+                        </div>
+                      </div>
+
+                      {payMode === 'solde' ? (
+                        <div className="sub-modal-alert" style={{
+                          background: soldeSuffisant ? '#f0fdf4' : '#fff5f5',
+                          border: `1.5px solid ${soldeSuffisant ? '#bbf7d0' : '#fca5a5'}`,
+                          color: soldeSuffisant ? '#16a34a' : '#dc2626'
+                        }}>
+                          <i className={soldeSuffisant ? 'bi bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} />
+                          <span>
+                            {soldeSuffisant
+                              ? "Solde suffisant. Le montant sera déduit de votre solde disponible."
+                              : "Solde insuffisant pour payer depuis votre solde. Utilisez plutôt le Mobile Money ci-dessus."}
+                          </span>
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: 14 }}>
+                          <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                            Réseau
+                          </label>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+                            {[{ val: 'flooz', label: 'Flooz' }, { val: 'tmoney', label: 'Mix By Yas' }].map(m => (
+                              <button key={m.val} onClick={() => setPayNetwork(m.val)}
+                                style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payNetwork === m.val ? 'var(--primary-color)' : 'var(--border-light)'}`, background: payNetwork === m.val ? 'var(--primary-light)' : 'var(--bg-tertiary)', color: payNetwork === m.val ? 'var(--primary-color)' : 'var(--text-muted, #475569)', fontWeight: payNetwork === m.val ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}>
+                                {m.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                            Numéro de téléphone
+                          </label>
+                          <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid var(--border-light)', borderRadius: 10, overflow: 'hidden' }}>
+                            <span style={{ padding: '0 12px', color: '#94a3b8', fontSize: '0.88rem', borderRight: '1px solid var(--border-light)', lineHeight: '46px' }}>+228</span>
+                            <input type="tel" placeholder="90 12 34 56" value={payPhone} onChange={e => setPayPhone(e.target.value)}
+                              style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: 'var(--text-dark)' }} />
+                          </div>
+                          <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                            Idéal si votre solde est insuffisant ou nul : le paiement se fait directement depuis votre compte Mobile Money.
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+
+              {payError && (
+                <div style={{ color: '#dc2626', fontSize: '.82rem', fontWeight: 600, marginTop: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <i className="bi bi-exclamation-circle" />{payError}
                 </div>
               )}
             </div>
@@ -684,20 +441,35 @@ export default function MonAbonnement() {
               </button>
               <button 
                 className="sub-btn-modal-confirm" 
-                onClick={() => handleSubscribe(buyModal)}
-                disabled={submitting || (buyModal !== 'gratuit' && profile.solde < (buyModal === 'pro' ? 5000 : 10000))}
+                onClick={() => {
+                  if (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'mobile_money') {
+                    handleSubscribeMobileMoney(buyModal);
+                  } else {
+                    handleSubscribe(buyModal);
+                  }
+                }}
+                disabled={
+                  submitting ||
+                  (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'solde' && !soldeSuffisant) ||
+                  (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'mobile_money' && !payPhone)
+                }
                 style={{
-                  background: buyModal === 'gratuit' ? '#64748b' : buyModal === 'pro' ? '#16a34a' : '#d97706',
-                  opacity: (buyModal !== 'gratuit' && profile.solde < (buyModal === 'pro' ? 5000 : 10000)) ? 0.5 : 1
+                  background: buyModal === 'gratuit' ? 'var(--text-muted)' : buyModal === 'pro' ? '#16a34a' : '#d97706',
+                  opacity: (
+                    submitting ||
+                    (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'solde' && !soldeSuffisant) ||
+                    (buyModal !== 'gratuit' && !dejaPayeGratuit && payMode === 'mobile_money' && !payPhone)
+                  ) ? 0.5 : 1
                 }}
               >
-                {submitting ? 'Traitement...' : 'Confirmer le débit'}
+                {submitting ? 'Traitement...' : dejaPayeGratuit ? 'Réactiver gratuitement' : 'Confirmer'}
               </button>
             </div>
 
           </div>
         </div>
-      )}
+        );
+      })()}
     </>
   );
 }

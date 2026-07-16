@@ -2,6 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import api from '../../api/axios';
+import { ensureScript, ensureStyle } from '../../utils/domLoaders';
+
+
 
 export default function ModifierAtelier() {
   const { id } = useParams();
@@ -38,7 +41,7 @@ export default function ModifierAtelier() {
     let lat = null;
     let lng = null;
     try {
-      const coordinates = await Geolocation.getCurrentPosition();
+      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
       lat = coordinates.coords.latitude;
       lng = coordinates.coords.longitude;
     } catch {
@@ -49,16 +52,19 @@ export default function ModifierAtelier() {
             const lng2 = pos.coords.longitude;
             setForm(p => ({ ...p, latitude: lat2.toFixed(6), longitude: lng2.toFixed(6) }));
             if (mapRef.current) {
-              const latlng = [lat2, lng2];
-              mapRef.current.setView(latlng, 15);
+              mapRef.current.setCenter([lng2, lat2]);
+              mapRef.current.setZoom(15);
               if (markerRef.current) {
-                markerRef.current.setLatLng(latlng);
+                markerRef.current.setLngLat([lng2, lat2]);
               } else {
-                markerRef.current = window.L.marker(latlng).addTo(mapRef.current);
+                markerRef.current = new window.maplibregl.Marker({ draggable: true })
+                  .setLngLat([lng2, lat2])
+                  .addTo(mapRef.current);
               }
             }
           },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => alert('Erreur de localisation : ' + err.message),
+          { enableHighAccuracy: false, timeout: 3500 }
         );
         return;
       } else {
@@ -69,34 +75,68 @@ export default function ModifierAtelier() {
     if (lat && lng) {
       setForm(p => ({ ...p, latitude: lat.toFixed(6), longitude: lng.toFixed(6) }));
       if (mapRef.current) {
-        const latlng = [lat, lng];
-        mapRef.current.setView(latlng, 15);
+        mapRef.current.setCenter([lng, lat]);
+        mapRef.current.setZoom(15);
         if (markerRef.current) {
-          markerRef.current.setLatLng(latlng);
+          markerRef.current.setLngLat([lng, lat]);
         } else {
-          markerRef.current = window.L.marker(latlng).addTo(mapRef.current);
+          markerRef.current = new window.maplibregl.Marker({ draggable: true })
+            .setLngLat([lng, lat])
+            .addTo(mapRef.current);
         }
       }
     }
   };
 
   useEffect(() => {
-    if (!window.L || fetchLoading) return;
-    const existing = document.getElementById('map-modifier');
-    if (existing && existing._leaflet_id) return;
-    const map = window.L.map('map-modifier').setView([parseFloat(form.latitude)||6.125580, parseFloat(form.longitude)||1.232456], 14);
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' }).addTo(map);
-    mapRef.current = map;
+    if (fetchLoading) return;
+    let map;
+    let marker;
+    const initMap = async () => {
+      try {
+        await ensureStyle('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.css', 'maplibre-css');
+        await ensureScript('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.js', 'maplibre-js');
+        if (!window.maplibregl) return;
+        const container = document.getElementById('map-modifier');
+        if (!container) return;
 
-    if (form.latitude && form.longitude) {
-      markerRef.current = window.L.marker([parseFloat(form.latitude), parseFloat(form.longitude)]).addTo(map);
-    }
-    map.on('click', e => {
-      const { lat, lng } = e.latlng;
-      setForm(p => ({ ...p, latitude: lat.toFixed(6), longitude: lng.toFixed(6) }));
-      if (markerRef.current) markerRef.current.setLatLng(e.latlng);
-      else markerRef.current = window.L.marker(e.latlng).addTo(map);
-    });
+        const initialLat = parseFloat(form.latitude) || 6.125580;
+        const initialLng = parseFloat(form.longitude) || 1.232456;
+
+        map = new window.maplibregl.Map({
+          container: 'map-modifier',
+          style: 'https://tiles.openfreemap.org/styles/liberty',
+          center: [initialLng, initialLat],
+          zoom: 14
+        });
+        mapRef.current = map;
+
+        map.addControl(new window.maplibregl.NavigationControl());
+
+        marker = new window.maplibregl.Marker({ draggable: true })
+          .setLngLat([initialLng, initialLat])
+          .addTo(map);
+        markerRef.current = marker;
+
+        marker.on('dragend', () => {
+          const lngLat = marker.getLngLat();
+          setForm(p => ({ ...p, latitude: lngLat.lat.toFixed(6), longitude: lngLat.lng.toFixed(6) }));
+        });
+
+        map.on('click', e => {
+          const { lng, lat } = e.lngLat;
+          setForm(p => ({ ...p, latitude: lat.toFixed(6), longitude: lng.toFixed(6) }));
+          marker.setLngLat([lng, lat]);
+        });
+      } catch (err) {
+        console.error('Error loading MapLibre:', err);
+      }
+    };
+    initMap();
+    return () => {
+      if (map) map.remove();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchLoading]);
 
   const handleSubmit = async (e) => {
@@ -113,7 +153,7 @@ export default function ModifierAtelier() {
   );
 
   return (
-    <div className="py-5">
+    <div className="py-5 ma-page">
       <div className="container">
         <div className="page-header">
           <h2><i className="bi bi-pencil-square text-primary me-2"></i>Modifier l'Atelier</h2>
@@ -134,14 +174,15 @@ export default function ModifierAtelier() {
                   <div style={{ marginBottom: 16 }}>
                     <button
                       type="button"
+                      className="ma-btn-locate-custom"
                       onClick={handleUseCurrentPosition}
                       style={{
                         width: '100%',
                         padding: '10px',
                         borderRadius: '10px',
-                        border: '1.5px solid #bae6fd',
+                        border: '1.5px solid var(--border-color)',
                         background: '#f0f9ff',
-                        color: '#0284c7',
+                        color: 'var(--primary-color)',
                         fontWeight: '800',
                         fontSize: '0.85rem',
                         display: 'flex',
@@ -159,11 +200,11 @@ export default function ModifierAtelier() {
                     <div style={{ display: 'flex', gap: 12 }}>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Latitude</label>
-                        <input type="number" readOnly value={form.latitude} className="form-control" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.latitude} className="form-control ma-input-readonly" style={{ background: 'var(--bg-primary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Longitude</label>
-                        <input type="number" readOnly value={form.longitude} className="form-control" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.longitude} className="form-control ma-input-readonly" style={{ background: 'var(--bg-primary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                     </div>
                   </div>

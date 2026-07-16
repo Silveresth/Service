@@ -64,9 +64,86 @@ class Prestataire(models.Model):
         blank=True,
         help_text="Date d'expiration de l'abonnement"
     )
+
+    # Mémorise le dernier abonnement payant réellement payé (et sa date
+    # d'expiration), indépendamment du plan actuellement sélectionné.
+    # Cela permet à un prestataire qui repasse temporairement en Gratuit
+    # de réactiver son abonnement Pro/Prestige plus tard SANS être facturé
+    # une seconde fois, tant que la période de 30 jours déjà payée n'est
+    # pas terminée.
+    abonnement_paye_type = models.CharField(
+        max_length=20,
+        choices=TYPE_ABONNEMENT_CHOICES,
+        default='gratuit',
+        help_text="Dernier abonnement payant payé et encore valide"
+    )
+    abonnement_paye_expiration = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Date d'expiration de l'abonnement payant mémorisé"
+    )
     
+    STATUT_VERIF_CHOICES = (
+        ('non_verifie', 'Non vérifié'),
+        ('en_cours', 'En cours de vérification'),
+        ('verifie', 'Vérifié'),
+        ('rejete', 'Rejeté'),
+    )
+    statut_verification = models.CharField(
+        max_length=20,
+        choices=STATUT_VERIF_CHOICES,
+        default='non_verifie',
+        help_text="Statut de vérification de l'identité / KYC"
+    )
+    document_identite = models.ImageField(
+        upload_to='kyc/identite/',
+        blank=True,
+        null=True,
+        help_text="Pièce d'identité (CNI, Passeport, etc.)"
+    )
+    document_certification = models.ImageField(
+        upload_to='kyc/certifs/',
+        blank=True,
+        null=True,
+        help_text="Diplômes, certifications ou attestation d'atelier"
+    )
+
     def __str__(self):
         return f"Prestataire: {self.user.username}"
+
+
+class AbonnementSouscription(models.Model):
+    """Mémorise, pour CHAQUE forfait payant (Pro et Prestige), l'état payé du
+    prestataire de façon indépendante.
+
+    Avant : un seul couple abonnement_paye_type / abonnement_paye_expiration
+    existait sur Prestataire. Payer un 2e forfait (ex: Prestige après Pro)
+    écrasait donc le souvenir du 1er, qui devenait perdu même s'il restait
+    valide — le prestataire avait alors payé le Pro "pour rien".
+
+    Avec un enregistrement séparé par type de forfait, un prestataire peut
+    posséder Pro ET Prestige payés en même temps, et basculer librement
+    entre Gratuit / Pro / Prestige (l'un à la fois étant actif) sans frais
+    supplémentaires tant que la période de 30 jours déjà payée pour le
+    forfait concerné n'est pas expirée.
+    """
+    prestataire = models.ForeignKey(
+        Prestataire, on_delete=models.CASCADE, related_name='souscriptions_abonnement'
+    )
+    type_abonnement = models.CharField(
+        max_length=20,
+        choices=(('pro', 'Pro'), ('prestige', 'Prestige')),
+    )
+    date_expiration = models.DateTimeField(
+        help_text="Date d'expiration de cette souscription payée"
+    )
+    date_paiement = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('prestataire', 'type_abonnement')
+
+    def __str__(self):
+        return f"{self.prestataire} - {self.type_abonnement} (exp: {self.date_expiration})"
 
 
 class DemandeRetrait(models.Model):
@@ -248,20 +325,30 @@ class Evaluation(models.Model):
 
 class Reservation(models.Model):
     STATUT_CHOICES = (
-        ('en_attente', 'En attente'),
-        ('en_attente_paiement', 'En attente de paiement'),
+        ('en_attente_frais', 'En attente des frais de réservation'),
+        ('en_attente', 'En attente de confirmation du prestataire'),
+        ('en_attente_paiement', 'En attente de paiement final'),
         ('confirmee', 'Confirmée'),
         ('annulee', 'Annulée'),
         ('terminee', 'Terminée'),
+        ('en_litige', 'En litige / Dispute'),
     )
 
     date_res = models.DateTimeField(auto_now_add=True)
     date_debut = models.DateTimeField(null=True, blank=True, help_text="Date et heure de début de l'intervention")
     lieu = models.CharField(max_length=300, blank=True, default='', help_text="Lieu précis de l'intervention")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Latitude du lieu d'intervention")
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Longitude du lieu d'intervention")
     notes = models.TextField(blank=True, default='', help_text="Notes supplémentaires du client")
     statut = models.CharField(max_length=25, choices=STATUT_CHOICES, default='en_attente')
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation = models.BooleanField(default=False)
+    prix_fixe = models.BooleanField(default=False, help_text="Le prestataire a-t-il déjà fixé le prix final?")
+    
+    litige_motif = models.CharField(max_length=255, blank=True, default='', help_text="Motif du litige")
+    litige_description = models.TextField(blank=True, default='', help_text="Description du litige")
+    litige_auteur = models.CharField(max_length=20, blank=True, default='', help_text="Qui a déclaré le litige (client/prestataire)")
+    date_litige = models.DateTimeField(null=True, blank=True)
     
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='reservations')
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name='reservations')
@@ -279,7 +366,9 @@ class Reservation(models.Model):
 class Message(models.Model):
     reservation = models.ForeignKey(Reservation, on_delete=models.CASCADE, related_name='messages')
     sender = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='messages_envoyes')
-    contenu = models.TextField()
+    contenu = models.TextField(blank=True, default='')
+    image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
+    audio = models.FileField(upload_to='chat_audios/', blank=True, null=True, help_text="Note vocale (optionnel)")
     date_envoi = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)
 
@@ -380,3 +469,17 @@ class Favori(models.Model):
 
     def __str__(self):
         return f"Favori: {self.client.user.username} -> {self.prestataire.user.username}"
+
+
+class FCMDevice(models.Model):
+    user = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='fcm_devices')
+    token = models.CharField(max_length=255, unique=True)
+    device_type = models.CharField(max_length=50, blank=True, null=True) # android, ios, web
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Appareil FCM"
+        verbose_name_plural = "Appareils FCM"
+
+    def __str__(self):
+        return f"{self.user.username} - {self.device_type} ({self.token[:12]}...)"

@@ -1,9 +1,7 @@
+import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
-
-const STATUT_COLOR = { confirme: '#16a34a', pending: '#d97706', echoue: '#dc2626' };
-const STATUT_BG    = { confirme: '#f0fdf4', pending: '#fffbeb', echoue: '#fef2f2' };
-const STATUT_LABEL = { confirme: 'Confirmé', pending: 'En attente', echoue: 'Échoué' };
+import { STATUT_COLOR, STATUT_BG, STATUT_LABEL } from './adminallpaiements.constants';
 
 export default function AdminAllPaiements() {
   const [paiements, setPaiements] = useState([]);
@@ -42,8 +40,10 @@ export default function AdminAllPaiements() {
 
   const totalConfirme = paiements.filter(p => p.statut === 'confirme')
     .reduce((s, p) => s + parseFloat(p.montant_total || 0), 0);
-  // Si montant_frais est 0 (ancien paiement), on le recalcule à partir du montant_total
-  const getFrais = (p) => parseFloat(p.montant_frais) || Math.round(parseFloat(p.montant_total || 0) * 0.03);
+  // Si montant_frais n'est pas défini (ancien paiement), on le recalcule à partir du montant_total (3% par défaut)
+  const getFrais = (p) => (p.montant_frais !== undefined && p.montant_frais !== null && p.montant_frais !== '')
+    ? parseFloat(p.montant_frais)
+    : Math.round(parseFloat(p.montant_total || 0) * 0.03);
   const totalFrais = paiements.filter(p => p.statut === 'confirme')
     .reduce((s, p) => s + getFrais(p), 0);
 
@@ -72,14 +72,14 @@ export default function AdminAllPaiements() {
       <div className="admin-container">
 
         <div className="admin-header">
-          <h1><i className="bi bi-credit-card-fill" style={{ color: '#0284c7' }}></i> Tous les Paiements</h1>
+          <h1><i className="bi bi-credit-card-fill" style={{ color: 'var(--primary-color)' }}></i> Tous les Paiements</h1>
           <p>{paiements.length} paiement{paiements.length !== 1 ? 's' : ''} au total</p>
         </div>
 
         {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 24 }}>
           {[
-            { label: 'Total paiements', value: paiements.length, icon: 'bi-list-ul', color: '#0284c7' },
+            { label: 'Total paiements', value: paiements.length, icon: 'bi-list-ul', color: 'var(--primary-color)' },
             { label: 'Confirmés', value: paiements.filter(p => p.statut === 'confirme').length, icon: 'bi-check-circle', color: '#16a34a' },
             { label: 'En attente', value: paiements.filter(p => p.statut === 'pending').length, icon: 'bi-clock', color: '#d97706' },
             { label: 'Volume confirmé', value: `${totalConfirme.toLocaleString()} F`, icon: 'bi-cash-stack', color: '#7c3aed' },
@@ -136,7 +136,7 @@ export default function AdminAllPaiements() {
                       <th>Prestataire</th>
                       <th>Méthode</th>
                       <th>Montant total</th>
-                      <th>Frais (3%)</th>
+                      <th>Frais plateforme</th>
                       <th>Statut</th>
                       <th>Date</th>
                     </tr>
@@ -147,13 +147,13 @@ export default function AdminAllPaiements() {
                         <td style={{ color: '#9ca3af', fontSize: '0.8rem' }}>{idx + 1}</td>
 
                         <td>
-                          <code style={{ fontSize: '0.78rem', background: '#f1f5f9', padding: '2px 6px', borderRadius: 4 }}>
+                          <code style={{ fontSize: '0.78rem', background: 'var(--bg-tertiary, var(--bg-primary))', color: 'var(--text-dark)', padding: '2px 6px', borderRadius: 4 }}>
                             {p.transaction_ref || p.tx_reference_paygate || `#${p.id}`}
                           </code>
                         </td>
 
                         <td>
-                          <strong style={{ color: '#0c2340', fontSize: '0.88rem' }}>
+                          <strong style={{ color: 'var(--text-dark)', fontSize: '0.88rem' }}>
                             {p.service_nom || '-'}
                           </strong>
                         </td>
@@ -170,7 +170,7 @@ export default function AdminAllPaiements() {
 
                         <td>
                           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ width:26, height:26, borderRadius:'50%', background:'#e0f2fe', color:'#0284c7',
+                            <span style={{ width:26, height:26, borderRadius:'50%', background:'var(--primary-light)', color:'var(--primary-color)',
                               display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontSize:'0.72rem', flexShrink:0 }}>
                               {p.prestataire_nom?.[0]?.toUpperCase() || 'P'}
                             </span>
@@ -179,13 +179,13 @@ export default function AdminAllPaiements() {
                         </td>
 
                         <td>
-                          <span style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '3px 8px', fontSize: '0.8rem', fontWeight: 600, textTransform: 'uppercase' }}>
+                          <span style={{ background: 'var(--bg-tertiary)', border: '1px solid var(--border-light)', borderRadius: 6, padding: '3px 8px', fontSize: '0.8rem', fontWeight: 600, textTransform: 'uppercase' }}>
                             {p.methode || '-'}
                           </span>
                         </td>
 
                         <td>
-                          <strong style={{ color: '#0c2340' }}>
+                          <strong style={{ color: 'var(--text-dark)' }}>
                             {parseFloat(p.montant_total || 0).toLocaleString()} F
                           </strong>
                         </td>
@@ -196,7 +196,7 @@ export default function AdminAllPaiements() {
 
                         <td>
                           <span style={{
-                            background: STATUT_BG[p.statut] || '#f8fafc',
+                            background: STATUT_BG[p.statut] || 'var(--bg-tertiary)',
                             color: STATUT_COLOR[p.statut] || '#6b7280',
                             borderRadius: 20, padding: '4px 10px',
                             fontSize: '0.78rem', fontWeight: 700,

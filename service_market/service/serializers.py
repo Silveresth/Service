@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import DemandeRetrait
 from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, ServiceImage, PrestatairePortfolio, Signalement, Favori
+from .utils import check_email_existence
 
 
 # ── Compte (custom user) ──────────────────────────────────────────
@@ -23,6 +24,9 @@ class CompteUpdateSerializer(serializers.ModelSerializer):
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        is_valid, err_msg = check_email_existence(value)
+        if not is_valid:
+            raise serializers.ValidationError(err_msg)
         return value
 
 
@@ -44,6 +48,9 @@ class RegisterClientSerializer(serializers.Serializer):
     def validate_email(self, value):
         if Compte.objects.filter(email=value).exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        is_valid, err_msg = check_email_existence(value)
+        if not is_valid:
+            raise serializers.ValidationError(err_msg)
         return value
 
     def create(self, validated_data):
@@ -76,6 +83,9 @@ class RegisterPrestataireSerializer(serializers.Serializer):
     def validate_email(self, value):
         if Compte.objects.filter(email=value).exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        is_valid, err_msg = check_email_existence(value)
+        if not is_valid:
+            raise serializers.ValidationError(err_msg)
         return value
 
     def create(self, validated_data):
@@ -130,16 +140,51 @@ class PrestataireSerializer(serializers.ModelSerializer):
     note_moyenne = serializers.SerializerMethodField()
     reservations_count = serializers.SerializerMethodField()
     portfolio = PrestatairePortfolioSerializer(many=True, read_only=True)
+    abonnements_payes = serializers.SerializerMethodField()
+    badges = serializers.SerializerMethodField()
+    document_identite_url = serializers.SerializerMethodField()
+    document_certification_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Prestataire
         fields = ['id', 'user', 'specialite', 'numero_flooz', 'numero_mix', 'photo', 'photo_url', 'solde',
                   'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
-                  'type_abonnement', 'date_expiration_abonnement']
+                  'type_abonnement', 'date_expiration_abonnement',
+                  'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges',
+                  'statut_verification', 'document_identite', 'document_identite_url', 'document_certification', 'document_certification_url']
+
+    def get_abonnements_payes(self, obj):
+        from django.utils import timezone
+        return {
+            s.type_abonnement: s.date_expiration
+            for s in obj.souscriptions_abonnement.filter(date_expiration__gt=timezone.now())
+        }
 
     def get_photo_url(self, obj):
         if obj.photo:
             url = obj.photo.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
+
+    def get_document_identite_url(self, obj):
+        if obj.document_identite:
+            url = obj.document_identite.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
+
+    def get_document_certification_url(self, obj):
+        if obj.document_certification:
+            url = obj.document_certification.url
             if url.startswith('http'):
                 return url
             request = self.context.get('request')
@@ -160,6 +205,79 @@ class PrestataireSerializer(serializers.ModelSerializer):
     def get_reservations_count(self, obj):
         from .models import Reservation
         return Reservation.objects.filter(service__prestataire=obj).count()
+
+    def get_badges(self, obj):
+        badges_list = []
+        
+        # 1. Top Prestataire (Note moyenne >= 4.5 et au moins 3 réservations)
+        note = self.get_note_moyenne(obj)
+        res_count = self.get_reservations_count(obj)
+        if note and note >= 4.5 and res_count >= 3:
+            badges_list.append({
+                'id': 'top_prestataire',
+                'label': 'Top Prestataire',
+                'icon': 'bi-trophy-fill',
+                'color': '#b45309',
+                'bg': '#fef3c7',
+                'border': '#fde68a'
+            })
+            
+        # 2. Très Réactif (Ratio de complétion des interventions >= 80% sur au moins 3 réservations)
+        from .models import Reservation
+        completed_res = Reservation.objects.filter(service__prestataire=obj, statut='terminee').count()
+        if res_count >= 3 and completed_res / res_count >= 0.8:
+            badges_list.append({
+                'id': 'tres_reactif',
+                'label': 'Très Réactif',
+                'icon': 'bi-lightning-charge-fill',
+                'color': '#7c3aed',
+                'bg': '#ede9fe',
+                'border': '#ddd6fe'
+            })
+            
+        # 3. Certifié (Au moins 5 réservations terminées avec succès)
+        if completed_res >= 5:
+            badges_list.append({
+                'id': 'certifie',
+                'label': 'Certifié',
+                'icon': 'bi-patch-check-fill',
+                'color': '#0284c7',
+                'bg': '#e0f2fe',
+                'border': '#bae6fd'
+            })
+            
+        # 4. Statut d'abonnement (Pro ou Prestige)
+        if obj.type_abonnement == 'prestige':
+            badges_list.append({
+                'id': 'prestige',
+                'label': 'Membre Prestige',
+                'icon': 'bi-gem',
+                'color': '#db2777',
+                'bg': '#fce7f3',
+                'border': '#fbcfe8'
+            })
+        elif obj.type_abonnement == 'pro':
+            badges_list.append({
+                'id': 'pro',
+                'label': 'Membre Pro',
+                'icon': 'bi-shield-check',
+                'color': '#059669',
+                'bg': '#d1fae5',
+                'border': '#a7f3d0'
+            })
+
+        # 5. Disponible (Statut d'activité en temps réel)
+        if obj.statut_activite == 'disponible':
+            badges_list.append({
+                'id': 'disponible',
+                'label': 'Disponible',
+                'icon': 'bi-check-circle-fill',
+                'color': '#16a34a',
+                'bg': '#f0fdf4',
+                'border': '#bbf7d0'
+            })
+
+        return badges_list
 
 
 class DemandeRetraitSerializer(serializers.ModelSerializer):
@@ -233,6 +351,13 @@ class ServiceSerializer(serializers.ModelSerializer):
     note_avg = serializers.SerializerMethodField()
     nb_notes = serializers.SerializerMethodField()
     images = ServiceImageSerializer(many=True, read_only=True)
+
+    prix = serializers.SerializerMethodField()
+
+    def get_prix(self, obj):
+        # Cohérence UI : le tarif est désormais communiqué sous forme de libellé
+        # "Prix sur devis" (le montant numérique du champ Service.prix n'est plus exposé).
+        return "Prix sur devis"
 
     class Meta:
         model = Service
@@ -381,11 +506,52 @@ class EvaluationSerializer(serializers.ModelSerializer):
 class MessageSerializer(serializers.ModelSerializer):
     sender = CompteSerializer(read_only=True)
     message = serializers.CharField(source='contenu', read_only=True)
+    image_url = serializers.SerializerMethodField()
+    audio_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
-        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'date_envoi', 'lu']
+        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'audio', 'audio_url', 'date_envoi', 'lu']
         read_only_fields = ['id', 'date_envoi']
+
+    def get_image_url(self, obj):
+        if obj.image:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.image.url)
+            return obj.image.url
+        return None
+
+    def get_audio_url(self, obj):
+        if obj.audio:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.audio.url)
+            return obj.audio.url
+        return None
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        reservation = instance.reservation
+        request = self.context.get('request')
+        user = request.user if request else None
+        
+        is_admin = user and (user.is_staff or user.is_superuser)
+        if reservation.statut not in ['confirmee', 'terminee'] and not is_admin:
+            import re
+            def mask(text):
+                if not text:
+                    return text
+                phone_pat = re.compile(r'(?:\+228|228)?\s*(?:[0-9]\s*){8}')
+                email_pat = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
+                t = phone_pat.sub('[NUMÉRO MASQUÉ]', text)
+                t = email_pat.sub('[EMAIL MASQUÉ]', t)
+                return t
+            if ret.get('contenu'):
+                ret['contenu'] = mask(ret['contenu'])
+            if ret.get('message'):
+                ret['message'] = mask(ret['message'])
+        return ret
 
 
 # ── Notification ─────────────────────────────────────────────────
@@ -408,8 +574,9 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Reservation
-        fields = ['id', 'date_res', 'lieu', 'notes', 'statut', 'montant', 'confirmation',
-                  'service', 'service_id', 'client', 'paiement_id', 'evaluation_id']
+        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'montant', 'confirmation', 'prix_fixe',
+                  'service', 'service_id', 'client', 'paiement_id', 'evaluation_id',
+                  'litige_motif', 'litige_description', 'litige_auteur', 'date_litige']
         read_only_fields = ['id', 'date_res', 'confirmation']
 
     def get_paiement_id(self, obj):
@@ -417,6 +584,25 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def get_evaluation_id(self, obj):
         return obj.evaluation.id if obj.evaluation else None
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        request = self.context.get('request')
+        user = request.user if request else None
+        is_admin = user and (user.is_staff or user.is_superuser)
+        if instance.statut not in ['confirmee', 'terminee'] and not is_admin:
+            import re
+            def mask(text):
+                if not text:
+                    return text
+                phone_pat = re.compile(r'(?:\+228|228)?\s*(?:[0-9]\s*){8}')
+                email_pat = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
+                t = phone_pat.sub('[NUMÉRO MASQUÉ]', text)
+                t = email_pat.sub('[EMAIL MASQUÉ]', t)
+                return t
+            if ret.get('notes'):
+                ret['notes'] = mask(ret['notes'])
+        return ret
 
 
 
@@ -465,20 +651,27 @@ class PaiementAdminSerializer(serializers.ModelSerializer):
 
     def get_service_nom(self, obj):
         try:
+            if obj.type_abonnement_vise:
+                return f"Abonnement {obj.type_abonnement_vise.upper()}"
             return obj.reservation.service.nom
         except Exception:
             return None
 
     def get_client_nom(self, obj):
         try:
-            user = obj.reservation.client.user
-            return user.get_full_name() or user.username
+            if obj.reservation:
+                user = obj.reservation.client.user
+                return user.get_full_name() or user.username
+            return None
         except Exception:
             return None
 
     def get_prestataire_nom(self, obj):
         try:
-            user = obj.reservation.service.prestataire.user
+            if obj.prestataire:
+                user = obj.prestataire.user
+            else:
+                user = obj.reservation.service.prestataire.user
             return user.get_full_name() or user.username
         except Exception:
             return None
@@ -502,6 +695,10 @@ class PrestataireStatsSerializer(serializers.Serializer):
     portfolio = PrestatairePortfolioSerializer(many=True, required=False)
     type_abonnement = serializers.CharField(required=False, default='gratuit')
     date_expiration_abonnement = serializers.DateTimeField(allow_null=True, required=False)
+    abonnement_paye_type = serializers.CharField(required=False, default='gratuit')
+    abonnement_paye_expiration = serializers.DateTimeField(allow_null=True, required=False)
+    abonnements_payes = serializers.DictField(child=serializers.DateTimeField(), required=False, default=dict)
+    statut_verification = serializers.CharField(required=False, default='non_verifie')
 
 
 class SignalementSerializer(serializers.ModelSerializer):

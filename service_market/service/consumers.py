@@ -1,6 +1,26 @@
 import json
 import logging
+import asyncio
+import re
 logger = logging.getLogger(__name__)
+
+# ── Masquage des numéros de téléphone ─────────────────────────────────────────
+# Protège le modèle économique des 500 FCFA en empêchant l'échange direct
+# de coordonnées dans le chat avant paiement de la prestation.
+_PHONE_PATTERN = re.compile(
+    r'(?:'
+    r'(?:\+|00)\d{7,15}'           # E.164 international : +228XXXXXXXX, 00228...
+    r'|(?:(?:\d[\s\-\.]{0,2}){7,10}\d)'  # séquences de chiffres espacés (min 8 chiffres)
+    r'|(?:[2-9]\d{7})'              # numéros togolais courts 8 chiffres
+    r')',
+    re.VERBOSE
+)
+
+def _mask_phones(text):
+    """Remplace tous les numéros de téléphone du texte par [Numéro masqué]."""
+    return _PHONE_PATTERN.sub('[Numéro masqué]', text)
+
+CHANNEL_LAYER_TIMEOUT = 8  # secondes
 
 
 from channels.generic.websocket import AsyncWebsocketConsumer
@@ -28,62 +48,200 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.close()
             return
 
-        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        # Si Redis (channel layer) est injoignable/lent, group_add peut rester
+        # bloqué indéfiniment et le navigateur reste coincé sur "Connexion en
+        # cours..." pendant plusieurs minutes. On borne l'attente pour échouer
+        # vite et proprement (le frontend retentera automatiquement).
+        try:
+            await asyncio.wait_for(
+                self.channel_layer.group_add(self.room_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[ChatConsumer] group_add a échoué/expiré (channel layer indisponible ?) : {e}")
+            await self.close(code=1011)
+            return
+
         await self.accept()
         logger.info(f"[ChatConsumer] {self.user.username} connecté au chat {self.room_group_name}")
 
+        # Mark messages as read and broadcast read receipt
+        await self.mark_messages_as_read(self.room_name, self.user.id)
+        try:
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    'type': 'chat_read_receipt',
+                    'reader_id': self.user.id,
+                }
+            )
+        except Exception as e:
+            logger.error(f"[ChatConsumer] Error broadcasting connection read receipt: {e}")
+
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
+        try:
+            await asyncio.wait_for(
+                self.channel_layer.group_discard(self.room_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[ChatConsumer] group_discard a échoué/expiré : {e}")
 
     async def receive(self, text_data):
         data = json.loads(text_data)
-        message = data.get('message', '')
+        event_type = data.get('type')
 
-        if not message.strip():
+        # ── Typing Indicator ──
+        if event_type == 'typing':
+            typing_status = data.get('typing', False)
+            try:
+                await self.channel_layer.group_send(
+                    self.room_group_name,
+                    {
+                        'type': 'chat_typing',
+                        'sender': self.user.username,
+                        'sender_id': self.user.id,
+                        'typing': typing_status,
+                    }
+                )
+            except Exception as e:
+                logger.error(f"[ChatConsumer] Error broadcasting typing status: {e}")
             return
+
+        # ── Read Receipt ──
+        if event_type == 'read_receipt':
+            await self.mark_messages_as_read(self.room_name, self.user.id)
+            try:
+                await self.channel_layer.group_send(
+                    self.room_group_name,
+                    {
+                        'type': 'chat_read_receipt',
+                        'reader_id': self.user.id,
+                    }
+                )
+            except Exception as e:
+                logger.error(f"[ChatConsumer] Error broadcasting read receipt: {e}")
+            return
+
+        # ── Normal Message ──
+        raw_message = data.get('message', '')
+        client_ref = data.get('client_ref')  # id temporaire côté front pour accuser réception
+
+        if not raw_message.strip():
+            return
+
+        # ── Masquer les numéros de téléphone avant tout traitement ─────────
+        message = _mask_phones(raw_message)
 
         # Vérifier si le chat est actif (uniquement en statut confirme) pour envoyer un message
         if not await self.can_send_messages(self.room_name):
+            logger.warning(f"[ChatConsumer] Envoi refusé — réservation {self.room_name} non confirmée")
+            await self.send(text_data=json.dumps({
+                'type': 'send_error',
+                'client_ref': client_ref,
+                'error': "Le chat n'est disponible que pour les réservations confirmées.",
+            }))
             return
 
         # Sauvegarder le message en base et notifier le destinataire
         msg, recipient_id = await self.save_message_and_notify(self.room_name, self.user.id, message)
 
-        if msg:
-            timestamp = msg.date_envoi.isoformat()
+        if not msg:
+            await self.send(text_data=json.dumps({
+                'type': 'send_error',
+                'client_ref': client_ref,
+                'error': "Le message n'a pas pu être enregistré, réessayez.",
+            }))
+            return
+
+        timestamp = msg.date_envoi.isoformat()
+        try:
             # Diffuser à tous les membres du groupe du chat (pour affichage instantané)
-            await self.channel_layer.group_send(
-                self.room_group_name,
-                {
-                    'type': 'chat_message',
-                    'message': message,
-                    'sender': self.user.username,
-                    'sender_id': self.user.id,
-                    'timestamp': timestamp,
-                }
+            await asyncio.wait_for(
+                self.channel_layer.group_send(
+                    self.room_group_name,
+                    {
+                        'type': 'chat_message',
+                        'id': msg.id,
+                        'message': message,
+                        'sender': self.user.username,
+                        'sender_id': self.user.id,
+                        'timestamp': timestamp,
+                        'client_ref': client_ref,
+                        'image_url': None,
+                        'lu': msg.lu,
+                    }
+                ),
+                timeout=CHANNEL_LAYER_TIMEOUT,
             )
 
             # Envoyer une notification WebSocket en temps réel au destinataire via son groupe personnel
-            await self.channel_layer.group_send(
-                f"user_{recipient_id}",
-                {
-                    'type': 'notification',
-                    'message': f"Nouveau message de {self.user.username} pour '{msg.reservation.service.nom}'",
-                    'notif_type': 'chat',
-                    'level': 'info',
-                    'created_at': timestamp,
-                }
+            await asyncio.wait_for(
+                self.channel_layer.group_send(
+                    f"user_{recipient_id}",
+                    {
+                        'type': 'notification',
+                        'message': f"Nouveau message de {self.user.username} pour '{msg.reservation.service.nom}'",
+                        'notif_type': 'chat',
+                        'level': 'info',
+                        'created_at': timestamp,
+                    }
+                ),
+                timeout=CHANNEL_LAYER_TIMEOUT,
             )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[ChatConsumer] Diffusion du message {msg.id} échouée/expirée (channel layer) : {e}")
+            await self.send(text_data=json.dumps({
+                'type': 'send_error',
+                'client_ref': client_ref,
+                'error': "Message enregistré mais pas encore diffusé en direct (problème réseau temporaire).",
+                'saved': True,
+            }))
 
     async def chat_message(self, event):
         await self.send(text_data=json.dumps({
             'type': 'chat_message',
+            'id': event.get('id'),
             'message': event['message'],
             'sender': event['sender'],
             'sender_id': event['sender_id'],
             'timestamp': event['timestamp'],
+            'client_ref': event.get('client_ref'),
+            'image_url': event.get('image_url'),
             'is_me': event['sender_id'] == self.user.id,
+            'lu': event.get('lu', False),
         }))
+
+    async def chat_typing(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'typing',
+            'sender': event['sender'],
+            'sender_id': event['sender_id'],
+            'typing': event['typing'],
+        }))
+
+    async def chat_read_receipt(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'read_receipt',
+            'reader_id': event['reader_id'],
+        }))
+
+    async def reservation_status_update(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'reservation_status_update',
+            'reservation_id': event['reservation_id'],
+            'statut': event['statut'],
+        }))
+
+    @database_sync_to_async
+    def mark_messages_as_read(self, reservation_id, reader_user_id):
+        try:
+            Message.objects.filter(
+                reservation_id=reservation_id,
+                lu=False
+            ).exclude(sender_id=reader_user_id).update(lu=True)
+        except Exception as e:
+            logger.error(f"Error marking messages as read: {e}")
 
     @database_sync_to_async
     def get_user_from_token(self):
@@ -97,6 +255,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             if token:
                 access_token = AccessToken(token)
                 return Compte.objects.get(id=access_token['user_id'])
+            return AnonymousUser()
         except (Exception, ObjectDoesNotExist) as e:
             logger.error(f"Token invalid or user not found: {e}")
             return AnonymousUser()
@@ -105,10 +264,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def can_access_chat(self, reservation_id):
         try:
             reservation = Reservation.objects.select_related('client__user', 'service__prestataire__user').get(id=reservation_id)
-            # Chat accessible si la réservation est confirmée, terminée ou annulée (pour l'historique)
-            if reservation.statut not in ['confirmee', 'terminee', 'annulee']:
+            # Chat accessible sauf si annulé
+            if reservation.statut == 'annulee':
                 logger.warning(f"[ChatConsumer] Réservation {reservation_id} statut='{reservation.statut}' — chat refusé")
                 return False
+            # Les admins peuvent accéder au chat pour arbitrage des litiges
+            if self.user.is_staff or self.user.is_superuser:
+                return True
             is_client = reservation.client.user_id == self.user.id
             is_prestataire = reservation.service.prestataire.user_id == self.user.id
             if not (is_client or is_prestataire):
@@ -122,7 +284,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def can_send_messages(self, reservation_id):
         try:
             reservation = Reservation.objects.get(id=reservation_id)
-            return reservation.statut == 'confirmee'
+            # L'envoi de messages est bloqué si la réservation est terminée ou annulée
+            return reservation.statut not in ['annulee', 'terminee']
         except Reservation.DoesNotExist:
             return False
 
@@ -162,12 +325,39 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             return
 
         self.user_group_name = f"user_{self.user.id}"
-        await self.channel_layer.group_add(self.user_group_name, self.channel_name)
+        self.global_group_name = "all_users"
+        try:
+            await asyncio.wait_for(
+                self.channel_layer.group_add(self.user_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+            await asyncio.wait_for(
+                self.channel_layer.group_add(self.global_group_name, self.channel_name),
+                timeout=CHANNEL_LAYER_TIMEOUT,
+            )
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.error(f"[NotificationConsumer] group_add a échoué/expiré : {e}")
+            await self.close(code=1011)
+            return
         await self.accept()
 
     async def disconnect(self, close_code):
         if hasattr(self, 'user_group_name'):
-            await self.channel_layer.group_discard(self.user_group_name, self.channel_name)
+            try:
+                await asyncio.wait_for(
+                    self.channel_layer.group_discard(self.user_group_name, self.channel_name),
+                    timeout=CHANNEL_LAYER_TIMEOUT,
+                )
+            except (asyncio.TimeoutError, Exception) as e:
+                logger.error(f"[NotificationConsumer] group_discard a échoué/expiré : {e}")
+        if hasattr(self, 'global_group_name'):
+            try:
+                await asyncio.wait_for(
+                    self.channel_layer.group_discard(self.global_group_name, self.channel_name),
+                    timeout=CHANNEL_LAYER_TIMEOUT,
+                )
+            except Exception:
+                pass
 
     async def receive(self, text_data):
         pass  # Le client n'envoie rien, il reçoit seulement
@@ -179,6 +369,21 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'notif_type': event.get('notif_type', 'systeme'),
             'level': event.get('level', 'info'),
             'created_at': event.get('created_at'),
+        }))
+
+    async def app_update(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'app_update',
+            'version': event.get('version', '1.0.0'),
+            'message': event.get('message', ''),
+            'apk_url': event.get('apk_url', '/download/service_market.apk'),
+        }))
+
+    async def reservation_status_update(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'reservation_status_update',
+            'reservation_id': event['reservation_id'],
+            'statut': event['statut'],
         }))
 
     @database_sync_to_async
@@ -193,6 +398,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             if token:
                 access_token = AccessToken(token)
                 return Compte.objects.get(id=access_token['user_id'])
+            return AnonymousUser()
         except (Exception, ObjectDoesNotExist) as e:
             logger.error(f"Token invalid or user not found: {e}")
             return AnonymousUser()

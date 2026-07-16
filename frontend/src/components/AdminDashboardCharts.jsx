@@ -12,7 +12,7 @@ import {
   Cell,
 } from 'recharts';
 
-const COLORS = ['#0284c7', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+const COLORS = ['var(--primary-color)', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
 export default function AdminDashboardCharts({ stats }) {
   const monthlyData = useMemo(() => {
@@ -47,44 +47,45 @@ export default function AdminDashboardCharts({ stats }) {
         }}
       >
         <div
+          className="adash-chart-card"
           style={{
-            background: '#fff',
-            borderRadius: 16,
-            border: '1.5px solid #e0f2fe',
-            boxShadow: '0 4px 20px rgba(2,132,199,.07)',
             padding: 16,
           }}
         >
-          <div style={{ fontWeight: 800, color: '#0c2340', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <i className="bi bi-graph-up" style={{ color: '#0284c7' }} />
+          <div style={{ fontWeight: 800, color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <i className="bi bi-graph-up" style={{ color: 'var(--primary-color)' }} />
             Évolution revenus (6 mois)
           </div>
           <div style={{ padding: '8px 0' }}>
             <ResponsiveContainer width="100%" height={280}>
               <LineChart data={monthlyData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" fontSize={12} tick={{ fill: '#64748b' }} />
-                <YAxis fontSize={12} tick={{ fill: '#64748b' }} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light, var(--bg-primary))" />
+                <XAxis dataKey="month" fontSize={12} tick={{ fill: 'var(--text-muted)' }} />
+                <YAxis fontSize={12} tick={{ fill: 'var(--text-muted)' }} />
                 <Tooltip
                   formatter={(v) => [`${Number(v).toLocaleString()} FCFA`, 'Revenus']}
-                  contentStyle={{ borderRadius: 10, border: '1px solid #e0f2fe' }}
+                  contentStyle={{ 
+                    borderRadius: 10, 
+                    border: '1px solid var(--border-color)',
+                    backgroundColor: 'var(--bg-secondary, #fff)',
+                    color: 'var(--text-dark)'
+                  }}
+                  itemStyle={{ color: 'var(--text-dark)' }}
+                  labelStyle={{ color: 'var(--text-dark)' }}
                 />
-                <Line type="monotone" dataKey="revenue" stroke="#0284c7" strokeWidth={3} dot={{ fill: '#0284c7', r: 4 }} activeDot={{ r: 7 }} />
+                <Line type="monotone" dataKey="revenue" stroke="var(--primary-color)" strokeWidth={3} dot={{ fill: 'var(--primary-color)', r: 4 }} activeDot={{ r: 7 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         <div
+          className="adash-chart-card"
           style={{
-            background: '#fff',
-            borderRadius: 16,
-            border: '1.5px solid #e0f2fe',
-            boxShadow: '0 4px 20px rgba(2,132,199,.07)',
             padding: 16,
           }}
         >
-          <div style={{ fontWeight: 800, color: '#0c2340', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ fontWeight: 800, color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <i className="bi bi-pie-chart-fill" style={{ color: '#f59e0b' }} />
             Top services
           </div>
@@ -107,7 +108,17 @@ export default function AdminDashboardCharts({ stats }) {
                       <Cell key={i} fill={entry.fill} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(v) => [`${Number(v).toLocaleString()} FCFA`]} contentStyle={{ borderRadius: 10 }} />
+                  <Tooltip 
+                    formatter={(v) => [`${Number(v).toLocaleString()} FCFA`]} 
+                    contentStyle={{ 
+                      borderRadius: 10,
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: 'var(--bg-secondary, #fff)',
+                      color: 'var(--text-dark)'
+                    }} 
+                    itemStyle={{ color: 'var(--text-dark)' }}
+                    labelStyle={{ color: 'var(--text-dark)' }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             ) : (

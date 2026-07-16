@@ -81,3 +81,9 @@ ENV/
 .DS_Store
 Thumbs.db
 
+# Firebase / Google Cloud service account keys — NEVER commit these
+serviceAccount.json
+*serviceAccount*.json
+*credentials*.json
+*-firebase-adminsdk-*.json
+

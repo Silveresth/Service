@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React from 'react';
 
 /**
  * Composant FormField générique pour créer des champs de formulaire

@@ -19,3 +19,5 @@ django-cloudinary-storage
 cloudinary
 python-dateutil
 google-auth
+twilio
+firebase-admin

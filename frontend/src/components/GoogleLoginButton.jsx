@@ -114,7 +114,11 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
         setNativeLoading(false);
         return;
       }
-      const msg = err.response?.data?.error || 'La connexion Google a échoué.';
+      let msg = err.response?.data?.error || 'La connexion Google a échoué.';
+      const errStr = (err.message || String(err)).toLowerCase();
+      if (errStr.includes('12500') || errStr.includes('10')) {
+        msg = "Erreur Google (12500/10) : L'empreinte SHA-1 de votre APK n'est pas enregistrée dans la console Firebase/GCP ou votre package ID est incorrect.";
+      }
       onError?.(msg);
     } finally {
       setNativeLoading(false);

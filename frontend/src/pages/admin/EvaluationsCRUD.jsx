@@ -1,7 +1,9 @@
+import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import DataTable from '../../components/DataTable';
 import SearchFilter from '../../components/SearchFilter';
 import crudService from '../../utils/crudService';
+import { columns } from './evaluationscrud.constants';
 
 export default function EvaluationsCRUD() {
   const [items, setItems] = useState([]);
@@ -51,47 +53,6 @@ export default function EvaluationsCRUD() {
       }
     }
   };
-
-  // Correction : Gestion des cas où note n'est pas un nombre
-  const renderStars = (note) => {
-    const val = parseInt(note) || 0;
-    return (
-      <div style={{ color: '#ffc107', whiteSpace: 'nowrap' }}>
-        {'★'.repeat(val)}{'☆'.repeat(5 - val)}
-        <span className="ms-1 text-muted">({val}/5)</span>
-      </div>
-    );
-  };
-
-
-const columns = [
-  { 
-    label: 'SERVICE', 
-    key: 'service_nom', 
-    render: (item) => item.service_nom || 'Service inconnu' 
-  },
-  { 
-    label: 'PRESTATAIRE', 
-    key: 'prestataire_nom', 
-    render: (item) => (
-      <div className="d-flex align-items-center">
-        <span className="badge bg-light-primary text-primary me-2">P</span>
-        {item.prestataire_nom || 'Non assigné'}
-      </div>
-    )
-  },
-  { 
-    label: 'CLIENT', 
-    key: 'client_nom', 
-    render: (item) => (
-      <div className="d-flex align-items-center">
-        <span className="badge bg-light-success text-success me-2">C</span>
-        {item.client_nom || 'Anonyme'}
-      </div>
-    )
-  },
-  // ... tes colonnes Note, Commentaire et Date restent identiques
-];
 
 
   // Calcul des stats sécurisé (vérifie si items est vide)

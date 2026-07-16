@@ -1,34 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-
-// Composant Google Maps (JS API) pour remplacer Leaflet.
-// Ne met pas de clé API en dur: utilise REACT_APP_GOOGLE_MAPS_API_KEY.
+import { ensureScript, ensureStyle } from '../utils/domLoaders';
 
 const DEFAULT_CENTER = { lat: 6.125580, lng: 1.232456 };
 
-function ensureScript(src) {
-  return new Promise((resolve, reject) => {
-    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
 
-    const existing = document.querySelector(`script[src="${src}"]`);
-    if (existing && existing.dataset.loaded === 'true') return resolve();
-    if (existing) {
-      existing.addEventListener('load', () => resolve());
-      existing.addEventListener('error', () => reject(new Error('Failed loading Google Maps script')));
-      return;
-    }
-
-    const s = document.createElement('script');
-    s.src = src;
-    s.async = true;
-    s.defer = true;
-    s.onload = () => {
-      s.dataset.loaded = 'true';
-      resolve();
-    };
-    s.onerror = () => reject(new Error('Failed loading Google Maps script'));
-    document.head.appendChild(s);
-  });
-}
 
 export default function GoogleMapAteliers({
   ateliers,
@@ -42,115 +17,115 @@ export default function GoogleMapAteliers({
   const mapRef = useRef(null);
   const markersRef = useRef([]);
   const [err, setErr] = useState('');
-  // Clé en dur (démo) : mise pour debug rapide. À retirer en prod.
-  const apiKey = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || 'AIzaSyBVTImZxaGl9u5XE4N8AOj5s39u9kCdnqo';
 
-  const { center } = useMemo(() => {
-    if (typeof searchLatLng?.lat === 'number' && typeof searchLatLng?.lng === 'number') {
-      return { center: { lat: searchLatLng.lat, lng: searchLatLng.lng } };
+  const center = useMemo(() => {
+    if (searchLatLng && typeof searchLatLng.lat === 'number' && typeof searchLatLng.lng === 'number') {
+      return [searchLatLng.lng, searchLatLng.lat];
     }
-    return { center: DEFAULT_CENTER };
+    return [DEFAULT_CENTER.lng, DEFAULT_CENTER.lat];
   }, [searchLatLng]);
 
   useEffect(() => {
     let cancelled = false;
+    let map;
 
     const run = async () => {
-      if (!apiKey) {
-        setErr('Clé Google Maps manquante: REACT_APP_GOOGLE_MAPS_API_KEY');
-        return;
-      }
       setErr('');
+      try {
+        await ensureStyle('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.css', 'maplibre-css');
+        await ensureScript('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.js', 'maplibre-js');
+        
+        if (cancelled) return;
+        if (!window.maplibregl) {
+          setErr('MapLibre GL JS non disponible.');
+          return;
+        }
 
-      const src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=marker&v=weekly`;
-      await ensureScript(src);
-      if (cancelled) return;
+        if (!mapRef.current) {
+          map = new window.maplibregl.Map({
+            container: containerRef.current,
+            style: 'https://tiles.openfreemap.org/styles/liberty',
+            center: center,
+            zoom: zoom,
+          });
+          map.addControl(new window.maplibregl.NavigationControl());
+          mapRef.current = map;
+        } else {
+          map = mapRef.current;
+        }
 
-      const g = window.google;
-      if (!g?.maps) {
-        setErr('Google Maps non disponible.');
-        return;
-      }
+        // Clear existing markers
+        markersRef.current.forEach(m => m.remove());
+        markersRef.current = [];
 
-      if (!mapRef.current) {
-        mapRef.current = new g.maps.Map(containerRef.current, {
-          center,
-          zoom,
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: false,
-        });
-      }
+        // Add new markers
+        (ateliers || []).forEach(a => {
+          const lat = parseFloat(a.latitude);
+          const lng = parseFloat(a.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      // Clear markers
-      markersRef.current.forEach(m => m.setMap(null));
-      markersRef.current = [];
+          const isSelected = selectedAtelier?.id === a.id;
+          
+          const markerEl = document.createElement('div');
+          markerEl.style.cursor = 'pointer';
+          markerEl.innerHTML = `<div style="background:${isSelected ? '#dc2626' : 'var(--primary-color)'};width:32px;height:32px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center">
+            <svg width="14" height="14" fill="white" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+          </div>`;
 
-      // Add markers
-      (ateliers || []).forEach(a => {
-        const lat = parseFloat(a.latitude);
-        const lng = parseFloat(a.longitude);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-
-        const isSelected = selectedAtelier?.id === a.id;
-        const marker = new g.maps.Marker({
-          position: { lat, lng },
-          map: mapRef.current,
-          title: a.nom,
-          icon: {
-            path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-            fillColor: isSelected ? '#dc2626' : '#0284c7',
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
-            strokeWeight: 2,
-            scale: isSelected ? 1.8 : 1.4,
-            anchor: new g.maps.Point(12, 22),
-          },
-        });
-
-        const info = new g.maps.InfoWindow({
-          content: `
-            <div style="font-family: sans-serif; max-width:240px">
-              <div style="font-weight:700; color:#0c2340; font-size:14px; margin-bottom:4px">${escapeHtml(a.nom || '')}</div>
-              <div style="color:#64748b; font-size:12px; margin-bottom:2px"><b>Adresse:</b> ${escapeHtml(a.adresse || '')}</div>
-              <div style="color:#64748b; font-size:12px; margin-bottom:4px"><b>Prestataire:</b> ${escapeHtml(a?.prestataire?.user?.username || '')}</div>
+          const popupContent = `
+            <div style="font-family: sans-serif; max-width:240px; padding: 4px">
+              <div style="font-weight:700; color: var(--text-dark); font-size:14px; margin-bottom:4px">${escapeHtml(a.nom || '')}</div>
+              <div style="color: var(--text-muted); font-size:12px; margin-bottom:2px"><b>Adresse:</b> ${escapeHtml(a.adresse || '')}</div>
+              <div style="color: var(--text-muted); font-size:12px; margin-bottom:4px"><b>Prestataire:</b> ${escapeHtml(a?.prestataire?.user?.username || '')}</div>
               ${a?.prestataire?.specialite ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:20px;font-size:11px">${escapeHtml(a.prestataire.specialite)}</span>` : ''}
             </div>
-          `,
+          `;
+
+          const popup = new window.maplibregl.Popup({ offset: 25 }).setHTML(popupContent);
+
+          const marker = new window.maplibregl.Marker({ element: markerEl })
+            .setLngLat([lng, lat])
+            .setPopup(popup)
+            .addTo(map);
+
+          markerEl.addEventListener('click', () => {
+            onSelectAtelier?.(a);
+          });
+
+          markersRef.current.push(marker);
+
+          if (isSelected) {
+            popup.addTo(map);
+          }
         });
 
-        marker.addListener('click', () => {
-          info.open({ map: mapRef.current, anchor: marker });
-          onSelectAtelier?.(a);
-        });
-
-        markersRef.current.push(marker);
-      });
-
-      // Zoom to selected
-      const selected = selectedAtelier;
-      if (selected?.latitude && selected?.longitude) {
-        const lat = parseFloat(selected.latitude);
-        const lng = parseFloat(selected.longitude);
-        if (Number.isFinite(lat) && Number.isFinite(lng)) {
-          mapRef.current.setCenter({ lat, lng });
-          mapRef.current.setZoom(16);
-        }
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) setErr('Erreur de chargement de la carte MapLibre');
       }
     };
 
-    run().catch(e => {
-      console.error(e);
-      if (!cancelled) setErr('Erreur chargement Google Maps');
-    });
+    run();
 
     return () => {
       cancelled = true;
     };
-  }, [apiKey, ateliers, selectedAtelier, center, zoom, onSelectAtelier]);
+  }, [ateliers, selectedAtelier, center, zoom, onSelectAtelier]);
 
-  // Si l’utilisateur n’a pas encore sélectionné un atelier, on centre sur la position fournie.
-  // (sinon l’utilisateur à Lomé verrait la carte trop zoomée ailleurs).
+  // Hook pour suivre et centrer sur l'atelier sélectionné
+  useEffect(() => {
+    if (mapRef.current && selectedAtelier?.latitude && selectedAtelier?.longitude) {
+      const lat = parseFloat(selectedAtelier.latitude);
+      const lng = parseFloat(selectedAtelier.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        mapRef.current.flyTo({
+          center: [lng, lat],
+          zoom: 15,
+          essential: true
+        });
+      }
+    }
+  }, [selectedAtelier]);
 
   return (
     <>
@@ -167,9 +142,8 @@ export default function GoogleMapAteliers({
 function escapeHtml(s) {
   return String(s ?? '')
     .replaceAll('&', '&amp;')
-    .replaceAll('<', '<')
-    .replaceAll('>', '>')
-    .replaceAll('"', '"')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
 }
-

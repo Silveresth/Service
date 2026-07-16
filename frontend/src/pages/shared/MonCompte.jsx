@@ -2,199 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
+import Onboarding from '../../components/Onboarding';
+import '../../styles/moncompte.css';
+import { TYPE_INFO } from './moncompte.constants';
 
-const MC_STYLES = `
-  /* Police uniformisée: Plus Jakarta Sans */
-
-  .mc-page {
-
-  /* Hero */
-  .mc-hero {
-    background: linear-gradient(135deg, #0c2340 0%, #0a3d6b 50%, #0284c7 100%);
-    padding: 40px 0 70px; color: white; position: relative; overflow: hidden;
-  }
-  .mc-hero::after {
-    content: ''; position: absolute; bottom: -2px; left: 0; right: 0;
-    height: 40px; background: #f0f8ff;
-    clip-path: ellipse(55% 100% at 50% 100%);
-  }
-  .mc-hero-deco {
-    position: absolute; border-radius: 50%;
-    border: 1px solid rgba(255,255,255,0.06); pointer-events: none;
-  }
-  .mc-hero-inner {
-    max-width: 720px; margin: 0 auto; padding: 0 24px;
-    position: relative; z-index: 1; text-align: center;
-  }
-  .mc-avatar {
-    width: 88px; height: 88px; border-radius: 50%;
-    background: rgba(255,255,255,0.14);
-    border: 3px solid rgba(255,255,255,0.28);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 2rem; font-weight: 800;
-
-    margin: 0 auto 16px; color: white;
-    box-shadow: 0 8px 28px rgba(0,0,0,0.2);
-  }
-  .mc-username {
-    font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800;
-    font-size: 1.6rem; margin: 0 0 8px;
-
-  }
-
-  .mc-type-badge {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 5px 16px; border-radius: 50px;
-    font-size: 0.82rem; font-weight: 700;
-    border: 1px solid rgba(255,255,255,0.25);
-    background: rgba(255,255,255,0.12);
-    backdrop-filter: blur(6px);
-  }
-
-  /* Layout */
-  .mc-layout {
-    max-width: 720px; margin: -36px auto 0;
-    padding: 0 24px; position: relative; z-index: 2;
-    display: flex; flex-direction: column; gap: 16px;
-  }
-
-  /* Cards */
-  .mc-card {
-    background: white; border-radius: 20px;
-    border: 1.5px solid #e0f2fe;
-    box-shadow: 0 4px 20px rgba(2,132,199,0.08);
-    overflow: hidden;
-    animation: mc-in 0.35s ease both;
-  }
-  @keyframes mc-in { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
-
-  .mc-card-header {
-    padding: 18px 22px;
-    border-bottom: 1px solid #f1f5f9;
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .mc-card-title {
-    font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 0.95rem;
-
-    color: #0c2340; margin: 0;
-    display: flex; align-items: center; gap: 10px;
-  }
-  .mc-card-title i { color: #0284c7; }
-  .mc-card-body { padding: 22px; }
-
-  /* Info rows (read mode) */
-  .mc-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media(max-width:500px) { .mc-info-grid { grid-template-columns: 1fr; } }
-  .mc-info-item { background: #f8faff; border-radius: 12px; padding: 12px 16px; border: 1px solid #f1f5f9; }
-  .mc-info-lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; font-weight: 700; margin-bottom: 4px; }
-  .mc-info-val { font-size: 0.9rem; font-weight: 600; color: #0c2340; display: flex; align-items: center; gap: 8px; }
-  .mc-info-val i { color: #0284c7; font-size: 0.85rem; }
-
-  /* Edit form */
-  .mc-field { margin-bottom: 16px; }
-  .mc-label { display: block; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 7px; letter-spacing: .02em; }
-  .mc-input-wrap {
-    display: flex; align-items: center;
-    border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fafbfc;
-    transition: border-color .2s, box-shadow .2s, background .2s;
-  }
-  .mc-input-wrap:focus-within {
-    border-color: #0284c7; background: white;
-    box-shadow: 0 0 0 4px rgba(2,132,199,0.10);
-  }
-  .mc-input-icon { padding: 0 0 0 14px; color: #94a3b8; font-size: 0.95rem; flex-shrink: 0; transition: color .2s; }
-  .mc-input-wrap:focus-within .mc-input-icon { color: #0284c7; }
-  .mc-input {
-    flex: 1; border: none; background: transparent;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
-    outline: none; min-width: 0; font-family: inherit;
-  }
-  .mc-textarea {
-    width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
-    background: #fafbfc; outline: none; resize: vertical; font-family: inherit;
-    transition: border-color .2s, box-shadow .2s;
-  }
-  .mc-textarea:focus { border-color: #0284c7; box-shadow: 0 0 0 4px rgba(2,132,199,0.10); background: white; }
-  .mc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media(max-width:500px) { .mc-grid2 { grid-template-columns: 1fr; } }
-
-  /* Alert */
-  .mc-success {
-    background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px;
-    padding: 11px 16px; color: #166534; font-size: 0.86rem;
-    display: flex; align-items: center; gap: 9px; margin-bottom: 18px;
-    animation: mc-in .3s ease;
-  }
-  .mc-error {
-    background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px;
-    padding: 11px 16px; color: #dc2626; font-size: 0.86rem;
-    display: flex; align-items: center; gap: 9px; margin-bottom: 18px;
-  }
-
-  /* Buttons */
-  .mc-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 11px 20px; border-radius: 12px; border: none;
-    font-size: 0.88rem; font-weight: 700; font-family: inherit;
-    cursor: pointer; text-decoration: none; transition: all .2s;
-  }
-  .mc-btn-primary {
-    background: linear-gradient(135deg,#0284c7,#0369a1); color: white;
-    box-shadow: 0 4px 14px rgba(2,132,199,0.28);
-  }
-  .mc-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 7px 20px rgba(2,132,199,0.38); color: white; }
-  .mc-btn-outline {
-    border: 1.5px solid #e2e8f0; background: white; color: #64748b;
-  }
-  .mc-btn-outline:hover { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
-  .mc-btn-danger { background: #fee2e2; color: #dc2626; border: 1.5px solid #fecaca; }
-  .mc-btn-danger:hover { background: #fecaca; }
-  .mc-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
-  .mc-btn-full { width: 100%; }
-
-  /* Nav links section */
-  .mc-nav-list { display: flex; flex-direction: column; gap: 8px; }
-  .mc-nav-item {
-    display: flex; align-items: center; gap: 12px;
-    padding: 13px 16px; border-radius: 12px;
-    text-decoration: none; font-weight: 700; font-size: 0.88rem;
-    transition: all .2s; border: 1.5px solid transparent;
-  }
-  .mc-nav-item.primary { background: linear-gradient(135deg,#0284c7,#0369a1); color: white; box-shadow: 0 4px 14px rgba(2,132,199,0.25); }
-  .mc-nav-item.primary:hover { transform: translateY(-1px); box-shadow: 0 7px 20px rgba(2,132,199,0.35); color: white; }
-  .mc-nav-item.outline { background: white; color: #64748b; border-color: #e2e8f0; }
-  .mc-nav-item.outline:hover { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
-  .mc-nav-item.danger { background: #fee2e2; color: #dc2626; border-color: #fecaca; cursor: pointer; }
-  .mc-nav-item.danger:hover { background: #fecaca; }
-  .mc-nav-item i { font-size: 1.1rem; flex-shrink: 0; }
-  .mc-nav-item span { flex: 1; }
-  .mc-nav-item .mc-nav-arrow { opacity: 0.5; margin-left: auto; font-size: 0.85rem; }
-
-  /* Collapsible password */
-  .mc-collapse { overflow: hidden; transition: max-height .3s ease; }
-  .mc-collapse.closed { max-height: 0; }
-  .mc-collapse.open { max-height: 600px; }
-
-  /* Eye toggle */
-  .mc-eye { background: none; border: none; cursor: pointer; padding: 0 14px; color: #94a3b8; transition: color .2s; }
-  .mc-eye:hover { color: #0284c7; }
-
-  /* Spinner */
-  .mc-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.4); border-top-color: white; border-radius: 50%; animation: mc-spin .7s linear infinite; display: inline-block; }
-  @keyframes mc-spin { to { transform: rotate(360deg); } }
-
-  @media(max-width:560px) {
-    .mc-card-body { padding: 16px; }
-    .mc-hero { padding: 32px 0 60px; }
-  }
-`;
-
-const TYPE_INFO = {
-  prestataire: { label: 'Prestataire', icon: 'bi-briefcase-fill', color: '#22c55e' },
-  client:      { label: 'Client',       icon: 'bi-person-fill',   color: '#38bdf8' },
-  admin:       { label: 'Admin',        icon: 'bi-shield-fill',   color: '#f59e0b' },
-};
 
 function FieldWrap({ label, icon, children }) {
   return (
@@ -215,6 +26,7 @@ export default function MonCompte() {
   const [editMode, setEditMode]     = useState(false);
   const [showPwd, setShowPwd]       = useState(false);
   const [showPwdEye, setShowPwdEye] = useState({ cur: false, nw: false, cf: false });
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', telephone: '', adresse: '' });
   const [pwdForm, setPwdForm] = useState({ current_password: '', new_password: '', confirm_password: '' });
@@ -267,7 +79,13 @@ export default function MonCompte() {
 
   return (
     <>
-      <style>{MC_STYLES}</style>
+      {/* Tutoriel personnalis\u00e9 selon le r\u00f4le r\u00e9el de l'utilisateur */}
+      {showOnboarding && (
+        <Onboarding
+          initialRole={user?.type_compte === 'prestataire' ? 'prestataire' : 'client'}
+          onFinish={() => setShowOnboarding(false)}
+        />
+      )}
       <div className="mc-page">
 
         {/* Hero */}
@@ -362,7 +180,7 @@ export default function MonCompte() {
             </div>
 
             <div className={`mc-collapse ${showPwd ? 'open' : 'closed'}`}>
-              <div className="mc-card-body" style={{ borderTop: '1px solid #f1f5f9' }}>
+              <div className="mc-card-body" style={{ borderTop: '1px solid var(--bg-primary)' }}>
                 <form onSubmit={handlePwdSubmit}>
                   {[
                     { f: 'current_password', label: 'Mot de passe actuel',   key: 'cur', ph: '••••••••' },
@@ -419,6 +237,11 @@ export default function MonCompte() {
                 <Link to="/services" className="mc-nav-item outline">
                   <i className="bi bi-search"></i><span>Découvrir les services</span><i className="bi bi-arrow-right mc-nav-arrow"></i>
                 </Link>
+                <button className="mc-nav-item outline" style={{ border: '1.5px solid rgba(56, 189, 248, 0.25)', color: '#38bdf8' }} onClick={() => {
+                  setShowOnboarding(true);
+                }}>
+                  <i className="bi bi-book"></i><span>Revoir le tutoriel 📖</span><i className="bi bi-arrow-right mc-nav-arrow"></i>
+                </button>
                 <button className="mc-nav-item danger" onClick={() => { logout(); navigate('/'); }}>
                   <i className="bi bi-box-arrow-right"></i><span>Se déconnecter</span>
                 </button>
