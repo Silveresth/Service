@@ -18,11 +18,12 @@
 }
 
 /* 
-  Pages de formulaire (Login, Register) : leur container doit prendre toute la hauteur
+  Pages de formulaire (Login, Register Client, Register Prestataire) : leur container doit prendre toute la hauteur
   disponible pour éviter l'espace blanc entre le formulaire et le footer.
 */
 .login-container,
-.rf-page {
+.rf-page,
+.rp-page {
   flex: 1;
   min-height: unset !important; /* override le min-height: 100vh qui crée du padding inutile */
 }
@@ -30,7 +31,17 @@
 /* Sur mobile, les pages login/register prennent 100% de la hauteur main */
 @media (max-width: 900px) {
   .login-right-pane,
-  .rf-page {
+  .rf-page,
+  .rp-page {
     flex: 1;
   }
 }
+
+/* 
+  Supprime le margin-top par défaut du footer (qui était de 60px dans global.css)
+  pour éviter de laisser apparaître l'arrière-plan clair du body (l'espace blanc).
+*/
+.footer-custom {
+  margin-top: 0 !important;
+}
+
