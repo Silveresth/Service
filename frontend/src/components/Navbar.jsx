@@ -65,6 +65,15 @@ export default function Navbar() {
     const connect = () => {
       if (isClosedVal) return;
       if (socket) {
+        // Détacher les handlers de l'ancien socket AVANT de le fermer :
+        // sinon son onclose se déclenche quand même (de façon asynchrone)
+        // et reprogramme une reconnexion en plus de la nouvelle connexion
+        // qu'on est en train d'ouvrir juste en dessous, ce qui crée une
+        // boucle de reconnexions qui s'accumulent au lieu de se remplacer.
+        socket.onopen = null;
+        socket.onmessage = null;
+        socket.onclose = null;
+        socket.onerror = null;
         try { socket.close(); } catch (_) {}
       }
 
