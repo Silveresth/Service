@@ -181,14 +181,26 @@ def _pick_healthy_redis_url():
         config('REDIS_URL_3', default=''),
         config('REDIS_URL', default=''),  # compat rétroactive
     ]
-    candidates = [c for c in candidates if c]
+    candidates = [c.strip() for c in candidates if c.strip()]
 
     if not candidates:
         return ''
 
     import redis as _redis_sync  # déjà présent comme dépendance de channels_redis
+    import re
 
-    for url in candidates:
+    for raw_url in candidates:
+        # Nettoyage robuste au cas où l'utilisateur copie-colle toute la commande upstash / redis-cli
+        match = re.search(r'(rediss?://[^\s]+)', raw_url)
+        if match:
+            url = match.group(1)
+        else:
+            url = raw_url
+
+        # Si l'URL contient '--tls' ou 'upstash' et utilise redis://, on force rediss:// (TLS)
+        if ('--tls' in raw_url or 'upstash' in url) and url.startswith('redis://'):
+            url = url.replace('redis://', 'rediss://', 1)
+
         safe_label = url.split('@')[-1]  # masque les identifiants dans les logs
         kwargs = {'socket_connect_timeout': 3, 'socket_timeout': 3}
         if url.startswith('rediss://'):
@@ -197,10 +209,10 @@ def _pick_healthy_redis_url():
             client = _redis_sync.from_url(url, **kwargs)
             client.ping()
             client.close()
-            logger.info(f"[Redis failover] Instance retenue au démarrage : {safe_label}")
+            logger.info(f"[Redis failover] Instance cleanée et retenue au démarrage : {safe_label}")
             return url
         except Exception as e:
-            logger.warning(f"[Redis failover] Instance indisponible/pleine ({safe_label}), tentative suivante : {e}")
+            logger.warning(f"[Redis failover] Instance indisponible ({safe_label}), tentative suivante : {e}")
             continue
 
     logger.error("[Redis failover] Aucune des instances Redis n'est disponible, repli sur InMemoryChannelLayer")
