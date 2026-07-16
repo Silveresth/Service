@@ -30,7 +30,8 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
       try {
         const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
         await GoogleAuth.initialize({
-          clientId: WEB_CLIENT_ID,
+          // Sur mobile, l'ID client natif est résolu via google-services.json / strings.xml.
+          // Spécifier le WEB_CLIENT_ID ici peut générer une erreur de signature 12500/10.
           serverClientId: WEB_CLIENT_ID,
           scopes: ['profile', 'email'],
           grantOfflineAccess: true,
@@ -118,7 +119,7 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
       // Ré-initialiser si nécessaire avant signIn
       try {
         await GoogleAuth.initialize({
-          clientId: WEB_CLIENT_ID,
+          // Omission du clientId sur mobile pour laisser le SDK utiliser strings.xml / google-services.json
           serverClientId: WEB_CLIENT_ID,
           scopes: ['profile', 'email'],
           grantOfflineAccess: true,

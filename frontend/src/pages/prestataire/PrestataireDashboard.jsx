@@ -70,8 +70,9 @@ export default function PrestataireDashboard() {
       const { reservation_id, statut } = e.detail || {};
       if (reservation_id && statut) {
         setRes(prev =>
-          prev.map(r => r.id === reservation_id ? { ...r, statut } : r)
+          prev.map(r => Number(r.id) === Number(reservation_id) ? { ...r, statut } : r)
         );
+        fetchDashboardData();
       }
     };
 
@@ -212,9 +213,49 @@ export default function PrestataireDashboard() {
                   </div>
                 </div>
               </div>
-              <div className="pd-greeting-time">
-                <i className="bi bi-clock-fill" style={{ color: '#38bdf8' }}></i>
-                {now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="pd-greeting-time" style={{ margin: 0 }}>
+                  <i className="bi bi-clock-fill" style={{ color: '#38bdf8' }}></i>
+                  {now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setLoading(true);
+                    try {
+                      const [s, r, rt] = await Promise.all([
+                        api.get('/prestataires/stats/'),
+                        api.get('/reservations/').catch(() => ({ data: [] })),
+                        api.get('/retraits/').catch(() => ({ data: [] })),
+                      ]);
+                      setStats(s.data);
+                      setRes((r.data || []).slice(0, 6));
+                      setRetraitHistory(rt.data || []);
+                      setPortfolioItems(s.data.portfolio || []);
+                    } catch (e) {}
+                    setLoading(false);
+                  }}
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.12)',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: 36,
+                    height: 36,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'white',
+                    cursor: 'pointer',
+                    fontSize: '1.1rem',
+                    transition: 'all 0.2s',
+                    boxShadow: '0 4px 10px rgba(0,0,0,0.15)'
+                  }}
+                  onMouseOver={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'}
+                  onMouseOut={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)'}
+                  title="Actualiser"
+                >
+                  <i className="bi bi-arrow-clockwise" />
+                </button>
               </div>
             </div>
 

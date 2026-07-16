@@ -523,8 +523,19 @@ export default function useChat(id, user) {
           } else if (data.type === 'read_receipt') {
             setMessages(prev => prev.map(m => m.is_me ? { ...m, lu: true } : m));
           } else if (data.type === 'reservation_status_update') {
-            setReservation(prev => (prev ? { ...prev, statut: data.statut } : prev));
-            if (['terminee', 'annulee'].includes(data.statut)) setChatUnavailable(true);
+            api.get(`/reservations/${id}/`)
+              .then(r => {
+                setReservation(r.data);
+                if (r.data && ['terminee', 'annulee'].includes(r.data.statut)) {
+                  setChatUnavailable(true);
+                } else {
+                  setChatUnavailable(false);
+                }
+              })
+              .catch(() => {
+                setReservation(prev => (prev ? { ...prev, statut: data.statut } : prev));
+                if (['terminee', 'annulee'].includes(data.statut)) setChatUnavailable(true);
+              });
 
             window.dispatchEvent(new CustomEvent('reservation_status_update', {
               detail: { reservation_id: data.reservation_id, statut: data.statut }

@@ -74,8 +74,9 @@ export default function MesReservations() {
       const { reservation_id, statut } = e.detail || {};
       if (reservation_id && statut) {
         setReservations(prev =>
-          prev.map(r => r.id === reservation_id ? { ...r, statut } : r)
+          prev.map(r => Number(r.id) === Number(reservation_id) ? { ...r, statut } : r)
         );
+        fetchReservations();
       }
     };
 
@@ -121,16 +122,49 @@ export default function MesReservations() {
         {/* Hero */}
         <div className="mr-hero">
           <div className="container">
-            <div className="mr-hero-inner">
-              <div className="mr-hero-icon">
-                <i className="bi bi-calendar-check-fill" />
+            <div className="mr-hero-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                <div className="mr-hero-icon">
+                  <i className="bi bi-calendar-check-fill" />
+                </div>
+                <div>
+                  <h1 className="mr-hero-title">Mes Réservations</h1>
+                  <p className="mr-hero-sub">
+                    {reservations.length} réservation{reservations.length > 1 ? 's' : ''} au total
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className="mr-hero-title">Mes Réservations</h1>
-                <p className="mr-hero-sub">
-                  {reservations.length} réservation{reservations.length > 1 ? 's' : ''} au total
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  setLoading(true);
+                  try {
+                    const r = await api.get('/reservations/');
+                    setReservations(r.data);
+                  } catch (e) {}
+                  setLoading(false);
+                }}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.12)',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: 42,
+                  height: 42,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'white',
+                  cursor: 'pointer',
+                  fontSize: '1.25rem',
+                  transition: 'all 0.2s',
+                  boxShadow: '0 4px 10px rgba(0,0,0,0.15)'
+                }}
+                onMouseOver={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'}
+                onMouseOut={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)'}
+                title="Actualiser"
+              >
+                <i className="bi bi-arrow-clockwise" />
+              </button>
             </div>
           </div>
         </div>

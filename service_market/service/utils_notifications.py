@@ -86,7 +86,18 @@ def create_notification(user, message, notif_type='systeme'):
     # 1. Dispatch WS notification for active connections
     send_notification_ws(user.id, message, notif_type)
 
-    # 2. Email alert as fallback for offline users
+    # 2. Send native FCM push notification
+    try:
+        send_fcm_push(
+            user=user,
+            title="ServiceMarket",
+            body=message,
+            data={'type': notif_type}
+        )
+    except Exception as e:
+        logger.error(f"FCM push notification failed: {e}")
+
+    # 3. Email alert as fallback for offline users
     if user.email:
         try:
             from django.core.mail import send_mail
