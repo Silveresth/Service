@@ -1,6 +1,14 @@
+import { useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../../api/axios';
 import { STATUT, fmt } from '../mesreservations.constants';
+
+/* Hook utilitaire : ref true tant que le composant est monté */
+function useMountedRef() {
+  const ref = useRef(true);
+  useEffect(() => { ref.current = true; return () => { ref.current = false; }; }, []);
+  return ref;
+}
 
 /* ─── FAVORI CARD ─── */
 export function FavoriCard({ fav, setFavoris, showToast }) {

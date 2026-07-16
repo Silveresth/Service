@@ -1,5 +1,5 @@
 import '../../styles/prestatairedashboard.css';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   XAxis, YAxis, CartesianGrid, Tooltip,
@@ -32,21 +32,10 @@ export default function PrestataireDashboard() {
     return () => clearInterval(t);
   }, []);
 
-  useEffect(() => {
-    const fetchDashboardData = () => {
-      Promise.all([
-        api.get('/prestataires/stats/'),
-        api.get('/reservations/').catch(() => ({ data: [] })),
-        api.get('/retraits/').catch(() => ({ data: [] })),
-      ]).then(([s, r, rt]) => {
-        setStats(s.data);
-        setRes((r.data || []).slice(0, 6));
-        setRetraitHistory(rt.data || []);
-        setPortfolioItems(s.data.portfolio || []);
-      }).catch(console.error);
-    };
+  const pollingRef = useRef(null);
 
-    Promise.all([
+  const fetchDashboardData = useCallback(() => {
+    return Promise.all([
       api.get('/prestataires/stats/'),
       api.get('/reservations/').catch(() => ({ data: [] })),
       api.get('/retraits/').catch(() => ({ data: [] })),
@@ -57,6 +46,10 @@ export default function PrestataireDashboard() {
       setPortfolioItems(s.data.portfolio || []);
       setKycVerif(s.data.statut_verification || 'non_verifie');
     }).catch(console.error).finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    fetchDashboardData();
 
     const handleNotif = (e) => {
       const data = e.detail;
@@ -72,17 +65,35 @@ export default function PrestataireDashboard() {
         setRes(prev =>
           prev.map(r => Number(r.id) === Number(reservation_id) ? { ...r, statut } : r)
         );
-        fetchDashboardData();
+        setTimeout(fetchDashboardData, 500);
       }
     };
 
     window.addEventListener('app_notification', handleNotif);
     window.addEventListener('reservation_status_update', handleStatusUpdate);
+
+    // Refresh immédiat au retour sur l'onglet / l'app mobile
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchDashboardData();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // ── Polling de fallback toutes les 10s si WebSocket indisponible ──
+    pollingRef.current = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchDashboardData();
+      }
+    }, 10000);
+
     return () => {
       window.removeEventListener('app_notification', handleNotif);
       window.removeEventListener('reservation_status_update', handleStatusUpdate);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (pollingRef.current) clearInterval(pollingRef.current);
     };
-  }, []);
+  }, [fetchDashboardData]);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
@@ -103,6 +114,7 @@ export default function PrestataireDashboard() {
 
   const [showRetrait, setShowRetrait] = useState(false);
   const [showRetraitHistory, setShowRetraitHistory] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
 
 
@@ -221,20 +233,13 @@ export default function PrestataireDashboard() {
                 <button
                   type="button"
                   onClick={async () => {
-                    setLoading(true);
+                    setRefreshing(true);
                     try {
-                      const [s, r, rt] = await Promise.all([
-                        api.get('/prestataires/stats/'),
-                        api.get('/reservations/').catch(() => ({ data: [] })),
-                        api.get('/retraits/').catch(() => ({ data: [] })),
-                      ]);
-                      setStats(s.data);
-                      setRes((r.data || []).slice(0, 6));
-                      setRetraitHistory(rt.data || []);
-                      setPortfolioItems(s.data.portfolio || []);
+                      await fetchDashboardData();
                     } catch (e) {}
-                    setLoading(false);
+                    setRefreshing(false);
                   }}
+                  disabled={refreshing}
                   style={{
                     background: 'rgba(255, 255, 255, 0.12)',
                     border: 'none',
@@ -245,16 +250,17 @@ export default function PrestataireDashboard() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: 'white',
-                    cursor: 'pointer',
+                    cursor: refreshing ? 'not-allowed' : 'pointer',
                     fontSize: '1.1rem',
                     transition: 'all 0.2s',
-                    boxShadow: '0 4px 10px rgba(0,0,0,0.15)'
+                    boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
+                    opacity: refreshing ? 0.6 : 1
                   }}
                   onMouseOver={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'}
                   onMouseOut={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)'}
                   title="Actualiser"
                 >
-                  <i className="bi bi-arrow-clockwise" />
+                  <i className={`bi bi-arrow-clockwise${refreshing ? ' spin-icon' : ''}`} />
                 </button>
               </div>
             </div>

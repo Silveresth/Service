@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { cacheItems, getCachedItems } from '../../utils/offlineDb';
@@ -22,6 +22,8 @@ export default function MesReservations() {
   const [loading,       setLoading]       = useState(true);
   const [activeTab,     setActiveTab]     = useState('toutes');
   const [expanded,      setExpanded]      = useState(null);
+  const [refreshing,    setRefreshing]    = useState(false);
+  const pollingRef = useRef(null);
 
   // Modals state
   const [payModal,      setPayModal]      = useState(null);
@@ -33,21 +35,30 @@ export default function MesReservations() {
   const [toast,         setToast]         = useState(null);
   const [gpsReservation, setGpsReservation] = useState(null);
 
-  useEffect(() => {
-    const fetchReservations = async () => {
-      try {
-        const r = await api.get('/reservations/');
-        setReservations(r.data);
-        await cacheItems('reservations', r.data);
-      } catch (err) {
-        console.warn('[Offline] Failed to fetch reservations, loading cached:', err);
-        const cached = await getCachedItems('reservations');
-        setReservations(cached);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const fetchReservations = useCallback(async () => {
+    try {
+      const r = await api.get('/reservations/');
+      setReservations(r.data);
+      await cacheItems('reservations', r.data);
+    } catch (err) {
+      console.warn('[Offline] Failed to fetch reservations, loading cached:', err);
+      const cached = await getCachedItems('reservations');
+      setReservations(cached);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const r = await api.get('/reservations/');
+      setReservations(r.data);
+    } catch (e) {}
+    finally { setRefreshing(false); }
+  }, []);
+
+  useEffect(() => {
     fetchReservations();
 
     if (user && user.type_compte === 'client') {
@@ -76,19 +87,38 @@ export default function MesReservations() {
         setReservations(prev =>
           prev.map(r => Number(r.id) === Number(reservation_id) ? { ...r, statut } : r)
         );
-        fetchReservations();
+        // Rechargement complet après 500ms pour synchroniser tous les champs
+        setTimeout(fetchReservations, 500);
       }
     };
 
     window.addEventListener('app_notification', handleNotif);
     window.addEventListener('offline_sync_completed', handleSyncComplete);
     window.addEventListener('reservation_status_update', handleStatusUpdate);
+
+    // Refresh immédiat au retour sur l'onglet / l'app mobile
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchReservations();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // ── Polling de fallback toutes les 10s si WebSocket indisponible ──
+    pollingRef.current = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchReservations();
+      }
+    }, 10000);
+
     return () => {
       window.removeEventListener('app_notification', handleNotif);
       window.removeEventListener('offline_sync_completed', handleSyncComplete);
       window.removeEventListener('reservation_status_update', handleStatusUpdate);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (pollingRef.current) clearInterval(pollingRef.current);
     };
-  }, [user]);
+  }, [user, fetchReservations]);
 
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
@@ -136,14 +166,8 @@ export default function MesReservations() {
               </div>
               <button
                 type="button"
-                onClick={async () => {
-                  setLoading(true);
-                  try {
-                    const r = await api.get('/reservations/');
-                    setReservations(r.data);
-                  } catch (e) {}
-                  setLoading(false);
-                }}
+                onClick={handleRefresh}
+                disabled={refreshing}
                 style={{
                   background: 'rgba(255, 255, 255, 0.12)',
                   border: 'none',
@@ -154,16 +178,15 @@ export default function MesReservations() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: 'white',
-                  cursor: 'pointer',
+                  cursor: refreshing ? 'not-allowed' : 'pointer',
                   fontSize: '1.25rem',
                   transition: 'all 0.2s',
-                  boxShadow: '0 4px 10px rgba(0,0,0,0.15)'
+                  boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
+                  opacity: refreshing ? 0.6 : 1
                 }}
-                onMouseOver={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'}
-                onMouseOut={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)'}
                 title="Actualiser"
               >
-                <i className="bi bi-arrow-clockwise" />
+                <i className={`bi bi-arrow-clockwise${refreshing ? ' spin-icon' : ''}`} />
               </button>
             </div>
           </div>

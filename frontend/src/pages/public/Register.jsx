@@ -58,13 +58,15 @@ export default function Register() {
   const { user, login } = useAuth();
 
   useEffect(() => {
+    // Si l'utilisateur est déjà connecté à l'arrivée, le rediriger
     if (user) {
       const type = user?.type_compte;
       if (user?.is_staff || type === 'admin') navigate('/admin-dashboard', { replace: true });
       else if (type === 'prestataire') navigate('/prestataire-dashboard', { replace: true });
       else navigate('/services', { replace: true });
     }
-  }, [user, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // ⚠️ Intentionnellement vide: on vérifie SEULEMENT au montage du composant
 
   const redirectAfterLogin = (data) => {
     login(data);

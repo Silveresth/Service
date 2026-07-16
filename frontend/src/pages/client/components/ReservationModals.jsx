@@ -1,8 +1,16 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import api from '../../../api/axios';
+
+/* Hook utilitaire : retourne une ref qui est true tant que le composant est monté */
+function useMountedRef() {
+  const ref = useRef(true);
+  useEffect(() => { ref.current = true; return () => { ref.current = false; }; }, []);
+  return ref;
+}
 
 /* ─── MODAL PAIEMENT ─── */
 export function PayModal({ reservation, onClose, setReservations, showToast }) {
+  const isMounted = useMountedRef();
   const [payPhone, setPayPhone] = useState('');
   const [payMethode, setPayMethode] = useState('moov');
   const [paySubmitting, setPaySubmitting] = useState(false);
@@ -29,9 +37,9 @@ export function PayModal({ reservation, onClose, setReservations, showToast }) {
       showToast(isFrais ? 'Frais de mise en relation payés !' : 'Paiement confirmé ! 🎉');
       onClose();
     } catch (e) {
-      setPayError(e.response?.data?.error || 'Erreur de paiement.');
+      if (isMounted.current) setPayError(e.response?.data?.error || 'Erreur de paiement.');
     } finally {
-      setPaySubmitting(false);
+      if (isMounted.current) setPaySubmitting(false);
     }
   };
 
@@ -142,6 +150,7 @@ export function PayModal({ reservation, onClose, setReservations, showToast }) {
 
 /* ─── MODAL FIXATION DE PRIX ─── */
 export function PriceModal({ reservation, onClose, setReservations, showToast }) {
+  const isMounted = useMountedRef();
   const [finalPriceInput, setFinalPriceInput] = useState(Number(reservation.montant).toString());
   const [priceSubmitting, setPriceSubmitting] = useState(false);
   const [priceError, setPriceError] = useState('');
@@ -165,9 +174,9 @@ export function PriceModal({ reservation, onClose, setReservations, showToast })
       showToast('Prix fixé et envoyé au client !');
       onClose();
     } catch (e) {
-      setPriceError(e.response?.data?.error || 'Erreur lors de la fixation du prix.');
+      if (isMounted.current) setPriceError(e.response?.data?.error || 'Erreur lors de la fixation du prix.');
     } finally {
-      setPriceSubmitting(false);
+      if (isMounted.current) setPriceSubmitting(false);
     }
   };
 
@@ -244,6 +253,7 @@ export function PriceModal({ reservation, onClose, setReservations, showToast })
 
 /* ─── MODAL REPLANIFICATION / PROPOSITION CRÉNEAU ─── */
 export function RescheduleModal({ reservation, onClose, setReservations, showToast }) {
+  const isMounted = useMountedRef();
   const [newDateTimeInput, setNewDateTimeInput] = useState('');
   const [rescheduleSubmitting, setRescheduleSubmitting] = useState(false);
   const [rescheduleError, setRescheduleError] = useState('');
@@ -263,9 +273,9 @@ export function RescheduleModal({ reservation, onClose, setReservations, showToa
       showToast('Nouveau créneau proposé !');
       onClose();
     } catch (e) {
-      setRescheduleError(e.response?.data?.error || 'Erreur lors de la proposition du créneau.');
+      if (isMounted.current) setRescheduleError(e.response?.data?.error || 'Erreur lors de la proposition du créneau.');
     } finally {
-      setRescheduleSubmitting(false);
+      if (isMounted.current) setRescheduleSubmitting(false);
     }
   };
 
@@ -333,6 +343,7 @@ export function RescheduleModal({ reservation, onClose, setReservations, showToa
 
 /* ─── MODAL CONFIRMATION (ANNULER OU TERMINER) ─── */
 export function ConfirmModal({ confirmInfo, onClose, setReservations, showToast }) {
+  const isMounted = useMountedRef();
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
 
   const submitConfirmAction = async () => {
@@ -350,7 +361,7 @@ export function ConfirmModal({ confirmInfo, onClose, setReservations, showToast 
     } catch {
       showToast('Une erreur est survenue.', 'error');
     } finally {
-      setConfirmSubmitting(false);
+      if (isMounted.current) setConfirmSubmitting(false);
     }
   };
 
@@ -411,6 +422,7 @@ export function ConfirmModal({ confirmInfo, onClose, setReservations, showToast 
 
 /* ─── MODAL DÉCLARATION LITIGE ─── */
 export function LitigeModal({ reservation, onClose, setReservations, showToast }) {
+  const isMounted = useMountedRef();
   const [litigeMotif, setLitigeMotif] = useState('');
   const [litigeDesc, setLitigeDesc] = useState('');
   const [litigeSubmitting, setLitigeSubmitting] = useState(false);
@@ -434,7 +446,7 @@ export function LitigeModal({ reservation, onClose, setReservations, showToast }
     } catch (e) {
       showToast(e.response?.data?.error || 'Erreur lors de la déclaration.', 'error');
     } finally {
-      setLitigeSubmitting(false);
+      if (isMounted.current) setLitigeSubmitting(false);
     }
   };
 
