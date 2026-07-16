@@ -30,6 +30,16 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (user && user.id) {
+      import('../utils/pushNotifications')
+        .then(({ initPushNotifications }) => {
+          initPushNotifications(user.id);
+        })
+        .catch(err => console.error('Failed to load pushNotifications utility:', err));
+    }
+  }, [user]);
+
   // ✅ FIX: login reçoit { access, refresh, user } depuis le backend
   const login = (data) => {
     if (data.access) {

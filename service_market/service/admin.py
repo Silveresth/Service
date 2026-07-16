@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, FCMDevice
 
 # Configuration de l'affichage des comptes
 @admin.register(Compte)
@@ -48,6 +48,7 @@ admin.site.register(Prestataire)
 admin.site.register(Atelier)
 admin.site.register(Paiement)
 admin.site.register(Evaluation)
+admin.site.register(FCMDevice)
 
 @admin.register(Categorie)
 class CategorieAdmin(admin.ModelAdmin):

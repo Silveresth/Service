@@ -788,9 +788,59 @@
   }
 
   .cb-header {
-    padding: 14px 16px;
+    padding: 12px 12px;
+    gap: 8px;
   }
 
+  .cb-header-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.95rem;
+  }
+
+  .cb-header-title {
+    font-size: 0.82rem;
+  }
+
+  .cb-header-sub {
+    font-size: 0.6rem;
+  }
+
+  .cb-header-actions {
+    gap: 4px;
+  }
+
+  .cb-icon-btn,
+  .cb-close {
+    width: 27px;
+    height: 27px;
+    font-size: 0.78rem;
+  }
+}
+
+/* Écrans très étroits : on gagne encore un peu de place en masquant le sous-titre */
+@media (max-width: 360px) {
+  .cb-header {
+    padding: 10px 10px;
+    gap: 6px;
+  }
+
+  .cb-header-sub {
+    display: none;
+  }
+
+  .cb-header-actions {
+    gap: 3px;
+  }
+
+  .cb-icon-btn,
+  .cb-close {
+    width: 25px;
+    height: 25px;
+  }
+}
+
+@media (max-width: 480px) {
   .cb-messages {
     padding: 12px 12px;
   }

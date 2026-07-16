@@ -123,28 +123,28 @@ export default function AdminAllRetraits() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button 
               className={filter === 'en_attente' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'en_attente' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' } : {}}
+              style={filter !== 'en_attente' ? { background: 'transparent', border: '2px solid var(--text-muted)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('en_attente')}
             >
               En attente ({retraits.filter(r => r.statut === 'en_attente').length})
             </button>
             <button 
               className={filter === 'validee' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter === 'validee' ? { background: '#10b981' } : { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' }}
+              style={filter === 'validee' ? { background: '#10b981' } : { background: 'transparent', border: '2px solid var(--text-muted)', color: 'var(--text-muted)' }}
               onClick={() => setFilter('validee')}
             >
               Validées ({retraits.filter(r => r.statut === 'validee').length})
             </button>
             <button 
               className={filter === 'rejetee' ? 'btn-danger-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'rejetee' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' } : {}}
+              style={filter !== 'rejetee' ? { background: 'transparent', border: '2px solid var(--text-muted)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('rejetee')}
             >
               Rejetées ({retraits.filter(r => r.statut === 'rejetee').length})
             </button>
             <button 
               className={filter === 'all' ? 'btn-secondary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'all' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted, #64748b)' } : {}}
+              style={filter !== 'all' ? { background: 'transparent', border: '2px solid var(--text-muted)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('all')}
             >
               Tous ({retraits.length})
@@ -183,7 +183,7 @@ export default function AdminAllRetraits() {
                           <strong>{r.prestataire_nom}</strong>
                         </td>
                         <td>
-                          <strong style={{ color: '#0284c7', fontSize: '1rem' }}>
+                          <strong style={{ color: 'var(--primary-color)', fontSize: '1rem' }}>
                             {Number(r.montant).toLocaleString()} F
                           </strong>
                         </td>
@@ -196,7 +196,7 @@ export default function AdminAllRetraits() {
                           <span style={{ fontStyle: 'italic' }}>{r.numero_paiement}</span>
                         </td>
                         <td>
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                             {r.date_demande ? new Date(r.date_demande).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
                           </span>
                         </td>
@@ -220,7 +220,7 @@ export default function AdminAllRetraits() {
                               </button>
                             </div>
                           ) : (
-                            <span style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.85rem' }}>{r.notes_admin || '—'}</span>
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{r.notes_admin || '—'}</span>
                           )}
                         </td>
                       </tr>
@@ -268,8 +268,8 @@ export default function AdminAllRetraits() {
                   )}
                 </div>
               </div>
-              <div className="modal-footer-custom" style={{ padding: '16px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                <button type="button" className="btn-secondary-custom" onClick={() => setActionModal(null)} style={{ padding: '8px 16px', borderRadius: 10, border: 'none', background: '#f1f5f9', color: 'var(--text-muted, #64748b)', fontWeight: 700, cursor: 'pointer' }}>Annuler</button>
+              <div className="modal-footer-custom" style={{ padding: '16px 20px', borderTop: '1px solid var(--border-light)', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn-secondary-custom" onClick={() => setActionModal(null)} style={{ padding: '8px 16px', borderRadius: 10, border: 'none', background: 'var(--bg-primary)', color: 'var(--text-muted)', fontWeight: 700, cursor: 'pointer' }}>Annuler</button>
                 <button 
                   type="submit" 
                   disabled={submitting}

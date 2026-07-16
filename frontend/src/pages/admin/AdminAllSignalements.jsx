@@ -130,7 +130,7 @@ export default function AdminAllSignalements() {
                           <strong>{r.client_username}</strong>
                         </td>
                         <td>
-                          <Link to={`/prestataire/${r.prestataire}`} style={{ textDecoration: 'none', color: '#0284c7', fontWeight: 700 }}>
+                          <Link to={`/prestataire/${r.prestataire}`} style={{ textDecoration: 'none', color: 'var(--primary-color)', fontWeight: 700 }}>
                             {r.prestataire_nom} (@{r.prestataire_username})
                           </Link>
                         </td>

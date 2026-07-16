@@ -469,3 +469,17 @@ class Favori(models.Model):
 
     def __str__(self):
         return f"Favori: {self.client.user.username} -> {self.prestataire.user.username}"
+
+
+class FCMDevice(models.Model):
+    user = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='fcm_devices')
+    token = models.CharField(max_length=255, unique=True)
+    device_type = models.CharField(max_length=50, blank=True, null=True) # android, ios, web
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Appareil FCM"
+        verbose_name_plural = "Appareils FCM"
+
+    def __str__(self):
+        return f"{self.user.username} - {self.device_type} ({self.token[:12]}...)"

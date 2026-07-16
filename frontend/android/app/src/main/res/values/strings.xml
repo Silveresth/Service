@@ -4,4 +4,5 @@
     <string name="title_activity_main">ServiceMarket</string>
     <string name="package_name">com.servicemarket.app</string>
     <string name="custom_url_scheme">com.servicemarket.app</string>
+    <string name="server_client_id">933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com</string>
 </resources>

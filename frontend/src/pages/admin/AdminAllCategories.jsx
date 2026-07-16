@@ -2,13 +2,7 @@ import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import ConfirmModal from '../../components/ConfirmModal';
-
-const ICONE_SUGGESTIONS = [
-  'bi-lightbulb', 'bi-tools', 'bi-house', 'bi-car-front', 'bi-camera',
-  'bi-scissors', 'bi-laptop', 'bi-heart-pulse', 'bi-brush', 'bi-wrench',
-  'bi-music-note', 'bi-tree', 'bi-book', 'bi-bicycle', 'bi-shield-check',
-  'bi-people', 'bi-star', 'bi-flower1', 'bi-cup-hot', 'bi-hammer',
-];
+import { ICONE_SUGGESTIONS } from './adminallcategories.constants';
 
 export default function AdminAllCategories() {
   const [categories, setCategories]   = useState([]);
@@ -124,7 +118,7 @@ export default function AdminAllCategories() {
                     placeholder="Ex: Plomberie, Électricité…"
                     value={form.nom}
                     onChange={e => setForm(f => ({ ...f, nom: e.target.value }))}
-                    style={{ borderRadius: 10, border: '1.5px solid #e2e8f0', padding: '10px 14px' }}
+                    style={{ borderRadius: 10, border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
                   />
                 </div>
 
@@ -139,7 +133,7 @@ export default function AdminAllCategories() {
                       placeholder="Ex: bi-tools"
                       value={form.icone}
                       onChange={e => setForm(f => ({ ...f, icone: e.target.value }))}
-                      style={{ borderRadius: 10, border: '1.5px solid #e2e8f0', padding: '10px 14px' }}
+                      style={{ borderRadius: 10, border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
                     />
                     {form.icone && (
                       <i className={`bi ${form.icone}`} style={{ fontSize: '1.4rem', color: 'var(--primary-color)', flexShrink: 0 }}></i>
@@ -162,13 +156,13 @@ export default function AdminAllCategories() {
                       title={ic}
                       style={{
                         width: 40, height: 40, borderRadius: 8, border: '1.5px solid',
-                        borderColor: form.icone === ic ? 'var(--primary-color)' : '#e2e8f0',
-                        background: form.icone === ic ? '#e0f2fe' : 'white',
+                        borderColor: form.icone === ic ? 'var(--primary-color)' : 'var(--border-light)',
+                        background: form.icone === ic ? 'var(--primary-light)' : 'white',
                         cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                         transition: 'all 0.15s',
                       }}
                     >
-                      <i className={`bi ${ic}`} style={{ fontSize: '1.1rem', color: form.icone === ic ? 'var(--primary-color)' : 'var(--text-muted, #64748b)' }}></i>
+                      <i className={`bi ${ic}`} style={{ fontSize: '1.1rem', color: form.icone === ic ? 'var(--primary-color)' : 'var(--text-muted)' }}></i>
                     </button>
                   ))}
                 </div>
@@ -235,14 +229,14 @@ export default function AdminAllCategories() {
                         <td>
                           <div style={{
                             width: 38, height: 38, borderRadius: 10,
-                            background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                           }}>
                             <i className={`bi ${c.icone}`} style={{ fontSize: '1.1rem', color: 'var(--primary-color)' }}></i>
                           </div>
                         </td>
                         <td><strong>{c.nom}</strong></td>
                         <td>
-                          <code style={{ background: '#f1f5f9', padding: '2px 8px', borderRadius: 6, fontSize: '0.8rem' }}>
+                          <code style={{ background: 'var(--bg-primary)', padding: '2px 8px', borderRadius: 6, fontSize: '0.8rem' }}>
                             {c.icone}
                           </code>
                         </td>

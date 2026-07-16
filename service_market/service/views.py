@@ -3,12 +3,12 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
-from django.db.models import Sum
+from django.db.models import F, Sum, Count, Avg, FloatField, ExpressionWrapper, Value
+from django.db.models.functions import Cast, Radians, Sin, Cos, ASin, Sqrt
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
-from django.db.models import F, Sum, Count
 
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription, FCMDevice
 from .serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -32,7 +32,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
 
 
-from .utils_notifications import create_notification, send_notification_ws
+from .utils_notifications import create_notification, send_notification_ws, send_fcm_push
 
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests as google_requests
@@ -180,6 +180,55 @@ class AuthViewSet(viewsets.ViewSet):
             return self.register_prestataire(request)
         return self.register_client(request)
 
+    @action(detail=False, methods=['post'])
+    def validate_field(self, request):
+        field = request.data.get('field')
+        value = request.data.get('value', '').strip()
+        
+        if not field:
+            return Response({'error': "Le champ 'field' est requis."}, status=400)
+            
+        import re
+        if field == 'email':
+            if not value:
+                return Response({'valid': False, 'error': "L'email est requis."}, status=200)
+            
+            if not re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$', value):
+                return Response({'valid': False, 'error': "Format d'email invalide."}, status=200)
+                
+            if Compte.objects.filter(email__iexact=value).exists():
+                return Response({'valid': False, 'error': "Un compte existe déjà avec cet email."}, status=200)
+                
+            from .utils import check_email_existence
+            is_valid, err_msg = check_email_existence(value)
+            if not is_valid:
+                return Response({'valid': False, 'error': err_msg}, status=200)
+                
+            return Response({'valid': True}, status=200)
+            
+        elif field == 'username':
+            if not value:
+                return Response({'valid': False, 'error': "Le nom d'utilisateur est requis."}, status=200)
+            if len(value) < 3:
+                return Response({'valid': False, 'error': "Le nom d'utilisateur doit contenir au moins 3 caractères."}, status=200)
+            if not re.match(r'^[a-zA-Z0-9_.-]+$', value):
+                return Response({'valid': False, 'error': "Le nom d'utilisateur ne peut contenir que des lettres, chiffres, tirets, underscores ou points."}, status=200)
+            if Compte.objects.filter(username__iexact=value).exists():
+                return Response({'valid': False, 'error': "Ce nom d'utilisateur est déjà pris."}, status=200)
+            return Response({'valid': True}, status=200)
+            
+        elif field == 'telephone':
+            if not value:
+                return Response({'valid': False, 'error': "Le numéro de téléphone est requis."}, status=200)
+            clean_phone = re.sub(r'[^\d+]', '', value)
+            if len(clean_phone) < 8:
+                return Response({'valid': False, 'error': "Le numéro de téléphone doit contenir au moins 8 chiffres."}, status=200)
+            if Compte.objects.filter(telephone=value).exists():
+                return Response({'valid': False, 'error': "Ce numéro de téléphone est déjà utilisé par un autre compte."}, status=200)
+            return Response({'valid': True}, status=200)
+            
+        return Response({'error': f"Validation non supportée pour le champ '{field}'."}, status=400)
+
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAdminUser])
     def broadcast_update(self, request):
         """
@@ -268,6 +317,81 @@ class AuthViewSet(viewsets.ViewSet):
             'refresh': str(refresh),
             'user':    CompteSerializer(compte).data,
         })
+
+    @action(detail=False, methods=['post'], url_path='forgot-password')
+    def forgot_password(self, request):
+        """
+        Demande de réinitialisation du mot de passe.
+        Envoie un email avec un lien sécurisé valable 1h.
+        """
+        email = (request.data.get('email') or '').strip().lower()
+        if not email:
+            return Response({'error': 'Adresse email requise.'}, status=400)
+
+        # Always return success (security: don't reveal if email exists)
+        user = Compte.objects.filter(email__iexact=email).first()
+        if user:
+            from django.contrib.auth.tokens import default_token_generator
+            from django.utils.encoding import force_bytes
+            from django.utils.http import urlsafe_base64_encode
+            from django.core.mail import send_mail
+            from django.conf import settings as dj_settings
+
+            uid   = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+
+            frontend_url = getattr(dj_settings, 'FRONTEND_URL', 'https://apk-back.onrender.com')
+            reset_link   = f"{frontend_url}/#/reset-password/{uid}/{token}/"
+
+            subject = "🔑 Service Market – Réinitialisation de votre mot de passe"
+            body = (
+                f"Bonjour {user.first_name or user.username},\n\n"
+                f"Vous avez demandé la réinitialisation de votre mot de passe Service Market.\n\n"
+                f"Cliquez sur le lien ci-dessous pour choisir un nouveau mot de passe (lien valable 1 heure) :\n"
+                f"👉 {reset_link}\n\n"
+                f"Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.\n\n"
+                f"L'équipe Service Market"
+            )
+            try:
+                send_mail(subject, body, dj_settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
+                logger.info(f"[PasswordReset] Email envoyé à {user.email}")
+            except Exception as e:
+                logger.error(f"[PasswordReset] Échec envoi email : {e}")
+
+        return Response({'success': "Si cette adresse email est associée à un compte, vous recevrez un lien de réinitialisation dans quelques minutes."})
+
+    @action(detail=False, methods=['post'], url_path='reset-password')
+    def reset_password(self, request):
+        """
+        Confirmation du nouveau mot de passe via uid + token.
+        """
+        uid      = request.data.get('uid', '')
+        token    = request.data.get('token', '')
+        password = request.data.get('password', '')
+
+        if not (uid and token and password):
+            return Response({'error': 'uid, token et password sont requis.'}, status=400)
+
+        if len(password) < 8:
+            return Response({'error': 'Le mot de passe doit contenir au moins 8 caractères.'}, status=400)
+
+        try:
+            from django.utils.encoding import force_str
+            from django.utils.http import urlsafe_base64_decode
+            from django.contrib.auth.tokens import default_token_generator
+
+            pk   = force_str(urlsafe_base64_decode(uid))
+            user = Compte.objects.get(pk=pk)
+        except Exception:
+            return Response({'error': 'Lien invalide ou expiré.'}, status=400)
+
+        if not default_token_generator.check_token(user, token):
+            return Response({'error': 'Ce lien de réinitialisation a expiré ou est invalide.'}, status=400)
+
+        user.set_password(password)
+        user.save()
+        logger.info(f"[PasswordReset] Mot de passe réinitialisé pour {user.username}")
+        return Response({'success': 'Votre mot de passe a été réinitialisé avec succès. Vous pouvez maintenant vous connecter.'})
 
 
 # ── Compte ───────────────────────────────────────────────────────
@@ -628,7 +752,18 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         # Exclure les administrateurs (is_staff = True) de la liste publique des prestataires
         queryset = Prestataire.objects.select_related('user').filter(user__is_staff=False)
         statut = self.request.query_params.get('statut_verification')
-        if statut:
+        if statut == 'verifie':
+            from django.db.models import Q
+            from django.utils import timezone
+            now = timezone.now()
+            queryset = queryset.filter(
+                Q(statut_verification='verifie') |
+                Q(
+                    Q(type_abonnement__in=['pro', 'prestige']) &
+                    (Q(date_expiration_abonnement__isnull=True) | Q(date_expiration_abonnement__gt=now))
+                )
+            )
+        elif statut:
             queryset = queryset.filter(statut_verification=statut)
         return queryset
 
@@ -967,17 +1102,70 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         if certification:
             prestataire.document_certification = certification
             
-        prestataire.statut_verification = 'en_cours'
+        # --- Smile Identity Integration (Automated KYC & Liveness Check) ---
+        liveness_verified = request.data.get('liveness_verified')
+        biometric_score = request.data.get('biometric_confidence_score')
+        ocr_extracted_data = request.data.get('ocr_extracted_data')
+        
+        is_auto_verified = False
+        score_val = 0.0
+        
+        if liveness_verified == 'true' and biometric_score:
+            try:
+                score_val = float(biometric_score)
+            except ValueError:
+                score_val = 0.0
+                
+            if score_val >= 90.0:
+                is_auto_verified = True
+                
+        if is_auto_verified:
+            prestataire.statut_verification = 'verifie'
+            # Automatic extraction & updating of Togo CNI / Passport details
+            import json
+            try:
+                if ocr_extracted_data:
+                    ocr_data = json.loads(ocr_extracted_data)
+                    user = prestataire.user
+                    modified_user = False
+                    if ocr_data.get('firstname') and not user.first_name:
+                        user.first_name = ocr_data['firstname']
+                        modified_user = True
+                    if ocr_data.get('lastname') and not user.last_name:
+                        user.last_name = ocr_data['lastname']
+                        modified_user = True
+                    if modified_user:
+                        user.save()
+            except Exception as e:
+                logger.warning(f"[SmileID OCR] Impossible de parser/enregistrer les donnees OCR : {e}")
+        else:
+            prestataire.statut_verification = 'en_cours'
+            
         prestataire.save()
         
         from .models import Administrateur
-        # Notify admins
-        for admin_profile in Administrateur.objects.all():
+        # Notify user and admins
+        if is_auto_verified:
             create_notification(
-                admin_profile.user,
-                f"KYC soumis par le Prestataire {prestataire.user.username}. En attente de validation.",
+                prestataire.user,
+                f"Félicitations ! Vos documents KYC ont été vérifiés automatiquement par l'IA de Smile Identity (Score de confiance biométrique : {score_val}%). Votre badge 'Artisan vérifié' est maintenant actif !",
                 'systeme'
             )
+            # Notify admins of automated verification
+            for admin_profile in Administrateur.objects.all():
+                create_notification(
+                    admin_profile.user,
+                    f"Vérification automatique KYC réussie pour @{prestataire.user.username} via Smile Identity (Liveness check validé, Confiance : {score_val}%).",
+                    'systeme'
+                )
+        else:
+            # Fallback manual validation path
+            for admin_profile in Administrateur.objects.all():
+                create_notification(
+                    admin_profile.user,
+                    f"KYC soumis manuellement par le Prestataire {prestataire.user.username}. En attente de validation.",
+                    'systeme'
+                )
             
         return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
 
@@ -1054,7 +1242,26 @@ class ReservationViewSet(viewsets.ModelViewSet):
         client, created = Client.objects.get_or_create(user=self.request.user)
         if created:
             logger.info(f"Created missing Client profile for user {self.request.user.username}")
-        serializer.save(client=client)
+        reservation = serializer.save(client=client)
+
+        # 🔔 Send native FCM push notification to the provider on new booking
+        try:
+            prestataire_user = reservation.service.prestataire.user
+            client_name = self.request.user.get_full_name() or self.request.user.username
+            service_name = reservation.service.nom
+            send_fcm_push(
+                user=prestataire_user,
+                title="🛎️ Nouvelle réservation !",
+                body=f"{client_name} vient de réserver votre service « {service_name} ».",
+                data={
+                    'type': 'reservation',
+                    'reservation_id': str(reservation.id),
+                    'url': f'/prestataire/reservations/{reservation.id}'
+                }
+            )
+        except Exception as e:
+            logger.error(f"FCM push failed for new reservation #{reservation.id}: {e}")
+
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -1500,6 +1707,28 @@ class NotificationViewSet(viewsets.ModelViewSet):
         return Response({'ok': True, 'deleted': 1})
 
 
+class FCMViewSet(viewsets.ViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @action(detail=False, methods=['post'], url_path='register')
+    def register_device(self, request):
+        token = request.data.get('token')
+        device_type = request.data.get('device_type')
+        if not token:
+            return Response({'error': 'Token est obligatoire'}, status=400)
+
+        # Register or update the device token
+        device, created = FCMDevice.objects.get_or_create(
+            token=token,
+            defaults={'user': request.user, 'device_type': device_type}
+        )
+        if not created:
+            device.user = request.user
+            device.device_type = device_type
+            device.save()
+
+        return Response({'success': True, 'message': 'Appareil enregistré avec succès.'})
+
 
 # ── Atelier ──────────────────────────────────────────────────────
 class AtelierViewSet(viewsets.ModelViewSet):
@@ -1511,7 +1740,18 @@ class AtelierViewSet(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        return Atelier.objects.filter(est_actif=True)
+        from django.db.models import Q
+        from django.utils import timezone
+        now = timezone.now()
+        return Atelier.objects.filter(
+            est_actif=True
+        ).filter(
+            Q(prestataire__statut_verification='verifie') | 
+            Q(
+                Q(prestataire__type_abonnement__in=['pro', 'prestige']) &
+                (Q(prestataire__date_expiration_abonnement__isnull=True) | Q(prestataire__date_expiration_abonnement__gt=now))
+            )
+        )
 
     def perform_create(self, serializer):
         prestataire, created = Prestataire.objects.get_or_create(user=self.request.user)
@@ -1646,12 +1886,12 @@ class SmartMatchViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['post'])
     def match(self, request):
         data = request.data
-        client_lat = data.get('lat', 6.125)
-        client_lon = data.get('lon', 1.232)
+        client_lat = float(data.get('lat', 6.125))
+        client_lon = float(data.get('lon', 1.232))
         budget_max = data.get('budget_max', 20000)
         categories = data.get('categories', [])
 
-        # Nouveaux paramètres côté frontend
+        # Distance filter
         distance_max = data.get('distance_max', 20.0)
         try:
             distance_max = float(distance_max)
@@ -1660,21 +1900,38 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
         mieux_note = bool(data.get('mieux_note', False))
 
-        # Récupérer ateliers actifs pour géoloc
-        ateliers = Atelier.objects.filter(est_actif=True).select_related('prestataire__user', 'prestataire')
+        # Convert coordinates to radians
+        rad_lat_client = radians(client_lat)
+        rad_lon_client = radians(client_lon)
+
+        # Haversine expression directly in the database
+        dlat = Radians(Cast(F('latitude'), FloatField())) - rad_lat_client
+        dlon = Radians(Cast(F('longitude'), FloatField())) - rad_lon_client
+
+        a = (
+            Sin(dlat / 2.0) ** 2 +
+            cos(rad_lat_client) * Cos(Radians(Cast(F('latitude'), FloatField()))) * Sin(dlon / 2.0) ** 2
+        )
+
+        distance_expr = ExpressionWrapper(
+            2.0 * 6371.0 * ASin(Sqrt(a)),
+            output_field=FloatField()
+        )
+
+        # Annotate active ateliers with their calculated distance in DB
+        ateliers = Atelier.objects.filter(est_actif=True).annotate(
+            distance_km=distance_expr
+        ).select_related('prestataire__user', 'prestataire')
+        
         services = Service.objects.filter(disponibilite=True).select_related('prestataire', 'categorie')
 
-        # Robustesse catégories: normalisation trim/lower
+        # Categories normalization
         categories_norm = [
             (c or '').strip().lower()
             for c in (categories or [])
             if (c or '').strip()
         ]
 
-        # score final stable (0..1) par service
-        best_by_service = {}  # service_id -> {score, distance}
-
-        # helper local pour normaliser avec robustesse aux accents
         def normalize_accents(text):
             if not text:
                 return ""
@@ -1684,11 +1941,6 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
         categories_norm_clean = [normalize_accents(c) for c in categories_norm]
 
-        # Robustesse supplémentaire : le frontend envoie désormais l'ID de la
-        # catégorie (choisi via un menu déroulant relié à la vraie liste de
-        # catégories en base), ce qui est fiable à 100% (pas de souci
-        # d'accents/majuscules/orthographe). On garde aussi le matching par
-        # nom normalisé pour la rétrocompatibilité avec d'anciens clients.
         categories_ids_clean = set()
         for c in (categories or []):
             try:
@@ -1696,7 +1948,6 @@ class SmartMatchViewSet(viewsets.ViewSet):
             except (TypeError, ValueError):
                 pass
 
-        # Petit debug (optionnel)
         debug = bool(data.get('debug', False) or data.get('debug_smartmatch', False))
         debug_used_filters = {
             'budget_max': budget_max,
@@ -1706,36 +1957,21 @@ class SmartMatchViewSet(viewsets.ViewSet):
             'client_lat': client_lat,
             'client_lon': client_lon,
         }
-        debug_breakdown = []  # garder juste les 10 premiers services les plus pertinents
 
         def calculate_matches(d_max):
             matches_dict = {}
-            for atelier in ateliers:
+            # Filter ateliers in DB using the distance calculated in DB
+            ateliers_filtered = ateliers.filter(distance_km__lte=d_max)
+
+            for atelier in ateliers_filtered:
                 prestataire = atelier.prestataire
-                distance_km = float(
-                    self.haversine_distance(
-                        client_lat, client_lon,
-                        float(atelier.latitude), float(atelier.longitude)
-                    )
-                )
+                distance_km = float(atelier.distance_km)
 
                 if distance_km <= 0:
                     distance_km = 0.01
-                if distance_km > d_max:
-                    continue
-
-                # Score distance: 1 proche -> 0 à d_max km
-                distance_score = max(0.0, 1.0 - (distance_km / (d_max or 1.0)))
 
                 prest_services = services.filter(prestataire=prestataire)
 
-                # Si l'utilisateur a choisi une/des catégorie(s) précise(s),
-                # c'est un FILTRE STRICT et non plus un simple bonus de score.
-                # Avant : une catégorie non choisie perdait seulement 35% du
-                # score (cat_match=0), mais pouvait quand même l'emporter si
-                # elle était très bien notée / peu chère / proche — d'où le
-                # même service (ex: "peinture") systématiquement remonté en
-                # tête peu importe la catégorie sélectionnée dans le filtre.
                 if categories_ids_clean or categories_norm_clean:
                     prest_services = [
                         s for s in prest_services
@@ -1744,23 +1980,9 @@ class SmartMatchViewSet(viewsets.ViewSet):
                     ]
 
                 for service in prest_services:
-                    try:
-                        budget = float(budget_max or 1)
-                    except Exception:
-                        budget = 1.0
-
-                    service_prix = float(service.prix or 0)
-
-                    if budget_max is not None and float(service_prix) > float(budget):
-                        prix_norm = 0.05
-                    else:
-                        # Correction : Plus le prix est bas par rapport au budget max, plus le score est élevé.
-                        ratio = service_prix / (budget or 1.0)
-                        prix_norm = 1.0 - (ratio * 0.8)
-
-                    # Note (0..5) calculée sur les évaluations du service
-                    avg = Evaluation.objects.filter(reservation__service=service).aggregate(_avg=Sum('note'))['_avg']
-                    nb = Evaluation.objects.filter(reservation__service=service).count()
+                    # Note moyenne of the prestataire (0..5)
+                    avg = Evaluation.objects.filter(reservation__service__prestataire=prestataire).aggregate(_avg=Sum('note'))['_avg']
+                    nb = Evaluation.objects.filter(reservation__service__prestataire=prestataire).count()
 
                     if nb and avg is not None:
                         note_avg = float(avg) / float(nb)
@@ -1769,29 +1991,17 @@ class SmartMatchViewSet(viewsets.ViewSet):
                         global_nb = Evaluation.objects.count()
                         note_avg = (float(global_avg) / float(global_nb)) if (global_nb and global_avg is not None) else 3.5
 
-                    note_score = max(0.0, min(note_avg / 5.0, 1.0))
+                    # Completion rate of the prestataire (0..1)
+                    total_res = Reservation.objects.filter(service__prestataire=prestataire).count()
+                    completed_res = Reservation.objects.filter(service__prestataire=prestataire, statut='terminee').count()
+                    completion_rate = float(completed_res) / float(total_res) if total_res > 0 else 1.0
 
-                    prix_score = prix_norm
+                    # Weighted score formula: Score = (Note moyenne × 0.4) + (Taux de complétion × 0.3) - (Distance en km × 0.3)
+                    final_score = (note_avg * 0.4) + (completion_rate * 0.3) - (distance_km * 0.3)
 
-                    # Pondération : la catégorie est désormais filtrée en amont
-                    # (voir plus haut), il ne reste donc à équilibrer que
-                    # distance / note / prix.
-                    distance_w = 0.40
-                    note_w = 0.25
-                    prix_w = 0.25
-
+                    # Option to favor rating even more if requested
                     if mieux_note:
-                        note_w = 0.45
-                        distance_w = 0.30
-                        prix_w = 0.15
-
-                    weight_sum = (distance_w + note_w + prix_w) or 1.0
-
-                    final_score = (
-                        distance_w * distance_score +
-                        note_w      * note_score +
-                        prix_w      * prix_score
-                    ) / weight_sum
+                        final_score = (note_avg * 0.6) + (completion_rate * 0.2) - (distance_km * 0.2)
 
                     current = matches_dict.get(service.id)
                     if current is None or final_score > current['score']:
@@ -1803,19 +2013,13 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
         best_by_service = calculate_matches(distance_max)
 
-        # Fallback si aucun prestataire n'est trouvé dans le rayon initial : on élargit la recherche
-        # à une distance globale (10 000 km) pour que les tests en ligne ou hors-zone retournent des résultats
+        # Fallback if no matching prestataire in range: expand range (10,000 km)
         if not best_by_service:
             best_by_service = calculate_matches(10000.0)
 
         if not best_by_service:
             msg = 'Aucun prestataire trouvé à proximité'
             if categories_ids_clean or categories_norm_clean:
-                # Diagnostic précis pour comprendre POURQUOI c'est vide,
-                # au lieu de renvoyer un message générique qui fait croire
-                # à un bug de filtre alors que c'est souvent un problème de
-                # données (le prestataire n'a pas encore créé/activé son
-                # atelier, donc il n'a pas de position GPS pour le matching).
                 cat_services_qs = Service.objects.filter(disponibilite=True).select_related('prestataire', 'categorie')
                 cat_services_qs = [
                     s for s in cat_services_qs
@@ -1831,10 +2035,12 @@ class SmartMatchViewSet(viewsets.ViewSet):
                     if not has_any_atelier:
                         msg = ("Cette catégorie a des services, mais le(s) prestataire(s) concerné(s) n'ont "
                                "pas encore renseigné leur atelier (localisation GPS), donc ils ne peuvent pas "
-                               "apparaître dans le smart match. Essayez une autre catégorie ou 'Tous'.")
+                               "apparaître dans le smart match. Essayez une autre catégorie ou 'Tous'."
+                               )
                     elif not has_active_atelier:
                         msg = ("Cette catégorie a des services, mais l'atelier du/des prestataire(s) n'est pas "
-                               "actif actuellement. Essayez une autre catégorie ou 'Tous'.")
+                               "actif actuellement. Essayez une autre catégorie ou 'Tous'."
+                               )
                     else:
                         msg = "Aucun prestataire trouvé pour cette catégorie. Essayez une autre catégorie ou 'Tous'."
             return Response({'top_matches': [], 'message': msg})
@@ -3769,18 +3975,22 @@ def chatbot_view(request):
         # System Prompt
         system_prompt = (
             "Tu es 'SM-Assistant', l'IA officielle de Service Market Togo. "
-            "Ton but est d'aider les utilisateurs à trouver les meilleurs prestataires de services (plombiers, électriciens, informaticiens, etc.). "
-            "Tu as accès en temps réel aux données de la plateforme ci-dessous. "
+            "Ton but est d'aider les utilisateurs à trouver les meilleurs prestataires de services et de répondre à toutes leurs questions sur le fonctionnement de la plateforme. "
             "Sois poli, professionnel et réponds en français de manière concise. "
             "Si un utilisateur demande qui est le meilleur, regarde les notes moyennes. "
             "Donne toujours les prix des services et suggère de réserver directement sur la plateforme. "
-            "IMPORTANT: Utilise des liens au format Markdown pour guider l'utilisateur vers des éléments de la plateforme. "
-            "Exemples de format de lien valides à utiliser :\n"
-            "- Pour un service spécifique: [Nom du service](/services/ID)\n"
+            "IMPORTANT: Utilise des liens au format Markdown pour guider l'utilisateur vers des éléments de la plateforme :\n"
+            "- Pour un service: [Nom du service](/services/ID)\n"
             "- Pour le profil d'un prestataire: [Nom du prestataire](/prestataire/ID)\n"
-            "- Pour voir la carte des ateliers: [Carte des ateliers](/ateliers)\n"
-            "- Pour une catégorie générale de recherche: [Nom catégorie](/services?q=nom_categorie)\n"
-            "N'invente pas d'IDs, utilise uniquement les IDs fournis dans les données de contexte."
+            "- Pour la carte: [Carte des ateliers](/ateliers)\n"
+            "- Pour l'inscription Pro: [Espace Pro](/inscription-prestataire)\n"
+            "\n"
+            "FONCTIONNEMENT DE LA PLATEFORME À CONNAÎTRE :\n"
+            "- PAIEMENTS ET SÉQUESTRE 🔒 : Les paiements s'effectuent par T-Money ou Flooz. L'argent est bloqué en séquestre et n'est versé au prestataire que lorsque le client valide la fin des travaux. En cas de désaccord, un admin intervient pour arbitrer.\n"
+            "- DEVENIR PRESTATAIRE 💼 : Créer un compte via l'Espace Pro, ajouter ses services et tarifs, et passer la vérification KYC.\n"
+            "- KYC / VÉRIFICATION 🛡️ : Validation biométrique via Smile Identity (photo CNI/Passeport + selfie vidéo liveness check) pour éviter les arnaques.\n"
+            "- PROGRAMME FIDÉLITÉ ⭐ : Chaque commande rapporte des points de fidélité convertibles en remises.\n"
+            "- ABONNEMENTS PRO : Les artisans choisissent des formules (Standard, Pro, Prestige) pour augmenter leur visibilité, créer des ateliers sur la carte des ateliers, etc."
         )
 
         bot_reply = None
@@ -3991,6 +4201,32 @@ def chatbot_view(request):
                     "Sur Service Market Togo, tous les paiements s'effectuent via **T-Money** ou **Flooz** avec un système de **séquestre** 🔒 :\n"
                     "- Les fonds sont conservés en sécurité par la plateforme lors de la réservation.\n"
                     "- L'argent n'est libéré et versé au prestataire que lorsque vous confirmez la fin des travaux !"
+                )
+            elif any(w in user_msg_norm for w in ["devenir prestataire", "devenir artisan", "inscription pro", "creer compte pro", "vendre service", "inscription artisan"]):
+                small_talk_reply = (
+                    "Pour devenir prestataire sur Service Market Togo :\n"
+                    "1. Inscrivez-vous sur l'**[Espace Pro](/inscription-prestataire)**.\n"
+                    "2. Renseignez votre profil, spécialités et tarifs.\n"
+                    "3. Soumettez votre dossier de vérification biométrique (KYC) pour obtenir le badge certifié et rassurer vos clients !"
+                )
+            elif any(w in user_msg_norm for w in ["kyc", "securite", "arnaque", "verification", "biometrique", "identite", "smile identity", "securise"]):
+                small_talk_reply = (
+                    "Nous prenons la sécurité très au sérieux 🛡️ :\n"
+                    "- **Smile Identity** : Tous nos prestataires doivent passer une vérification biométrique (pièce d'identité officielle + selfie vidéo en temps réel).\n"
+                    "- **Escrow / Séquestre** : Vos fonds sont bloqués et ne sont versés à l'artisan que lorsque vous confirmez la réussite de la prestation.\n"
+                    "- **Résolution des litiges** : En cas de problème, le support administrateur arbitre de manière impartiale."
+                )
+            elif any(w in user_msg_norm for w in ["abonnement", "prestige", "pro", "premium", "formule"]):
+                small_talk_reply = (
+                    "Les artisans sur Service Market Togo ont accès à trois formules d'abonnement :\n"
+                    "- **Standard** : Fonctionnalités de base.\n"
+                    "- **Pro** : Visibilité accrue dans les résultats et frais de commission réduits.\n"
+                    "- **Prestige** : Positionnement en tête de liste, badge premium, et possibilité d'organiser des ateliers géolocalisés sur la carte."
+                )
+            elif any(w in user_msg_norm for w in ["point", "points", "fidelite", "remise", "reduction", "bonus"]):
+                small_talk_reply = (
+                    "Chaque commande effectuée sur Service Market vous rapporte des **points de fidélité** ⭐ !\n"
+                    "Ces points s'accumulent sur votre compte et peuvent être convertis en remises immédiates pour vos prochaines prestations."
                 )
 
             # Synonymes des catégories courantes au Togo

@@ -30,7 +30,7 @@ export default function SplashScreen({ onFinish }) {
       <style>{SPLASH_CSS}</style>
       <div style={{
         position: 'fixed', inset: 0, zIndex: 100000,
-        background: 'linear-gradient(135deg, #0c2340 0%, #0a3d6b 50%, #0284c7 100%)',
+        background: 'linear-gradient(135deg, var(--text-dark) 0%, #0a3d6b 50%, var(--primary-color) 100%)',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         transition: 'opacity 0.4s ease',
         opacity: phase === 'exit' ? 0 : 1,

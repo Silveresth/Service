@@ -7,10 +7,14 @@ import Footer from './components/Footer';
 import Chatbot from './components/Chatbot';
 import OfflineBanner from './components/OfflineBanner';
 import SplashScreen from './components/SplashScreen';
-import Home from './pages/public/Home';
+import Onboarding from './components/Onboarding';
+import { useAuth } from './context/AuthContext';
+
+
 import Services from './pages/public/Services';
 import Servicedetail from './pages/public/Servicedetail';
-import { CarteAteliers, AjouterAtelier } from './pages/public/Ateliers';
+import { CarteAteliers } from './pages/public/Ateliers';
+import AjouterAtelier from './pages/prestataire/AjouterAtelier';
 import Prestataires from './pages/public/Prestataires';
 
 import MonCompte from './pages/shared/MonCompte';
@@ -48,6 +52,8 @@ import AdminAllRetraits from './pages/admin/AdminAllRetraits';
 import PrivateRoute from './components/PrivateRoute';
 import PrestataireProfile from './pages/public/PrestataireProfile';
 import PolitiqueConfidentialite from './pages/public/PolitiqueConfidentialite';
+import ForgotPassword from './pages/public/ForgotPassword';
+import ResetPassword from './pages/public/ResetPassword';
 import api from './api/axios';
 
 
@@ -70,6 +76,26 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [showAutoOnboarding, setShowAutoOnboarding] = useState(false);
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user && user.username) {
+      const key = `onboarding_done_${user.username}`;
+      const done = localStorage.getItem(key);
+      if (!done) {
+        setShowAutoOnboarding(true);
+      }
+    }
+  }, [user]);
+
+  const handleOnboardingFinish = () => {
+    if (user && user.username) {
+      localStorage.setItem(`onboarding_done_${user.username}`, 'true');
+    }
+    setShowAutoOnboarding(false);
+  };
+
 
   useEffect(() => {
     // Pre-emptive background ping to wake up the Django backend on Render (avoid cold start latency)
@@ -96,15 +122,30 @@ function AppContent() {
 
   useEffect(() => {
     let backButtonListener;
+    let lastBackPress = 0;
     
     const setupListener = async () => {
-      backButtonListener = await CapApp.addListener('backButton', ({ canGoBack }) => {
+      backButtonListener = await CapApp.addListener('backButton', async ({ canGoBack }) => {
         if (location.pathname === '/' || location.pathname === '/home') {
-          CapApp.exitApp();
+          const now = Date.now();
+          if (now - lastBackPress < 2000) {
+            CapApp.exitApp();
+          } else {
+            lastBackPress = now;
+            try {
+              const { Toast } = await import('@capacitor/toast');
+              await Toast.show({ text: 'Appuyez à nouveau pour quitter' });
+            } catch (_) {
+              const alertBox = document.createElement('div');
+              alertBox.innerText = 'Appuyez à nouveau pour quitter';
+              alertBox.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.85);color:#fff;padding:10px 18px;border-radius:24px;font-size:0.78rem;z-index:99999;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,0.3);pointer-events:none;';
+              document.body.appendChild(alertBox);
+              setTimeout(() => alertBox.remove(), 2000);
+            }
+          }
         } else if (canGoBack) {
           navigate(-1);
         } else {
-          // Fallback if canGoBack is false but we're not on home
           navigate('/');
         }
       });
@@ -125,22 +166,22 @@ function AppContent() {
       <OfflineBanner />
       <main>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Services />} />
           <Route path="/services" element={<Services />} />
           <Route path="/services/:id" element={<Servicedetail />} />
           <Route path="/ateliers" element={<PrivateRoute><CarteAteliers /></PrivateRoute>} />
           <Route path="/prestataires" element={<PrivateRoute><Prestataires /></PrivateRoute>} />
           <Route path="/dashboard" element={<PrivateRoute prestataireOnly><PrestataireDashboard /></PrivateRoute>} />
-          <Route path="/mon-compte" element={<MonCompte />} />
+          <Route path="/mon-compte" element={<PrivateRoute><MonCompte /></PrivateRoute>} />
           <Route path="/admin-dashboard" element={<PrivateRoute adminOnly><AdminDashboard /></PrivateRoute>} />
           <Route path="/admin/dashboard" element={<PrivateRoute adminOnly><AdminDashboard /></PrivateRoute>} />
-          <Route path="/mes-reservations" element={<MesReservations />} />
+          <Route path="/mes-reservations" element={<PrivateRoute><MesReservations /></PrivateRoute>} />
           <Route path="/mes-ateliers" element={<PrivateRoute prestataireOnly><MesAteliers /></PrivateRoute>} />
           <Route path="/modifier-service/:id" element={<PrivateRoute prestataireOnly><PrestataireAjouterService /></PrivateRoute>} />
           <Route path="/modifier-atelier/:id" element={<PrivateRoute prestataireOnly><ModifierAtelier /></PrivateRoute>} />
-          <Route path="/reserver/:id" element={<Reserver />} />
-          <Route path="/evaluer/:id" element={<Evaluer />} />
-          <Route path="/chat/:id" element={<ChatPage />} />
+          <Route path="/reserver/:id" element={<PrivateRoute><Reserver /></PrivateRoute>} />
+          <Route path="/evaluer/:id" element={<PrivateRoute><Evaluer /></PrivateRoute>} />
+          <Route path="/chat/:id" element={<PrivateRoute><ChatPage /></PrivateRoute>} />
           <Route path="/ajouter-atelier" element={<PrivateRoute prestataireOnly><AjouterAtelier /></PrivateRoute>} />
           <Route path="/mon-abonnement" element={<PrivateRoute prestataireOnly><MonAbonnement /></PrivateRoute>} />
           <Route path="/register-prestataire" element={<RegisterPrestataire />} />
@@ -171,12 +212,18 @@ function AppContent() {
           <Route path="/inscription-client" element={<Register />} />
           <Route path="/inscription-prestataire" element={<RegisterPrestataire />} />
           <Route path="/politique-confidentialite" element={<PolitiqueConfidentialite />} />
+          <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
+          <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
         </Routes>
       </main>
       <Footer />
       <Chatbot />
       {/* Mobile Bottom Navigation — visible only on small screens */}
       <MobileBottomNav unreadCount={unreadCount} />
+
+      {showAutoOnboarding && (
+        <Onboarding onFinish={handleOnboardingFinish} initialRole={user?.type_compte} />
+      )}
     </div>
   );
 }

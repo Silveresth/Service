@@ -121,6 +121,16 @@ GOOGLE_CLIENT_ID = config('GOOGLE_CLIENT_ID', default='')
 PAYGATE_CALLBACK_SECRET = config('PAYGATE_CALLBACK_SECRET', default='')
 PAYGATE_CALLBACK_PATH = "/api/paiement/callback/"
 
+# ─── SMS (Twilio principal → Semoa fallback réseau Togo) ──────────────────────
+# Ces variables étaient utilisées par service/utils_notifications.py via
+# getattr(settings, ...) mais n'étaient jamais déclarées ici : le cascade
+# tombait donc toujours en "SMS SIMULÉ", même avec des identifiants dans .env.
+TWILIO_ACCOUNT_SID = config('TWILIO_ACCOUNT_SID', default='')
+TWILIO_AUTH_TOKEN = config('TWILIO_AUTH_TOKEN', default='')
+TWILIO_FROM = config('TWILIO_FROM', default='')
+SEMOA_API_KEY = config('SEMOA_API_KEY', default='')
+SEMOA_SENDER = config('SEMOA_SENDER', default='ServiceMkt')
+
 # Activer la simulation des paiements sans activer DEBUG=True (pour test sur Render)
 SIMULATE_PAYMENTS = config('SIMULATE_PAYMENTS', default=False, cast=bool) 
 
@@ -361,9 +371,21 @@ MIX_ADMIN_NUM = config('MIX_ADMIN_NUM', default='93354922')
 FEE_PERCENT = 0.03  # 3% frais
 PHONE_PREFIX = '228'  # Togo
 
-# Configuration E-mail (fallback notifications hors-ligne)
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-DEFAULT_FROM_EMAIL = 'noreply@servicemarket.tg'
+# Configuration E-mail (SMTP réel si configuré, sinon console pour dev)
+_email_host = config('EMAIL_HOST', default='')
+if _email_host:
+    EMAIL_BACKEND   = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST      = _email_host
+    EMAIL_PORT      = config('EMAIL_PORT', default=587, cast=int)
+    EMAIL_USE_TLS   = config('EMAIL_USE_TLS', default=True, cast=bool)
+    EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+    EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@servicemarket.tg')
+FRONTEND_URL = config('FRONTEND_URL', default='https://apk-back.onrender.com')
+FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')
 
 # Logging
 import os as _os

@@ -26,18 +26,19 @@ const MOOD_LABELS = [
   { key: 'professional', icon: '💼', label: 'Pro' },
 ];
 
-const renderFormatting = (text) => {
+const renderFormatting = (text, keyPrefix) => {
   const parts = text.split('**');
   return parts.map((part, index) => {
     const isBold = index % 2 === 1;
     const lines = part.split('\n');
     const content = lines.map((line, lineIdx) => (
-      <React.Fragment key={lineIdx}>
+      <React.Fragment key={`${keyPrefix}-${index}-line-${lineIdx}`}>
         {line}
         {lineIdx < lines.length - 1 && <br />}
       </React.Fragment>
     ));
-    return isBold ? <strong key={index}>{content}</strong> : <span key={index}>{content}</span>;
+    const finalKey = `${keyPrefix}-${index}`;
+    return isBold ? <strong key={finalKey}>{content}</strong> : <span key={finalKey}>{content}</span>;
   });
 };
 
@@ -47,26 +48,33 @@ const renderMessageContent = (content) => {
   const parts = [];
   let lastIndex = 0;
   let match;
+  let sectionIndex = 0;
 
   while ((match = linkRegex.exec(content)) !== null) {
     const textBefore = content.substring(lastIndex, match.index);
-    if (textBefore) parts.push(...renderFormatting(textBefore));
+    if (textBefore) {
+      parts.push(...renderFormatting(textBefore, `before-${sectionIndex}`));
+    }
 
     const label = match[1];
     const url = match[2];
+    const linkKey = `link-${sectionIndex}-${match.index}`;
 
     if (url.startsWith('/')) {
-      parts.push(<Link key={match.index} to={url} className="cb-link">{label}</Link>);
+      parts.push(<Link key={linkKey} to={url} className="cb-link">{label}</Link>);
     } else {
-      parts.push(<a key={match.index} href={url} target="_blank" rel="noopener noreferrer" className="cb-link">{label}</a>);
+      parts.push(<a key={linkKey} href={url} target="_blank" rel="noopener noreferrer" className="cb-link">{label}</a>);
     }
     lastIndex = linkRegex.lastIndex;
+    sectionIndex++;
   }
 
   const textAfter = content.substring(lastIndex);
-  if (textAfter) parts.push(...renderFormatting(textAfter));
+  if (textAfter) {
+    parts.push(...renderFormatting(textAfter, `after-${sectionIndex}`));
+  }
 
-  return parts.length > 0 ? parts : renderFormatting(content);
+  return parts;
 };
 
 export default function Chatbot() {

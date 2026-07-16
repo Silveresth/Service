@@ -49,6 +49,11 @@ class Command(BaseCommand):
                 ("Plomberie", "bi-droplet"),
                 ("Maçonnerie", "bi-building"),
                 ("Climatisation", "bi-thermometer"),
+                ("Menuiserie", "bi-tools"),
+                ("Mécanique", "bi-wrench"),
+                ("Informatique", "bi-pc-display"),
+                ("Coiffure", "bi-scissors"),
+                ("Ménage", "bi-trash"),
             ]
             categories = {}
             for name, icon in cats_data:
@@ -58,7 +63,7 @@ class Command(BaseCommand):
                 )
                 categories[name] = cat
 
-            # 2) Clients (Koffi, Fatou, Aminata, Moussa, Mariama)
+            # 2) Clients
             self.stdout.write("Creating clients...")
             clients_data = [
                 ("koffi", "90123456", "Tokoin, Lomé"),
@@ -66,6 +71,11 @@ class Command(BaseCommand):
                 ("aminata", "92345678", "Bè, Lomé"),
                 ("moussa", "93456789", "Adidogomé, Lomé"),
                 ("mariama", "94567890", "Sogbossito, Lomé"),
+                ("abdoul", "90111111", "Tokoin, Lomé"),
+                ("essenam", "91222222", "Agoè, Lomé"),
+                ("mawuli", "92333333", "Bè, Lomé"),
+                ("esther", "93444444", "Adidogomé, Lomé"),
+                ("kwami", "94555555", "Sogbossito, Lomé"),
             ]
             clients = []
             for username, tel, addr in clients_data:
@@ -77,11 +87,10 @@ class Command(BaseCommand):
                     adresse=addr,
                     type_compte="client",
                 )
-                # Récupérer l'instance Client créée automatiquement par le signal Django post_save
                 client = Client.objects.get(user=user)
                 clients.append(client)
 
-            # 3) Prestataires (Amadou, Michel, Kodjo, Yao, Folly)
+            # 3) Prestataires
             self.stdout.write("Creating prestataires...")
             prests_data = [
                 ("amadou", "95678901", "Tokoin Ouest, Lomé", "Peinture", "standard"),
@@ -89,6 +98,11 @@ class Command(BaseCommand):
                 ("kodjo", "97890123", "Bè Bassin, Lomé", "Plomberie", "prestige"),
                 ("yao", "98901234", "Adidogomé Route, Lomé", "Maçonnerie", "pro"),
                 ("folly", "99012345", "Sogbossito Station, Lomé", "Climatisation", "standard"),
+                ("alio", "95666666", "Tokoin Ouest, Lomé", "Menuiserie", "standard"),
+                ("boris", "96777777", "Agoè Carrefour, Lomé", "Mécanique", "pro"),
+                ("chris", "97888888", "Bè Bassin, Lomé", "Informatique", "prestige"),
+                ("delali", "98999999", "Adidogomé Route, Lomé", "Coiffure", "pro"),
+                ("edem", "99000000", "Sogbossito Station, Lomé", "Ménage", "standard"),
             ]
             prestataires = []
             for username, tel, addr, spec, plan in prests_data:
@@ -101,7 +115,6 @@ class Command(BaseCommand):
                     type_compte="prestataire",
                 )
                 exp_date = timezone.now() + timezone.timedelta(days=30) if plan != "standard" else None
-                # Récupérer l'instance Prestataire créée par le signal et mettre à jour ses attributs
                 prest = Prestataire.objects.get(user=user)
                 prest.specialite = spec
                 prest.numero_flooz = f"228{tel}"
@@ -119,6 +132,11 @@ class Command(BaseCommand):
                 ("Dépannage Plomberie & Fuites", "kodjo", "Plomberie", 12000, "Recherche et réparation de fuites, débouchage de canalisations, robinetterie."),
                 ("Rénovation Maçonnerie & Cloisons", "yao", "Maçonnerie", 45000, "Montage de murs, chapes, pose de carrelage et petites rénovations intérieures."),
                 ("Maintenance Climatisation & Pose", "folly", "Climatisation", 20000, "Entretien régulier de climatiseurs, pose de systèmes split et réparation de pannes."),
+                ("Conception de Meubles & Portes", "alio", "Menuiserie", 40000, "Fabrication et pose de meubles de cuisine, portes en bois massif et placards."),
+                ("Diagnostic & Réparation Moteur", "boris", "Mécanique", 25000, "Entretien régulier, vidange, réparation de freins, suspension et moteur."),
+                ("Dépannage Informatique & Virus", "chris", "Informatique", 10000, "Suppression de virus, réinstallation Windows, nettoyage PC et récupération de données."),
+                ("Coiffure & Tresses Africaines", "delali", "Coiffure", 8000, "Tresses de tout type, soins capillaires et coiffures pour événements."),
+                ("Nettoyage de Maison & Bureaux", "edem", "Ménage", 15000, "Grand ménage régulier ou après travaux pour particuliers et entreprises."),
             ]
             services = {}
             for name, prest_uname, cat_name, price, desc in services_data:
@@ -142,6 +160,11 @@ class Command(BaseCommand):
                 ("Ets Kodjo Plomberie", "kodjo", "Bè (près de la lagune), Lomé", 6.135580, 1.252456),
                 ("Yao Bâtiment Maçonnerie", "yao", "Adidogomé (route d'Atakpamé), Lomé", 6.155580, 1.212456),
                 ("Folly Froid Climatisation", "folly", "Sogbossito (carrefour Blue), Lomé", 6.185580, 1.222456),
+                ("Alio Bois Menuiserie", "alio", "Tokoin (rue du Bois), Lomé", 6.124800, 1.233000),
+                ("Garage Auto Boris", "boris", "Agoè (près de l'échangeur), Lomé", 6.206000, 1.243000),
+                ("Chris Informatique Service", "chris", "Bè (près du marché), Lomé", 6.136000, 1.253000),
+                ("Delali Coiffure Salon", "delali", "Adidogomé (face station shell), Lomé", 6.156000, 1.213000),
+                ("Edem Propreté Services", "edem", "Sogbossito (carrefour central), Lomé", 6.186000, 1.223000),
             ]
             for name, prest_uname, addr, lat, lng in ateliers_data:
                 prest = next(p for p in prestataires if p.user.username == prest_uname)
@@ -169,6 +192,12 @@ class Command(BaseCommand):
                 ("moussa", "folly", "Adidogomé Amadahomé, Lomé", 6.156580, 1.213456, "terminee", True, True, 20000, "Nettoyage annuel de deux splits."),
                 # Réservation 5 : Confirmée (Yao / Maçonnerie) - Prix fixé
                 ("mariama", "yao", "Sogbossito, Lomé", 6.186580, 1.223456, "confirmee", True, True, 45000, "Montage d'un petit mur de clôture de 5 mètres."),
+                # Nouvelles réservations pour faire 10
+                ("abdoul", "alio", "Tokoin, Lomé", 6.125000, 1.234000, "confirmee", True, True, 40000, "Fabrication d'une table à manger en teck."),
+                ("essenam", "boris", "Agoè, Lomé", 6.207000, 1.244000, "en_attente", False, False, 0, "Bruit suspect sous le capot de ma voiture."),
+                ("mawuli", "chris", "Bè, Lomé", 6.137000, 1.254000, "terminee", True, True, 10000, "Mon PC ne s'allume plus du tout."),
+                ("esther", "delali", "Adidogomé, Lomé", 6.157000, 1.214000, "confirmee", True, True, 8000, "Tresses rasta simples pour samedi matin."),
+                ("kwami", "edem", "Sogbossito, Lomé", 6.187000, 1.224000, "en_attente_paiement", True, True, 15000, "Ménage complet après déménagement."),
             ]
             for client_uname, prest_uname, lieu, lat, lng, status, confirmed, fixed, price, notes in res_data:
                 client = next(c for c in clients if c.user.username == client_uname)
@@ -188,4 +217,4 @@ class Command(BaseCommand):
                     date_debut=timezone.now() + timezone.timedelta(days=2),
                 )
 
-            self.stdout.write(self.style.SUCCESS("Database successfully seeded with 5+ records per table and real Togolese demo data!"))
+            self.stdout.write(self.style.SUCCESS("Database successfully seeded with 10 records per table!"))

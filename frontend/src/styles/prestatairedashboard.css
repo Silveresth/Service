@@ -308,3 +308,54 @@
   }
   .pd-tt-label { font-size: 0.75rem; color: #94a3b8; font-weight: 600; margin-bottom: 4px; }
   .pd-tt-val { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; color: #0284c7; font-size: 0.95rem; }
+
+  /* ── DashboardInfoCards — Espace prestataire ── */
+  .pd-info-section {
+    max-width: 1200px; margin: 28px auto 0; padding: 0 24px 28px;
+  }
+  .pd-info-section-title {
+    font-size: 1rem; font-weight: 800; color: var(--text-dark);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .pd-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .pd-info-card {
+    background: var(--bg-secondary, #fff);
+    border-radius: 18px; padding: 20px 22px;
+    border: 1.5px solid var(--border-light);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .pd-info-card-header {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .pd-info-icon-wrap {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .pd-info-card-title { font-weight: 800; font-size: 0.9rem; color: var(--text-dark); }
+  .pd-info-card-sub   { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+  .pd-info-badge {
+    padding: 8px 12px; border-radius: 10px;
+    font-size: 0.8rem; font-weight: 700;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pd-info-action-btn {
+    margin-top: auto; padding: 10px 14px;
+    color: white; border: none; border-radius: 12px;
+    font-weight: 700; font-size: 0.82rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px; font-family: inherit;
+    transition: filter 0.18s;
+  }
+  .pd-info-action-btn:hover { filter: brightness(1.12); }
+  .pd-info-action-link { text-decoration: none; }
+  @media (max-width: 480px) {
+    .pd-info-section { padding: 0 16px 24px; }
+    .pd-info-grid    { grid-template-columns: 1fr; }
+  }
+

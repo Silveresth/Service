@@ -12,7 +12,7 @@ import {
   Cell,
 } from 'recharts';
 
-const COLORS = ['#0284c7', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+const COLORS = ['var(--primary-color)', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
 export default function AdminDashboardCharts({ stats }) {
   const monthlyData = useMemo(() => {
@@ -52,16 +52,16 @@ export default function AdminDashboardCharts({ stats }) {
             padding: 16,
           }}
         >
-          <div style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <i className="bi bi-graph-up" style={{ color: '#0284c7' }} />
+          <div style={{ fontWeight: 800, color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <i className="bi bi-graph-up" style={{ color: 'var(--primary-color)' }} />
             Évolution revenus (6 mois)
           </div>
           <div style={{ padding: '8px 0' }}>
             <ResponsiveContainer width="100%" height={280}>
               <LineChart data={monthlyData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light, #f1f5f9)" />
-                <XAxis dataKey="month" fontSize={12} tick={{ fill: 'var(--text-muted, #64748b)' }} />
-                <YAxis fontSize={12} tick={{ fill: 'var(--text-muted, #64748b)' }} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light, var(--bg-primary))" />
+                <XAxis dataKey="month" fontSize={12} tick={{ fill: 'var(--text-muted)' }} />
+                <YAxis fontSize={12} tick={{ fill: 'var(--text-muted)' }} />
                 <Tooltip
                   formatter={(v) => [`${Number(v).toLocaleString()} FCFA`, 'Revenus']}
                   contentStyle={{ 
@@ -73,7 +73,7 @@ export default function AdminDashboardCharts({ stats }) {
                   itemStyle={{ color: 'var(--text-dark)' }}
                   labelStyle={{ color: 'var(--text-dark)' }}
                 />
-                <Line type="monotone" dataKey="revenue" stroke="#0284c7" strokeWidth={3} dot={{ fill: '#0284c7', r: 4 }} activeDot={{ r: 7 }} />
+                <Line type="monotone" dataKey="revenue" stroke="var(--primary-color)" strokeWidth={3} dot={{ fill: 'var(--primary-color)', r: 4 }} activeDot={{ r: 7 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -85,7 +85,7 @@ export default function AdminDashboardCharts({ stats }) {
             padding: 16,
           }}
         >
-          <div style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ fontWeight: 800, color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <i className="bi bi-pie-chart-fill" style={{ color: '#f59e0b' }} />
             Top services
           </div>

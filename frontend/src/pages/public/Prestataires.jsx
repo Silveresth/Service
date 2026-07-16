@@ -7,7 +7,7 @@ import api from '../../api/axios';
 
 function SkeletonCard() {
   return (
-    <div className="pr2-card-skeleton" style={{ background: 'white', borderRadius: 24, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+    <div className="pr2-card-skeleton" style={{ background: 'white', borderRadius: 24, border: '1px solid var(--border-light)', overflow: 'hidden' }}>
       <div className="pr2-skeleton" style={{ height: 72 }} />
       <div style={{ padding: '0 20px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: -28 }}>
         <div className="pr2-skeleton" style={{ width: 72, height: 72, borderRadius: '50%', border: '4px solid white' }} />
@@ -143,7 +143,7 @@ export default function Prestataires() {
               <p className="pr2-results-count">
                 <strong>{filtres.length}</strong> prestataire{filtres.length !== 1 ? 's' : ''} trouvé{filtres.length !== 1 ? 's' : ''}
                 {(search || specialiteFiltre !== 'all') && (
-                  <span style={{ marginLeft: 8, color: '#0284c7', cursor: 'pointer', fontWeight: 700 }}
+                  <span style={{ marginLeft: 8, color: 'var(--primary-color)', cursor: 'pointer', fontWeight: 700 }}
                     onClick={() => { setSearch(''); setSpecialiteFiltre('all'); }}>
                     — Effacer les filtres
                   </span>
@@ -159,19 +159,19 @@ export default function Prestataires() {
               : filtres.length === 0
                 ? (
                   <div className="pr2-empty">
-                    <div style={{ width: 72, height: 72, borderRadius: 20, background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: '2rem', color: '#0284c7' }}>
+                    <div style={{ width: 72, height: 72, borderRadius: 20, background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: '2rem', color: 'var(--primary-color)' }}>
                       <i className="bi bi-people" />
                     </div>
-                    <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark, #0c2340)', fontSize: '1.3rem', marginBottom: 8 }}>
+                    <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.3rem', marginBottom: 8 }}>
                       Aucun prestataire trouvé
                     </h5>
-                    <p style={{ color: 'var(--text-muted, #64748b)', fontSize: '0.9rem', marginBottom: 20 }}>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: 20 }}>
                       Essayez de modifier vos critères de recherche.
                     </p>
                     {(search || specialiteFiltre !== 'all') && (
                       <button
                         onClick={() => { setSearch(''); setSpecialiteFiltre('all'); }}
-                        style={{ padding: '11px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}
+                        style={{ padding: '11px 24px', background: 'linear-gradient(135deg,var(--primary-color),var(--primary-dark))', color: 'white', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}
                       >
                         Réinitialiser les filtres
                       </button>
@@ -225,10 +225,15 @@ export default function Prestataires() {
                         </h4>
                         <span className="pr2-handle">@{p.user?.username || 'artisan'}</span>
 
-                        {p.statut_verification === 'verifie' && (
+                        {p.statut_verification === 'verifie' ? (
                           <span className="pr2-verified">
                             <i className="bi bi-shield-check-fill" style={{ color: '#10b981' }} />
                             Identité vérifiée
+                          </span>
+                        ) : (
+                          <span className="pr2-verified" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.2)' }}>
+                            <i className="bi bi-person-fill" style={{ color: '#f59e0b' }} />
+                            Particulier
                           </span>
                         )}
 
@@ -242,20 +247,20 @@ export default function Prestataires() {
                           {p.bio || "Aucune description de profil pour le moment. Contactez cet artisan pour discuter de vos besoins."}
                         </p>
 
-                        <div className="pr2-stats" style={{ display: 'flex', width: '100%', background: '#f8fafc', borderRadius: '16px', padding: '8px 0', marginBottom: '16px' }}>
+                        <div className="pr2-stats" style={{ display: 'flex', width: '100%', background: 'var(--bg-tertiary)', borderRadius: '16px', padding: '8px 0', marginBottom: '16px' }}>
                           <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0' }}>
-                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark, #0c2340)' }}>{p.services_count || 0}</span>
+                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>{p.services_count || 0}</span>
                             <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Services</span>
                           </div>
-                          <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0', borderLeft: '1.5px solid #e2e8f0', borderRight: '1.5px solid #e2e8f0' }}>
-                            <span className="pr2-stat-val" style={{ display: 'flex', alignItems: 'center', gap: 3, fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark, #0c2340)' }}>
+                          <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0', borderLeft: '1.5px solid var(--border-light)', borderRight: '1.5px solid var(--border-light)' }}>
+                            <span className="pr2-stat-val" style={{ display: 'flex', alignItems: 'center', gap: 3, fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>
                               <i className="bi bi-star-fill" style={{ color: '#f59e0b', fontSize: '0.8rem' }} />
                               {p.note_moyenne ? p.note_moyenne.toFixed(1) : '—'}
                             </span>
                             <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Note</span>
                           </div>
                           <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0' }}>
-                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark, #0c2340)' }}>{p.reservations_count || 0}</span>
+                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>{p.reservations_count || 0}</span>
                             <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>RDV</span>
                           </div>
                         </div>

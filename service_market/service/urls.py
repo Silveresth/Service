@@ -5,7 +5,7 @@ from .views import (
     PrestataireViewSet, AtelierViewSet, CategorieViewSet, AdminViewSet,
     EvaluationViewSet, NotificationViewSet, initier_paiement, initier_paiement_abonnement, paygate_callback, verifier_paiement, SmartMatchViewSet,
     mes_points_fidelite, rapport_pdf_admin, ajouter_points, chatbot_view, DemandeRetraitViewSet,
-    SignalementViewSet, FavoriViewSet
+    SignalementViewSet, FavoriViewSet, FCMViewSet
 )
 
 router = DefaultRouter()
@@ -22,6 +22,7 @@ router.register('smart-match',   SmartMatchViewSet,   basename='smartmatch')
 router.register('retraits',      DemandeRetraitViewSet, basename='retrait')
 router.register('signalements',  SignalementViewSet,  basename='signalement')
 router.register('favoris',       FavoriViewSet,       basename='favori')
+router.register('fcm',           FCMViewSet,          basename='fcm')
 router.register('admin',         AdminViewSet,        basename='admin')
 
 urlpatterns = router.urls + [

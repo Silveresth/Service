@@ -1,102 +1,124 @@
-// ── Service Worker - Mode hors-ligne partiel ──
-const CACHE_NAME = 'servicemarket-v2';
-const OFFLINE_URL = '/offline.html';
+// ── Service Worker with Workbox ──
+importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/offline.html',
-  '/leaflet.css',
-  '/leaflet.js',
-  '/favicon.ico',
-];
+if (workbox) {
+  console.log('[PWA] Workbox loaded successfully.');
 
-const API_CACHE_NAME = 'servicemarket-api-v1';
-const API_CACHE_ROUTES = [
-  '/api/services/',
-  '/api/prestataires/',
-  '/api/categories/',
-];
+  // Force activation and skip waiting
+  self.addEventListener('install', () => self.skipWaiting());
+  self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
-// Installation
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS))
+  // 1. Caching of HTML documents (Network First)
+  workbox.routing.registerRoute(
+    ({ request }) => request.destination === 'document' || request.mode === 'navigate',
+    new workbox.strategies.NetworkFirst({
+      cacheName: 'servicemarket-html-cache',
+      plugins: [
+        new workbox.expiration.ExpirationPlugin({
+          maxEntries: 10,
+        }),
+      ],
+    })
   );
-  self.skipWaiting();
-});
 
-// Activation
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== API_CACHE_NAME).map(k => caches.delete(k)))
-    )
+  // 2. Caching of CSS and JavaScript assets (Stale While Revalidate)
+  workbox.routing.registerRoute(
+    ({ request }) => request.destination === 'style' || request.destination === 'script',
+    new workbox.strategies.StaleWhileRevalidate({
+      cacheName: 'servicemarket-static-cache',
+    })
   );
-  self.clients.claim();
-});
 
-// Fetch : stratégie Network First pour API, Cache First pour assets
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  // 3. Caching of Images (Cache First, with expiry)
+  workbox.routing.registerRoute(
+    ({ request }) => request.destination === 'image',
+    new workbox.strategies.CacheFirst({
+      cacheName: 'servicemarket-image-cache',
+      plugins: [
+        new workbox.expiration.ExpirationPlugin({
+          maxEntries: 50,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 Days
+        }),
+      ],
+    })
+  );
 
-  // Skip SW pour localhost/dev (évite proxy conflicts)
-  if (url.hostname === 'localhost' || url.port === '3000') {
-    return;
-  }
+  // 4. Caching of static fonts
+  workbox.routing.registerRoute(
+    ({ request }) => request.destination === 'font',
+    new workbox.strategies.CacheFirst({
+      cacheName: 'servicemarket-font-cache',
+      plugins: [
+        new workbox.expiration.ExpirationPlugin({
+          maxEntries: 10,
+          maxAgeSeconds: 365 * 24 * 60 * 60, // 1 Year
+        }),
+      ],
+    })
+  );
 
-  // Requêtes API → Network first, cache, custom offline Response
-  // (Ne cache que les GET : sinon on casse les requêtes PATCH/POST)
-  if (url.pathname.startsWith('/api/') && event.request.method === 'GET') {
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(API_CACHE_NAME).then(cache => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => {
-          if (event.request.headers.get('Accept')?.includes('application/json')) {
-            return new Response(JSON.stringify({error: 'Service temporairement indisponible (hors ligne)'}), {
-              status: 503,
-              statusText: 'Service Unavailable',
-              headers: {'Content-Type': 'application/json'}
-            });
-          }
-          return caches.match(OFFLINE_URL);
-        })
-    );
-    return;
-  }
+  // 5. Cache API Requests (Network First for dynamic data, to allow offline consulting)
+  // Cache les requêtes GET d'API vers le backend (par exemple /api/services, /api/reservations, /api/categories)
+  // Sauf les endpoints sensibles (authentification, paiements, etc.)
+  workbox.routing.registerRoute(
+    ({ url, request }) => {
+      const isGet = request.method === 'GET';
+      const isApi = url.pathname.includes('/api/') || url.pathname.includes('/reservations/') || url.pathname.includes('/prestataires/') || url.pathname.includes('/services/');
+      const isAuthOrSensitive = url.pathname.includes('/login/') || url.pathname.includes('/register/') || url.pathname.includes('/auth/me/') || url.pathname.includes('/paiement/') || url.pathname.includes('/retraits/');
+      return isGet && isApi && !isAuthOrSensitive;
+    },
+    new workbox.strategies.NetworkFirst({
+      cacheName: 'servicemarket-api-cache',
+      plugins: [
+        new workbox.cacheableResponse.CacheableResponsePlugin({
+          statuses: [0, 200],
+        }),
+        new workbox.expiration.ExpirationPlugin({
+          maxEntries: 100,
+          maxAgeSeconds: 5 * 60, // Cache de 5 minutes max pour la fraîcheur des données dynamiques
+        }),
+      ],
+    })
+  );
 
-  // Assets statiques → Cache first (sauf index.html qui est en Network First pour éviter les écrans blancs lors de builds)
-  if (event.request.method === 'GET') {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        const isHTML = url.pathname === '/' || url.pathname === '/index.html';
-        if (isHTML) {
-          return fetch(event.request)
-            .then(response => {
-              if (response.ok) {
-                const clone = response.clone();
-                caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-              }
-              return response;
-            })
-            .catch(() => cached || caches.match(OFFLINE_URL));
-        }
-        if (cached) return cached;
-        return fetch(event.request).catch(() => {
-          if (event.request.headers.get('Accept')?.includes('text/html')) {
-            return caches.match(OFFLINE_URL);
-          }
-        });
-      })
-    );
-  }
-});
+  // 6. Background Sync for pending POST/PUT/PATCH operations when internet is restored
+  const bgSyncPlugin = new workbox.backgroundSync.BackgroundSyncPlugin('sync-pending-actions', {
+    maxRetentionTime: 24 * 60, // Réessayer pendant 24 heures maximum
+    onSync: async ({ queue }) => {
+      // Déclenché par l'événement sync natif.
+      // On envoie un message au client pour réveiller le SyncManager du frontend
+      const clients = await self.clients.matchAll({ type: 'window' });
+      for (const client of clients) {
+        client.postMessage({ type: 'BACKGROUND_SYNC_TRIGGER' });
+      }
+    }
+  });
+
+  // Associer le plugin de synchro en arrière-plan aux requêtes de modifications
+  workbox.routing.registerRoute(
+    ({ url, request }) => {
+      const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method);
+      const isApi = url.pathname.includes('/api/') || url.pathname.includes('/reservations/') || url.pathname.includes('/messages/') || url.pathname.includes('/evaluations/');
+      const isAuthOrSensitive = url.pathname.includes('/login/') || url.pathname.includes('/register/') || url.pathname.includes('/auth/me/');
+      return isWrite && isApi && !isAuthOrSensitive;
+    },
+    new workbox.strategies.NetworkOnly({
+      plugins: [bgSyncPlugin],
+    })
+  );
+
+  // 7. Fallback Offline Page support
+  const OFFLINE_URL = '/offline.html';
+  workbox.routing.setCatchHandler(async ({ event }) => {
+    if (event.request.destination === 'document') {
+      return caches.match(OFFLINE_URL) || Response.error();
+    }
+    return Response.error();
+  });
+
+} else {
+  console.log('[PWA] Workbox failed to load. Falling back to native cache.');
+}
 
 // ── PUSH NOTIFICATIONS (OFFLINE / BACKGROUND) ──
 self.addEventListener('push', (event) => {
@@ -143,4 +165,3 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
-

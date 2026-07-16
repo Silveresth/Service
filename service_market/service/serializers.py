@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import DemandeRetrait
 from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, ServiceImage, PrestatairePortfolio, Signalement, Favori
+from .utils import check_email_existence
 
 
 # ── Compte (custom user) ──────────────────────────────────────────
@@ -23,6 +24,9 @@ class CompteUpdateSerializer(serializers.ModelSerializer):
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        is_valid, err_msg = check_email_existence(value)
+        if not is_valid:
+            raise serializers.ValidationError(err_msg)
         return value
 
 
@@ -44,6 +48,9 @@ class RegisterClientSerializer(serializers.Serializer):
     def validate_email(self, value):
         if Compte.objects.filter(email=value).exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        is_valid, err_msg = check_email_existence(value)
+        if not is_valid:
+            raise serializers.ValidationError(err_msg)
         return value
 
     def create(self, validated_data):
@@ -76,6 +83,9 @@ class RegisterPrestataireSerializer(serializers.Serializer):
     def validate_email(self, value):
         if Compte.objects.filter(email=value).exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        is_valid, err_msg = check_email_existence(value)
+        if not is_valid:
+            raise serializers.ValidationError(err_msg)
         return value
 
     def create(self, validated_data):

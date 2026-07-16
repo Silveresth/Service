@@ -36,7 +36,7 @@ export default function AdminRapportPDF() {
   return (
     <div style={{
       background:'#fff', borderRadius:16,
-      border:'1.5px solid #e0f2fe',
+      border:'1.5px solid var(--primary-light)',
       boxShadow:'0 4px 20px rgba(2,132,199,.08)',
       padding:'20px 24px',
       maxWidth: 420,
@@ -46,18 +46,18 @@ export default function AdminRapportPDF() {
           📊
         </div>
         <div>
-          <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>Rapport PDF mensuel</div>
-          <div style={{ fontSize:'.78rem', color:'var(--text-muted, #64748b)' }}>Statistiques complètes à télécharger</div>
+          <div style={{ fontWeight:800, color:'var(--text-dark)', fontSize:'1rem' }}>Rapport PDF mensuel</div>
+          <div style={{ fontSize:'.78rem', color:'var(--text-muted)' }}>Statistiques complètes à télécharger</div>
         </div>
       </div>
 
       <div style={{ display:'flex', gap:10, marginBottom:14 }}>
         <div style={{ flex:1 }}>
-          <label style={{ fontSize:'.78rem', color:'var(--text-muted, #64748b)', fontWeight:600, display:'block', marginBottom:4 }}>Mois</label>
+          <label style={{ fontSize:'.78rem', color:'var(--text-muted)', fontWeight:600, display:'block', marginBottom:4 }}>Mois</label>
           <select
             value={mois}
             onChange={e => setMois(Number(e.target.value))}
-            style={{ width:'100%', border:'1.5px solid #bae6fd', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'var(--text-dark, #0c2340)', outline:'none' }}
+            style={{ width:'100%', border:'1.5px solid var(--border-color)', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'var(--text-dark)', outline:'none' }}
           >
             {moisNoms.slice(1).map((m, i) => (
               <option key={i+1} value={i+1}>{m}</option>
@@ -65,11 +65,11 @@ export default function AdminRapportPDF() {
           </select>
         </div>
         <div style={{ flex:1 }}>
-          <label style={{ fontSize:'.78rem', color:'var(--text-muted, #64748b)', fontWeight:600, display:'block', marginBottom:4 }}>Année</label>
+          <label style={{ fontSize:'.78rem', color:'var(--text-muted)', fontWeight:600, display:'block', marginBottom:4 }}>Année</label>
           <select
             value={annee}
             onChange={e => setAnnee(Number(e.target.value))}
-            style={{ width:'100%', border:'1.5px solid #bae6fd', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'var(--text-dark, #0c2340)', outline:'none' }}
+            style={{ width:'100%', border:'1.5px solid var(--border-color)', borderRadius:10, padding:'8px 10px', fontSize:'.88rem', color:'var(--text-dark)', outline:'none' }}
           >
             {[2024, 2025, 2026].map(a => <option key={a} value={a}>{a}</option>)}
           </select>
@@ -81,7 +81,7 @@ export default function AdminRapportPDF() {
         disabled={loading}
         style={{
           width:'100%', padding:'11px', border:'none', borderRadius:12,
-          background: loading ? '#94a3b8' : '#0284c7',
+          background: loading ? '#94a3b8' : 'var(--primary-color)',
           color:'#fff', fontWeight:700, fontSize:'.9rem', cursor: loading ? 'not-allowed' : 'pointer',
           display:'flex', alignItems:'center', justifyContent:'center', gap:8, transition:'all .2s'
         }}

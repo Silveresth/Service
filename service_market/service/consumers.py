@@ -65,6 +65,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
         await self.accept()
         logger.info(f"[ChatConsumer] {self.user.username} connecté au chat {self.room_group_name}")
 
+        # Mark messages as read and broadcast read receipt
+        await self.mark_messages_as_read(self.room_name, self.user.id)
+        try:
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    'type': 'chat_read_receipt',
+                    'reader_id': self.user.id,
+                }
+            )
+        except Exception as e:
+            logger.error(f"[ChatConsumer] Error broadcasting connection read receipt: {e}")
+
     async def disconnect(self, close_code):
         try:
             await asyncio.wait_for(
@@ -76,6 +89,41 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     async def receive(self, text_data):
         data = json.loads(text_data)
+        event_type = data.get('type')
+
+        # ── Typing Indicator ──
+        if event_type == 'typing':
+            typing_status = data.get('typing', False)
+            try:
+                await self.channel_layer.group_send(
+                    self.room_group_name,
+                    {
+                        'type': 'chat_typing',
+                        'sender': self.user.username,
+                        'sender_id': self.user.id,
+                        'typing': typing_status,
+                    }
+                )
+            except Exception as e:
+                logger.error(f"[ChatConsumer] Error broadcasting typing status: {e}")
+            return
+
+        # ── Read Receipt ──
+        if event_type == 'read_receipt':
+            await self.mark_messages_as_read(self.room_name, self.user.id)
+            try:
+                await self.channel_layer.group_send(
+                    self.room_group_name,
+                    {
+                        'type': 'chat_read_receipt',
+                        'reader_id': self.user.id,
+                    }
+                )
+            except Exception as e:
+                logger.error(f"[ChatConsumer] Error broadcasting read receipt: {e}")
+            return
+
+        # ── Normal Message ──
         raw_message = data.get('message', '')
         client_ref = data.get('client_ref')  # id temporaire côté front pour accuser réception
 
@@ -99,10 +147,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
         msg, recipient_id = await self.save_message_and_notify(self.room_name, self.user.id, message)
 
         if not msg:
-            # Le message n'a PAS été sauvegardé : avant, on retournait ici sans
-            # rien dire au client, qui gardait sa bulle affichée localement
-            # comme si le message était bien parti (d'où l'impression de
-            # message "envoyé" qui disparaissait ensuite au rafraîchissement).
             await self.send(text_data=json.dumps({
                 'type': 'send_error',
                 'client_ref': client_ref,
@@ -111,12 +155,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
 
         timestamp = msg.date_envoi.isoformat()
-        # Le message est déjà sauvegardé en base à ce stade (save_message_and_notify
-        # ci-dessus). On protège la diffusion temps réel par try/except + timeout :
-        # avant, une erreur ou un blocage ici (ex. souci de channel layer) remontait
-        # comme exception non gérée / attente infinie, et Channels fermait la
-        # connexion WebSocket, donnant l'impression que "le chat se coupe à chaque
-        # message envoyé" ou restait bloqué plusieurs minutes.
         try:
             # Diffuser à tous les membres du groupe du chat (pour affichage instantané)
             await asyncio.wait_for(
@@ -124,12 +162,14 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     self.room_group_name,
                     {
                         'type': 'chat_message',
+                        'id': msg.id,
                         'message': message,
                         'sender': self.user.username,
                         'sender_id': self.user.id,
                         'timestamp': timestamp,
                         'client_ref': client_ref,
                         'image_url': None,
+                        'lu': msg.lu,
                     }
                 ),
                 timeout=CHANNEL_LAYER_TIMEOUT,
@@ -151,8 +191,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
             )
         except (asyncio.TimeoutError, Exception) as e:
             logger.error(f"[ChatConsumer] Diffusion du message {msg.id} échouée/expirée (channel layer) : {e}")
-            # Le message EST en base (il sera visible au rafraîchissement / à la
-            # reconnexion) mais n'a pas pu être diffusé en direct tout de suite.
             await self.send(text_data=json.dumps({
                 'type': 'send_error',
                 'client_ref': client_ref,
@@ -163,6 +201,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def chat_message(self, event):
         await self.send(text_data=json.dumps({
             'type': 'chat_message',
+            'id': event.get('id'),
             'message': event['message'],
             'sender': event['sender'],
             'sender_id': event['sender_id'],
@@ -170,7 +209,39 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'client_ref': event.get('client_ref'),
             'image_url': event.get('image_url'),
             'is_me': event['sender_id'] == self.user.id,
+            'lu': event.get('lu', False),
         }))
+
+    async def chat_typing(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'typing',
+            'sender': event['sender'],
+            'sender_id': event['sender_id'],
+            'typing': event['typing'],
+        }))
+
+    async def chat_read_receipt(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'read_receipt',
+            'reader_id': event['reader_id'],
+        }))
+
+    async def reservation_status_update(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'reservation_status_update',
+            'reservation_id': event['reservation_id'],
+            'statut': event['statut'],
+        }))
+
+    @database_sync_to_async
+    def mark_messages_as_read(self, reservation_id, reader_user_id):
+        try:
+            Message.objects.filter(
+                reservation_id=reservation_id,
+                lu=False
+            ).exclude(sender_id=reader_user_id).update(lu=True)
+        except Exception as e:
+            logger.error(f"Error marking messages as read: {e}")
 
     @database_sync_to_async
     def get_user_from_token(self):
@@ -306,6 +377,13 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'version': event.get('version', '1.0.0'),
             'message': event.get('message', ''),
             'apk_url': event.get('apk_url', '/download/service_market.apk'),
+        }))
+
+    async def reservation_status_update(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'reservation_status_update',
+            'reservation_id': event['reservation_id'],
+            'statut': event['statut'],
         }))
 
     @database_sync_to_async

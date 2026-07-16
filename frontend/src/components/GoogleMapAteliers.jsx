@@ -1,39 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ensureScript, ensureStyle } from '../utils/domLoaders';
 
 const DEFAULT_CENTER = { lat: 6.125580, lng: 1.232456 };
 
-function ensureScript(src, id) {
-  return new Promise((resolve, reject) => {
-    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
-    if (id) {
-      const existing = document.getElementById(id);
-      if (existing && existing.dataset.loaded === 'true') return resolve();
-    }
-    const existingBySrc = src ? document.querySelector(`script[src="${src}"]`) : null;
-    if (existingBySrc && existingBySrc.dataset.loaded === 'true') return resolve();
-    const s = document.createElement('script');
-    if (id) s.id = id;
-    if (src) s.src = src;
-    s.async = true; s.defer = true;
-    s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
-    s.onerror = () => reject(new Error(`Failed to load script: ${src || id}`));
-    document.head.appendChild(s);
-  });
-}
 
-function ensureStyle(href, id) {
-  return new Promise((resolve, reject) => {
-    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
-    if (id) { const existing = document.getElementById(id); if (existing) return resolve(); }
-    const existingByHref = href ? document.querySelector(`link[href="${href}"]`) : null;
-    if (existingByHref) return resolve();
-    const l = document.createElement('link');
-    if (id) l.id = id; l.rel = 'stylesheet'; l.href = href;
-    l.onload = () => resolve();
-    l.onerror = () => reject(new Error(`Failed to load css: ${href || id}`));
-    document.head.appendChild(l);
-  });
-}
 
 export default function GoogleMapAteliers({
   ateliers,
@@ -98,7 +68,7 @@ export default function GoogleMapAteliers({
           
           const markerEl = document.createElement('div');
           markerEl.style.cursor = 'pointer';
-          markerEl.innerHTML = `<div style="background:${isSelected ? '#dc2626' : '#0284c7'};width:32px;height:32px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center">
+          markerEl.innerHTML = `<div style="background:${isSelected ? '#dc2626' : 'var(--primary-color)'};width:32px;height:32px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center">
             <svg width="14" height="14" fill="white" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
           </div>`;
 
