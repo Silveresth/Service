@@ -28,12 +28,16 @@
   min-height: unset !important; /* override le min-height: 100vh qui crée du padding inutile */
 }
 
-/* Sur mobile, les pages login/register prennent 100% de la hauteur main */
+/* Sur mobile, les pages login/register prennent 100% de la hauteur main,
+   et reportent elles-mêmes le padding de compensation de la bottom nav
+   (main ne le fait plus pour ces pages, voir mobile.css), pour que leur
+   propre fond sombre couvre bien toute la hauteur, bottom nav comprise. */
 @media (max-width: 900px) {
   .login-right-pane,
   .rf-page,
   .rp-page {
     flex: 1;
+    padding-bottom: calc(40px + var(--mobile-bottom-nav-h, 60px) + env(safe-area-inset-bottom, 0px));
   }
 }
 

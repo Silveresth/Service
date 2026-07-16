@@ -291,6 +291,24 @@
   main {
     /* Account for bottom nav + safe area */
     padding-bottom: calc(var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+    /* Le fond de "main" doit correspondre au thème de la page : sans ça, la
+       bande réservée ci-dessus (le padding-bottom) n'a aucune couleur et
+       laisse transparaître le fond clair de body/#root, ce qui donnait
+       l'impression d'un "espace blanc" juste au-dessus de la bottom nav,
+       visible sur Home, Login et Register. */
+    background: var(--bg-primary);
+  }
+
+  /* Login/Register ont leur propre fond sombre (indépendant du thème) qui
+     doit couvrir TOUTE la hauteur de "main", bottom-nav comprise. On retire
+     donc le padding-bottom de "main" pour ces pages précises, et on le
+     reporte sur le conteneur de la page lui-même (voir App.css), pour que
+     son propre fond foncé s'étende jusqu'en bas sans zone non colorée. */
+  main:has(.login-container),
+  main:has(.rf-page),
+  main:has(.rp-page) {
+    padding-bottom: 0;
+    background: transparent;
   }
 }
 
