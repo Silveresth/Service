@@ -3,13 +3,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Capacitor } from '@capacitor/core';
 import api from '../api/axios';
-import { useTheme } from '../context/ThemeContext';
 import '../styles/navbar.css';
 
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const { darkMode, toggleTheme } = useTheme();
 
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -235,15 +233,6 @@ export default function Navbar() {
 
             {/* Right actions */}
             <div className="nb-actions">
-              {/* Theme toggle */}
-              <button
-                className="nb-theme-btn"
-                onClick={toggleTheme}
-                aria-label="Basculer thème sombre"
-                title={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-              >
-                <i className={`bi ${darkMode ? 'bi-sun-fill' : 'bi-moon-fill'}`} />
-              </button>
 
 
 

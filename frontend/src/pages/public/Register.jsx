@@ -205,8 +205,9 @@ export default function Register() {
     try {
       const { password_confirm, ...payload } = form;
       await api.post('/auth/register/', { ...payload, type_compte: 'client' });
-      // Marquer l'onboarding comme déjà vu pour éviter qu'il s'affiche au démarrage
-      localStorage.setItem('onboardingShown', '1');
+      // Marquer l'onboarding comme déjà vu pour cet username
+      // (même clé que dans App.js → évite le doublon à la première connexion)
+      localStorage.setItem(`onboarding_done_${form.username}`, 'true');
       // Afficher le tutoriel client juste après l'inscription
       setShowOnboarding(true);
       setLoading(false);

@@ -1,0 +1,36 @@
+/* ─── Layout principal de l'application ───────────────────────────────────── */
+
+/* 
+  L'architecture est : Navbar | main (flex: 1) | Footer
+  On utilise flexbox column sur .App pour que main prenne tout l'espace disponible
+  et que le footer reste collé en bas — même sur les pages courtes (Login, Register).
+*/
+.App {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.App > main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 
+  Pages de formulaire (Login, Register) : leur container doit prendre toute la hauteur
+  disponible pour éviter l'espace blanc entre le formulaire et le footer.
+*/
+.login-container,
+.rf-page {
+  flex: 1;
+  min-height: unset !important; /* override le min-height: 100vh qui crée du padding inutile */
+}
+
+/* Sur mobile, les pages login/register prennent 100% de la hauteur main */
+@media (max-width: 900px) {
+  .login-right-pane,
+  .rf-page {
+    flex: 1;
+  }
+}

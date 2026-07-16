@@ -16,7 +16,8 @@
 
 .login-container {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
   background: #060d19;
@@ -145,6 +146,7 @@
 /* --- PANNEAU DROIT --- */
 .login-right-pane {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 60px 40px;
@@ -393,13 +395,18 @@
 @media (max-width: 900px) {
   .login-container {
     grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
   }
   .login-left-pane {
     display: none;
   }
   .login-right-pane {
+    flex: 1;
     background: #060d19;
-    padding: 60px 24px;
+    padding: 40px 24px;
+    justify-content: flex-start;
+    padding-top: 48px;
   }
   .login-mobile-logo {
     display: block;

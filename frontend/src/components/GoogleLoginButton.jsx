@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import api from '../api/axios';
 
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID;
+
+// Web Client ID (identique au serverClientId dans capacitor.config.ts)
+// Utilisé pour initialiser GoogleAuth sur mobile ET pour la vérification backend
+const WEB_CLIENT_ID = '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com';
 
 /**
  * Bouton "Se connecter avec Google".
@@ -18,22 +21,34 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
   const isNative = Capacitor.isNativePlatform();
 
   useEffect(() => {
-    if (isNative) {
-      // Initialise Capacitor Google Auth sur mobile
+    if (!isNative) return;
+
+    // Initialise Capacitor Google Auth sur mobile
+    // On doit appeler initialize() explicitement AVANT signIn()
+    let attempts = 0;
+    const tryInit = async () => {
       try {
-        // On mobile, on doit utiliser les IDs configurées côté Capacitor (cap.config)
-        // et ne pas dépendre d'un env var web (souvent absent sur APK).
-        GoogleAuth.initialize({
-          clientId: '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com',
-          serverClientId: '933749606851-REPLACE_ME.apps.googleusercontent.com',
+        const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+        await GoogleAuth.initialize({
+          clientId: WEB_CLIENT_ID,
+          serverClientId: WEB_CLIENT_ID,
           scopes: ['profile', 'email'],
           grantOfflineAccess: true,
         });
       } catch (e) {
-        console.warn("GoogleAuth.initialize error:", e);
+        attempts += 1;
+        if (attempts < 3) {
+          setTimeout(tryInit, 500);
+        } else {
+          console.warn('GoogleAuth.initialize failed after 3 attempts:', e);
+        }
       }
-      return;
-    }
+    };
+    tryInit();
+  }, [isNative]);
+
+  useEffect(() => {
+    if (isNative) return;
 
     // Le script web est chargé en async dans index.html, on attend qu'il soit prêt.
     let attempts = 0;
@@ -98,14 +113,35 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
     setNativeLoading(true);
     onError?.(null);
     try {
+      const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+
+      // Ré-initialiser si nécessaire avant signIn
+      try {
+        await GoogleAuth.initialize({
+          clientId: WEB_CLIENT_ID,
+          serverClientId: WEB_CLIENT_ID,
+          scopes: ['profile', 'email'],
+          grantOfflineAccess: true,
+        });
+      } catch (_) {
+        // Peut déjà être initialisé, continuer
+      }
+
       const user = await GoogleAuth.signIn();
-      const idToken = user?.authentication?.idToken || user?.idToken;
+      // Extraire le idToken depuis la structure renvoyée par le plugin
+      const idToken =
+        user?.authentication?.idToken ||
+        user?.serverAuthCode ||
+        user?.idToken;
+
       if (!idToken) {
-        onError?.("Impossible de récupérer le token Google.");
+        // Log pour débogage
+        console.error('Google signIn result (no idToken):', JSON.stringify(user));
+        onError?.("Impossible de récupérer le token Google. Vérifiez la configuration SHA-1 dans Firebase.");
         setNativeLoading(false);
         return;
       }
-      
+
       const res = await api.post('/auth/google/', {
         id_token: idToken,
         type_compte: typeCompte,
@@ -113,15 +149,29 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
       onSuccess?.(res.data);
     } catch (err) {
       console.error("Native Google login error:", err);
-      if (err.message?.includes('cancel') || err.message?.includes('user cancelled') || err.message?.includes('12501')) {
+      const errStr = (err.message || String(err)).toLowerCase();
+
+      // Annulation volontaire par l'utilisateur
+      if (
+        errStr.includes('cancel') ||
+        errStr.includes('user cancelled') ||
+        errStr.includes('12501') ||
+        errStr.includes('sign_in_cancelled')
+      ) {
         setNativeLoading(false);
         return;
       }
-      let msg = err.response?.data?.error || 'La connexion Google a échoué.';
-      const errStr = (err.message || String(err)).toLowerCase();
+
+      let msg = err.response?.data?.error || '';
+
       if (errStr.includes('12500') || errStr.includes('10')) {
-        msg = "Erreur Google (12500/10) : L'empreinte SHA-1 de votre APK n'est pas enregistrée dans la console Firebase/GCP ou votre package ID est incorrect.";
+        msg = "Erreur Google (12500/10) : L'empreinte SHA-1 de votre APK n'est pas enregistrée dans Firebase/Google Cloud Console, ou le package ID est incorrect.";
+      } else if (errStr.includes('network') || errStr.includes('connexion')) {
+        msg = "Connexion réseau impossible. Vérifiez votre connexion Internet.";
+      } else if (!msg) {
+        msg = `Erreur Google : ${err.message || 'Connexion impossible.'}`;
       }
+
       onError?.(msg);
     } finally {
       setNativeLoading(false);
