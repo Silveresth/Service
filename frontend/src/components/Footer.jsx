@@ -43,6 +43,7 @@ export default function Footer() {
                 ['/services', 'Services'],
                 ['/prestataires', 'Prestataires'],
                 ['/register', 'Inscription'],
+                ['/politique-confidentialite', 'Politique de Confidentialité'],
               ].map(([to, label]) => (
                 <li key={to}>
                   <Link to={to}><i className="bi bi-chevron-right" style={{ fontSize: '0.7rem', marginRight: 6 }}></i>{label}</Link>

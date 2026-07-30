@@ -58,7 +58,7 @@ const CHAT_STYLES = `
 
   /* ── Header ── */
   .ch-header {
-    background: linear-gradient(135deg, #0c2340 0%, #0284c7 100%);
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
     padding: 18px 20px;
     display: flex; 
     align-items: center; 
@@ -95,7 +95,7 @@ const CHAT_STYLES = `
     width: 44px; 
     height: 44px; 
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.15); 
+    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); 
     border: 2px solid rgba(255, 255, 255, 0.25);
     display: flex; 
     align-items: center; 
@@ -290,9 +290,9 @@ const CHAT_STYLES = `
 
   .ch-bubble {
     max-width: 75%; 
-    padding: 12px 16px; 
+    padding: 14px 18px; 
     border-radius: 20px;
-    font-size: 0.92rem; 
+    font-size: 0.95rem; 
     line-height: 1.6;
     word-break: break-word; 
     position: relative;
@@ -301,15 +301,15 @@ const CHAT_STYLES = `
   }
 
   .ch-bubble.me {
-    background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+    background: linear-gradient(135deg, #0284c7 0%, #3b82f6 100%);
     color: white; 
     border-radius: 20px 20px 4px 20px;
     box-shadow: 0 4px 15px rgba(2, 132, 199, 0.25);
   }
 
   .ch-bubble.other {
-    background: white; 
-    color: #0c2340;
+    background: #f8fafc; 
+    color: #0f172a;
     border: 1.5px solid #e2e8f0; 
     border-radius: 20px 20px 20px 4px;
   }
@@ -330,10 +330,12 @@ const CHAT_STYLES = `
 
   /* ── Input area ── */
   .ch-input-area {
-    background: white; 
+    background: rgba(255, 255, 255, 0.85); 
     border-top: 1.5px solid #f1f5f9;
     padding: 16px 20px; 
     flex-shrink: 0;
+    backdrop-filter: blur(10px);
+    border-radius: 0 0 24px 24px;
   }
 
   .ch-input-row { 
@@ -348,7 +350,7 @@ const CHAT_STYLES = `
     align-items: center;
     background: #f8fafc; 
     border: 1.5px solid #e2e8f0;
-    border-radius: 18px; 
+    border-radius: 20px; 
     overflow: hidden; 
     padding: 6px 16px;
     transition: all 0.25s ease;
@@ -356,8 +358,8 @@ const CHAT_STYLES = `
   }
 
   .ch-input-wrap:focus-within { 
-    border-color: #0284c7; 
-    box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12); 
+    border-color: #10b981; 
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12); 
     background: white; 
   }
 
@@ -365,12 +367,13 @@ const CHAT_STYLES = `
     flex: 1; 
     border: none; 
     background: transparent;
-    padding: 6px 0; 
-    font-size: 0.92rem; 
+    padding: 12px 0; 
+    font-size: 0.95rem; 
     color: #0c2340;
     outline: none; 
     font-family: inherit; 
     resize: none;
+    min-height: 48px;
     max-height: 120px; 
     overflow-y: auto;
     line-height: 1.5;
@@ -380,25 +383,25 @@ const CHAT_STYLES = `
   .ch-input:disabled { cursor: not-allowed; }
 
   .ch-send-btn {
-    width: 44px; 
-    height: 44px; 
+    width: 48px; 
+    height: 48px; 
     border-radius: 16px; 
     border: none;
-    background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+    background: #10b981;
     color: white; 
     cursor: pointer; 
     flex-shrink: 0;
     display: flex; 
     align-items: center; 
     justify-content: center; 
-    font-size: 1.05rem;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    font-size: 1.2rem;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
     transition: all 0.25s;
   }
 
   .ch-send-btn:hover:not(:disabled) { 
     transform: translateY(-1.5px); 
-    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35); 
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35); 
   }
 
   .ch-send-btn:disabled { 
@@ -477,6 +480,21 @@ const fmtDate = d => {
   return dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 };
 
+const renderText = (text) => {
+  if (!text) return null;
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const boldRegex = /\*\*(.*?)\*\*/g;
+  
+  return text.split(urlRegex).map((part, i) => {
+    if (urlRegex.test(part)) {
+      return <a key={i} href={part} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', textDecoration: 'underline', wordBreak: 'break-all' }}>{part}</a>;
+    }
+    const boldParts = part.split(boldRegex);
+    if (boldParts.length === 1) return part;
+    return boldParts.map((bp, j) => j % 2 === 1 ? <strong key={`${i}-${j}`}>{bp}</strong> : bp);
+  });
+};
+
 export default function ChatPage() {
   const { id }   = useParams();
   const { user } = useAuth();
@@ -492,8 +510,37 @@ export default function ChatPage() {
   const [isSending, setIsSending]     = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob]     = useState(null);
+  const [isListening, setIsListening] = useState(false);
+  const [recognition, setRecognition] = useState(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef   = useRef([]);
+
+  useEffect(() => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      const rec = new SR();
+      rec.lang = 'fr-FR';
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.onstart = () => setIsListening(true);
+      rec.onresult = (e) => { 
+        const transcript = e.results[0][0].transcript;
+        setInput(prev => prev + (prev ? ' ' : '') + transcript);
+      };
+      rec.onerror = () => setIsListening(false);
+      rec.onend = () => setIsListening(false);
+      setRecognition(rec);
+    }
+  }, []);
+
+  const toggleVoice = async () => {
+    if (!recognition) return;
+    if (isListening) { recognition.stop(); return; }
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+      recognition.start();
+    } catch(e) { console.error('Micro refusé'); }
+  };
 
   const fileInputRef = useRef(null);
   const wsRef  = useRef(null);
@@ -559,9 +606,6 @@ export default function ChatPage() {
       api.get(`/reservations/${id}/`).then(r => {
         if (!cancelled) {
           setReservation(r.data);
-          if (r.data && (!r.data.confirmation || r.data.statut === 'annulee')) {
-            setChatUnavailable(true);
-          }
         }
       }).catch(() => { if (!cancelled) setReservation(null); });
     };
@@ -585,11 +629,9 @@ export default function ChatPage() {
         })
         .catch(err => {
           if (cancelled) return;
-          // Backend bloque le chat tant que la réservation n'est pas 'confirmee'.
-          // Donc 403 = état normal côté produit.
           const status = err?.response?.status;
           if (status === 403) {
-            setChatUnavailable(true);
+            // 403 ignoré : le chat est toujours accessible
             setLoading(false);
             return;
           }
@@ -630,26 +672,21 @@ export default function ChatPage() {
         api.get(`/reservations/${id}/`).then(r => {
           setReservation(r.data);
           if (r.data) {
-            if (!r.data.confirmation || r.data.statut === 'annulee') {
-              setChatUnavailable(true);
-            } else {
-              setChatUnavailable(false);
-              // Also update messages if needed
-              api.get(`/reservations/${id}/messages/`)
-                .then(msgRes => {
-                  const normalized = (msgRes.data || []).map(m => ({
-                    ...m,
-                    message: m.message || m.contenu || '',
-                    sender: m.sender?.username || m.sender || '',
-                    sender_id: m.sender?.id ?? m.sender_id,
-                    timestamp: m.timestamp || m.date_envoi || null,
-                    is_me: (m.sender?.username || m.sender) === user?.username,
-                    status: 'sent',
-                  }));
-                  setMessages(normalized);
-                })
-                .catch(console.error);
-            }
+            // Rafraîchir les messages à chaque notification
+            api.get(`/reservations/${id}/messages/`)
+              .then(msgRes => {
+                const normalized = (msgRes.data || []).map(m => ({
+                  ...m,
+                  message: m.message || m.contenu || '',
+                  sender: m.sender?.username || m.sender || '',
+                  sender_id: m.sender?.id ?? m.sender_id,
+                  timestamp: m.timestamp || m.date_envoi || null,
+                  is_me: (m.sender?.username || m.sender) === user?.username,
+                  status: 'sent',
+                }));
+                setMessages(normalized);
+              })
+              .catch(console.error);
           }
         }).catch(console.error);
       }
@@ -887,12 +924,10 @@ export default function ChatPage() {
 
   useEffect(() => {
     // Réinitialiser l'état de disponibilité quand on change de réservation
-    setChatUnavailable(false);
   }, [id, user]);
 
   const isConnected = wsStatus === 'connected';
   const isChatClosed = ['terminee', 'annulee'].includes(reservation?.statut);
-  const [chatUnavailable, setChatUnavailable] = useState(false);
   const otherUser = user?.type_compte === 'client'
     ? reservation?.service?.prestataire?.user
     : reservation?.client?.user;
@@ -928,7 +963,9 @@ export default function ChatPage() {
               <i className="bi bi-chevron-left" aria-hidden="true"></i>
             </Link>
 
-            <div className="ch-avatar">{otherInit?.toUpperCase()}</div>
+            <div className="ch-avatar" style={{ background: reservation?.bot_chat ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : undefined }}>
+              {reservation?.bot_chat ? <i className="bi bi-robot"></i> : otherInit?.toUpperCase()}
+            </div>
 
             <div className="ch-header-info">
               <div className="ch-header-name">
@@ -964,15 +1001,7 @@ export default function ChatPage() {
 
           {/* Messages */}
           <div className="ch-messages">
-            {chatUnavailable ? (
-              <div className="ch-empty">
-                <div className="ch-empty-icon">
-                  <i className="bi bi-lock-fill" style={{ color: '#64748b' }}></i>
-                </div>
-                <h4>Chat indisponible</h4>
-                <p>La discussion est fermée ou en attente d'acceptation de la réservation par le prestataire.</p>
-              </div>
-            ) : loadError ? (
+            {loadError ? (
               <div className="ch-empty">
                 <div className="ch-empty-icon">
                   <i className="bi bi-exclamation-triangle-fill"></i>
@@ -1016,7 +1045,7 @@ export default function ChatPage() {
                         <audio controls src={m.audio_url} style={{ height: 34, outline: 'none', borderRadius: 8, maxWidth: '220px' }} />
                       </div>
                     )}
-                    {m.message && m.message !== '🎙️ Note vocale' && <span>{m.message}</span>}
+                    {m.message && m.message !== '🎙️ Note vocale' && <span>{renderText(m.message)}</span>}
                     {m.message === '🎙️ Note vocale' && !m.audio_url && <span style={{ opacity: 0.8, fontStyle: 'italic' }}>🎙️ Note vocale</span>}
                     <span className="ch-bubble-time">
                       {fmtTime(m.timestamp)}
@@ -1080,19 +1109,30 @@ export default function ChatPage() {
                   placeholder={
                     isChatClosed
                       ? 'La discussion est fermée (réservation terminée/annulée)'
-                      : isConnected
-                      ? 'Écrivez votre message…'
-                      : 'Connexion...'
+                      : 'Écrivez votre message…'
                   }
                   aria-label="Écrivez votre message"
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={handleKey}
-                  disabled={!isConnected || isChatClosed}
+                  disabled={isChatClosed}
                   rows={1}
                 />
               </div>
-              <button className="ch-send-btn" onClick={sendMessage} disabled={(!input.trim() && !selectedImage) || !isConnected || isChatClosed || isSending} title="Envoyer" aria-label="Envoyer le message">
+
+              {recognition && (
+                <button 
+                  className={`ch-mic-btn${isListening ? ' recording' : ''}`}
+                  onClick={toggleVoice}
+                  disabled={isChatClosed || isSending}
+                  title="Dictée vocale"
+                  style={{ borderRadius: '16px', width: 48, height: 48 }}
+                >
+                  <i className={`bi bi-${isListening ? 'mic-mute-fill' : 'mic-fill'}`}></i>
+                </button>
+              )}
+
+              <button className="ch-send-btn" onClick={sendMessage} disabled={(!input.trim() && !selectedImage) || isChatClosed || isSending} title="Envoyer" aria-label="Envoyer le message">
                 {isSending ? (
                   <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,.4)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'ch-spin .7s linear infinite', display: 'inline-block' }} />
                 ) : (

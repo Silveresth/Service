@@ -47,10 +47,9 @@
 /* ─── WRAPPER ─── */
 .cb-wrapper {
   position: fixed;
-  bottom: 28px;
-  right: 28px;
   z-index: 2000;
   font-family: 'Plus Jakarta Sans', sans-serif;
+  /* position contrôlée par le style inline (drag-and-drop) */
 }
 
 /* ─── TOGGLE BUTTON ─── */

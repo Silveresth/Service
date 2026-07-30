@@ -13,13 +13,14 @@ export function getBadge(n) { return BADGES.find(b => (n || 0) >= b.min) || BADG
 export function getPoints(stats) { return ((stats?.total_reservations || 0) * 10) + ((stats?.services_count || 0) * 5); }
 
 export const STATUT_LABEL = {
-  en_attente_frais:    { label: 'Frais de mise en relation requis (Client)', color: '#7c3aed', bg: '#f3e8ff', icon: 'credit-card' },
-  en_attente:          { label: 'En attente',  color: '#d97706', bg: '#fef3c7', icon: 'clock-fill' },
-  en_attente_paiement: { label: 'À payer',     color: '#2563eb', bg: '#dbeafe', icon: 'credit-card-fill' },
-  confirmee:           { label: 'Confirmée',   color: '#059669', bg: '#d1fae5', icon: 'check-circle-fill' },
-  terminee:            { label: 'Terminée',    color: '#059669', bg: '#d1fae5', icon: 'flag-fill' },
-  annulee:             { label: 'Annulée',     color: '#dc2626', bg: '#fee2e2', icon: 'x-circle-fill' },
-  en_litige:           { label: 'En litige',   color: '#b45309', bg: '#fef3c7', icon: 'exclamation-triangle-fill' },
+  en_attente:          { label: 'En attente',       color: '#d97706', bg: '#fef3c7', icon: 'clock-fill' },
+  en_attente_paiement: { label: 'Paiement requis',  color: '#2563eb', bg: '#dbeafe', icon: 'credit-card-fill' },
+  confirmee:           { label: 'Confirmée',        color: '#059669', bg: '#d1fae5', icon: 'check-circle-fill' },
+  en_cours:            { label: 'En cours',          color: '#7c3aed', bg: '#f3e8ff', icon: 'tools' },
+  terminee:            { label: 'Terminée',          color: '#059669', bg: '#d1fae5', icon: 'flag-fill' },
+  annulee:             { label: 'Annulée',           color: '#dc2626', bg: '#fee2e2', icon: 'x-circle-fill' },
+  refusee:             { label: 'Refusée',           color: '#dc2626', bg: '#fee2e2', icon: 'slash-circle-fill' },
+  en_litige:           { label: 'En litige',         color: '#b45309', bg: '#fef3c7', icon: 'exclamation-triangle-fill' },
 };
 
 export const fmt = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';

@@ -37,7 +37,13 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
     r'^https://.*\.onrender\.com$',
 ]
 if DEBUG:
-    CORS_ALLOWED_ORIGINS += ['http://localhost:3000', 'http://127.0.0.1:3000']
+    CORS_ALLOWED_ORIGINS += [
+        'http://localhost:3000', 
+        'http://127.0.0.1:3000',
+        'http://192.168.100.62:3001',
+        'http://192.168.10.102:3000',
+        'https://cloud-ensure-impure.ngrok-free.dev'
+    ]
 CORS_ALLOW_CREDENTIALS = True
 # Hôtes autorisés à servir des requêtes (Host header). En prod, on liste
 # explicitement les domaines au lieu d'accepter n'importe quel Host (qui
@@ -45,7 +51,7 @@ CORS_ALLOW_CREDENTIALS = True
 ALLOWED_HOSTS = [
     h.strip() for h in config(
         'ALLOWED_HOSTS',
-        default='apk-back.onrender.com,.onrender.com,localhost,127.0.0.1'
+        default='apk-back.onrender.com,.onrender.com,localhost,127.0.0.1,192.168.10.102'
     ).split(',') if h.strip()
 ]
 
@@ -437,6 +443,7 @@ CSRF_TRUSTED_ORIGINS = [
     'https://*.onrender.com',
     'capacitor://localhost',
     'http://localhost',
+    'http://192.168.100.62:3001',
 ]
 
 _extra_csrf = config('CSRF_TRUSTED_ORIGINS', default='')

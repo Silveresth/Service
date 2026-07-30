@@ -1,0 +1,22 @@
+{
+  "appId": "tg.servicemarket.app",
+  "appName": "Service Market",
+  "webDir": "build",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "SpeechRecognition": {
+      "language": "fr-FR"
+    }
+  }
+}

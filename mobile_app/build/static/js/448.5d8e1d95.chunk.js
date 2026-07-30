@@ -1,0 +1,2 @@
+"use strict";(self.webpackChunkservice_market=self.webpackChunkservice_market||[]).push([[448],{448(e,n,c){const i=(0,c(593).F3)("SpeechRecognition",{web:()=>c.e(458).then(c.bind(c,458)).then(e=>new e.SpeechRecognitionWeb)});c.d(n,["SpeechRecognition",0,i])}}]);
+//# sourceMappingURL=448.5d8e1d95.chunk.js.map

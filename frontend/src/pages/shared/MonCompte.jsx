@@ -228,6 +228,19 @@ export default function MonCompte() {
     if (user) setForm({ first_name: user.first_name || '', last_name: user.last_name || '', email: user.email || '', telephone: user.telephone || '', adresse: user.adresse || '' });
   }, [user]);
 
+  const handleClientSubscribe = async (plan) => {
+    setLoading(true);
+    try {
+      const res = await api.post('/comptes/souscrire_abonnement_client/', { plan });
+      updateUser(res.data);
+      notify(plan === 'drive' ? 'Pack Drive activé avec succès !' : 'Pack Drive résilié.');
+    } catch (err) {
+      notify(err.response?.data?.error || "Erreur de communication avec le serveur.", true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!user) return null;
 
   const typeInfo = TYPE_INFO[user.type_compte] || TYPE_INFO.client;
@@ -352,6 +365,50 @@ export default function MonCompte() {
               )}
             </div>
           </div>
+
+          {/* Client Abonnement Card */}
+          {user.type_compte === 'client' && (() => {
+            const clientAbonnement = user.client_abonnement || { type_abonnement: 'gratuit', date_expiration_abonnement: null };
+            const isDrive = clientAbonnement.type_abonnement === 'drive';
+            return (
+              <div className="mc-card">
+                <div className="mc-card-header">
+                  <h2 className="mc-card-title"><i className="bi bi-speedometer2"></i> Mon Pack Drive Client</h2>
+                  {isDrive ? (
+                    <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: '#dcfce7', color: '#15803d' }}>PACK ACTIVE</span>
+                  ) : (
+                    <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: '#f1f5f9', color: '#475569' }}>GRATUIT</span>
+                  )}
+                </div>
+                <div className="mc-card-body">
+                  <p style={{ fontSize: '0.88rem', color: '#475569', margin: '0 0 16px', lineHeight: 1.5 }}>
+                    {isDrive ? (
+                      `Félicitations ! Vous profitez du pack DRIVE actif jusqu'au ${new Date(clientAbonnement.date_expiration_abonnement).toLocaleDateString('fr-FR')}. Vous bénéficiez d'une limite augmentée à 10 réservations de services par jour.`
+                    ) : (
+                      "La formule gratuite limite votre compte à 2 réservations de services par jour maximum. Passez au pack DRIVE pour effectuer jusqu'à 10 réservations par jour et trouver un artisan rapidement."
+                    )}
+                  </p>
+                  {isDrive ? (
+                    <button
+                      onClick={() => handleClientSubscribe('gratuit')}
+                      disabled={loading}
+                      className="mc-btn mc-btn-danger mc-btn-full"
+                    >
+                      Résilier le Pack Drive (Retour au plan gratuit)
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleClientSubscribe('drive')}
+                      disabled={loading}
+                      className="mc-btn mc-btn-primary mc-btn-full"
+                    >
+                      Activer le Pack Drive (Simulation de paiement)
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Password card */}
           <div className="mc-card">

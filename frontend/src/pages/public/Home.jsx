@@ -203,14 +203,11 @@ const getInitials = (name) => {
 
 export default function Home() {
   const [allServices, setAllServices] = useState([]);
+  const [allCategories, setAllCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [openFaq, setOpenFaq] = useState(null);
   const [testimonials, setTestimonials] = useState(TESTIMONIALS);
   const [activeTestimonial, setActiveTestimonial] = useState(0);
-
-
-
-
 
   const proServices = useMemo(() => {
     return allServices.filter(s => 
@@ -246,6 +243,12 @@ export default function Home() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
+
+    api.get('/categories/')
+      .then(r => {
+        setAllCategories(Array.isArray(r.data) ? r.data : []);
+      })
+      .catch(console.error);
 
     api.get('/evaluations/')
       .then(r => {
@@ -508,6 +511,67 @@ export default function Home() {
           }
         `}</style>
       </section>
+
+      {/* ── SECTION SECTEURS (CATÉGORIES) – DÉFILEMENT INFINI GAUCHE→DROITE ── */}
+      {allCategories.length > 0 && (
+        <section style={{ padding: 'clamp(32px, 5vw, 52px) 0', background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+          <div className="container" style={{ marginBottom: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <span style={{ color: '#0284c7', fontSize: '0.88rem', fontWeight: 700, display: 'block', marginBottom: 4 }}>Nos secteurs</span>
+                <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.4rem, 3vw, 1.9rem)', color: '#0c2340', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em' }}>
+                  Tous les secteurs de services
+                </h2>
+              </div>
+              <Link to="/services" style={{ textDecoration: 'none', color: '#0284c7', fontWeight: 700, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                Voir tout <i className="bi bi-arrow-right" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="cat-marquee-container">
+            <div className="cat-marquee-track">
+              {/* Doubler les catégories pour un défilement infini parfait */}
+              {[...allCategories, ...allCategories].map((cat, idx) => {
+                const COLORS = ['#0284c7', '#10b981', '#a855f7', '#f59e0b', '#ec4899', '#3b82f6', '#059669', '#dc2626'];
+                const color = COLORS[cat.id % COLORS.length];
+                return (
+                  <Link
+                    key={`cat-marquee-${cat.id}-${idx}`}
+                    to={`/services?cat=${cat.id}`}
+                    style={{
+                      textDecoration: 'none',
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      background: '#f8fafc',
+                      border: `1.5px solid ${color}25`,
+                      borderRadius: 50,
+                      padding: '10px 20px 10px 12px',
+                      transition: 'all 0.2s',
+                      whiteSpace: 'nowrap',
+                    }}
+                    onMouseOver={e => { e.currentTarget.style.background = `${color}12`; e.currentTarget.style.borderColor = color; }}
+                    onMouseOut={e => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = `${color}25`; }}
+                  >
+                    <div style={{
+                      width: 36, height: 36, borderRadius: '50%',
+                      background: `${color}15`,
+                      color: color,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: '1rem', flexShrink: 0
+                    }}>
+                      <i className={`bi ${cat.icone || 'bi-briefcase'}`} />
+                    </div>
+                    <span style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.88rem' }}>{cat.nom}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ── SECTION PRO & PRESTIGE SERVICES (SHOWCASE) ── */}
       {proServices.length > 0 && (

@@ -1000,10 +1000,10 @@ export default function PrestataireProfile() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
                         <div style={{ width: 40, height: 40, borderRadius: 12, background: 'linear-gradient(135deg,#0284c7,#4f46e5)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, fontSize: '0.9rem', flexShrink: 0 }}>
-                          {a.client?.username?.[0]?.toUpperCase() || 'C'}
+                          {typeof a.client === 'string' ? a.client[0].toUpperCase() : (a.client?.username?.[0]?.toUpperCase() || 'C')}
                         </div>
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0c2340' }}>{a.client?.username || 'Client'}</div>
+                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0c2340' }}>{typeof a.client === 'string' ? a.client : (a.client?.username || 'Client')}</div>
                           <div className="pp-review-stars">{'★'.repeat(a.note || 0)}{'☆'.repeat(5 - (a.note || 0))}</div>
                         </div>
                         <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: '#94a3b8' }}>

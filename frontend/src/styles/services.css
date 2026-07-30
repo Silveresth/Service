@@ -479,16 +479,44 @@
   }
 }
 
-/* Mobile infinite scroll marquee for PRO & Prestige */
+/* Mobile horizontal showcase for PRO & Prestige */
 .sv-mobile-showcase {
   display: none;
-  background: #0c2340;
-  padding: 14px 12px;
-  border-radius: 20px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  padding: 16px;
+  border-radius: 24px;
   margin-bottom: 24px;
+  border: 1.5px solid rgba(56, 189, 248, 0.12);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
   overflow: hidden;
-  border: 1.5px solid rgba(56, 189, 248, 0.15);
-  box-shadow: 0 8px 24px rgba(12,35,64,0.1);
+}
+
+.sv-mobile-scroll-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 4px 2px 10px;
+  scrollbar-width: none; /* Hide scrollbar Firefox */
+}
+.sv-mobile-scroll-row::-webkit-scrollbar {
+  display: none; /* Hide scrollbar Chrome/Safari */
+}
+
+.sv-mobile-scroll-card {
+  flex: 0 0 240px;
+  scroll-snap-align: start;
+  background: #172135;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.05);
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.sv-mobile-scroll-card:active {
+  transform: scale(0.97);
 }
 
 @media (max-width: 992px) {

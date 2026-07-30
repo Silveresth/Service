@@ -24,17 +24,16 @@ export function PayModal({ reservation, onClose, setReservations, showToast }) {
     setPaySubmitting(true);
     setPayError('');
     try {
-      const isFrais = reservation.statut === 'en_attente_frais';
       await api.post('/paiement/initier/', {
         reservation_id: reservation.id,
         phone_number: payPhone,
         network: payMethode,
-        montant: isFrais ? 500 : reservation.montant
+        montant: reservation.montant
       });
       setReservations(prev =>
-        prev.map(r => r.id === reservation.id ? { ...r, statut: isFrais ? 'en_attente' : 'confirmee' } : r)
+        prev.map(r => r.id === reservation.id ? { ...r, statut: 'confirmee' } : r)
       );
-      showToast(isFrais ? 'Frais de mise en relation payés !' : 'Paiement confirmé ! 🎉');
+      showToast('Paiement confirmé ! 🎉');
       onClose();
     } catch (e) {
       if (isMounted.current) setPayError(e.response?.data?.error || 'Erreur de paiement.');
@@ -42,8 +41,6 @@ export function PayModal({ reservation, onClose, setReservations, showToast }) {
       if (isMounted.current) setPaySubmitting(false);
     }
   };
-
-  const isFrais = reservation.statut === 'en_attente_frais';
 
   return (
     <div onClick={e => e.target === e.currentTarget && onClose()} className="mr-modal-overlay">
@@ -55,12 +52,8 @@ export function PayModal({ reservation, onClose, setReservations, showToast }) {
               <i className="bi bi-credit-card-fill" style={{ color: 'var(--primary-color)', fontSize: '1.2rem' }} />
             </div>
             <div>
-              <h4 className="mr-modal-title">
-                {isFrais ? 'Frais de mise en relation' : 'Paiement Mobile'}
-              </h4>
-              <p className="mr-modal-subtitle">
-                {isFrais ? 'Frais fixes de service (non remboursables)' : 'Paiement sécurisé PayGate'}
-              </p>
+              <h4 className="mr-modal-title">Paiement Mobile</h4>
+              <p className="mr-modal-subtitle">Paiement sécurisé PayGate</p>
             </div>
           </div>
           <button onClick={onClose} className="mr-modal-close">✕</button>
@@ -70,10 +63,10 @@ export function PayModal({ reservation, onClose, setReservations, showToast }) {
         <div className="mr-modal-summary">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="mr-modal-summary-text">
-              {isFrais ? 'Frais de mise en relation' : reservation.service?.nom}
+              {reservation.service?.nom}
             </span>
             <span className="mr-modal-summary-price">
-              {isFrais ? '500' : Number(reservation.montant).toLocaleString()} Fcfa
+              {Number(reservation.montant).toLocaleString()} Fcfa
             </span>
           </div>
         </div>

@@ -20,13 +20,14 @@ function getBadge(n) { return BADGES.find(b => (n || 0) >= b.min) || BADGES[2]; 
 function getPoints(stats) { return ((stats?.total_reservations || 0) * 10) + ((stats?.services_count || 0) * 5); }
 
 const STATUT_LABEL = {
-  en_attente_frais:    { label: 'Frais de mise en relation requis (Client)', color: '#7c3aed', bg: '#f3e8ff', icon: 'credit-card' },
-  en_attente:          { label: 'En attente',  color: '#d97706', bg: '#fef3c7', icon: 'clock-fill' },
-  en_attente_paiement: { label: 'À payer',     color: '#2563eb', bg: '#dbeafe', icon: 'credit-card-fill' },
-  confirmee:           { label: 'Confirmée',   color: '#059669', bg: '#d1fae5', icon: 'check-circle-fill' },
-  terminee:            { label: 'Terminée',    color: '#059669', bg: '#d1fae5', icon: 'flag-fill' },
-  annulee:             { label: 'Annulée',     color: '#dc2626', bg: '#fee2e2', icon: 'x-circle-fill' },
-  en_litige:           { label: 'En litige',   color: '#b45309', bg: '#fef3c7', icon: 'exclamation-triangle-fill' },
+  en_attente:          { label: 'En attente',       color: '#d97706', bg: '#fef3c7', icon: 'clock-fill' },
+  en_attente_paiement: { label: 'À payer',          color: '#2563eb', bg: '#dbeafe', icon: 'credit-card-fill' },
+  confirmee:           { label: 'Confirmée',        color: '#059669', bg: '#d1fae5', icon: 'check-circle-fill' },
+  en_cours:            { label: 'En cours',         color: '#7c3aed', bg: '#f3e8ff', icon: 'tools' },
+  terminee:            { label: 'Terminée',         color: '#059669', bg: '#d1fae5', icon: 'flag-fill' },
+  annulee:             { label: 'Annulée',          color: '#dc2626', bg: '#fee2e2', icon: 'x-circle-fill' },
+  refusee:             { label: 'Refusée',          color: '#dc2626', bg: '#fee2e2', icon: 'slash-circle-fill' },
+  en_litige:           { label: 'En litige',        color: '#b45309', bg: '#fef3c7', icon: 'exclamation-triangle-fill' },
 };
 
 const fmt = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -61,6 +62,12 @@ export default function PrestataireDashboard() {
   const [loading, setLoading]       = useState(true);
   const [toast, setToast]           = useState('');
   const [now, setNow]               = useState(new Date());
+
+  // Modale de confirmation avec prix
+  const [confirmModal, setConfirmModal] = useState(null); // { id, clientNom, serviceNom }
+  const [confirmMontant, setConfirmMontant] = useState('');
+  const [confirmMessage, setConfirmMessage] = useState('');
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60000);
@@ -108,12 +115,51 @@ export default function PrestataireDashboard() {
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
-  const confirmerRes = async (id) => {
+  // Ouvre la modale pour fixer le prix avant de confirmer
+  const confirmerRes = (res) => {
+    const clientNom = `${res.client?.first_name || ''} ${res.client?.last_name || ''}`.trim() || res.client?.username || 'Client';
+    setConfirmMontant(res.montant ? String(res.montant) : '');
+    setConfirmMessage('');
+    setConfirmModal({ id: res.id, clientNom, serviceNom: res.service?.nom || '' });
+  };
+
+  // Envoie la confirmation avec le prix fixé
+  const confirmerAvecPrix = async () => {
+    const montant = Number(confirmMontant);
+    if (!confirmMontant || isNaN(montant) || montant <= 0) {
+      showToast('Veuillez saisir un montant valide.');
+      return;
+    }
+    setConfirmLoading(true);
     try {
-      await api.patch(`/reservations/${id}/`, { statut: 'en_attente_paiement' });
-      setRes(prev => prev.map(r => r.id === id ? { ...r, statut: 'en_attente_paiement' } : r));
-      showToast('Réservation confirmée !');
-    } catch { showToast('Erreur de confirmation.'); }
+      await api.patch(`/reservations/${confirmModal.id}/`, {
+        statut: 'confirmee',
+        montant,
+        ...(confirmMessage.trim() ? { message_confirmation: confirmMessage.trim() } : {}),
+      });
+      setRes(prev => prev.map(r =>
+        r.id === confirmModal.id
+          ? { ...r, statut: 'confirmee', montant }
+          : r
+      ));
+      showToast('Réservation confirmée ! Le chat est maintenant disponible.');
+      setConfirmModal(null);
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Erreur de confirmation.');
+    } finally {
+      setConfirmLoading(false);
+    }
+  };
+
+  const refuserRes = async (id) => {
+    if (!window.confirm('Voulez-vous vraiment refuser cette demande ?')) return;
+    try {
+      await api.patch(`/reservations/${id}/`, { statut: 'refusee' });
+      setRes(prev => prev.map(r => r.id === id ? { ...r, statut: 'refusee' } : r));
+      showToast('Demande refusée.');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Erreur lors du refus de la demande.');
+    }
   };
 
   const getGreeting = () => {
@@ -685,9 +731,18 @@ export default function PrestataireDashboard() {
                           </td>
                           <td>
                             {r.statut === 'en_attente' && (
-                              <button className="pd-confirm-btn" onClick={() => confirmerRes(r.id)}>
-                                <i className="bi bi-check-lg"></i> Confirmer
-                              </button>
+                              <div style={{ display: 'flex', gap: 8 }}>
+                                <button className="pd-confirm-btn" onClick={() => confirmerRes(r)}>
+                                  <i className="bi bi-check-lg"></i> Confirmer
+                                </button>
+                                <button className="pd-refuse-btn" onClick={() => refuserRes(r.id)} style={{
+                                  background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)',
+                                  padding: '6px 12px', borderRadius: 8, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
+                                  display: 'flex', alignItems: 'center', gap: 4
+                                }}>
+                                  <i className="bi bi-x-lg"></i> Refuser
+                                </button>
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -703,6 +758,118 @@ export default function PrestataireDashboard() {
 
 
       </div>
+
+      {/* ── Modale : fixer le prix avant confirmation ── */}
+      {confirmModal && (
+        <div
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 2000,
+                   display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+          onClick={() => !confirmLoading && setConfirmModal(null)}
+        >
+          <div
+            style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 20, padding: 0,
+                     maxWidth: 460, width: '100%', boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
+                     border: '1px solid var(--border-light, transparent)', overflow: 'hidden' }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--border-light, #e2e8f0)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800,
+                           color: 'var(--text-dark, #0c2340)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <i className="bi bi-currency-exchange" style={{ color: '#0284c7' }} />
+                Fixer le prix & confirmer
+              </h2>
+              <button onClick={() => setConfirmModal(null)} disabled={confirmLoading}
+                style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer',
+                         color: 'var(--text-muted, #64748b)', lineHeight: 1 }}>×</button>
+            </div>
+
+            {/* Body */}
+            <div style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {/* Récap réservation */}
+              <div style={{ background: 'var(--bg-primary, #f8fafc)', borderRadius: 12,
+                            padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>CLIENT</div>
+                <div style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>{confirmModal.clientNom}</div>
+                {confirmModal.serviceNom && (
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
+                    <i className="bi bi-briefcase" style={{ marginRight: 4 }} />{confirmModal.serviceNom}
+                  </div>
+                )}
+              </div>
+
+              {/* Montant */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700,
+                                color: 'var(--text-dark, #0c2340)', marginBottom: 6 }}>
+                  Montant à facturer (FCFA) <span style={{ color: '#ef4444' }}>*</span>
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Ex : 15000"
+                    value={confirmMontant}
+                    onChange={e => setConfirmMontant(e.target.value)}
+                    disabled={confirmLoading}
+                    style={{ width: '100%', padding: '10px 48px 10px 14px', borderRadius: 10,
+                             border: '2px solid var(--border-light, #e2e8f0)', fontSize: '1rem',
+                             fontWeight: 700, outline: 'none', boxSizing: 'border-box',
+                             background: 'var(--bg-primary, #f8fafc)', color: 'var(--text-dark, #0c2340)' }}
+                  />
+                  <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+                                 fontWeight: 800, color: '#64748b', fontSize: '0.85rem' }}>F</span>
+                </div>
+              </div>
+
+              {/* Message optionnel */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700,
+                                color: 'var(--text-dark, #0c2340)', marginBottom: 6 }}>
+                  Message au client <span style={{ color: '#94a3b8', fontWeight: 400 }}>(optionnel)</span>
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Ex : Je confirme votre demande pour le 5 août à 10h."
+                  value={confirmMessage}
+                  onChange={e => setConfirmMessage(e.target.value)}
+                  disabled={confirmLoading}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, resize: 'vertical',
+                           border: '2px solid var(--border-light, #e2e8f0)', fontSize: '0.9rem',
+                           outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit',
+                           background: 'var(--bg-primary, #f8fafc)', color: 'var(--text-dark, #0c2340)' }}
+                />
+              </div>
+
+              {/* Boutons */}
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                <button
+                  onClick={() => setConfirmModal(null)}
+                  disabled={confirmLoading}
+                  style={{ flex: 1, padding: '11px 0', borderRadius: 10, border: '2px solid var(--border-light, #e2e8f0)',
+                           background: 'transparent', fontWeight: 700, cursor: 'pointer',
+                           color: 'var(--text-muted, #64748b)', fontSize: '0.95rem' }}
+                >
+                  Annuler
+                </button>
+                <button
+                  onClick={confirmerAvecPrix}
+                  disabled={confirmLoading || !confirmMontant}
+                  style={{ flex: 2, padding: '11px 0', borderRadius: 10, border: 'none',
+                           background: confirmLoading || !confirmMontant ? '#94a3b8' : 'linear-gradient(135deg, #0284c7, #0369a1)',
+                           color: '#fff', fontWeight: 800, cursor: confirmLoading || !confirmMontant ? 'not-allowed' : 'pointer',
+                           fontSize: '0.95rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                >
+                  {confirmLoading
+                    ? <><i className="bi bi-arrow-repeat" style={{ animation: 'spin 1s linear infinite' }} /> Confirmation...</>
+                    : <><i className="bi bi-check-lg" /> Confirmer &amp; envoyer le prix</>}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast */}
       {toast && (

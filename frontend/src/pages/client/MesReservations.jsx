@@ -5,7 +5,6 @@ import { useAuth } from '../../context/AuthContext';
 import LeafletGPSInterne from '../../components/LeafletGPSInterne';
 
 const STATUT = {
-  en_attente_frais:    { label:'Frais requis',color:'#7c3aed', bg:'#f3e8ff', border:'#e9d5ff', icon:'credit-card' },
   en_attente:          { label:'En attente',  color:'#d97706', bg:'#fef3c7', border:'#fde68a', icon:'clock-fill' },
   en_attente_paiement: { label:'À payer',     color:'#2563eb', bg:'#dbeafe', border:'#bfdbfe', icon:'credit-card-fill' },
   confirmee:           { label:'Confirmée',   color:'#059669', bg:'#d1fae5', border:'#a7f3d0', icon:'check-circle-fill' },
@@ -16,7 +15,6 @@ const STATUT = {
 
 const TABS = [
   { key:'toutes',              label:'Toutes',     icon:'list-ul' },
-  { key:'en_attente_frais',    label:'Frais requis', icon:'credit-card' },
   { key:'en_attente',          label:'En attente', icon:'clock' },
   { key:'en_attente_paiement', label:'À payer',    icon:'credit-card-fill' },
   { key:'confirmee',           label:'Confirmées', icon:'check-circle' },
@@ -131,11 +129,10 @@ export default function MesReservations() {
     if (!payPhone) { setPayError('Entrez votre numéro.'); return; }
     setPaySubmitting(true); setPayError('');
     try {
-      const isFrais = payModal.statut === 'en_attente_frais';
-      await api.post('/paiement/initier/', { reservation_id:payModal.id, phone_number:payPhone, network:payMethode, montant: isFrais ? 500 : payModal.montant });
-      setReservations(prev => prev.map(r => r.id===payModal.id ? {...r,statut: isFrais ? 'en_attente' : 'confirmee'} : r));
+      await api.post('/paiement/initier/', { reservation_id:payModal.id, phone_number:payPhone, network:payMethode, montant: payModal.montant });
+      setReservations(prev => prev.map(r => r.id===payModal.id ? {...r,statut: 'confirmee'} : r));
       setPayModal(null);
-      showToast(isFrais ? 'Frais de mise en relation payés !' : 'Paiement confirmé ! 🎉');
+      showToast('Paiement confirmé ! 🎉');
     } catch(e) { setPayError(e.response?.data?.error || 'Erreur de paiement.'); }
     finally { setPaySubmitting(false); }
   };
@@ -150,6 +147,16 @@ export default function MesReservations() {
       showToast('Prix fixé et envoyé au client !');
     } catch(e) { setPriceError(e.response?.data?.error || 'Erreur lors de la fixation du prix.'); }
     finally { setPriceSubmitting(false); }
+  };
+
+  const handleDemarrerPrestation = async (id) => {
+    try {
+      await api.patch(`/reservations/${id}/`, { statut: 'en_cours' });
+      setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'en_cours' } : r));
+      showToast('Prestation démarrée !');
+    } catch (e) {
+      showToast('Erreur lors du démarrage.', 'error');
+    }
   };
 
   const handleProposerCreneau = async () => {
@@ -375,48 +382,49 @@ export default function MesReservations() {
 
                     {/* Actions */}
                     <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:4 }}>
-                      {r.statut === 'en_attente_frais' && user?.type_compte === 'client' && (
-                        <button className="mr-btn" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#7c3aed,#0284c7)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-credit-card-fill" /> Payer les frais (500 F)
+                      {/* Annuler */}
+                      {['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours'].includes(r.statut) && (
+                        <button className="mr-btn" onClick={() => setConfirmModal({ id: r.id, action: 'annuler' })}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fee2e2', color:'#dc2626', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-x-circle" /> Annuler
                         </button>
                       )}
-                      {r.statut === 'en_attente_paiement' && r.prix_fixe && user?.type_compte === 'client' && (
-                        <button className="mr-btn" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-credit-card-fill" /> Payer maintenant
-                        </button>
-                      )}
-                      {r.statut === 'confirmee' && user?.type_compte === 'client' && (
-                        <button className="mr-btn" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}
+
+                      {/* Confirmer la demande */}
+                      {r.statut === 'en_attente' && !r.confirmation && user?.type_compte === 'prestataire' && (
+                        <button className="mr-btn" onClick={async () => {
+                          try {
+                            const res = await api.post(`/reservations/${r.id}/confirmer/`);
+                            // La confirmation prestataire → toujours 'confirmee'.
+                            // Le passage à 'en_attente_paiement' est déclenché par
+                            // le client lors du paiement, pas ici.
+                            const backendStatut = res.data?.statut || 'confirmee';
+                            setReservations(prev => prev.map(x => x.id===r.id ? {...x, confirmation: true, statut: backendStatut} : x));
+                            showToast('Demande acceptée ! Le chat est maintenant disponible.');
+                          } catch(e) { showToast(e.response?.data?.error || 'Erreur lors de la confirmation.', 'error'); }
+                        }}
                           style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-flag-fill" /> Terminé
+                          <i className="bi bi-check-circle-fill" /> Confirmer la demande
                         </button>
                       )}
-                      {r.confirmation && r.statut !== 'annulee' && (
+
+                      {/* Proposer un créneau — uniquement après confirmation */}
+                      {r.confirmation && ['en_attente_paiement', 'confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'prestataire' && (
+                        <button className="mr-btn" onClick={() => { setRescheduleModal(r); setNewDateTimeInput(''); setRescheduleError(''); }}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#faf5ff', color:'#7c3aed', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-calendar-event" /> Proposer un créneau
+                        </button>
+                      )}
+
+                      {/* Chat */}
+                      {r.confirmation && r.statut !== 'annulee' && r.statut !== 'refusee' && (
                         <Link to={`/chat/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#e0f2fe', color:'#0284c7', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-chat-dots-fill" /> Chat
                         </Link>
                       )}
-                      {r.confirmation && !['terminee', 'annulee'].includes(r.statut) && user?.type_compte === 'prestataire' && (
-                        <button className="mr-btn" onClick={() => {
-                          if (r.latitude && r.longitude) {
-                            setGpsReservation({
-                              latitude: r.latitude,
-                              longitude: r.longitude,
-                              nom: `Intervention: ${r.service?.nom || 'Service'}`,
-                              adresse: r.lieu || 'Lieu d\'intervention',
-                              telephone: r.client?.user?.telephone || ''
-                            });
-                          } else {
-                            showToast("Cette réservation n'a pas de coordonnées GPS enregistrées.", "error");
-                          }
-                        }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0284c7,#0369a1)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-compass-fill" /> Intervenir
-                        </button>
-                      )}
-                      {r.confirmation && !r.prix_fixe && user?.type_compte === 'prestataire' && (
+
+                      {/* Fixer le prix */}
+                      {r.confirmation && !r.prix_fixe && user?.type_compte === 'prestataire' && !['terminee', 'annulee', 'refusee'].includes(r.statut) && (
                         <button className="mr-btn" onClick={() => {
                           setPriceModal(r);
                           setFinalPriceInput(Number(r.montant).toString());
@@ -426,37 +434,80 @@ export default function MesReservations() {
                           <i className="bi bi-tag-fill" /> Fixer le prix
                         </button>
                       )}
+
+                      {/* Payer maintenant */}
+                      {r.statut === 'en_attente_paiement' && r.prix_fixe && user?.type_compte === 'client' && r.moyen_paiement !== 'Cash' && r.moyen_paiement !== 'Espèces' && (
+                        <button className="mr-btn" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-credit-card-fill" /> Payer maintenant
+                        </button>
+                      )}
+
+                      {/* Démarrer (pour les demandes planifiées) */}
+                      {r.confirmation && r.type_demande !== 'urgente' && r.statut !== 'en_cours' && r.statut !== 'terminee' && r.statut !== 'annulee' && r.statut !== 'refusee' && (
+                        ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire')) && (
+                          <button className="mr-btn" onClick={() => handleDemarrerPrestation(r.id)}
+                            style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#7c3aed,#6d28d9)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                            <i className="bi bi-play-fill" /> Démarrer
+                          </button>
+                        )
+                      )}
+
+                      {/* Intervenir (lancement de la géolocalisation) */}
+                      {r.confirmation && !['terminee', 'annulee', 'refusee'].includes(r.statut) && (
+                        (r.type_demande === 'urgente' || r.statut === 'en_cours') && (
+                          ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire'))
+                        ) && (
+                          <button className="mr-btn" onClick={() => {
+                            if (r.client_se_deplace) {
+                              if (r.prestataire_latitude && r.prestataire_longitude) {
+                                setGpsReservation({
+                                  latitude: r.prestataire_latitude,
+                                  longitude: r.prestataire_longitude,
+                                  nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
+                                  adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire",
+                                  telephone: r.service?.prestataire?.user?.telephone || ''
+                                });
+                              } else {
+                                showToast("Le prestataire n'a pas configuré ses coordonnées de boutique.", "error");
+                              }
+                            } else {
+                              if (r.latitude && r.longitude) {
+                                setGpsReservation({
+                                  latitude: r.latitude,
+                                  longitude: r.longitude,
+                                  nom: `Client: ${r.client?.user?.username || 'Client'}`,
+                                  adresse: r.lieu || "Lieu d'intervention",
+                                  telephone: r.client?.user?.telephone || ''
+                                });
+                              } else {
+                                showToast("Le client n'a pas enregistré de coordonnées GPS.", "error");
+                              }
+                            }
+                          }}
+                            style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0284c7,#0369a1)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                            <i className="bi bi-compass-fill" /> Intervenir
+                          </button>
+                        )
+                      )}
+
+                      {/* Terminé — client seulement : c'est lui qui certifie et libère le séquestre */}
+                      {['confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'client' && (
+                        <button className="mr-btn" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}
+                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <i className="bi bi-flag-fill" /> Terminé
+                        </button>
+                      )}
+
+                      {/* Évaluer */}
                       {r.statut === 'terminee' && !r.evaluation_id && user?.type_compte === 'client' && (
                         <Link to={`/evaluer/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#fef3c7', color:'#d97706', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-star-fill" /> Évaluer
                         </Link>
                       )}
-                      {r.statut === 'en_attente' && !r.confirmation && user?.type_compte === 'prestataire' && (
-                        <button className="mr-btn" onClick={async () => {
-                          try {
-                            await api.post(`/reservations/${r.id}/confirmer/`);
-                            setReservations(prev => prev.map(x => x.id===r.id ? {...x, confirmation: true, statut: 'en_attente_paiement'} : x));
-                            showToast('Demande acceptée ! Le chat et la localisation sont disponibles.');
-                          } catch(e) { showToast(e.response?.data?.error || 'Erreur lors de la confirmation.', 'error'); }
-                        }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-check-circle-fill" /> Confirmer la demande
-                        </button>
-                      )}
-                      {['en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'prestataire' && (
-                        <button className="mr-btn" onClick={() => { setRescheduleModal(r); setNewDateTimeInput(''); setRescheduleError(''); }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#faf5ff', color:'#7c3aed', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-calendar-event" /> Proposer un créneau
-                        </button>
-                      )}
- 
-                      {['en_attente_frais', 'en_attente','en_attente_paiement'].includes(r.statut) && user?.type_compte === 'client' && (
-                        <button className="mr-btn" onClick={() => setConfirmModal({ id: r.id, action: 'annuler' })}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fee2e2', color:'#dc2626', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
-                          <i className="bi bi-x-circle" /> Annuler
-                        </button>
-                      )}
-                      {r.statut === 'confirmee' && user?.type_compte === 'client' && (
+
+                      {/* Déclarer un litige */}
+                      {['confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'client' && (
                         <button className="mr-btn" onClick={() => { setLitigeModal(r); setLitigeMotif(''); setLitigeDesc(''); }}
                           style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fef3c7', color:'#b45309', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
                           <i className="bi bi-exclamation-triangle" /> Déclarer un litige
@@ -484,12 +535,8 @@ export default function MesReservations() {
                   <i className="bi bi-credit-card-fill" style={{ color:'var(--primary-color, #0284c7)', fontSize:'1.2rem' }} />
                 </div>
                 <div>
-                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>
-                    {payModal.statut === 'en_attente_frais' ? 'Frais de mise en relation' : 'Paiement Mobile'}
-                  </h4>
-                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>
-                    {payModal.statut === 'en_attente_frais' ? 'Frais fixes de service (non remboursables)' : 'Paiement sécurisé PayGate'}
-                  </p>
+                  <h4 style={{ margin:0, fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'1rem' }}>Paiement Mobile</h4>
+                  <p style={{ margin:0, color:'var(--text-muted, #64748b)', fontSize:'0.78rem' }}>Paiement sécurisé PayGate</p>
                 </div>
               </div>
               <button onClick={() => setPayModal(null)} style={{ background:'var(--bg-primary, #f1f5f9)', border:'none', borderRadius:8, width:32, height:32, cursor:'pointer', color:'var(--text-muted, #64748b)', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
@@ -499,10 +546,10 @@ export default function MesReservations() {
             <div style={{ background:'var(--bg-tertiary, #f0f9ff)', border:'1px solid var(--border-light, #bae6fd)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
                 <span style={{ color:'var(--primary-color, #0369a1)', fontSize:'0.85rem' }}>
-                  {payModal.statut === 'en_attente_frais' ? 'Frais de mise en relation' : payModal.service?.nom}
+                  {payModal.service?.nom}
                 </span>
                 <span style={{ fontWeight:900, color:'var(--text-dark, #0c2340)', fontSize:'1.05rem' }}>
-                  {payModal.statut === 'en_attente_frais' ? '500' : Number(payModal.montant).toLocaleString()} Fcfa
+                  {Number(payModal.montant).toLocaleString()} Fcfa
                 </span>
               </div>
             </div>

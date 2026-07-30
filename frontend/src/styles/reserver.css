@@ -22,8 +22,7 @@
 
 /* Responsive : masquer/adapter la sidebar */
 @media (max-width: 991px) {
-  .rv-sidebar-custom { width: 100% !important; margin-top: 24px; }
-  .rv-sidebar-custom div { margin-bottom: 16px !important; }
+  .rv-sidebar-custom { display: none !important; }
 }
 
 /* ── Reserver Page Refactoring Styles ── */

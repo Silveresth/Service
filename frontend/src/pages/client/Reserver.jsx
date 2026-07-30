@@ -23,10 +23,34 @@ const fmtDate = d => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const fmtDateFr = d => d ? `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}` : '-';
 
 const ETAPES = [
+  { key: 'type', label: 'Type', icon: 'lightning-charge' },
   { key: 'calendrier', label: 'Date & Heure', icon: 'calendar3' },
-  { key: 'details', label: 'Détails', icon: 'geo-alt' },
+  { key: 'probleme', label: 'Problème', icon: 'exclamation-circle' },
+  { key: 'details', label: 'Lieu', icon: 'geo-alt' },
+  { key: 'medias', label: 'Médias', icon: 'camera' },
   { key: 'recap', label: 'Récapitulatif', icon: 'receipt' },
 ];
+
+const PROBLEMS_BY_CATEGORY = {
+  plomberie: ['Fuite d\'eau', 'Robinet cassé', 'WC bouché', 'Chauffe-eau HS', 'Canalisation bouchée'],
+  electricite: ['Prise morte', 'Coupure partielle', 'Disjoncteur sauté', 'Éclairage défaillant', 'Tableau électrique HS'],
+  carrelage: ['Carrelage cassé', 'Pose de carrelage sol', 'Rénovation salle de bain', 'Jointoiement'],
+  peinture: ['Peinture intérieure', 'Peinture extérieure', 'Fissures à reboucher', 'Décoration murale'],
+  menuiserie: ['Porte qui coince', 'Serrure à changer', 'Placard à installer', 'Fenêtre à réparer'],
+  jardinage: ['Tonte de gazon', 'Élagage d\'arbres', 'Désherbage', 'Aménagement jardin'],
+  nettoyage: ['Ménage complet', 'Nettoyage vitres', 'Désinfection', 'Nettoyage canapé/matelas'],
+  informatique: ['PC lent', 'Virus / malware', 'Écran cassé', 'Installation logiciels'],
+  default: ['Problème général', 'Réparation urgente', 'Installation', 'Entretien régulier', 'Diagnostic et devis'],
+};
+
+function getProblemsForService(service) {
+  if (!service) return PROBLEMS_BY_CATEGORY.default;
+  const cat = (service.categorie?.nom || '').toLowerCase();
+  for (const [key, probs] of Object.entries(PROBLEMS_BY_CATEGORY)) {
+    if (cat.includes(key)) return probs;
+  }
+  return PROBLEMS_BY_CATEGORY.default;
+}
 
 const CSS = `
 @keyframes fadeUp  { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
@@ -42,6 +66,11 @@ const CSS = `
 
 .rv-input-wrap { transition: all 0.2s; }
 .rv-input-wrap:focus-within { border-color: #0284c7 !important; box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12) !important; background: #fff !important; }
+
+/* Custom radio */
+.custom-radio { cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px; padding: 16px; transition: all 0.2s; display: flex; align-items: center; gap: 16px; background: #fff; }
+.custom-radio:hover { border-color: #bae6fd; }
+.custom-radio.active { border-color: #0284c7; background: #f0f9ff; box-shadow: 0 4px 16px rgba(2,132,199,0.1); }
 `;
 
 function ensureScript(src, id) {
@@ -84,22 +113,34 @@ export default function Reserver() {
   const [service, setService] = useState(null);
   const [existantes, setExistantes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [etape, setEtape] = useState('calendrier');
+  const [etape, setEtape] = useState('type');
 
+  const [typeDemande, setTypeDemande] = useState('programmee');
+  const [clientSeDeplace, setClientSeDeplace] = useState(false);
+  
   const today = new Date();
   const [calYear, setCalYear] = useState(today.getFullYear());
   const [calMonth, setCalMonth] = useState(today.getMonth());
   const [selDate, setSelDate] = useState(null);
   const [selHeure, setSelHeure] = useState('');
+  
+  const [selectedProblems, setSelectedProblems] = useState([]);
+  const [description, setDescription] = useState('');
+  
   const [lieu, setLieu] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
-  const [notes, setNotes] = useState('');
+  
+  const [photos, setPhotos] = useState([]);
+  
+  const [moyenPaiement, setMoyenPaiement] = useState('tmoney');
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const mapRef = useRef(null);
   const markerRef = useRef(null);
+  const photoInputRef = useRef(null);
 
   useEffect(() => {
     Promise.all([
@@ -261,13 +302,8 @@ export default function Reserver() {
   );
 
   const prix = parseFloat(service.prix) || 0;
-  const plan = service.prestataire?.type_abonnement || 'gratuit';
-  let rate = 0.10;
-  if (plan === 'pro') rate = 0.03;
-  else if (plan === 'prestige') rate = 0.00;
-  const ratePercent = Math.round(rate * 100);
-  const frais = Math.round(prix * rate);
   const total = prix;
+
 
   const bloques = selDate
     ? existantes
@@ -299,6 +335,10 @@ export default function Reserver() {
   };
 
   const envoyer = async () => {
+    if (typeDemande === 'programmee' && (!selDate || !selHeure)) {
+      setErrorMsg('Veuillez sélectionner une date et une heure.');
+      return;
+    }
     if (!lieu.trim()) {
       setErrorMsg('Veuillez préciser le lieu.');
       return;
@@ -306,13 +346,36 @@ export default function Reserver() {
     setErrorMsg('');
     setSubmitting(true);
     try {
-      await api.post('/reservations/reserver/', {
-        service_id: service.id,
-        date_debut: selDate && selHeure ? `${fmtDate(selDate)}T${selHeure}:00` : null,
-        lieu: lieu.trim(),
-        latitude: latitude ? parseFloat(latitude) : null,
-        longitude: longitude ? parseFloat(longitude) : null,
-        notes: notes.trim()
+      const formData = new FormData();
+      formData.append('service_id', service.id);
+      formData.append('type_demande', typeDemande);
+      formData.append('client_se_deplace', clientSeDeplace);
+      
+      const finalDate = typeDemande === 'programmee' 
+        ? `${fmtDate(selDate)}T${selHeure}:00` 
+        : new Date().toISOString();
+        
+      formData.append('date_souhaitee', finalDate.split('T')[0]);
+      formData.append('heure_souhaitee', finalDate.split('T')[1].slice(0, 8));
+      // Keep date_debut for backward compatibility
+      formData.append('date_debut', finalDate);
+
+      formData.append('lieu', lieu.trim());
+      if (latitude) formData.append('latitude', latitude);
+      if (longitude) formData.append('longitude', longitude);
+      
+      const combinedNotes = [
+        selectedProblems.length > 0 ? `Problèmes : ${selectedProblems.join(', ')}` : '',
+        description.trim() ? `Description : ${description.trim()}` : ''
+      ].filter(Boolean).join('\n');
+      
+      formData.append('notes', combinedNotes);
+      formData.append('moyen_paiement', moyenPaiement);
+      
+      photos.forEach(f => formData.append('photos', f));
+
+      await api.post('/reservations/reserver/', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
       });
       setEtape('succes');
     } catch (err) {
@@ -322,12 +385,31 @@ export default function Reserver() {
     }
   };
 
+  const toggleProblem = (prob) => {
+    setSelectedProblems(prev => prev.includes(prob) ? prev.filter(p => p !== prob) : [...prev, prob]);
+  };
+  const handlePhotosSelected = (e) => {
+    const files = Array.from(e.target.files || []);
+    setPhotos(prev => [...prev, ...files].slice(0, 3));
+  };
+
   const etapeIdx = ETAPES.findIndex(e => e.key === etape);
   const days = buildCalendar(calYear, calMonth);
 
-  // Groupement des créneaux
   const slotsMatin = CRENEAUX.filter(c => parseInt(c) < 12);
   const slotsApresMidi = CRENEAUX.filter(c => parseInt(c) >= 12);
+  const currentProblems = getProblemsForService(service);
+
+  const handleNext = () => {
+    if (etapeIdx < ETAPES.length - 1) {
+      setEtape(ETAPES[etapeIdx + 1].key);
+    }
+  };
+  const handleBack = () => {
+    if (etapeIdx > 0) {
+      setEtape(ETAPES[etapeIdx - 1].key);
+    }
+  };
 
   if (etape === 'succes') return (
     <>
@@ -345,8 +427,8 @@ export default function Reserver() {
           <div className="rv-card-inner" style={{ background: 'var(--bg-tertiary, #f8fafc)', border: '1px solid var(--border-light, #bae6fd)', borderRadius: 16, padding: '18px 20px', textAlign: 'left', marginBottom: 32 }}>
             {[
               ['Service', service.nom],
-              ['Date', fmtDateFr(selDate)],
-              ['Heure', selHeure || 'Non précisée'],
+              ['Date', typeDemande === 'urgente' ? 'Dès que possible' : fmtDateFr(selDate)],
+              ['Heure', typeDemande === 'urgente' ? '-' : (selHeure || 'Non précisée')],
               ['Lieu d\'intervention', lieu || '-']
             ].map(([k, v]) => (
               <div key={k} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, fontSize: '0.88rem' }}>
@@ -384,7 +466,6 @@ export default function Reserver() {
       <div className="rv-page" style={{ background: '#f0f8ff', minHeight: '75vh', paddingBottom: 80 }}>
         <div className="container" style={{ paddingTop: 36 }}>
 
-          {/* Breadcrumb Premium */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 28, fontSize: '0.85rem', color: '#64748b', fontWeight: 500 }}>
             <Link to="/" style={{ color: '#0284c7', textDecoration: 'none' }}>Accueil</Link>
             <i className="bi bi-chevron-right" style={{ fontSize: '0.7rem' }} />
@@ -393,13 +474,17 @@ export default function Reserver() {
             <span style={{ color: 'var(--text-dark, #0c2340)', fontWeight: 700 }}>Réservation</span>
           </div>
 
+          {errorMsg && (
+            <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', color: '#dc2626', padding: '12px 16px', borderRadius: 12, marginBottom: 20, fontWeight: 500 }}>
+              <i className="bi bi-exclamation-triangle-fill me-2"></i> {errorMsg}
+            </div>
+          )}
+
           <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start', flexWrap: 'wrap' }}>
 
-            {/* ── FORMULAIRE PRINCIPAL ── */}
             <div style={{ flex: '1 1 0', minWidth: 280 }}>
               <div className="rv-card" style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 24, boxShadow: '0 10px 30px rgba(2,132,199,0.06)', border: '1.5px solid var(--border-light, #e0f2fe)', overflow: 'hidden', animation: 'fadeUp .5s ease' }}>
 
-                {/* Header Premium */}
                 <div style={{ background: 'linear-gradient(135deg,#0c2340 0%, #0369a1 100%)', padding: '24px 28px', display: 'flex', alignItems: 'center', gap: 16 }}>
                   <div style={{ width: 56, height: 56, borderRadius: 16, background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.2)' }}>
                     {service.image_url
@@ -417,20 +502,19 @@ export default function Reserver() {
                   </div>
                 </div>
 
-                {/* Stepper Premium */}
-                <div style={{ padding: '24px 28px 0', borderBottom: '1.5px solid #f1f5f9' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0, marginBottom: 24 }}>
+                <div style={{ padding: '24px 28px 0', borderBottom: '1.5px solid #f1f5f9', overflowX: 'auto' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, minWidth: 500 }}>
                     {ETAPES.map((e, i) => (
-                      <div key={e.key} style={{ display: 'flex', alignItems: 'center' }}>
+                      <div key={e.key} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, cursor: i < etapeIdx ? 'pointer' : 'default' }} onClick={() => i < etapeIdx && setEtape(e.key)}>
                           <div style={{ 
-                            width: 40, 
-                            height: 40, 
+                            width: 36, 
+                            height: 36, 
                             borderRadius: '50%', 
                             display: 'flex', 
                             alignItems: 'center', 
                             justifyContent: 'center', 
-                            fontSize: '0.95rem', 
+                            fontSize: '0.9rem', 
                             transition: 'all .3s cubic-bezier(0.4, 0, 0.2, 1)',
                             background: i < etapeIdx ? '#10b981' : i === etapeIdx ? '#0284c7' : '#f1f5f9',
                             color: i <= etapeIdx ? '#fff' : '#94a3b8',
@@ -438,13 +522,13 @@ export default function Reserver() {
                           }}>
                             {i < etapeIdx ? <i className="bi bi-check-lg" style={{ fontSize: '1.1rem' }} /> : <i className={`bi bi-${e.icon}`} />}
                           </div>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: i <= etapeIdx ? '#0284c7' : '#94a3b8', whiteSpace: 'nowrap' }}>{e.label}</span>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: i <= etapeIdx ? '#0284c7' : '#94a3b8', whiteSpace: 'nowrap' }}>{e.label}</span>
                         </div>
                         {i < ETAPES.length - 1 && (
                           <div style={{ 
-                            width: 'clamp(30px, 8vw, 60px)', 
-                            height: 2.5, 
-                            margin: '0 6px', 
+                            flex: 1, 
+                            height: 2, 
+                            margin: '0 8px', 
                             marginBottom: 20, 
                             background: i < etapeIdx ? '#10b981' : '#e2e8f0', 
                             transition: 'background .3s' 
@@ -457,22 +541,94 @@ export default function Reserver() {
 
                 <div style={{ padding: '28px' }}>
 
-                  {/* ── ÉTAPE 1 : CALENDRIER ── */}
+                  {etape === 'type' && (
+                    <div style={{ animation: 'fadeUp .4s ease' }}>
+                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 20 }}>Type de demande</h4>
+                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 24 }}>Avez-vous besoin d'une intervention immédiate ou souhaitez-vous la planifier ?</p>
+                      
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>
+                        <div className={`custom-radio ${typeDemande === 'urgente' ? 'active' : ''}`} onClick={() => setTypeDemande('urgente')}>
+                          <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(239,68,68,0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>
+                            <i className="bi bi-lightning-charge-fill" />
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Intervention urgente</div>
+                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Dès que possible</div>
+                          </div>
+                          <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${typeDemande === 'urgente' ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {typeDemande === 'urgente' && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
+                          </div>
+                        </div>
+
+                        <div className={`custom-radio ${typeDemande === 'programmee' ? 'active' : ''}`} onClick={() => setTypeDemande('programmee')}>
+                          <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(2,132,199,0.1)', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>
+                            <i className="bi bi-calendar-event-fill" />
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Intervention programmée</div>
+                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Choisissez une date et heure</div>
+                          </div>
+                          <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${typeDemande === 'programmee' ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {typeDemande === 'programmee' && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
+                          </div>
+                        </div>
+                      </div>
+
+                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 20 }}>Mode de déplacement</h4>
+                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 24 }}>Qui doit se déplacer pour effectuer ou recevoir ce service ?</p>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                        <div className={`custom-radio ${!clientSeDeplace ? 'active' : ''}`} onClick={() => setClientSeDeplace(false)}>
+                          <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(2,132,199,0.1)', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>
+                            <i className="bi bi-truck" />
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Le prestataire se déplace chez moi</div>
+                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Le prestataire se rendra à l'adresse que vous indiquerez</div>
+                          </div>
+                          <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${!clientSeDeplace ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {!clientSeDeplace && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
+                          </div>
+                        </div>
+
+                        <div className={`custom-radio ${clientSeDeplace ? 'active' : ''}`} onClick={() => setClientSeDeplace(true)}>
+                          <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(16,185,129,0.1)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>
+                            <i className="bi bi-shop" />
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Je me déplacerai chez le prestataire</div>
+                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Vous vous déplacerez dans l'atelier/boutique du prestataire</div>
+                          </div>
+                          <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${clientSeDeplace ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {clientSeDeplace && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
+                        <button onClick={() => {
+                          if (typeDemande === 'urgente') setEtape('probleme');
+                          else setEtape('calendrier');
+                        }} style={{ padding: '13px 32px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: '#fff', fontWeight: 800, fontSize: '0.92rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 4px 14px rgba(2,132,199,0.25)' }}>
+                          Continuer <i className="bi bi-arrow-right" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {etape === 'calendrier' && (
                     <div style={{ animation: 'fadeUp .4s cubic-bezier(0.22, 1, 0.36, 1)' }}>
                       
-                      {/* Navigation mois */}
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-                        <button onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid var(--border-light, #e2e8f0)', background: 'var(--bg-primary, #f8fafc)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted, #64748b)', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--primary-color)'} onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border-light, #e2e8f0)'}>
+                        <button onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid var(--border-light, #e2e8f0)', background: 'var(--bg-primary, #f8fafc)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted, #64748b)', transition: 'all 0.2s' }}>
                           <i className="bi bi-chevron-left" style={{ fontSize: '0.9rem' }} />
                         </button>
                         <span style={{ fontWeight: 800, color: 'var(--text-dark, #0c2340)', fontSize: '1.05rem' }}>{MOIS[calMonth]} {calYear}</span>
-                        <button onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid var(--border-light, #e2e8f0)', background: 'var(--bg-primary, #f8fafc)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted, #64748b)', transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--primary-color)'} onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border-light, #e2e8f0)'}>
+                        <button onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }} style={{ width: 38, height: 38, borderRadius: 12, border: '1.5px solid var(--border-light, #e2e8f0)', background: 'var(--bg-primary, #f8fafc)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted, #64748b)', transition: 'all 0.2s' }}>
                           <i className="bi bi-chevron-right" style={{ fontSize: '0.9rem' }} />
                         </button>
                       </div>
 
-                      {/* Grille calendrier */}
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, marginBottom: 26 }}>
                         {JOURS.map(j => (
                           <div key={j} style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted, #94a3b8)', padding: '6px 0', textTransform: 'uppercase' }}>{j}</div>
@@ -504,14 +660,12 @@ export default function Reserver() {
                         })}
                       </div>
 
-                      {/* Créneaux */}
                       {selDate && (
                         <div style={{ animation: 'fadeIn .3s ease' }}>
                           <p style={{ fontWeight: 800, fontSize: '0.82rem', color: '#0284c7', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 14 }}>
-                            <i className="bi bi-clock-fill me-1" /> Créneaux d'intervention — {fmtDateFr(selDate)}
+                            <i className="bi bi-clock-fill me-1" /> Créneaux — {fmtDateFr(selDate)}
                           </p>
                           
-                          {/* Matin */}
                           <div style={{ marginBottom: 16 }}>
                             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}><i className="bi bi-brightness-high me-1"></i> Matinée</div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 10 }}>
@@ -540,9 +694,8 @@ export default function Reserver() {
                             </div>
                           </div>
 
-                          {/* Après-midi */}
                           <div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}><i className="bi bi-moon-stars me-1"></i> Après-midi / Soirée</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}><i className="bi bi-moon-stars me-1"></i> Après-midi</div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 10 }}>
                               {slotsApresMidi.map(h => {
                                 const blocked = computeBlockedForSlot(h);
@@ -571,8 +724,11 @@ export default function Reserver() {
                         </div>
                       )}
 
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
-                        <button disabled={!selDate || !selHeure} onClick={() => setEtape('details')} style={{ 
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
+                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <i className="bi bi-arrow-left" /> Retour
+                        </button>
+                        <button disabled={!selDate || !selHeure} onClick={handleNext} style={{ 
                           padding: '13px 32px', 
                           borderRadius: 14, 
                           border: 'none', 
@@ -592,51 +748,65 @@ export default function Reserver() {
                     </div>
                   )}
 
-                  {/* ── ÉTAPE 2 : DÉTAILS ── */}
-                  {etape === 'details' && (
+                  {etape === 'probleme' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
-                      {/* Résumé date sélectionnée */}
-                      <div style={{ background: 'var(--bg-trust-box, #ecfdf5)', border: '1.5px solid var(--border-trust-box, #a7f3d0)', borderRadius: 16, padding: '14px 18px', marginBottom: 24, display: 'flex', alignItems: 'center', gap: 14 }}>
-                        <div style={{ background: '#d1fae5', width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><i className="bi bi-calendar-check-fill" style={{ color: '#059669', fontSize: '1.25rem' }} /></div>
-                        <div>
-                          <div style={{ fontWeight: 800, color: 'var(--text-trust-box, #065f46)', fontSize: '0.92rem' }}>{fmtDateFr(selDate)}</div>
-                          <div style={{ color: 'var(--text-trust-box, #059669)', fontSize: '0.82rem', fontWeight: 700 }}><i className="bi bi-clock-fill me-1" />{selHeure}</div>
-                        </div>
+                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 8 }}>Sélectionnez votre problème</h4>
+                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>Aidez-nous à mieux comprendre votre besoin.</p>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
+                        {currentProblems.map(prob => {
+                          const isSelected = selectedProblems.includes(prob);
+                          return (
+                            <button key={prob} type="button" onClick={() => toggleProblem(prob)} style={{
+                              padding: '10px 18px', borderRadius: 50, border: `1.5px solid ${isSelected ? '#10b981' : '#cbd5e1'}`,
+                              background: isSelected ? '#ecfdf5' : '#fff', color: isSelected ? '#065f46' : '#64748b',
+                              fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s',
+                              boxShadow: isSelected ? '0 4px 10px rgba(16,185,129,0.15)' : 'none'
+                            }}>
+                              {isSelected && <i className="bi bi-check-lg me-1" />}{prob}
+                            </button>
+                          );
+                        })}
                       </div>
 
+                      <div>
+                        <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: '#0c2340', marginBottom: 8 }}>Description (Optionnel)</label>
+                        <textarea rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Décrivez votre problème en détail..."
+                          style={{ width: '100%', padding: '14px', border: '1.5px solid #cbd5e1', borderRadius: 14, outline: 'none', resize: 'vertical', fontSize: '0.9rem', fontFamily: 'inherit' }}
+                          onFocus={e => e.target.style.borderColor = '#0284c7'} onBlur={e => e.target.style.borderColor = '#cbd5e1'} />
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
+                        <button onClick={() => {
+                          if (typeDemande === 'urgente') setEtape('type');
+                          else setEtape('calendrier');
+                        }} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <i className="bi bi-arrow-left" /> Retour
+                        </button>
+                        <button onClick={handleNext} disabled={selectedProblems.length === 0 && !description.trim()} style={{ padding: '13px 32px', borderRadius: 14, border: 'none', background: (selectedProblems.length === 0 && !description.trim()) ? '#e2e8f0' : 'linear-gradient(135deg,#0c2340,#0284c7)', color: (selectedProblems.length === 0 && !description.trim()) ? '#94a3b8' : '#fff', fontWeight: 800, fontSize: '0.92rem', cursor: (selectedProblems.length === 0 && !description.trim()) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
+                          Continuer <i className="bi bi-arrow-right" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {etape === 'details' && (
+                    <div style={{ animation: 'fadeUp .4s ease' }}>
+                      
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                         <div>
                           <label style={{ display: 'block', fontWeight: 800, fontSize: '0.8rem', color: 'var(--text-dark, #0c2340)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
                             <i className="bi bi-geo-alt-fill me-1 text-primary" /> Lieu d'intervention *
                           </label>
 
-                          {/* Bouton Localisation */}
                           <button
                             type="button"
                             onClick={handleUseCurrentPosition}
-                            style={{
-                              width: '100%',
-                              padding: '12px',
-                              borderRadius: '12px',
-                              border: '1.5px solid #bae6fd',
-                              background: '#f0f9ff',
-                              color: '#0284c7',
-                              fontWeight: '800',
-                              fontSize: '0.85rem',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '8px',
-                              cursor: 'pointer',
-                              transition: 'all 0.2s',
-                              marginBottom: '12px',
-                              fontFamily: 'inherit'
-                            }}
+                            style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1.5px solid #bae6fd', background: '#f0f9ff', color: '#0284c7', fontWeight: '800', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', cursor: 'pointer', transition: 'all 0.2s', marginBottom: '12px', fontFamily: 'inherit' }}
                           >
                             <i className="bi bi-cursor-fill" /> Utiliser ma position actuelle
                           </button>
 
-                          {/* Coordonnées détectées */}
                           <div style={{ display: 'flex', gap: 12, marginBottom: '12px' }}>
                             <div style={{ flex: 1 }}>
                               <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: '#64748b', marginBottom: 4 }}>Latitude</label>
@@ -650,7 +820,6 @@ export default function Reserver() {
                             </div>
                           </div>
 
-                          {/* Carte Leaflet */}
                           <div style={{ marginBottom: '14px' }}>
                             <div id="map-reserver" style={{ height: 260, borderRadius: 12, border: '1.5px solid #cbd5e1', zIndex: 1 }}></div>
                             <small style={{ color: '#94a3b8', fontSize: '0.75rem', display: 'block', marginTop: 6, fontWeight: 500 }}>
@@ -658,36 +827,18 @@ export default function Reserver() {
                             </small>
                           </div>
 
-                          {/* Adresse textuelle */}
                           <div className="rv-input-wrap" style={{ border: '1.5px solid var(--border-light, #cbd5e1)', borderRadius: 14, overflow: 'hidden', background: 'var(--bg-tertiary, #f8fafc)' }}>
                             <input type="text" value={lieu} onChange={e => setLieu(e.target.value)} placeholder="Adresse détectée ou saisie (Ex : Quartier Tokoin, Lomé)"
                               style={{ width: '100%', padding: '14px 16px', border: 'none', outline: 'none', fontSize: '0.92rem', color: 'var(--text-dark, #0c2340)', background: 'transparent', boxSizing: 'border-box' }} />
-                          </div>
-                          <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--text-muted, #94a3b8)', fontWeight: 500 }}>Précisez le quartier, le numéro de rue ou des indications complémentaires si nécessaire.</p>
-                        </div>
-
-                        <div>
-                          <label style={{ display: 'block', fontWeight: 800, fontSize: '0.8rem', color: 'var(--text-dark, #0c2340)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
-                            <i className="bi bi-chat-left-text-fill me-1 text-primary" /> Notes ou consignes spécifiques (optionnel)
-                          </label>
-                          <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={4} placeholder="Détaillez votre besoin au prestataire (ex: matériel à ramener, pannes spécifiques, etc.)"
-                            style={{ width: '100%', border: '1.5px solid var(--border-light, #cbd5e1)', borderRadius: 14, padding: '14px 16px', fontSize: '0.92rem', outline: 'none', resize: 'vertical', fontFamily: 'inherit', color: 'var(--text-dark, #0c2340)', background: 'var(--bg-tertiary, #f8fafc)', boxSizing: 'border-box', transition: 'all 0.2s' }}
-                            onFocus={e => { e.target.style.borderColor = 'var(--primary-color, #0284c7)'; e.target.style.background = 'var(--bg-card, #fff)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-light, #cbd5e1)'; e.target.style.background = 'var(--bg-tertiary, #f8fafc)'; }} />
-                        </div>
-
-                        <div style={{ background: 'var(--bg-warn-box, #fffbeb)', border: '1px solid var(--border-warn-box, #fef3c7)', borderRadius: 14, padding: '14px 16px', fontSize: '0.85rem', color: 'var(--text-warn-box, #b45309)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                          <i className="bi bi-info-circle-fill" style={{ flexShrink: 0, marginTop: 2, fontSize: '1.05rem' }} />
-                          <div style={{ lineHeight: 1.5 }}>
-                            <strong>Validation sous 24h :</strong> Le prestataire étudiera votre demande et validera le créneau. Si le créneau ne lui convient pas, il pourra vous contacter pour l'ajuster.
                           </div>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
-                        <button onClick={() => setEtape('calendrier')} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
+                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
-                        <button disabled={!lieu.trim() || !latitude || !longitude} onClick={() => setEtape('recap')} style={{ 
+                        <button disabled={!lieu.trim() || !latitude || !longitude} onClick={handleNext} style={{ 
                           padding: '13px 32px', 
                           borderRadius: 14, 
                           border: 'none', 
@@ -707,17 +858,47 @@ export default function Reserver() {
                     </div>
                   )}
 
-                  {/* ── ÉTAPE 3 : RECAP ── */}
+                  {etape === 'medias' && (
+                    <div style={{ animation: 'fadeUp .4s ease' }}>
+                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 8 }}>Ajouter des photos (Optionnel)</h4>
+                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>Ajoutez jusqu'à 3 photos pour montrer le problème.</p>
+                      
+                      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
+                        {photos.map((file, idx) => (
+                          <div key={idx} style={{ position: 'relative', width: 100, height: 100, borderRadius: 12, overflow: 'hidden', border: '1px solid #cbd5e1' }}>
+                            <img src={URL.createObjectURL(file)} alt="preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <button onClick={() => setPhotos(photos.filter((_, i) => i !== idx))} style={{ position: 'absolute', top: 4, right: 4, background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', borderRadius: '50%', width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><i className="bi bi-x" /></button>
+                          </div>
+                        ))}
+                        {photos.length < 3 && (
+                          <div onClick={() => photoInputRef.current?.click()} style={{ width: 100, height: 100, borderRadius: 12, border: '2px dashed #cbd5e1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#f8fafc', color: '#64748b', transition: 'all 0.2s' }}>
+                            <i className="bi bi-camera-fill" style={{ fontSize: '1.5rem', marginBottom: 4 }} />
+                            <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Ajouter</span>
+                          </div>
+                        )}
+                      </div>
+                      <input type="file" ref={photoInputRef} style={{ display: 'none' }} accept="image/*" multiple onChange={handlePhotosSelected} />
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
+                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <i className="bi bi-arrow-left" /> Retour
+                        </button>
+                        <button onClick={handleNext} style={{ padding: '13px 32px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: '#fff', fontWeight: 800, fontSize: '0.92rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
+                          Continuer <i className="bi bi-arrow-right" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {etape === 'recap' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
                       <div className="rv-card-inner" style={{ background: '#f8fafc', borderRadius: 16, padding: '20px 22px', border: '1px solid #e2e8f0', marginBottom: 24 }}>
                         {[
                           ['Service', service.nom],
-                          ['Prestataire', service.prestataire?.user?.username],
-                          ['Date choisie', fmtDateFr(selDate)],
-                          ['Heure choisie', selHeure],
+                          ['Type de demande', typeDemande === 'urgente' ? 'Urgente' : 'Programmée'],
+                          ['Date et Heure', typeDemande === 'urgente' ? 'Dès que possible' : `${fmtDateFr(selDate)} à ${selHeure}`],
+                          ['Problèmes', selectedProblems.length > 0 ? selectedProblems.join(', ') : 'Non précisé'],
                           ['Lieu de prestation', lieu],
-                          ['Notes complémentaires', notes || 'Aucune note spécifique'],
                         ].map(([k, v]) => (
                           <div key={k} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: '0.9rem' }}>
                             <span style={{ color: '#64748b', fontWeight: 500 }}>{k}</span>
@@ -725,42 +906,36 @@ export default function Reserver() {
                           </div>
                         ))}
                         <div style={{ height: 1.5, background: '#e2e8f0', margin: '14px 0' }} />
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', marginBottom: 8 }}>
-                          <span style={{ color: '#64748b', fontWeight: 500 }}>Montant du service</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', marginBottom: 20 }}>
+                          <span style={{ color: '#64748b', fontWeight: 500 }}>Montant estimé</span>
                           <span style={{ fontWeight: 700, color: '#0c2340' }}>{prix.toLocaleString()} FCFA</span>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Frais plateforme inclus ({ratePercent}%)</span>
-                          <span style={{ color: '#94a3b8', fontWeight: 600 }}>({frais} FCFA)</span>
+                        
+                        <div style={{ marginBottom: 16 }}>
+                          <span style={{ color: '#64748b', fontWeight: 700, display: 'block', marginBottom: 12 }}>Moyen de paiement</span>
+                          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                            {[
+                              { id: 'tmoney', label: 'TMoney' },
+                              { id: 'flooz', label: 'Flooz' },
+                              { id: 'Cash', label: 'Espèces' }
+                            ].map(m => (
+                              <label key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', background: moyenPaiement === m.id ? '#f0f9ff' : '#fff', border: `1.5px solid ${moyenPaiement === m.id ? '#0284c7' : '#cbd5e1'}`, padding: '10px 16px', borderRadius: 12, transition: 'all 0.2s' }}>
+                                <input type="radio" name="payment" value={m.id} checked={moyenPaiement === m.id} onChange={(e) => setMoyenPaiement(e.target.value)} style={{ display: 'none' }} />
+                                <div style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${moyenPaiement === m.id ? '#0284c7' : '#94a3b8'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  {moyenPaiement === m.id && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
+                                </div>
+                                <span style={{ fontWeight: 600, color: moyenPaiement === m.id ? '#0284c7' : '#475569', fontSize: '0.9rem' }}>{m.label}</span>
+                              </label>
+                            ))}
+                          </div>
                         </div>
-                        <div style={{ height: 1.5, background: '#e2e8f0', margin: '14px 0' }} />
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#0c2340', fontWeight: 800, fontSize: '0.95rem' }}>Total net</span>
-                          <span style={{ color: '#0284c7', fontSize: '1.25rem', fontWeight: 900 }}>{total.toLocaleString()} FCFA</span>
-                        </div>
-                      </div>
 
-                      <div style={{ background: '#f0f9ff', border: '1.5px solid #bae6fd', borderRadius: 16, padding: '16px 20px', marginBottom: 24 }}>
-                        <p style={{ margin: '0 0 10px', fontWeight: 800, color: '#0284c7', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}><i className="bi bi-info-circle-fill me-1" /> Étapes de la commande :</p>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                          {[
-                            'Le prestataire reçoit la notification de commande.',
-                            'Il valide la commande sous 24 heures.',
-                            'Vous effectuez le paiement mobile (T-money ou Flooz) sécurisé.',
-                            'Le chat s\'active pour finaliser les détails opérationnels.'
-                          ].map((stepText, idx) => (
-                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.85rem', color: '#0369a1' }}>
-                              <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#0284c7', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.72rem', flexShrink: 0 }}>{idx + 1}</span>
-                              <span style={{ fontWeight: 600 }}>{stepText}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {errorMsg && (
-                        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: '12px 16px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <i className="bi bi-exclamation-triangle-fill" style={{ color: '#ef4444', flexShrink: 0 }} />
-                          <span style={{ color: '#b91c1c', fontSize: '0.88rem', fontWeight: 700 }}>{errorMsg}</span>
+                        {errorMsg && (
+                          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                            <i className="bi bi-exclamation-triangle-fill" style={{ color: '#ef4444', flexShrink: 0 }} />
+                            <span style={{ color: '#b91c1c', fontSize: '0.88rem', fontWeight: 700 }}>{errorMsg}</span>
+                          </div>
+                        )}
                         </div>
                       )}
 
@@ -853,8 +1028,7 @@ export default function Reserver() {
       {/* Style responsive pour masquer/adapter la sidebar */}
       <style>{`
         @media (max-width: 991px) {
-          .rv-sidebar-custom { width: 100% !important; margin-top: 24px; }
-          .rv-sidebar-custom div { margin-bottom: 16px !important; }
+          .rv-sidebar-custom { display: none !important; }
         }
       `}</style>
     </>

@@ -25,6 +25,17 @@ class Compte(AbstractUser):
 
 class Client(models.Model):
     user = models.OneToOneField(Compte, on_delete=models.CASCADE, related_name='client_profile')
+    type_abonnement = models.CharField(
+        max_length=20,
+        choices=(('gratuit', 'Gratuit'), ('drive', 'Drive')),
+        default='gratuit',
+        help_text="Type d'abonnement / pack du client"
+    )
+    date_expiration_abonnement = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Date d'expiration de l'abonnement du client"
+    )
     
     def __str__(self):
         return f"Client: {self.user.username}"
@@ -82,6 +93,16 @@ class Prestataire(models.Model):
         blank=True,
         help_text="Date d'expiration de l'abonnement payant mémorisé"
     )
+    
+    # Workshop / Profile fields for Mobile App compatibility
+    type_lieu = models.CharField(max_length=50, default='Atelier')
+    nom_atelier = models.CharField(max_length=200, blank=True, default='')
+    ville = models.CharField(max_length=100, blank=True, default='Lomé')
+    jours_travail = models.JSONField(default=list, blank=True)
+    moyen_transport = models.CharField(max_length=100, blank=True, default='Moto')
+    annees_experience = models.IntegerField(default=0, null=True, blank=True)
+    
+    adresse = models.TextField(blank=True, default='', help_text="Adresse de l'atelier")
     
     STATUT_VERIF_CHOICES = (
         ('non_verifie', 'Non vérifié'),
@@ -325,12 +346,13 @@ class Evaluation(models.Model):
 
 class Reservation(models.Model):
     STATUT_CHOICES = (
-        ('en_attente_frais', 'En attente des frais de réservation'),
         ('en_attente', 'En attente de confirmation du prestataire'),
         ('en_attente_paiement', 'En attente de paiement final'),
         ('confirmee', 'Confirmée'),
+        ('en_cours', 'En cours'),
         ('annulee', 'Annulée'),
         ('terminee', 'Terminée'),
+        ('refusee', 'Refusée'),
         ('en_litige', 'En litige / Dispute'),
     )
 
@@ -341,6 +363,8 @@ class Reservation(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Longitude du lieu d'intervention")
     notes = models.TextField(blank=True, default='', help_text="Notes supplémentaires du client")
     statut = models.CharField(max_length=25, choices=STATUT_CHOICES, default='en_attente')
+    type_demande = models.CharField(max_length=20, default='planifiee', help_text="Type de demande (urgente / planifiee / programmee)")
+    client_se_deplace = models.BooleanField(default=False, help_text="Le client se deplace-t-il chez le prestataire?")
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation = models.BooleanField(default=False)
     prix_fixe = models.BooleanField(default=False, help_text="Le prestataire a-t-il déjà fixé le prix final?")
@@ -354,6 +378,7 @@ class Reservation(models.Model):
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name='reservations')
     paiement = models.OneToOneField(Paiement, on_delete=models.SET_NULL, null=True, blank=True, related_name='reservation_liee')
     evaluation = models.ForeignKey(Evaluation, on_delete=models.SET_NULL, null=True, blank=True, related_name='reservation')
+    moyen_paiement = models.CharField(max_length=50, blank=True, default='Mobile Money')
 
 
     class Meta:

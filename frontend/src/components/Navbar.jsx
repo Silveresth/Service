@@ -653,10 +653,8 @@ const NAVBAR_STYLES = `
 @media (max-width: 900px) {
   .nb-links { display: none !important; }
   .nb-logo-text { display: none !important; }
-  .nb-hamburger { display: none !important; }
+  .nb-hamburger { display: flex !important; }
   .nb-username { display: none !important; }
-  .nb-drawer { display: none !important; }
-  .nb-drawer-overlay { display: none !important; }
 }
 
 @media (max-width: 600px) {

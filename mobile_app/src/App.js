@@ -1,0 +1,198 @@
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+
+// Pages
+import HomeMobile from './pages/HomeMobile';
+import LoginMobile from './pages/LoginMobile';
+import RegisterMobile from './pages/RegisterMobile';
+import ServicesMobile from './pages/ServicesMobile';
+import ServiceDetailMobile from './pages/ServiceDetailMobile';
+import SecteursMobile from './pages/SecteursMobile';
+import BookingWizardMobile from './pages/BookingWizardMobile';
+import SmartMatchMobile from './pages/SmartMatchMobile';
+import MesReservationsMobile from './pages/MesReservationsMobile';
+import PrestataireDashboardMobile from './pages/PrestataireDashboardMobile';
+import MonAtelierMobile from './pages/MonAtelierMobile';
+import MonAbonnementMobile from './pages/MonAbonnementMobile';
+import PrestataireAjouterServiceMobile from './pages/PrestataireAjouterServiceMobile';
+import PrestataireMesServicesMobile from './pages/PrestataireMesServicesMobile';
+import ChatMobile from './pages/ChatMobile';
+import MonCompteMobile from './pages/MonCompteMobile';
+import EvaluerMobile from './pages/EvaluerMobile';
+import NotificationsMobile from './pages/NotificationsMobile';
+import MonAbonnementClientMobile from './pages/MonAbonnementClientMobile';
+import AteliersMobile from './pages/AteliersMobile';
+
+// Components
+import Onboarding from './components/Onboarding';
+import MobileChatbot from './components/MobileChatbot';
+
+// ─── Splash Screen ───────────────────────────────────────────────────────────
+function SplashScreen({ onDone }) {
+  const [phase, setPhase] = useState('in'); // in | hold | out
+
+  useEffect(() => {
+    const t1 = setTimeout(() => setPhase('hold'), 400);
+    const t2 = setTimeout(() => setPhase('out'), 2000);
+    const t3 = setTimeout(() => onDone(), 2600);
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+  }, [onDone]);
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 99999,
+      background: 'linear-gradient(145deg, #0b1329 0%, #0d1f38 50%, #061020 100%)',
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+      gap: 24,
+      opacity: phase === 'out' ? 0 : 1,
+      transition: phase === 'out' ? 'opacity 0.55s cubic-bezier(0.4,0,0.2,1)' : 'none',
+      pointerEvents: phase === 'out' ? 'none' : 'all'
+    }}>
+      {/* Animated rings */}
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+        {[160, 220, 290].map((size, i) => (
+          <div key={i} style={{
+            position: 'absolute',
+            width: size, height: size,
+            borderRadius: '50%',
+            border: `1.5px solid rgba(16,185,129,${0.12 - i * 0.04})`,
+            animation: `splashPulse ${1.8 + i * 0.4}s ease-in-out ${i * 0.2}s infinite`
+          }} />
+        ))}
+      </div>
+
+      {/* Logo */}
+      <div style={{
+        width: 120, height: 120,
+        borderRadius: 32,
+        overflow: 'hidden',
+        border: '2px solid rgba(16,185,129,0.4)',
+        boxShadow: '0 0 0 8px rgba(16,185,129,0.08), 0 20px 60px rgba(0,0,0,0.5)',
+        transform: phase === 'in' ? 'scale(0.7) translateY(20px)' : 'scale(1) translateY(0px)',
+        opacity: phase === 'in' ? 0 : 1,
+        transition: 'all 0.55s cubic-bezier(0.34,1.56,0.64,1)'
+      }}>
+        <img src="/SM.jpg" alt="Service Market" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      </div>
+
+      {/* Brand text */}
+      <div style={{
+        textAlign: 'center',
+        transform: phase === 'in' ? 'translateY(16px)' : 'translateY(0)',
+        opacity: phase === 'in' ? 0 : 1,
+        transition: 'all 0.55s cubic-bezier(0.25,0.8,0.25,1) 0.15s'
+      }}>
+        <h1 style={{
+          fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1.8rem',
+          background: 'linear-gradient(135deg, #10b981 0%, #38bdf8 100%)',
+          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+          margin: '0 0 6px', letterSpacing: '-0.5px'
+        }}>
+          Service Market
+        </h1>
+        <p style={{ color: '#64748b', fontSize: '0.88rem', fontWeight: 600, margin: 0 }}>
+          Togo · Artisans & Services à domicile
+        </p>
+      </div>
+
+      {/* Loading dots */}
+      <div style={{
+        display: 'flex', gap: 6, marginTop: 8,
+        opacity: phase === 'in' ? 0 : 1,
+        transition: 'opacity 0.4s ease 0.3s'
+      }}>
+        {[0, 1, 2].map(i => (
+          <div key={i} style={{
+            width: 6, height: 6, borderRadius: '50%', background: '#10b981',
+            animation: `splashDot 1.2s ease-in-out ${i * 0.2}s infinite`
+          }} />
+        ))}
+      </div>
+
+      <style>{`
+        @keyframes splashPulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.08); opacity: 0.5; }
+        }
+        @keyframes splashDot {
+          0%, 100% { transform: translateY(0); opacity: 0.4; }
+          50% { transform: translateY(-6px); opacity: 1; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+// ─── App ─────────────────────────────────────────────────────────────────────
+export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    const onboarded = localStorage.getItem('servicemarket_onboarded');
+    if (!onboarded) setShowOnboarding(true);
+  }, []);
+
+  const handleSplashDone = () => setShowSplash(false);
+  const handleFinishOnboarding = () => {
+    localStorage.setItem('servicemarket_onboarded', 'true');
+    setShowOnboarding(false);
+    // Redirect to Login so new users sign up or sign in
+    window.location.replace('/login');
+  };
+
+  if (showSplash) return <SplashScreen onDone={handleSplashDone} />;
+  if (showOnboarding) return <Onboarding onFinish={handleFinishOnboarding} />;
+
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Public */}
+          <Route path="/" element={<HomeMobile />} />
+          <Route path="/login" element={<LoginMobile />} />
+          <Route path="/register" element={<RegisterMobile />} />
+
+          {/* Services */}
+          <Route path="/services" element={<ServicesMobile />} />
+          <Route path="/services/:id" element={<ServiceDetailMobile />} />
+          <Route path="/secteurs" element={<SecteursMobile />} />
+          <Route path="/ateliers" element={<AteliersMobile />} />
+
+          {/* Booking & AI */}
+          <Route path="/booking-wizard" element={<BookingWizardMobile />} />
+          <Route path="/smart-match" element={<SmartMatchMobile />} />
+
+          {/* Client */}
+          <Route path="/reservations" element={<MesReservationsMobile />} />
+          <Route path="/activite" element={<MesReservationsMobile />} />
+          <Route path="/evaluer" element={<EvaluerMobile />} />
+          <Route path="/evaluer/:id" element={<EvaluerMobile />} />
+          <Route path="/client/abonnement" element={<MonAbonnementClientMobile />} />
+
+          {/* Prestataire */}
+          <Route path="/prestataire/dashboard" element={<PrestataireDashboardMobile />} />
+          <Route path="/prestataire/atelier" element={<MonAtelierMobile />} />
+          <Route path="/prestataire/abonnement" element={<MonAbonnementMobile />} />
+          <Route path="/prestataire/ajouter-service" element={<PrestataireAjouterServiceMobile />} />
+          <Route path="/prestataire/ajouter-service/:id" element={<PrestataireAjouterServiceMobile />} />
+          <Route path="/prestataire/mes-services" element={<PrestataireMesServicesMobile />} />
+
+          {/* Shared */}
+          <Route path="/chat" element={<ChatMobile />} />
+          <Route path="/chat/:id" element={<ChatMobile />} />
+          <Route path="/compte" element={<MonCompteMobile />} />
+          <Route path="/profil" element={<MonCompteMobile />} />
+          <Route path="/notifications" element={<NotificationsMobile />} />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <MobileChatbot />
+      </BrowserRouter>
+    </AuthProvider>
+    </ThemeProvider>
+  );
+}

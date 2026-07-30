@@ -207,67 +207,18 @@ export function ReservationCard({
 
           {/* Actions */}
           <div className="mr-card-actions">
-            {r.statut === 'en_attente_frais' && user?.type_compte === 'client' && (
+            {/* Annuler */}
+            {['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours'].includes(r.statut) && (
               <button
                 type="button"
-                className="mr-btn-action mr-btn-purple"
-                onClick={() => setPayModal(r)}
+                className="mr-btn-action mr-btn-danger"
+                onClick={() => setConfirmModal({ id: r.id, action: 'annuler' })}
               >
-                <i className="bi bi-credit-card-fill" /> Payer les frais (500 F)
+                <i className="bi bi-x-circle" /> Annuler
               </button>
             )}
-            {r.statut === 'en_attente_paiement' && r.prix_fixe && user?.type_compte === 'client' && (
-              <button
-                type="button"
-                className="mr-btn-action mr-btn-dark-grad"
-                onClick={() => setPayModal(r)}
-              >
-                <i className="bi bi-credit-card-fill" /> Payer maintenant
-              </button>
-            )}
-            {r.statut === 'confirmee' && user?.type_compte === 'client' && (
-              <button
-                type="button"
-                className="mr-btn-action mr-btn-success"
-                onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}
-              >
-                <i className="bi bi-flag-fill" /> Terminé
-              </button>
-            )}
-            {r.confirmation && r.statut !== 'annulee' && (
-              <Link
-                to={`/chat/${r.id}`}
-                className="mr-btn-action mr-btn-info"
-              >
-                <i className="bi bi-chat-dots-fill" /> Chat
-              </Link>
-            )}
-            {r.confirmation && !['terminee', 'annulee'].includes(r.statut) && user?.type_compte === 'prestataire' && (
-              <button
-                type="button"
-                className="mr-btn-action mr-btn-primary-grad"
-                onClick={handleIntervenir}
-              >
-                <i className="bi bi-compass-fill" /> Intervenir
-              </button>
-            )}
-            {r.confirmation && !r.prix_fixe && user?.type_compte === 'prestataire' && (
-              <button
-                type="button"
-                className="mr-btn-action mr-btn-warn"
-                onClick={() => setPriceModal(r)}
-              >
-                <i className="bi bi-tag-fill" /> Fixer le prix
-              </button>
-            )}
-            {r.statut === 'terminee' && !r.evaluation_id && user?.type_compte === 'client' && (
-              <Link
-                to={`/evaluer/${r.id}`}
-                className="mr-btn-action mr-btn-warn"
-              >
-                <i className="bi bi-star-fill" /> Évaluer
-              </Link>
-            )}
+
+            {/* Confirmer la demande */}
             {r.statut === 'en_attente' && !r.confirmation && user?.type_compte === 'prestataire' && (
               <button
                 type="button"
@@ -277,6 +228,8 @@ export function ReservationCard({
                 <i className="bi bi-check-circle-fill" /> Confirmer la demande
               </button>
             )}
+
+            {/* Proposer un créneau */}
             {['en_attente', 'en_attente_paiement'].includes(r.statut) && user?.type_compte === 'prestataire' && (
               <button
                 type="button"
@@ -287,16 +240,123 @@ export function ReservationCard({
               </button>
             )}
 
-            {['en_attente_frais', 'en_attente', 'en_attente_paiement'].includes(r.statut) && user?.type_compte === 'client' && (
+            {/* Chat */}
+            {r.confirmation && r.statut !== 'annulee' && r.statut !== 'refusee' && (
+              <Link
+                to={`/chat/${r.id}`}
+                className="mr-btn-action mr-btn-info"
+              >
+                <i className="bi bi-chat-dots-fill" /> Chat
+              </Link>
+            )}
+
+            {/* Fixer le prix */}
+            {r.confirmation && !r.prix_fixe && user?.type_compte === 'prestataire' && !['terminee', 'annulee', 'refusee'].includes(r.statut) && (
               <button
                 type="button"
-                className="mr-btn-action mr-btn-danger"
-                onClick={() => setConfirmModal({ id: r.id, action: 'annuler' })}
+                className="mr-btn-action mr-btn-warn"
+                onClick={() => setPriceModal(r)}
               >
-                <i className="bi bi-x-circle" /> Annuler
+                <i className="bi bi-tag-fill" /> Fixer le prix
               </button>
             )}
-            {r.statut === 'confirmee' && user?.type_compte === 'client' && (
+
+            {/* Payer maintenant */}
+            {r.statut === 'en_attente_paiement' && r.prix_fixe && user?.type_compte === 'client' && r.moyen_paiement !== 'Cash' && r.moyen_paiement !== 'Espèces' && (
+              <button
+                type="button"
+                className="mr-btn-action mr-btn-dark-grad"
+                onClick={() => setPayModal(r)}
+              >
+                <i className="bi bi-credit-card-fill" /> Payer maintenant
+              </button>
+            )}
+
+            {/* Démarrer (pour les demandes planifiées) */}
+            {r.confirmation && r.type_demande !== 'urgente' && r.statut !== 'en_cours' && r.statut !== 'terminee' && r.statut !== 'annulee' && r.statut !== 'refusee' && (
+              ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire')) && (
+                <button
+                  type="button"
+                  className="mr-btn-action mr-btn-primary-grad"
+                  onClick={async () => {
+                    try {
+                      await api.patch(`/reservations/${r.id}/`, { statut: 'en_cours' });
+                      setReservations(prev => prev.map(x => x.id === r.id ? { ...x, statut: 'en_cours' } : x));
+                      showToast('Prestation démarrée !');
+                    } catch (e) {
+                      showToast('Erreur lors du démarrage.', 'error');
+                    }
+                  }}
+                >
+                  <i className="bi bi-play-fill" /> Démarrer
+                </button>
+              )
+            )}
+
+            {/* Intervenir (lancement de la géolocalisation) */}
+            {r.confirmation && !['terminee', 'annulee', 'refusee'].includes(r.statut) && (
+              (r.type_demande === 'urgente' || r.statut === 'en_cours') && (
+                ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire'))
+              ) && (
+                <button
+                  type="button"
+                  className="mr-btn-action mr-btn-primary-grad"
+                  onClick={() => {
+                    if (r.client_se_deplace) {
+                      if (r.prestataire_latitude && r.prestataire_longitude) {
+                        setGpsReservation({
+                          latitude: r.prestataire_latitude,
+                          longitude: r.prestataire_longitude,
+                          nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
+                          adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire",
+                          telephone: r.service?.prestataire?.user?.telephone || ''
+                        });
+                      } else {
+                        showToast("Le prestataire n'a pas configuré ses coordonnées de boutique.", "error");
+                      }
+                    } else {
+                      if (r.latitude && r.longitude) {
+                        setGpsReservation({
+                          latitude: r.latitude,
+                          longitude: r.longitude,
+                          nom: `Client: ${r.client?.user?.username || 'Client'}`,
+                          adresse: r.lieu || "Lieu d'intervention",
+                          telephone: r.client?.user?.telephone || ''
+                        });
+                      } else {
+                        showToast("Le client n'a pas enregistré de coordonnées GPS.", "error");
+                      }
+                    }
+                  }}
+                >
+                  <i className="bi bi-compass-fill" /> Intervenir
+                </button>
+              )
+            )}
+
+            {/* Terminé */}
+            {['confirmee', 'en_cours'].includes(r.statut) && (
+              <button
+                type="button"
+                className="mr-btn-action mr-btn-success"
+                onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}
+              >
+                <i className="bi bi-flag-fill" /> Terminé
+              </button>
+            )}
+
+            {/* Évaluer */}
+            {r.statut === 'terminee' && !r.evaluation_id && user?.type_compte === 'client' && (
+              <Link
+                to={`/evaluer/${r.id}`}
+                className="mr-btn-action mr-btn-warn"
+              >
+                <i className="bi bi-star-fill" /> Évaluer
+              </Link>
+            )}
+
+            {/* Déclarer un litige */}
+            {['confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'client' && (
               <button
                 type="button"
                 className="mr-btn-action mr-btn-litige"

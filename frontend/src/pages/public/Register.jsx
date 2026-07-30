@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
+import { useAuth } from '../../context/AuthContext';
+import GoogleLoginButton from '../../components/GoogleLoginButton';
 
 /* ─── InputField hors du parent (évite la perte de focus) ─── */
 function InputField({ label, name, type = 'text', placeholder, icon, value, onChange, error }) {
@@ -456,6 +458,19 @@ export default function Register() {
   const [showPwd, setShowPwd]       = useState(false);
   const [showPwd2, setShowPwd2]     = useState(false);
   const navigate = useNavigate();
+  const { login } = useAuth();
+
+  const redirectAfterLogin = (data) => {
+    login(data);
+    const type = data?.user?.type_compte;
+    if (data?.user?.is_staff || type === 'admin') {
+      navigate('/admin-dashboard');
+    } else if (type === 'prestataire') {
+      navigate('/prestataire-dashboard');
+    } else {
+      navigate('/services');
+    }
+  };
 
   const set = (field) => (e) => {
     setForm(p => ({ ...p, [field]: e.target.value }));
@@ -598,6 +613,18 @@ export default function Register() {
                   <InputField label="Nom" name="last_name" placeholder="Dupont" icon="person-badge" value={form.last_name} onChange={set('last_name')} error={errors.last_name} />
                 </div>
                 <InputField label="Nom d'utilisateur" name="username" placeholder="jean_dupont" icon="at" value={form.username} onChange={set('username')} error={errors.username} />
+                
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 6px' }}>
+                  <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+                  <span style={{ color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ou s'inscrire avec</span>
+                  <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+                </div>
+
+                <GoogleLoginButton
+                  typeCompte="client"
+                  onSuccess={redirectAfterLogin}
+                  onError={(msg) => setGlobalError(msg)}
+                />
               </div>
             )}
 

@@ -538,21 +538,23 @@
 }
 
 /* Status Badge Styles */
-.mr-badge-en_attente_frais { background: #f3e8ff; color: #7c3aed; border: 1px solid #e9d5ff; }
 .mr-badge-en_attente { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
 .mr-badge-en_attente_paiement { background: #dbeafe; color: #2563eb; border: 1px solid #bfdbfe; }
 .mr-badge-confirmee { background: #d1fae5; color: #059669; border: 1px solid #a7f3d0; }
+.mr-badge-en_cours { background: #f3e8ff; color: #7c3aed; border: 1px solid #e9d5ff; }
 .mr-badge-terminee { background: #d1fae5; color: #059669; border: 1px solid #a7f3d0; }
 .mr-badge-annulee { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+.mr-badge-refusee { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
 .mr-badge-en_litige { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
 
 /* Dark mode overrides for status badges */
-:root[data-theme="dark"] .mr-badge-en_attente_frais { background: rgba(124, 58, 237, 0.15); color: #a78bfa !important; border-color: rgba(124, 58, 237, 0.3) !important; }
 :root[data-theme="dark"] .mr-badge-en_attente { background: rgba(217, 119, 6, 0.15); color: #fbbf24 !important; border-color: rgba(217, 119, 6, 0.3) !important; }
 :root[data-theme="dark"] .mr-badge-en_attente_paiement { background: rgba(37, 99, 235, 0.15); color: #60a5fa !important; border-color: rgba(37, 99, 235, 0.3) !important; }
 :root[data-theme="dark"] .mr-badge-confirmee { background: rgba(5, 150, 105, 0.15); color: #34d399 !important; border-color: rgba(5, 150, 105, 0.3) !important; }
+:root[data-theme="dark"] .mr-badge-en_cours { background: rgba(124, 58, 237, 0.15); color: #a78bfa !important; border-color: rgba(124, 58, 237, 0.3) !important; }
 :root[data-theme="dark"] .mr-badge-terminee { background: rgba(5, 150, 105, 0.15); color: #34d399 !important; border-color: rgba(5, 150, 105, 0.3) !important; }
 :root[data-theme="dark"] .mr-badge-annulee { background: rgba(220, 38, 38, 0.15); color: #f87171 !important; border-color: rgba(220, 38, 38, 0.3) !important; }
+:root[data-theme="dark"] .mr-badge-refusee { background: rgba(220, 38, 38, 0.15); color: #f87171 !important; border-color: rgba(220, 38, 38, 0.3) !important; }
 :root[data-theme="dark"] .mr-badge-en_litige { background: rgba(180, 83, 9, 0.15); color: #fbbf24 !important; border-color: rgba(180, 83, 9, 0.3) !important; }
 
 /* Alert Boxes */

@@ -3560,13 +3560,31 @@ html, body {
   display: flex;
   gap: 20px;
   width: max-content;
-  animation: svScrollHorizontal 35s linear infinite;
-}
-.pro-slider-track-animated:hover {
-  animation-play-state: paused;
+  animation: svScrollHorizontal 28s linear infinite;
 }
 
 @keyframes svScrollHorizontal {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* ── Category Marquee Scroll (homepage sectors) ── */
+.cat-marquee-container {
+  overflow: hidden;
+  width: 100%;
+  position: relative;
+  padding: 8px 0;
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+}
+.cat-marquee-track {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  animation: catMarqueeScroll 22s linear infinite;
+}
+
+@keyframes catMarqueeScroll {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
