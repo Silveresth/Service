@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
@@ -29,7 +29,7 @@ export default function MesReservations() {
   const { user } = useAuth();
   const [reservations,  setReservations]  = useState([]);
   const [favoris,       setFavoris]       = useState([]);
-  const [loading,       setLoading]       = useState(true);
+  const [loading,       setLoading]       = useState(true);   // chargement initial seulement
   const [activeTab,     setActiveTab]     = useState('toutes');
   const [expanded,      setExpanded]      = useState(null);
   const [payModal,      setPayModal]      = useState(null);
@@ -56,15 +56,19 @@ export default function MesReservations() {
   const [litigeDesc, setLitigeDesc] = useState('');
   const [litigeSubmitting, setLitigeSubmitting] = useState(false);
 
-  useEffect(() => {
-    const fetchReservations = () => {
-      api.get('/reservations/')
-        .then(r => setReservations(r.data))
-        .catch(console.error)
-        .finally(() => setLoading(false));
-    };
+  // Refresh silencieux — ne montre pas de spinner, met à jour les données en arrière-plan
+  const silentRefresh = useCallback(() => {
+    api.get('/reservations/')
+      .then(r => setReservations(r.data))
+      .catch(console.error);
+  }, []);
 
-    fetchReservations();
+  useEffect(() => {
+    // Chargement initial — affiche le spinner
+    api.get('/reservations/')
+      .then(r => setReservations(r.data))
+      .catch(console.error)
+      .finally(() => setLoading(false));
     
     if (user && user.type_compte === 'client') {
       api.get('/favoris/')
@@ -74,11 +78,9 @@ export default function MesReservations() {
 
     const handleNotif = (e) => {
       const data = e.detail;
-      // Refresh list on reservation/chat/systeme notifications
+      // Refresh silencieux lors des notifications (pas de spinner)
       if (data && (data.notif_type === 'reservation' || data.notif_type === 'chat' || data.notif_type === 'systeme')) {
-        api.get('/reservations/')
-          .then(r => setReservations(r.data))
-          .catch(console.error);
+        silentRefresh();
       }
     };
 
@@ -86,7 +88,7 @@ export default function MesReservations() {
     return () => {
       window.removeEventListener('app_notification', handleNotif);
     };
-  }, [user]);
+  }, [user, silentRefresh]);
 
   const showToast = (msg, type='success') => { setToast({msg,type}); setTimeout(() => setToast(null), 3500); };
 
@@ -171,6 +173,11 @@ export default function MesReservations() {
     finally { setRescheduleSubmitting(false); }
   };
 
+  const isPrestataire = user?.type_compte === 'prestataire';
+
+  // Les onglets pour le prestataire n'incluent pas les "Favoris"
+  const TABS_DISPLAYED = isPrestataire ? TABS.filter(t => t.key !== 'favoris') : TABS;
+
   const filtered = activeTab === 'toutes' ? reservations : reservations.filter(r => r.statut === activeTab);
   const counts   = Object.fromEntries(TABS.map(t => [t.key, t.key==='toutes' ? reservations.length : t.key==='favoris' ? favoris.length : reservations.filter(r=>r.statut===t.key).length]));
 
@@ -198,14 +205,16 @@ export default function MesReservations() {
       <div className="mr-page" style={{ background:'#f0f8ff', minHeight:'100vh', paddingBottom:60 }}>
 
         {/* Hero */}
-        <div style={{ background:'linear-gradient(135deg,#0c2340,#0284c7)', padding:'32px 0 56px', color:'#fff' }}>
+        <div style={{ background: isPrestataire ? 'linear-gradient(135deg,#0c2340,#059669)' : 'linear-gradient(135deg,#0c2340,#0284c7)', padding:'32px 0 56px', color:'#fff' }}>
           <div className="container">
             <div style={{ display:'flex', alignItems:'center', gap:16 }}>
               <div style={{ width:52, height:52, borderRadius:14, background:'rgba(255,255,255,.12)', backdropFilter:'blur(6px)', display:'flex', alignItems:'center', justifyContent:'center', border:'1px solid rgba(255,255,255,.2)' }}>
-                <i className="bi bi-calendar-check-fill" style={{ fontSize:'1.5rem' }} />
+                <i className={`bi bi-${isPrestataire ? 'briefcase-fill' : 'calendar-check-fill'}`} style={{ fontSize:'1.5rem' }} />
               </div>
               <div>
-                <h1 style={{ fontWeight:900, fontSize:'1.5rem', margin:'0 0 3px' }}>Mes Réservations</h1>
+                <h1 style={{ fontWeight:900, fontSize:'1.5rem', margin:'0 0 3px' }}>
+                  {isPrestataire ? 'Mes Demandes Clients' : 'Mes Réservations'}
+                </h1>
                 <p style={{ opacity:.75, margin:0, fontSize:'0.85rem' }}>
                   {reservations.length} réservation{reservations.length > 1 ? 's' : ''} au total
                 </p>
@@ -218,9 +227,9 @@ export default function MesReservations() {
         <div style={{ position:'sticky', top:0, zIndex:50, background:'transparent', paddingTop:0 }}>
           <div style={{ maxWidth:900, margin:'-20px auto 0', padding:'0 16px' }}>
             <div style={{ display:'flex', gap:6, overflowX:'auto', paddingBottom:4, scrollbarWidth:'none' }}>
-              {TABS.map(t => (
+              {TABS_DISPLAYED.map(t => (
                 <button key={t.key} className="mr-tab" onClick={() => setActiveTab(t.key)}
-                  style={{ flexShrink:0, padding:'8px 14px', borderRadius:50, background: activeTab===t.key ? '#0284c7' : '#fff', border:'1.5px solid', borderColor: activeTab===t.key ? '#0284c7' : '#e0f2fe', color: activeTab===t.key ? '#fff' : '#64748b', fontSize:'.78rem', fontWeight:600, cursor:'pointer', display:'flex', alignItems:'center', gap:6, whiteSpace:'nowrap', boxShadow:'0 2px 10px rgba(2,132,199,.1)' }}>
+                  style={{ flexShrink:0, padding:'8px 14px', borderRadius:50, background: activeTab===t.key ? (isPrestataire ? '#059669' : '#0284c7') : '#fff', border:'1.5px solid', borderColor: activeTab===t.key ? (isPrestataire ? '#059669' : '#0284c7') : '#e0f2fe', color: activeTab===t.key ? '#fff' : '#64748b', fontSize:'.78rem', fontWeight:600, cursor:'pointer', display:'flex', alignItems:'center', gap:6, whiteSpace:'nowrap', boxShadow:'0 2px 10px rgba(2,132,199,.1)' }}>
                   <i className={`bi bi-${t.icon}`} />
                   {t.label}
                   <span style={{ background: activeTab===t.key ? 'rgba(255,255,255,.2)' : '#e0f2fe', color: activeTab===t.key ? '#fff' : '#0284c7', borderRadius:50, padding:'1px 7px', fontSize:'.7rem', fontWeight:700 }}>

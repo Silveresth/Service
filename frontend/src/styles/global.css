@@ -7,14 +7,14 @@
   --primary-light:     #e0f2fe;
   --secondary-color:   #0c2340;
   --accent-color:      #fb7185;
-  --text-dark:         #0c2340;
-  --text-muted:        #64748b;
-  --border-color:      #bae6fd;
-  --card-shadow:       0 4px 20px rgba(2,132,199,0.07);
-  --card-shadow-hover: 0 8px 30px rgba(2,132,199,0.18);
-  --border-radius:     12px;
+  --text-dark:         #0f172a; /* Plus sombre pour meilleur contraste en mode clair */
+  --text-muted:        #4b5563; /* Plus lisible en mode clair */
+  --border-color:      #e2e8f0; /* Bordure neutre en mode clair */
+  --card-shadow:       0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+  --card-shadow-hover: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -6px rgba(0, 0, 0, 0.1);
+  --border-radius:     16px;
   --whatsapp-color:    #25D366;
-  --bg-detail-box:     #f8faff;
+  --bg-detail-box:     #f8fafc;
   --bg-trust-box:      #ecfdf5;
   --border-trust-box:  #a7f3d0;
   --text-trust-box:    #065f46;
@@ -27,7 +27,7 @@
 
 body {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  background: #f0f8ff;
+  background: #f1f5f9 !important; /* Fond gris-bleu clair ultra propre pour détacher les éléments */
   color: var(--text-dark);
   line-height: 1.6;
   text-align: left;
@@ -49,26 +49,26 @@ body {
 :root[data-theme="dark"] {
   --primary-color:     #38bdf8;
   --primary-dark:      #0ea5e9;
-  --primary-light:     #0b3b57;
+  --primary-light:     #0c4a6e;
   --secondary-color:   #cbd5e1;
-  --accent-color:      #fb7185;
-  --text-dark:         #e5e7eb;
+  --accent-color:      #f43f5e;
+  --text-dark:         #f8fafc; /* Blanc pur pour un contraste parfait */
   --text-muted:        #94a3b8;
-  --border-color:      rgba(56, 189, 248, 0.25);
-  --card-shadow:       0 4px 20px rgba(0,0,0,0.25);
-  --card-shadow-hover: 0 8px 30px rgba(0,0,0,0.35);
+  --border-color:      #1e293b; /* Bordures sombres */
+  --card-shadow:       0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+  --card-shadow-hover: 0 20px 25px -5px rgba(0, 0, 0, 0.45), 0 10px 10px -6px rgba(0, 0, 0, 0.45);
   --whatsapp-color:    #22c55e;
   --bg-detail-box:     #0f172a;
-  --bg-trust-box:      rgba(22, 101, 52, 0.25);
-  --border-trust-box:  rgba(34, 197, 94, 0.25);
+  --bg-trust-box:      rgba(22, 101, 52, 0.2);
+  --border-trust-box:  rgba(34, 197, 94, 0.3);
   --text-trust-box:    #4ade80;
   --bg-warn-box:       rgba(217, 119, 6, 0.15);
-  --border-warn-box:   rgba(245, 158, 11, 0.20);
+  --border-warn-box:   rgba(245, 158, 11, 0.25);
   --text-warn-box:     #fbbf24;
 }
 
 :root[data-theme="dark"] body {
-  background: #060d19 !important;
+  background: #090d16 !important; /* Fond bleu nuit/anthracite très profond */
   color: var(--text-dark);
 }
 
@@ -78,9 +78,8 @@ body {
 }
 
 :root[data-theme="dark"] #root {
-  background: #060d19 !important;
+  background: #090d16 !important;
 }
-
 
 :root[data-theme="dark"] a { color: var(--primary-color); }
 
@@ -89,10 +88,13 @@ body {
 :root[data-theme="dark"] .dashboard-card,
 :root[data-theme="dark"] .search-box,
 :root[data-theme="dark"] .auth-card,
-:root[data-theme="dark"] .modal-box {
-  background: #0b1220 !important;
-  border: 1px solid rgba(56, 189, 248, 0.18);
-  box-shadow: var(--card-shadow);
+:root[data-theme="dark"] .modal-box,
+:root[data-theme="dark"] .pd-chart-card,
+:root[data-theme="dark"] .pd-res-card,
+:root[data-theme="dark"] .mr-card {
+  background: #0f172a !important; /* Cartes bleu ardoise foncé */
+  border: 1px solid #1e293b !important;
+  box-shadow: var(--card-shadow) !important;
 }
 
 

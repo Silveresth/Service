@@ -74,7 +74,7 @@ function ProgressBar({ statut }) {
 /* ── Composant Principal ─────────────────────────────────────────────── */
 export default function MesReservationsMobile() {
   const navigate       = useNavigate();
-  const { user }       = useAuth();
+  const { user, authChecked } = useAuth();
   const [activeTab,    setActiveTab]    = useState('TOUT');
   const [reservations, setReservations] = useState([]);
   const [loading,      setLoading]      = useState(false);
@@ -156,27 +156,27 @@ export default function MesReservationsMobile() {
 
   /* ── Actions ────────────────────────────────────────────────────────── */
   const handleCancel = async (id) => {
-    setActionLoading(true);
+    setActionLoading('cancel-' + id);
     try {
       await api.patch(`/reservations/${id}/annuler/`);
-      fetchReservations();
-      setSelected(null);
+      setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'annulee' } : r));
+      if (selected?.id === id) setSelected(prev => prev ? { ...prev, statut: 'annulee' } : null);
       showPopup('Annulation', 'Votre réservation a été annulée.', 'info');
     } catch {
       showPopup('Erreur', 'Impossible d\'annuler cette réservation.', 'warning');
-    } finally { setActionLoading(false); }
+    } finally { setActionLoading(null); }
   };
 
   const handleComplete = async (id) => {
-    setActionLoading(true);
+    setActionLoading('complete-' + id);
     try {
       await api.patch(`/reservations/${id}/`, { statut: 'terminee' });
-      fetchReservations();
-      setSelected(null);
+      setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'terminee' } : r));
+      if (selected?.id === id) setSelected(prev => prev ? { ...prev, statut: 'terminee' } : null);
       showPopup('Succès', 'Prestation marquée comme terminée. Merci pour votre confiance !', 'success');
     } catch (e) {
       showPopup('Erreur', e.response?.data?.error || 'Impossible de marquer comme terminée.', 'warning');
-    } finally { setActionLoading(false); }
+    } finally { setActionLoading(null); }
   };
 
   const handleRate = (id) => navigate(`/evaluer?reservation=${id}`);
@@ -200,6 +200,8 @@ export default function MesReservationsMobile() {
   };
 
   /* ── État non connecté ──────────────────────────────────────────────── */
+  // Pendant la vérification initiale, on n'affiche rien pour éviter le flash de la page "non connecté"
+  if (!authChecked) return <div style={{ minHeight: '100vh', background: '#0b1329' }} />;
   if (!user) return (
     <>
       <MobileHeader title="Mes Réservations" />

@@ -7,6 +7,10 @@ const AuthContext = createContext();
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  // authChecked = true une fois que la vérification initiale est terminée
+  // (que l'user soit connecté ou non). Permet d'éviter les flashs de pages
+  // non-connectées pendant le chargement initial.
+  const [authChecked, setAuthChecked] = useState(false);
 
   const fetchProfile = async () => {
     try {
@@ -21,6 +25,7 @@ export function AuthProvider({ children }) {
       setUser(null);
     } finally {
       setLoading(false);
+      setAuthChecked(true);
     }
   };
 
@@ -30,6 +35,7 @@ export function AuthProvider({ children }) {
       fetchProfile();
     } else {
       setLoading(false);
+      setAuthChecked(true);
     }
   }, []);
 
@@ -58,7 +64,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, logout, fetchProfile, updateUser }}>
+    <AuthContext.Provider value={{ user, setUser, loading, authChecked, login, logout, fetchProfile, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

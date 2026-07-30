@@ -134,6 +134,7 @@ function AppContent() {
           <Route path="/mon-compte" element={<MonCompte />} />
           <Route path="/admin-dashboard" element={<PrivateRoute adminOnly><AdminDashboard /></PrivateRoute>} />
           <Route path="/admin/dashboard" element={<PrivateRoute adminOnly><AdminDashboard /></PrivateRoute>} />
+          <Route path="/prestataire-reservations" element={<PrivateRoute prestataireOnly><MesReservations /></PrivateRoute>} />
           <Route path="/mes-reservations" element={<MesReservations />} />
           <Route path="/mes-ateliers" element={<PrivateRoute prestataireOnly><MesAteliers /></PrivateRoute>} />
           <Route path="/modifier-service/:id" element={<PrivateRoute prestataireOnly><PrestataireAjouterService /></PrivateRoute>} />

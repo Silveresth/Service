@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, AuthGuard } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import './index.css';
 import App from './App';
@@ -21,9 +21,11 @@ root.render(
   <React.StrictMode>
     <ThemeProvider>
       <AuthProvider>
-        <App />
+        {/* AuthGuard bloque le rendu jusqu'à ce que l'auth soit résolue (évite le flash Home/Login) */}
+        <AuthGuard>
+          <App />
+        </AuthGuard>
       </AuthProvider>
     </ThemeProvider>
-
   </React.StrictMode>
-);
+);

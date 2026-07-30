@@ -75,40 +75,40 @@ export default function PrestataireDashboard() {
   }, []);
 
   useEffect(() => {
-    const fetchDashboardData = () => {
+    let mounted = true;
+
+    const fetchDashboardData = (isInitialLoad = false) => {
+      if (isInitialLoad) setLoading(true);
       Promise.all([
         api.get('/prestataires/stats/'),
         api.get('/reservations/').catch(() => ({ data: [] })),
         api.get('/retraits/').catch(() => ({ data: [] })),
       ]).then(([s, r, rt]) => {
+        if (!mounted) return;
         setStats(s.data);
         setRes((r.data || []).slice(0, 6));
         setRetraitHistory(rt.data || []);
         setPortfolioItems(s.data.portfolio || []);
-      }).catch(console.error);
+        setKycVerif(s.data.statut_verification || 'non_verifie');
+      }).catch(console.error).finally(() => {
+        if (mounted && isInitialLoad) setLoading(false);
+      });
     };
 
-    Promise.all([
-      api.get('/prestataires/stats/'),
-      api.get('/reservations/').catch(() => ({ data: [] })),
-      api.get('/retraits/').catch(() => ({ data: [] })),
-    ]).then(([s, r, rt]) => {
-      setStats(s.data);
-      setRes((r.data || []).slice(0, 6));
-      setRetraitHistory(rt.data || []);
-      setPortfolioItems(s.data.portfolio || []);
-      setKycVerif(s.data.statut_verification || 'non_verifie');
-    }).catch(console.error).finally(() => setLoading(false));
+    // Chargement initial — affiche le spinner
+    fetchDashboardData(true);
 
     const handleNotif = (e) => {
       const data = e.detail;
+      // Refresh silencieux lors des notifications (pas de spinner, pas de re-mount)
       if (data && (data.notif_type === 'reservation' || data.notif_type === 'retrait' || data.notif_type === 'chat' || data.notif_type === 'systeme')) {
-        fetchDashboardData();
+        fetchDashboardData(false);
       }
     };
 
     window.addEventListener('app_notification', handleNotif);
     return () => {
+      mounted = false;
       window.removeEventListener('app_notification', handleNotif);
     };
   }, []);
@@ -293,10 +293,12 @@ export default function PrestataireDashboard() {
     fill: COLORS[i % COLORS.length],
   }));
 
+  const pendingCount = (stats.reservations_en_attente || 0);
+
   const QUICK = [
     { to: '/prestataire-mes-services',      icon: 'list-check',       title: 'Mes Services',    color: '#e0f2fe', ic: '#0284c7', count: stats.services_count || 0 },
     { to: '/prestataire-ajouter-service',   icon: 'plus-circle-fill', title: 'Ajouter Service', color: '#f0fdf4', ic: '#22c55e', count: '+' },
-    { to: '/mes-reservations',              icon: 'calendar-check-fill', title: 'Réservations',  color: '#fef3c7', ic: '#d97706', count: stats.total_reservations || 0 },
+    { to: '/prestataire-reservations',      icon: 'calendar-check-fill', title: 'Demandes',     color: '#fef3c7', ic: '#d97706', count: stats.total_reservations || 0, badge: pendingCount > 0 ? pendingCount : null },
     { to: '/mes-ateliers',                  icon: 'geo-alt-fill',     title: 'Ateliers',         color: '#fce7f3', ic: '#ec4899', count: stats.ateliers_count || 0 },
     { action: () => setShowPortfolioModal(true), icon: 'images',       title: 'Réalisations',     color: '#ede9fe', ic: '#6366f1', count: portfolioItems.length },
   ];
@@ -415,7 +417,7 @@ export default function PrestataireDashboard() {
                   key={a.title}
                   onClick={a.action}
                   className="pd-action"
-                  style={{ cursor: 'pointer', outline: 'none', fontFamily: 'inherit', width: '100%', border: '1.5px solid #e0f2fe' }}
+                  style={{ cursor: 'pointer', outline: 'none', fontFamily: 'inherit', width: '100%', border: '1.5px solid #e0f2fe', position: 'relative' }}
                 >
                   <div className="pd-action-icon" style={{ background: a.color }}>
                     <i className={`bi bi-${a.icon}`} style={{ color: a.ic }}></i>
@@ -430,12 +432,23 @@ export default function PrestataireDashboard() {
                 key={a.to} 
                 to={a.to} 
                 className="pd-action"
+                style={{ position: 'relative' }}
               >
                 <div className="pd-action-icon" style={{ background: a.color }}>
                   <i className={`bi bi-${a.icon}`} style={{ color: a.ic }}></i>
                 </div>
                 <span className="pd-action-title">{a.title}</span>
                 <span className="pd-action-badge">{a.count}</span>
+                {a.badge && (
+                  <span style={{
+                    position: 'absolute', top: 6, right: 6,
+                    background: '#ef4444', color: 'white',
+                    borderRadius: '50%', width: 20, height: 20,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '0.68rem', fontWeight: 800,
+                    boxShadow: '0 2px 6px rgba(239,68,68,0.4)'
+                  }}>{a.badge}</span>
+                )}
               </Link>
             );
           })}
@@ -676,7 +689,7 @@ export default function PrestataireDashboard() {
           <div className="pd-res-card">
             <div className="pd-res-head">
               <h3><i className="bi bi-calendar-check-fill"></i> Réservations récentes</h3>
-              <Link to="/mes-reservations" className="pd-res-link">
+              <Link to="/prestataire-reservations" className="pd-res-link">
                 Voir tout <i className="bi bi-arrow-right"></i>
               </Link>
             </div>

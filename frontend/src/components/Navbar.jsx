@@ -1002,6 +1002,13 @@ export default function Navbar() {
                             </Link>
                           </li>
                         )}
+                        {user.type_compte === 'prestataire' && (
+                          <li>
+                            <Link className="nb-panel-link" to="/prestataire-reservations">
+                              <i className="bi bi-calendar-check" /> Mes Demandes
+                            </Link>
+                          </li>
+                        )}
                         {user.is_staff && (
                           <li>
                             <Link className="nb-panel-link" to="/admin-dashboard">
@@ -1094,6 +1101,13 @@ export default function Navbar() {
                       <li>
                         <Link to="/prestataire-dashboard" className="nb-drawer-link" style={{ animationDelay: '0.24s' }}>
                           <i className="bi bi-speedometer2" /> Tableau de bord Pro
+                        </Link>
+                      </li>
+                    )}
+                    {user.type_compte === 'prestataire' && (
+                      <li>
+                        <Link to="/prestataire-reservations" className="nb-drawer-link" style={{ animationDelay: '0.28s' }}>
+                          <i className="bi bi-calendar-check" /> Mes Demandes
                         </Link>
                       </li>
                     )}

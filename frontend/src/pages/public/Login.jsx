@@ -427,11 +427,11 @@ export default function Login() {
     login(data);
     const type = data?.user?.type_compte;
     if (data?.user?.is_staff || type === 'admin') {
-      navigate('/admin-dashboard');
+      navigate('/admin-dashboard', { replace: true });
     } else if (type === 'prestataire') {
-      navigate('/prestataire-dashboard');
+      navigate('/prestataire-dashboard', { replace: true });
     } else {
-      navigate('/services');
+      navigate('/services', { replace: true });
     }
   };
 

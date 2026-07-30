@@ -30,7 +30,7 @@ const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric
 /* ── Composant principal ────────────────────────────────────────────────── */
 export default function PrestataireDashboardMobile() {
   const navigate  = useNavigate();
-  const { user }  = useAuth();
+  const { user, authChecked }  = useAuth();
 
   /* ── State ─────────────────────────────────────────────────────────── */
   const [activeTab,      setActiveTab]      = useState('demandes');
@@ -305,6 +305,8 @@ export default function PrestataireDashboardMobile() {
   const finishedMiss  = reservations.filter(r => ['terminee', 'annulee', 'refusee', 'en_litige'].includes(r.statut));
 
   /* ── État non connecté ─────────────────────────────────────────────── */
+  // Pendant la vérification initiale, on n'affiche rien pour éviter le flash
+  if (!authChecked) return <div style={{ minHeight: '100vh', background: '#0b1329' }} />;
   if (!user) return (
     <>
       <MobileHeader title="Espace Prestataire" />

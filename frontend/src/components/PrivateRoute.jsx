@@ -2,10 +2,31 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+/* Spinner plein écran — affiché pendant que l'auth se résout */
+function AuthLoader() {
+  return (
+    <div style={{
+      position: 'fixed', inset: 0,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: 'var(--bg-primary, #f0f8ff)',
+      zIndex: 9999
+    }}>
+      <style>{`@keyframes _pr_spin{to{transform:rotate(360deg)}}`}</style>
+      <div style={{
+        width: 44, height: 44, borderRadius: '50%',
+        border: '4px solid #e0f2fe',
+        borderTopColor: '#0284c7',
+        animation: '_pr_spin .8s linear infinite'
+      }} />
+    </div>
+  );
+}
+
 export default function PrivateRoute({ children, adminOnly = false, prestataireOnly = false }) {
   const { user, loading } = useAuth();
 
-  if (loading) return null;
+  // Pendant le chargement de l'auth, afficher un spinner (évite le flash de la page login)
+  if (loading) return <AuthLoader />;
   if (!user) return <Navigate to="/login" replace />;
 
   const isAdmin = !!(user?.is_staff || user?.type_compte === 'admin');

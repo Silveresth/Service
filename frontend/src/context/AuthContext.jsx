@@ -30,7 +30,7 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  // ✅ FIX: login reçoit { access, refresh, user } depuis le backend
+  // login reçoit { access, refresh, user } depuis le backend
   const login = (data) => {
     if (data.access) {
       localStorage.setItem('token', data.access);
@@ -56,3 +56,25 @@ export function AuthProvider({ children }) {
     </AuthContext.Provider>
   );
 }
+
+/* Composant utilitaire : bloque le rendu de l'app tant que l'auth n'est pas résolue
+   Évite le flash de la Home pour les utilisateurs prestataire/admin qui arrivent via refresh */
+export function AuthGuard({ children }) {
+  const { loading } = useAuth();
+  if (!loading) return children;
+  return (
+    <div style={{
+      position: 'fixed', inset: 0,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: '#f0f8ff', zIndex: 9999
+    }}>
+      <style>{`@keyframes _ag_spin{to{transform:rotate(360deg)}}`}</style>
+      <div style={{
+        width: 44, height: 44, borderRadius: '50%',
+        border: '4px solid #e0f2fe',
+        borderTopColor: '#0284c7',
+        animation: '_ag_spin .8s linear infinite'
+      }} />
+    </div>
+  );
+}

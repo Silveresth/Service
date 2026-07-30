@@ -1318,7 +1318,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         client_today_count = Reservation.objects.filter(client=client, date_res__gte=today_start).count()
         if client_today_count >= client_limit:
             raise serializers.ValidationError({
-                'error': f"Limite de réservations journalière atteinte ({client_limit} réservations par jour max). Veuillez souscrire au Pack Drive pour augmenter votre limite."
+                'error': "Vous devez vous abonner pour pouvoir faire plus de réservations."
             })
             
         # 2. Enforce prestataire daily reservation limit

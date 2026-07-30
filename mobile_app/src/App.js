@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 
 // Pages
@@ -29,6 +29,14 @@ import AteliersMobile from './pages/AteliersMobile';
 // Components
 import Onboarding from './components/Onboarding';
 import MobileChatbot from './components/MobileChatbot';
+
+// ─── Home Route (redirige selon le rôle) ────────────────────────────────────
+function HomeRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <div style={{ minHeight: '100vh', background: '#0b1329' }} />;
+  if (user && user.type_compte === 'prestataire') return <Navigate to="/prestataire/dashboard" replace />;
+  return <HomeMobile />;
+}
 
 // ─── Splash Screen ───────────────────────────────────────────────────────────
 function SplashScreen({ onDone }) {
@@ -219,7 +227,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           {/* Public */}
-          <Route path="/" element={<HomeMobile />} />
+          <Route path="/" element={<HomeRoute />} />
           <Route path="/login" element={<LoginMobile />} />
           <Route path="/register" element={<RegisterMobile />} />
 
