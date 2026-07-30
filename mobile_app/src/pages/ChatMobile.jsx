@@ -56,8 +56,14 @@ export default function ChatMobile() {
             setRecognition({
               isPlugin: true,
               start: async () => {
-                const hasPerm = await SpeechRecognition.hasPermission();
-                if (!hasPerm.permission) await SpeechRecognition.requestPermission();
+                const permStatus = await SpeechRecognition.checkPermissions();
+                if (permStatus.speechRecognition !== 'granted') {
+                  const requested = await SpeechRecognition.requestPermissions();
+                  if (requested.speechRecognition !== 'granted') {
+                    setIsListening(false);
+                    return;
+                  }
+                }
                 setIsListening(true);
                 SpeechRecognition.start({ language: 'fr-FR', partialResults: false, popup: false })
                   .then((result) => {

@@ -56,17 +56,27 @@ export default function MobileChatbot() {
             setRecognition({
               isPlugin: true,
               start: async () => {
-                const hasPerm = await SpeechRecognition.hasPermission();
-                if (!hasPerm.permission) await SpeechRecognition.requestPermission();
+                const permStatus = await SpeechRecognition.checkPermissions();
+                if (permStatus.speechRecognition !== 'granted') {
+                  const requested = await SpeechRecognition.requestPermissions();
+                  if (requested.speechRecognition !== 'granted') {
+                    setIsListening(false);
+                    alert("L'accès au microphone est nécessaire pour la dictée vocale. Autorisez-le dans les réglages de l'application.");
+                    return;
+                  }
+                }
                 setIsListening(true);
-                SpeechRecognition.start({ language: 'fr-FR', partialResults: false, popup: false })
+                SpeechRecognition.start({ language: 'fr-FR', partialResults: false, popup: true })
                   .then((result) => {
                     if (result.matches && result.matches.length > 0) {
                       setMessage(result.matches[0]);
                     }
                     setIsListening(false);
                   })
-                  .catch(() => setIsListening(false));
+                  .catch((err) => {
+                    console.error('Erreur reconnaissance vocale:', err);
+                    setIsListening(false);
+                  });
               },
               stop: async () => {
                 await SpeechRecognition.stop();

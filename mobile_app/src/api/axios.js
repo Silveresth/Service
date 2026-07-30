@@ -56,8 +56,16 @@ api.interceptors.response.use(
   async error => {
     const config = error.config;
 
-    // Retry once if timeout or network error (for cold start Render)
-    if ((error.code === 'ECONNABORTED' || !error.response) && !config._retry) {
+    // Retry once if timeout or network error (for cold start Render).
+    // IMPORTANT : uniquement pour les requêtes GET (idempotentes, sans effet
+    // de bord). Relancer un POST comme /auth/register/ ou /auth/google/ peut
+    // dupliquer une action déjà effectuée côté serveur : la 1ère tentative
+    // crée bien le compte, mais si la réponse n'arrive pas à temps (cold
+    // start), la 2e tentative automatique échoue ("déjà pris" / "déjà
+    // existant") alors que tout s'est bien passé — l'utilisateur voit une
+    // erreur pour un compte qui a pourtant été créé.
+    const method = (config?.method || 'get').toLowerCase();
+    if (method === 'get' && (error.code === 'ECONNABORTED' || !error.response) && !config._retry) {
       config._retry = true;
       config.timeout = 90000;
       return api(config);

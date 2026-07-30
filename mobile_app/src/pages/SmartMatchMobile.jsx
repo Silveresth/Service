@@ -54,9 +54,14 @@ export default function SmartMatchMobile() {
             setRecognition({
               isPlugin: true,
               start: async () => {
-                const hasPermission = await SpeechRecognition.hasPermission();
-                if (!hasPermission.permission) {
-                  await SpeechRecognition.requestPermission();
+                const permStatus = await SpeechRecognition.checkPermissions();
+                if (permStatus.speechRecognition !== 'granted') {
+                  const requested = await SpeechRecognition.requestPermissions();
+                  if (requested.speechRecognition !== 'granted') {
+                    setIsListening(false);
+                    showPopup('Micro non autorisé', "L'accès au microphone est nécessaire pour la recherche vocale. Autorisez-le dans les réglages de l'application.", 'error');
+                    return;
+                  }
                 }
                 console.log("SpeechRecognition Plugin: Écoute démarrée");
                 setIsListening(true);
