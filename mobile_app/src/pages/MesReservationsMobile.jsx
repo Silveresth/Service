@@ -78,7 +78,7 @@ export default function MesReservationsMobile() {
   const [reservations, setReservations] = useState([]);
   const [loading,      setLoading]      = useState(false);
   const [selected,     setSelected]     = useState(null);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(null); // id de l'action en cours ex: 'cancel-5', 'complete-5'
   const [popup, setPopup]               = useState({ show: false, type: 'info', title: '', message: '', callback: null });
 
   /* Payment modal */
@@ -226,6 +226,42 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
+        {/* Intervenir / Suivre (Géolocalisation en temps réel) */}
+        {item.confirmation && !['terminee', 'annulee', 'refusee'].includes(item.statut) && (
+          <button
+            onClick={(e) => {
+              e?.stopPropagation();
+              if (item.client_se_deplace) {
+                // Le client se déplace chez le prestataire
+                // Si les coordonnées GPS de l'atelier ne sont pas définies, on utilise des coordonnées par défaut de l'atelier ou le numéro de téléphone
+                const lat = item.prestataire_latitude || 6.125580;
+                const lon = item.prestataire_longitude || 1.232456;
+                const tel = item.prestataire?.user?.telephone || item.service?.prestataire?.user?.telephone || '';
+                
+                showPopup(
+                  'Itinéraire vers le Prestataire',
+                  `L'atelier se trouve à l'adresse : ${item.prestataire_adresse || 'Lomé, Togo'}.\nVous pouvez vous y rendre ou l'appeler au ${tel || 'non configuré'}. Voulez-vous ouvrir l'itinéraire ?`,
+                  'info',
+                  () => {
+                    window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`, '_blank');
+                  }
+                );
+              } else {
+                // Le prestataire se déplace chez le client
+                if (item.latitude && item.longitude) {
+                  window.open(`https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}`, '_blank');
+                } else {
+                  showPopup('GPS indisponible', "Le client n'a pas partagé ses coordonnées GPS exactes pour cette intervention.", 'warning');
+                }
+              }
+            }}
+            className="mb-btn"
+            style={{ ...btnStyle, background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: '#fff', border: 'none' }}
+          >
+            <i className="bi bi-compass-fill" /> {item.client_se_deplace ? 'S\'y rendre' : 'Intervenir'}
+          </button>
+        )}
+
         {/* Payer — seulement Mobile Money & prix_fixe === true */}
         {item.statut === 'en_attente_paiement' && !isCash(item.moyen_paiement) && item.prix_fixe && (
           <button onClick={(e) => { e?.stopPropagation(); setPayModal(item); setPayPhone(''); setPayError(''); }}
@@ -236,17 +272,26 @@ export default function MesReservationsMobile() {
 
         {/* Annuler */}
         {['en_attente', 'en_attente_paiement'].includes(item.statut) && (
-          <button onClick={(e) => { e?.stopPropagation(); showPopup('Annuler', 'Confirmer l\'annulation ?', 'warning', () => handleCancel(item.id)); }}
-            style={{ ...btnStyle, padding: compact ? '8px 12px' : 14, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444', fontWeight: 700, cursor: 'pointer' }}>
-            <i className="bi bi-x-circle" /> Annuler
+          <button
+            onClick={(e) => { e?.stopPropagation(); showPopup('Annuler', 'Confirmer l\'annulation ?', 'warning', () => handleCancel(item.id)); }}
+            disabled={actionLoading === `cancel-${item.id}`}
+            style={{ ...btnStyle, padding: compact ? '8px 12px' : 14, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444', fontWeight: 700, cursor: actionLoading === `cancel-${item.id}` ? 'not-allowed' : 'pointer', opacity: actionLoading === `cancel-${item.id}` ? 0.7 : 1 }}>
+            {actionLoading === `cancel-${item.id}`
+              ? <><span style={{ display: 'inline-block', width: 14, height: 14, border: '2px solid rgba(239,68,68,0.3)', borderTop: '2px solid #ef4444', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginRight: 6 }} />Annulation...</>
+              : <><i className="bi bi-x-circle" /> Annuler</>}
           </button>
         )}
 
         {/* Terminer */}
         {['confirmee', 'en_cours'].includes(item.statut) && (
-          <button onClick={(e) => { e?.stopPropagation(); showPopup('Terminer', 'Confirmer que l\'intervention est terminée ? Les fonds seront libérés au prestataire.', 'info', () => handleComplete(item.id)); }}
-            className="mb-btn mb-btn-primary" style={{ ...btnStyle, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-            <i className="bi bi-flag-fill" /> Terminer
+          <button
+            onClick={(e) => { e?.stopPropagation(); showPopup('Terminer', 'Confirmer que l\'intervention est terminée ? Les fonds seront libérés au prestataire.', 'info', () => handleComplete(item.id)); }}
+            disabled={actionLoading === `complete-${item.id}`}
+            className="mb-btn mb-btn-primary"
+            style={{ ...btnStyle, background: 'linear-gradient(135deg, #10b981, #059669)', opacity: actionLoading === `complete-${item.id}` ? 0.7 : 1 }}>
+            {actionLoading === `complete-${item.id}`
+              ? <><span style={{ display: 'inline-block', width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginRight: 6 }} />Traitement...</>
+              : <><i className="bi bi-flag-fill" /> Terminer</>}
           </button>
         )}
 
@@ -516,14 +561,21 @@ export default function MesReservationsMobile() {
             <p style={{ margin: '0 0 20px', fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.5 }}>{popup.message}</p>
             <div style={{ display: 'flex', gap: 10 }}>
               {popup.callback && (
-                <button onClick={() => setPopup({ show: false })}
-                  style={{ flex: 1, padding: 11, borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: '#94a3b8', fontWeight: 700, cursor: 'pointer' }}>
+                <button
+                  onClick={() => setPopup({ show: false })}
+                  disabled={!!actionLoading}
+                  style={{ flex: 1, padding: 11, borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: '#94a3b8', fontWeight: 700, cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}>
                   Annuler
                 </button>
               )}
-              <button onClick={() => { setPopup({ show: false }); if (popup.callback) popup.callback(); }}
-                style={{ flex: 1, padding: 11, borderRadius: 12, border: 'none', background: popup.callback ? '#ef4444' : '#10b981', color: '#fff', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
-                {popup.callback ? 'Confirmer' : 'OK'}
+              <button
+                onClick={() => { setPopup({ show: false }); if (popup.callback) popup.callback(); }}
+                disabled={!!actionLoading}
+                style={{ flex: 1, padding: 11, borderRadius: 12, border: 'none', background: popup.callback ? '#ef4444' : '#10b981', color: '#fff', fontWeight: 700, fontSize: '0.88rem', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.7 : 1 }}>
+                {actionLoading
+                  ? <span style={{ display: 'inline-block', width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                  : (popup.callback ? 'Confirmer' : 'OK')
+                }
               </button>
             </div>
           </div>

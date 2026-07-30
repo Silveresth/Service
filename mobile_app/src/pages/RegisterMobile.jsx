@@ -17,6 +17,8 @@ export default function RegisterMobile() {
     nom: '',
     email: '',
     telephone: '',
+    adresse: '',
+    specialite: '',
     password: '',
     confirm_password: '',
     acceptTerms: true
@@ -25,6 +27,17 @@ export default function RegisterMobile() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [categories, setCategories] = useState([]);
+
+  useEffect(() => {
+    api.get('/categories/')
+      .then(res => {
+        setCategories(Array.isArray(res.data) ? res.data : []);
+      })
+      .catch(err => {
+        console.error("Erreur chargement catégories:", err);
+      });
+  }, []);
 
   useEffect(() => {
     const roleParam = searchParams.get('role');
@@ -63,6 +76,14 @@ export default function RegisterMobile() {
       // Simple regex checks
       if (form.email && !/\S+@\S+\.\S+/.test(form.email)) {
         setError('Format de l\'adresse email invalide.');
+        return;
+      }
+      if (!form.adresse.trim()) {
+        setError('L\'adresse est obligatoire.');
+        return;
+      }
+      if (typeCompte === 'prestataire' && !form.specialite) {
+        setError('Veuillez sélectionner une spécialité.');
         return;
       }
       setStep(3);
@@ -105,15 +126,20 @@ export default function RegisterMobile() {
     const username = base.substring(0, 30); // DRF limite à 150 chars mais on est prudent
 
     try {
-      await api.post('/auth/register/', {
+      const payload = {
         username: username,
         email: form.email || '',
         telephone: form.telephone || '',
+        adresse: form.adresse,
         password: form.password,
         first_name: form.prenom,
         last_name: form.nom,
         type_compte: typeCompte
-      });
+      };
+      if (typeCompte === 'prestataire') {
+        payload.specialite = form.specialite;
+      }
+      await api.post('/auth/register/', payload);
       navigate('/login', { state: { registered: true } });
     } catch (err) {
       console.error('Erreur inscription:', err.response?.data || err);
@@ -324,6 +350,43 @@ export default function RegisterMobile() {
                 }}
               />
             </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                Adresse / Quartier
+              </label>
+              <input
+                type="text"
+                placeholder="Ex: Hédzranawoé, Lomé"
+                value={form.adresse}
+                onChange={(e) => setForm({ ...form, adresse: e.target.value })}
+                style={{
+                  width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                }}
+              />
+            </div>
+
+            {typeCompte === 'prestataire' && (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                  Spécialité / Métier
+                </label>
+                <select
+                  value={form.specialite}
+                  onChange={(e) => setForm({ ...form, specialite: e.target.value })}
+                  style={{
+                    width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none', appearance: 'none'
+                  }}
+                >
+                  <option value="" style={{ background: '#0d1527' }}>Choisir une spécialité...</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id || cat.nom} value={cat.nom} style={{ background: '#0d1527' }}>
+                      {cat.nom}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         )}
 

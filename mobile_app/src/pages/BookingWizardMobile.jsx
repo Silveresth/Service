@@ -97,6 +97,7 @@ export default function BookingWizardMobile() {
   const recTimerRef = useRef(null);
   const photoInputRef = useRef(null);
   const videoInputRef = useRef(null);
+  const audioInputRef = useRef(null);
 
   // Step 5
   const [moyenPaiement, setMoyenPaiement] = useState('TMoney');
@@ -174,12 +175,29 @@ export default function BookingWizardMobile() {
   const handleUseCurrentPosition = async () => {
     setGpsLoading(true);
     try {
-      const pos = await new Promise((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 8000 })
-      );
-      const lat = pos.coords.latitude;
-      const lng = pos.coords.longitude;
-      setLatitude(lat); setLongitude(lng);
+      let lat = 6.1256;
+      let lng = 1.2254;
+
+      try {
+        const { Geolocation } = await import('@capacitor/geolocation');
+        const perm = await Geolocation.checkPermissions();
+        if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
+          await Geolocation.requestPermissions();
+        }
+        const coords = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 8000 });
+        lat = coords.coords.latitude;
+        lng = coords.coords.longitude;
+      } catch (capErr) {
+        console.warn('Capacitor Geolocation failed, trying web fallback', capErr);
+        const pos = await new Promise((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 8000 })
+        );
+        lat = pos.coords.latitude;
+        lng = pos.coords.longitude;
+      }
+
+      setLatitude(lat);
+      setLongitude(lng);
       reverseGeocode(lat, lng);
       if (mapRef.current) {
         mapRef.current.setCenter([lng, lat]);
@@ -199,6 +217,15 @@ export default function BookingWizardMobile() {
       setIsRecording(false);
       return;
     }
+    const isNative = window.location.protocol === 'capacitor:' || window.location.hostname === 'localhost' && window.location.port === '';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (isNative && audioInputRef.current) {
+        audioInputRef.current.click();
+      } else {
+        showPopup('Microphone', 'L\'API Microphone n\'est pas disponible sur ce navigateur.', 'warning');
+      }
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
@@ -214,8 +241,12 @@ export default function BookingWizardMobile() {
       setIsRecording(true);
       setVoiceDuration(0);
       recTimerRef.current = setInterval(() => setVoiceDuration(d => d + 1), 1000);
-    } catch {
-      showPopup('Microphone', 'Autorisez l\'accès au microphone dans les paramètres de l\'application.', 'warning');
+    } catch (err) {
+      if (isNative && audioInputRef.current) {
+        audioInputRef.current.click();
+      } else {
+        showPopup('Microphone', 'Autorisez l\'accès au microphone dans les paramètres de l\'application.', 'warning');
+      }
     }
   };
 
@@ -564,27 +595,47 @@ export default function BookingWizardMobile() {
             {/* Note vocale */}
             <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
               <h3 style={{ fontFamily: 'Outfit', fontSize: '1.05rem', color: '#f8fafc', marginBottom: 4, fontWeight: 800 }}>🎙️ Note Vocale</h3>
-              <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: 14 }}>Enregistrez un mémo vocal pour expliquer votre besoin</p>
+              <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: 14 }}>Enregistrez ou importez un mémo vocal pour expliquer votre besoin</p>
               
-              <button type="button" onClick={handleToggleRecord} style={{
-                width: '100%', padding: 18, borderRadius: 16, border: 'none',
-                background: isRecording ? 'rgba(239,68,68,0.15)' : 'rgba(168,85,247,0.1)',
-                color: isRecording ? '#ef4444' : '#a855f7',
-                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer',
-                animation: isRecording ? 'mbBounce 1.2s infinite ease-in-out' : 'none'
-              }}>
-                <i className={`bi ${isRecording ? 'bi-stop-circle-fill' : 'bi-mic-fill'}`} style={{ fontSize: '2rem' }} />
-                <span style={{ fontWeight: 800, fontSize: '0.88rem' }}>
-                  {isRecording ? `Enregistrement… ${voiceDuration}s (cliquez pour arrêter)` : 'Appuyer pour enregistrer'}
-                </span>
-              </button>
+              {/* Hidden file input for native audio recording */}
+              <input ref={audioInputRef} type="file" accept="audio/*" capture="microphone" style={{ display: 'none' }} onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  setVoiceBlob(file);
+                  setVoiceDuration(0); // non-déterminée par défaut pour un fichier importé
+                }
+              }} />
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button type="button" onClick={handleToggleRecord} style={{
+                  width: '100%', padding: 18, borderRadius: 16, border: 'none',
+                  background: isRecording ? 'rgba(239,68,68,0.15)' : 'rgba(168,85,247,0.1)',
+                  color: isRecording ? '#ef4444' : '#a855f7',
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer',
+                  animation: isRecording ? 'mbBounce 1.2s infinite ease-in-out' : 'none'
+                }}>
+                  <i className={`bi ${isRecording ? 'bi-stop-circle-fill' : 'bi-mic-fill'}`} style={{ fontSize: '2rem' }} />
+                  <span style={{ fontWeight: 800, fontSize: '0.88rem' }}>
+                    {isRecording ? `Enregistrement… ${voiceDuration}s (cliquez pour arrêter)` : 'Appuyer pour enregistrer'}
+                  </span>
+                </button>
+
+                {window.location.protocol === 'capacitor:' && (
+                  <button type="button" onClick={() => audioInputRef.current?.click()} style={{
+                    width: '100%', padding: 12, borderRadius: 12, border: '1px solid rgba(168,85,247,0.2)',
+                    background: 'transparent', color: '#a855f7', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer'
+                  }}>
+                    <i className="bi bi-folder-fill" style={{ marginRight: 6 }} /> Choisir un enregistrement audio
+                  </button>
+                )}
+              </div>
 
               {voiceBlob && !isRecording && (
                 <div style={{ marginTop: 10, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.2)', borderRadius: 12, padding: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
                   <i className="bi bi-waveform" style={{ color: '#a855f7', fontSize: '1.2rem' }} />
                   <div style={{ flex: 1 }}>
                     <div style={{ color: '#f8fafc', fontSize: '0.82rem', fontWeight: 700 }}>Note vocale enregistrée</div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.72rem' }}>{voiceDuration}s</div>
+                    <div style={{ color: '#94a3b8', fontSize: '0.72rem' }}>{voiceDuration > 0 ? `${voiceDuration}s` : 'Fichier Audio'}</div>
                   </div>
                   <button onClick={() => { setVoiceBlob(null); setVoiceDuration(0); }} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>✕</button>
                 </div>

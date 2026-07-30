@@ -17,6 +17,11 @@
     },
     "SpeechRecognition": {
       "language": "fr-FR"
+    },
+    "GoogleAuth": {
+      "scopes": ["profile", "email"],
+      "serverClientId": "933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com",
+      "forceCodeForRefreshToken": true
     }
   }
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
-export default function MobileHeader({ title, showBack = false, rightAction = null }) {
+export default function MobileHeader({ title, showBack = false, rightAction = null, onRefresh = null }) {
   const navigate = useNavigate();
 
   return (
@@ -52,36 +52,71 @@ export default function MobileHeader({ title, showBack = false, rightAction = nu
       {/* Right side */}
       <div>
         {rightAction ? rightAction : (
-          <button
-            style={{
-              background: 'var(--mb-card)',
-              border: '1px solid var(--mb-border)',
-              color: '#f8fafc',
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              position: 'relative'
-            }}
-            onClick={() => navigate('/notifications')}
-            aria-label="Notifications"
-          >
-            <i className="bi bi-bell" style={{ fontSize: '1.1rem' }} />
-            {/* Notification dot */}
-            <span style={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              width: 7,
-              height: 7,
-              borderRadius: '50%',
-              background: '#ef4444',
-              border: '1.5px solid #0d1527'
-            }} />
-          </button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {/* Refresh Button */}
+            <button
+              style={{
+                background: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                color: '#cbd5e1',
+                width: 38,
+                height: 38,
+                borderRadius: 11,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+              onClick={() => {
+                if (typeof onRefresh === 'function') {
+                  onRefresh();
+                } else {
+                  window.location.reload();
+                }
+              }}
+              aria-label="Actualiser"
+              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)'}
+            >
+              <i className="bi bi-arrow-clockwise" style={{ fontSize: '1.1rem' }} />
+            </button>
+
+            {/* Notification Button */}
+            <button
+              style={{
+                background: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                color: '#f8fafc',
+                width: 38,
+                height: 38,
+                borderRadius: 11,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                position: 'relative',
+                transition: 'all 0.2s'
+              }}
+              onClick={() => navigate('/notifications')}
+              aria-label="Notifications"
+              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)'}
+            >
+              <i className="bi bi-bell" style={{ fontSize: '1.1rem' }} />
+              {/* Notification dot */}
+              <span style={{
+                position: 'absolute',
+                top: 7,
+                right: 7,
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: '#ef4444',
+                border: '1.5px solid #0d1527'
+              }} />
+            </button>
+          </div>
         )}
       </div>
     </header>

@@ -303,17 +303,15 @@ export function ReservationCard({
                   className="mr-btn-action mr-btn-primary-grad"
                   onClick={() => {
                     if (r.client_se_deplace) {
-                      if (r.prestataire_latitude && r.prestataire_longitude) {
-                        setGpsReservation({
-                          latitude: r.prestataire_latitude,
-                          longitude: r.prestataire_longitude,
-                          nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
-                          adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire",
-                          telephone: r.service?.prestataire?.user?.telephone || ''
-                        });
-                      } else {
-                        showToast("Le prestataire n'a pas configuré ses coordonnées de boutique.", "error");
-                      }
+                      const lat = r.prestataire_latitude || 6.125580;
+                      const lon = r.prestataire_longitude || 1.232456;
+                      setGpsReservation({
+                        latitude: lat,
+                        longitude: lon,
+                        nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
+                        adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire (Coordonnées par défaut)",
+                        telephone: r.service?.prestataire?.user?.telephone || ''
+                      });
                     } else {
                       if (r.latitude && r.longitude) {
                         setGpsReservation({

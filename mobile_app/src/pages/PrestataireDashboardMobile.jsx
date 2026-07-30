@@ -834,8 +834,19 @@ export default function PrestataireDashboardMobile() {
 ══════════════════════════════════════════════════════════════ */
 
 function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat }) {
+  const [localLoading, setLocalLoading] = React.useState(null); // 'confirmer' | 'refuser'
   const clientName = `${r.client?.first_name || ''} ${r.client?.last_name || ''}`.trim() || r.client?.username || 'Client';
   const dateStr    = r.date_debut ? new Date(r.date_debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+
+  const handleConfirmer = async () => {
+    setLocalLoading('confirmer');
+    try { await onConfirmer(r.id); } finally { setLocalLoading(null); }
+  };
+  const handleRefuser = async () => {
+    setLocalLoading('refuser');
+    try { await onRefuser(r.id); } finally { setLocalLoading(null); }
+  };
+
   return (
     <div style={{ background: '#172133', borderRadius: 18, padding: 16, boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
@@ -853,11 +864,21 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat }) {
         {r.montant > 0 && <div><i className="bi bi-cash-stack" style={{ color: '#10b981', marginRight: 4 }} />{Number(r.montant).toLocaleString()} FCFA</div>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
-        <button onClick={() => onRefuser(r.id)} style={{ padding: '9px 4px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
-          <i className="bi bi-x-lg" /> Refuser
+        <button
+          onClick={handleRefuser}
+          disabled={!!localLoading}
+          style={{ padding: '9px 4px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', fontSize: '0.78rem', fontWeight: 800, cursor: localLoading ? 'not-allowed' : 'pointer', opacity: localLoading === 'refuser' ? 0.7 : 1 }}>
+          {localLoading === 'refuser'
+            ? <span style={{ display: 'inline-block', width: 12, height: 12, border: '2px solid rgba(239,68,68,0.3)', borderTop: '2px solid #ef4444', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+            : <><i className="bi bi-x-lg" /> Refuser</>}
         </button>
-        <button onClick={() => onConfirmer(r.id)} style={{ padding: '9px 4px', borderRadius: 10, border: 'none', background: '#10b981', color: '#fff', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
-          <i className="bi bi-check-circle-fill" /> Confirmer
+        <button
+          onClick={handleConfirmer}
+          disabled={!!localLoading}
+          style={{ padding: '9px 4px', borderRadius: 10, border: 'none', background: '#10b981', color: '#fff', fontSize: '0.78rem', fontWeight: 800, cursor: localLoading ? 'not-allowed' : 'pointer', opacity: localLoading === 'confirmer' ? 0.7 : 1 }}>
+          {localLoading === 'confirmer'
+            ? <span style={{ display: 'inline-block', width: 12, height: 12, border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+            : <><i className="bi bi-check-circle-fill" /> Confirmer</>}
         </button>
       </div>
     </div>
@@ -897,10 +918,21 @@ function WaitPayCard({ r, onChat, onDevis }) {
 }
 
 function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis }) {
+  const [localLoading, setLocalLoading] = React.useState(null); // 'demarrer' | 'terminer'
   const clientName = `${r.client?.first_name || ''} ${r.client?.last_name || ''}`.trim() || r.client?.username || 'Client';
   const isConfirmee = r.statut === 'confirmee';
   const isEnCours   = r.statut === 'en_cours';
   const hasGps = r.latitude && r.longitude;
+
+  const handleDemarrer = async () => {
+    setLocalLoading('demarrer');
+    try { await onDemarrer(r.id); } finally { setLocalLoading(null); }
+  };
+  const handleTerminer = async () => {
+    setLocalLoading('terminer');
+    try { await onTerminer(r.id); } finally { setLocalLoading(null); }
+  };
+
   return (
     <div style={{ background: '#172133', borderRadius: 18, padding: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -926,8 +958,13 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis }
           </button>
         )}
         {isConfirmee && (
-          <button onClick={() => onDemarrer(r.id)} style={{ flex: '1 1 90%', padding: '9px', borderRadius: 10, border: 'none', background: '#a855f7', color: '#fff', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer' }}>
-            <i className="bi bi-play-fill" /> Démarrer
+          <button
+            onClick={handleDemarrer}
+            disabled={!!localLoading}
+            style={{ flex: '1 1 90%', padding: '9px', borderRadius: 10, border: 'none', background: '#a855f7', color: '#fff', fontSize: '0.75rem', fontWeight: 800, cursor: localLoading ? 'not-allowed' : 'pointer', opacity: localLoading === 'demarrer' ? 0.7 : 1 }}>
+            {localLoading === 'demarrer'
+              ? <><span style={{ display: 'inline-block', width: 12, height: 12, border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginRight: 6 }} />Démarrage...</>
+              : <><i className="bi bi-play-fill" /> Démarrer</>}
           </button>
         )}
         {isEnCours && hasGps && (
