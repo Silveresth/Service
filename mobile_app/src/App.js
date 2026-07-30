@@ -180,8 +180,7 @@ function OfflineWatcher() {
       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
       animation: 'mbSlideUp 0.35s ease'
     }}>
-      <div className="spinner" style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 0.8s linear infinite' }} />
-      <span>Mode hors-ligne · Données en cache</span>
+      <span>Mode hors-ligne</span>
     </div>
   );
 }

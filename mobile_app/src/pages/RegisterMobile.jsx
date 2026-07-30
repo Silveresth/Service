@@ -241,24 +241,23 @@ export default function RegisterMobile() {
         payload.specialite = form.specialite;
       }
       await api.post('/auth/register/', payload);
-
-      // Connexion automatique juste après l'inscription pour enchaîner directement
-      // sur la suite du parcours (pas besoin de re-taper ses identifiants).
-      try {
-        const loginRes = await api.post('/auth/login/', { username, password: form.password });
-        login(loginRes.data);
-        if (typeCompte === 'prestataire') {
-          navigate('/prestataire/atelier', { state: { fromRegister: true } });
-        } else {
-          navigate('/', { state: { registered: true } });
-        }
-      } catch (loginErr) {
-        // Si l'auto-connexion échoue pour une raison quelconque, on retombe
-        // sur l'écran de connexion classique sans bloquer l'inscription.
-        navigate('/login', { state: { registered: true } });
-      }
+      await finishAfterRegister(username);
     } catch (err) {
       console.error('Erreur inscription:', err.response?.data || err);
+
+      // Si ce n'est PAS une erreur de validation (status 400), le compte a pu être créé
+      // malgré une erreur de passerelle (ex: 502, 504), un timeout, ou un problème réseau.
+      // Dans ce cas, on tente une connexion directe.
+      const isValidationError = err.response?.status === 400;
+      if (!isValidationError) {
+        try {
+          await finishAfterRegister(username);
+          return;
+        } catch (retryErr) {
+          // Si l'auto-connexion échoue aussi, le flux continue vers l'affichage de l'erreur réseau.
+        }
+      }
+
       // Parser les erreurs DRF qui peuvent être sous forme d'objet de champs
       const data = err.response?.data;
       if (data && typeof data === 'object') {
@@ -279,6 +278,25 @@ export default function RegisterMobile() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Connexion automatique juste après l'inscription (ou après un timeout où le
+  // compte a probablement déjà été créé côté serveur) pour enchaîner
+  // directement sur la suite du parcours.
+  const finishAfterRegister = async (username) => {
+    try {
+      const loginRes = await api.post('/auth/login/', { username, password: form.password });
+      login(loginRes.data);
+      if (typeCompte === 'prestataire') {
+        navigate('/prestataire/atelier', { state: { fromRegister: true } });
+      } else {
+        navigate('/', { state: { registered: true } });
+      }
+    } catch (loginErr) {
+      // Si l'auto-connexion échoue pour une raison quelconque, on retombe
+      // sur l'écran de connexion classique sans bloquer l'inscription.
+      navigate('/login', { state: { registered: true } });
     }
   };
 

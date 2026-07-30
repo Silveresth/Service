@@ -124,22 +124,24 @@ export default function MonCompteMobile() {
     // Check system permissions on mount
     checkPermissionsOnMount();
   }, [user]);
-
   const checkPermissionsOnMount = async () => {
     try {
-      // Pour le GPS
-      const gpsPerm = await Geolocation.checkPermissions();
-      const hasGpsSystem = gpsPerm.location === 'granted' || gpsPerm.coarseLocation === 'granted';
-      const storedGps = localStorage.getItem('sm_perm_gps');
-      // Si déjà désactivé volontairement par l'user, on respecte. Sinon on se cale sur le système.
-      if (storedGps === 'false') {
-        setGpsAuthorized(false);
-      } else {
-        setGpsAuthorized(hasGpsSystem || storedGps === 'true');
+      // Pour le GPS - sécurisé sur appareil natif
+      if (Geolocation && typeof Geolocation.checkPermissions === 'function') {
+        const gpsPerm = await Geolocation.checkPermissions().catch(() => null);
+        if (gpsPerm) {
+          const hasGpsSystem = gpsPerm.location === 'granted' || gpsPerm.coarseLocation === 'granted';
+          const storedGps = localStorage.getItem('sm_perm_gps');
+          if (storedGps === 'false') {
+            setGpsAuthorized(false);
+          } else {
+            setGpsAuthorized(hasGpsSystem || storedGps === 'true');
+          }
+        }
       }
 
-      // Pour la Caméra et le Micro, sur navigateur ou WebView, on vérifie si la permission est déjà accordée
-      if (navigator.permissions?.query) {
+      // Pour la Caméra et le Micro
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
         const camPerm = await navigator.permissions.query({ name: 'camera' }).catch(() => null);
         if (camPerm) {
           const storedCam = localStorage.getItem('sm_perm_camera');
@@ -160,10 +162,9 @@ export default function MonCompteMobile() {
         }
       }
     } catch (e) {
-      console.warn("Permission check failed or unsupported on browser, relying on localStorage", e);
+      console.warn("Permission check failed safely without crashing", e);
     }
   };
-
   if (!user) {
     return (
       <>
