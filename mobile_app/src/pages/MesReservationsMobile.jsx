@@ -4,6 +4,7 @@ import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import LeafletGPSInterne from '../components/LeafletGPSInterne';
 
 /* ── Statuts de réservation ─────────────────────────────────────────── */
 const STATUS_CONFIG = {
@@ -80,6 +81,7 @@ export default function MesReservationsMobile() {
   const [selected,     setSelected]     = useState(null);
   const [actionLoading, setActionLoading] = useState(null); // id de l'action en cours ex: 'cancel-5', 'complete-5'
   const [popup, setPopup]               = useState({ show: false, type: 'info', title: '', message: '', callback: null });
+  const [gpsReservation, setGpsReservation] = useState(null);
 
   /* Payment modal */
   const [payModal,      setPayModal]      = useState(null);
@@ -233,25 +235,30 @@ export default function MesReservationsMobile() {
               e?.stopPropagation();
               if (item.client_se_deplace) {
                 // Le client se déplace chez le prestataire
-                // Si les coordonnées GPS de l'atelier ne sont pas définies, on utilise des coordonnées par défaut de l'atelier ou le numéro de téléphone
                 const lat = item.prestataire_latitude || 6.125580;
                 const lon = item.prestataire_longitude || 1.232456;
                 const tel = item.prestataire?.user?.telephone || item.service?.prestataire?.user?.telephone || '';
                 
-                showPopup(
-                  'Itinéraire vers le Prestataire',
-                  `L'atelier se trouve à l'adresse : ${item.prestataire_adresse || 'Lomé, Togo'}.\nVous pouvez vous y rendre ou l'appeler au ${tel || 'non configuré'}. Voulez-vous ouvrir l'itinéraire ?`,
-                  'info',
-                  () => {
-                    window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`, '_blank');
-                  }
-                );
+                setGpsReservation({
+                  latitude: lat,
+                  longitude: lon,
+                  nom: `Atelier : ${item.nom_atelier || item.prestataire?.nom_atelier || 'Prestataire'}`,
+                  adresse: item.prestataire_adresse || 'Adresse de l\'atelier',
+                  telephone: tel
+                });
               } else {
                 // Le prestataire se déplace chez le client
                 if (item.latitude && item.longitude) {
-                  window.open(`https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}`, '_blank');
+                  const tel = item.prestataire?.user?.telephone || item.service?.prestataire?.user?.telephone || '';
+                  setGpsReservation({
+                    latitude: item.latitude,
+                    longitude: item.longitude,
+                    nom: `Mon domicile`,
+                    adresse: item.lieu || "Lieu de l'intervention",
+                    telephone: tel
+                  });
                 } else {
-                  showPopup('GPS indisponible', "Le client n'a pas partagé ses coordonnées GPS exactes pour cette intervention.", 'warning');
+                  showPopup('GPS indisponible', "Les coordonnées GPS ne sont pas disponibles pour cette réservation.", 'warning');
                 }
               }
             }}
@@ -695,6 +702,13 @@ export default function MesReservationsMobile() {
             </div>
           </div>
         </div>
+      )}
+
+      {gpsReservation && (
+        <LeafletGPSInterne 
+          atelier={gpsReservation} 
+          onClose={() => setGpsReservation(null)} 
+        />
       )}
 
       <MobileBottomNav />

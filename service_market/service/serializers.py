@@ -11,7 +11,7 @@ class CompteSerializer(serializers.ModelSerializer):
         model = Compte
         fields = ['id', 'username', 'email', 'first_name', 'last_name',
                   'telephone', 'adresse', 'type_compte', 'is_staff', 'is_active', 'date_joined',
-                  'client_abonnement']
+                  'client_abonnement', 'photo_profil']
         read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active']
 
     def get_client_abonnement(self, obj):
@@ -32,7 +32,7 @@ class CompteSerializer(serializers.ModelSerializer):
 class CompteUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Compte
-        fields = ['first_name', 'last_name', 'email', 'telephone', 'adresse']
+        fields = ['first_name', 'last_name', 'email', 'telephone', 'adresse', 'photo_profil']
 
     def validate_email(self, value):
         qs = Compte.objects.filter(email=value)
@@ -75,7 +75,7 @@ class RegisterClientSerializer(serializers.Serializer):
         compte.type_compte = 'client'
         compte.set_password(password)
         compte.save()
-        Client.objects.create(user=compte)
+        Client.objects.get_or_create(user=compte)
         return compte
 
 
@@ -113,12 +113,13 @@ class RegisterPrestataireSerializer(serializers.Serializer):
         compte.type_compte = 'prestataire'
         compte.set_password(password)
         compte.save()
-        Prestataire.objects.create(
-            user=compte,
-            specialite=specialite,
-            numero_flooz=numero_flooz,
-            numero_mix=numero_mix
-        )
+        
+        # Get the profile created by post_save or create it, then update fields
+        prestataire, created = Prestataire.objects.get_or_create(user=compte)
+        prestataire.specialite = specialite
+        prestataire.numero_flooz = numero_flooz
+        prestataire.numero_mix = numero_mix
+        prestataire.save()
         return compte
 
 

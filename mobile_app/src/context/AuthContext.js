@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api/axios';
+import { initPushNotifications, cleanupPushNotifications } from '../services/pushNotifications';
 
 const AuthContext = createContext();
 
@@ -7,27 +8,12 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const registerFCMToken = async () => {
-    try {
-      // In a real Capacitor/Native build we would import PushNotifications
-      // and get the actual FCM registration token.
-      // Here we register a stable mock token to ensure the backend registers this device.
-      const mockToken = 'mock_fcm_token_mobile_' + (localStorage.getItem('token') || 'anon').substring(0, 10);
-      await api.post('/fcm/register/', {
-        token: mockToken,
-        device_type: 'android'
-      });
-      console.log('FCM token registered successfully');
-    } catch (err) {
-      console.warn('Failed to register FCM token:', err);
-    }
-  };
-
   const fetchProfile = async () => {
     try {
       const res = await api.get('/auth/me/');
       setUser(res.data);
-      registerFCMToken();
+      // Trigger real FCM push init after login (non-blocking)
+      initPushNotifications().catch(e => console.warn('[AuthContext] push init:', e));
       return res.data;
     } catch (err) {
       console.error('Failed to fetch profile:', err);
@@ -51,7 +37,10 @@ export function AuthProvider({ children }) {
     if (data.access) {
       localStorage.setItem('token', data.access);
       setUser(data.user);
-      setTimeout(() => registerFCMToken(), 500);
+      // Init push after a short delay to let the app settle
+      setTimeout(() => {
+        initPushNotifications().catch(e => console.warn('[AuthContext] push init:', e));
+      }, 800);
     } else {
       setUser(data);
     }
@@ -60,6 +49,8 @@ export function AuthProvider({ children }) {
   const logout = () => {
     localStorage.removeItem('token');
     setUser(null);
+    // Cleanup push listeners on logout
+    cleanupPushNotifications().catch(() => {});
   };
 
   const updateUser = (data) => {

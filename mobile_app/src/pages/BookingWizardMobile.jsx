@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { Capacitor } from '@capacitor/core';
 
 // ─── Dynamic problems per category (slug-based)
 const PROBLEMS_BY_CATEGORY = {
@@ -95,8 +96,10 @@ export default function BookingWizardMobile() {
   const [voiceDuration, setVoiceDuration] = useState(0);
   const recorderRef = useRef(null);
   const recTimerRef = useRef(null);
-  const photoInputRef = useRef(null);
-  const videoInputRef = useRef(null);
+  const galleryPhotoInputRef = useRef(null);
+  const cameraPhotoInputRef = useRef(null);
+  const galleryVideoInputRef = useRef(null);
+  const cameraVideoInputRef = useRef(null);
   const audioInputRef = useRef(null);
 
   // Step 5
@@ -217,7 +220,7 @@ export default function BookingWizardMobile() {
       setIsRecording(false);
       return;
     }
-    const isNative = window.location.protocol === 'capacitor:' || window.location.hostname === 'localhost' && window.location.port === '';
+    const isNative = Capacitor.isNativePlatform();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (isNative && audioInputRef.current) {
         audioInputRef.current.click();
@@ -526,8 +529,10 @@ export default function BookingWizardMobile() {
         {step === 4 && (
           <div className="animate-slideUp" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Hidden real file inputs */}
-            <input ref={photoInputRef} type="file" accept="image/*" multiple capture="environment" style={{ display: 'none' }} onChange={handlePhotosSelected} />
-            <input ref={videoInputRef} type="file" accept="video/*" capture="environment" style={{ display: 'none' }} onChange={handleVideoSelected} />
+            <input ref={galleryPhotoInputRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={handlePhotosSelected} />
+            <input ref={cameraPhotoInputRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handlePhotosSelected} />
+            <input ref={galleryVideoInputRef} type="file" accept="video/*" style={{ display: 'none' }} onChange={handleVideoSelected} />
+            <input ref={cameraVideoInputRef} type="file" accept="video/*" capture="environment" style={{ display: 'none' }} onChange={handleVideoSelected} />
 
             {/* Photos */}
             <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
@@ -540,19 +545,19 @@ export default function BookingWizardMobile() {
                   {photos.map((f, idx) => (
                     <div key={idx} style={{ position: 'relative', width: 60, height: 60, borderRadius: 10, overflow: 'hidden', border: '2px solid #10b981' }}>
                       <img src={URL.createObjectURL(f)} alt="preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      <button onClick={() => setPhotos(prev => prev.filter((_, i) => i !== idx))} style={{ position: 'absolute', top: 1, right: 1, background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', width: 18, height: 18, borderRadius: '50%', fontSize: '0.65rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+                      <button onClick={() => setPhotos(prev => prev.filter((_, i) => i !== idx))} style={{ position: 'absolute', top: 1, right: 1, background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', width: 18, height: 18, borderRadius: '50%', fontSize: '0.65rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justify: 'center' }}>✕</button>
                     </div>
                   ))}
                 </div>
               )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <button type="button" onClick={() => { photoInputRef.current.removeAttribute('capture'); photoInputRef.current.click(); }}
+                <button type="button" onClick={() => galleryPhotoInputRef.current?.click()}
                   style={{ background: '#0d1527', border: '1.5px dashed rgba(16,185,129,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                   <i className="bi bi-images" style={{ fontSize: '1.6rem', color: '#10b981' }} />
                   <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Galerie</span>
                 </button>
-                <button type="button" onClick={() => { photoInputRef.current.setAttribute('capture', 'environment'); photoInputRef.current.click(); }}
+                <button type="button" onClick={() => cameraPhotoInputRef.current?.click()}
                   style={{ background: '#0d1527', border: '1.5px dashed rgba(16,185,129,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                   <i className="bi bi-camera-fill" style={{ fontSize: '1.6rem', color: '#10b981' }} />
                   <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Appareil</span>
@@ -578,12 +583,12 @@ export default function BookingWizardMobile() {
                 </div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <button type="button" onClick={() => { videoInputRef.current.removeAttribute('capture'); videoInputRef.current.click(); }}
+                  <button type="button" onClick={() => galleryVideoInputRef.current?.click()}
                     style={{ background: '#0d1527', border: '1.5px dashed rgba(59,130,246,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <i className="bi bi-collection-play-fill" style={{ fontSize: '1.6rem', color: '#3b82f6' }} />
                     <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Galerie</span>
                   </button>
-                  <button type="button" onClick={() => { videoInputRef.current.setAttribute('capture', 'environment'); videoInputRef.current.click(); }}
+                  <button type="button" onClick={() => cameraVideoInputRef.current?.click()}
                     style={{ background: '#0d1527', border: '1.5px dashed rgba(59,130,246,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <i className="bi bi-camera-video-fill" style={{ fontSize: '1.6rem', color: '#3b82f6' }} />
                     <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Caméra</span>
@@ -620,14 +625,12 @@ export default function BookingWizardMobile() {
                   </span>
                 </button>
 
-                {window.location.protocol === 'capacitor:' && (
-                  <button type="button" onClick={() => audioInputRef.current?.click()} style={{
-                    width: '100%', padding: 12, borderRadius: 12, border: '1px solid rgba(168,85,247,0.2)',
-                    background: 'transparent', color: '#a855f7', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer'
-                  }}>
-                    <i className="bi bi-folder-fill" style={{ marginRight: 6 }} /> Choisir un enregistrement audio
-                  </button>
-                )}
+                <button type="button" onClick={() => audioInputRef.current?.click()} style={{
+                  width: '100%', padding: 12, borderRadius: 12, border: '1px solid rgba(168,85,247,0.2)',
+                  background: 'transparent', color: '#a855f7', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer'
+                }}>
+                  <i className="bi bi-folder-fill" style={{ marginRight: 6 }} /> Choisir un enregistrement audio
+                </button>
               </div>
 
               {voiceBlob && !isRecording && (

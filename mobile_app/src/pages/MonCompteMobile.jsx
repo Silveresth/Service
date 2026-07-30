@@ -694,117 +694,71 @@ export default function MonCompteMobile() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* GPS Auth */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10 }}>
+            <div onClick={handleToggleGPS} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-                  <i className="bi bi-geo-alt text-emerald-400" style={{ marginRight: 6 }} /> Accès GPS / Localisation
+                  <i className="bi bi-geo-alt" style={{ marginRight: 6, color: '#10b981' }} /> Accès GPS / Localisation
                 </div>
                 <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Nécessaire pour situer les artisans les plus proches.</div>
               </div>
-              <button
-                onClick={handleToggleGPS}
-                style={{
-                  width: 44,
-                  height: 24,
-                  borderRadius: 12,
-                  background: gpsAuthorized ? '#10b981' : '#334155',
-                  border: 'none',
-                  position: 'relative',
-                  cursor: 'pointer',
-                  transition: 'background 0.25s'
-                }}
-              >
-                <div style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: '50%',
-                  background: '#fff',
-                  position: 'absolute',
-                  top: 3,
-                  left: gpsAuthorized ? 23 : 3,
-                  transition: 'left 0.25s'
-                }} />
-              </button>
+              <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
+                <div style={{ width: 48, height: 26, borderRadius: 13, background: gpsAuthorized ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', position: 'absolute', top: 3, left: gpsAuthorized ? 25 : 3, transition: 'left 0.25s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                </div>
+              </div>
             </div>
 
             {/* Microphone Auth */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10 }}>
+            <div onClick={handleToggleMic} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-                  <i className="bi bi-mic text-emerald-400" style={{ marginRight: 6 }} /> Microphone (Dictée Vocale)
+                  <i className="bi bi-mic" style={{ marginRight: 6, color: '#10b981' }} /> Microphone (Dictée Vocale)
                 </div>
                 <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Permet de décrire verbalement votre recherche.</div>
               </div>
-              <button
-                onClick={handleToggleMic}
-                style={{
-                  width: 44,
-                  height: 24,
-                  borderRadius: 12,
-                  background: micAuthorized ? '#10b981' : '#334155',
-                  border: 'none',
-                  position: 'relative',
-                  cursor: 'pointer',
-                  transition: 'background 0.25s'
-                }}
-              >
-                <div style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: '50%',
-                  background: '#fff',
-                  position: 'absolute',
-                  top: 3,
-                  left: micAuthorized ? 23 : 3,
-                  transition: 'left 0.25s'
-                }} />
-              </button>
+              <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
+                <div style={{ width: 48, height: 26, borderRadius: 13, background: micAuthorized ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', position: 'absolute', top: 3, left: micAuthorized ? 25 : 3, transition: 'left 0.25s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                </div>
+              </div>
             </div>
 
             {/* Camera Auth */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10 }}>
+            <div onClick={handleToggleCamera} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-                  <i className="bi bi-camera-video text-emerald-400" style={{ marginRight: 6 }} /> Caméra (Photos & Portfolio)
+                  <i className="bi bi-camera-video" style={{ marginRight: 6, color: '#10b981' }} /> Caméra (Photos & Portfolio)
                 </div>
                 <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Pour les photos de profil et les photos de chantier.</div>
               </div>
-              <button
-                onClick={handleToggleCamera}
-                style={{
-                  width: 44, height: 24, borderRadius: 12,
-                  background: cameraAuthorized ? '#10b981' : '#334155',
-                  border: 'none', position: 'relative', cursor: 'pointer', transition: 'background 0.25s'
-                }}
-              >
-                <div style={{
-                  width: 18, height: 18, borderRadius: '50%', background: '#fff',
-                  position: 'absolute', top: 3, left: cameraAuthorized ? 23 : 3, transition: 'left 0.25s'
-                }} />
-              </button>
+              <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
+                <div style={{ width: 48, height: 26, borderRadius: 13, background: cameraAuthorized ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', position: 'absolute', top: 3, left: cameraAuthorized ? 25 : 3, transition: 'left 0.25s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                </div>
+              </div>
             </div>
 
             {/* Push Notifications Switch */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10 }}>
+            <div onClick={handleTogglePush} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-                  <i className="bi bi-bell text-emerald-400" style={{ marginRight: 6 }} /> Notifications Push alertes
+                  <i className="bi bi-bell" style={{ marginRight: 6, color: '#10b981' }} /> Notifications Push
                 </div>
                 <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Alertes instantanées de devis, messages et rappels.</div>
               </div>
-              <button
-                onClick={handleTogglePush}
-                style={{
-                  width: 44, height: 24, borderRadius: 12,
-                  background: pushEnabled ? '#10b981' : '#334155',
-                  border: 'none', position: 'relative', cursor: 'pointer', transition: 'background 0.25s'
-                }}
-              >
-                <div style={{
-                  width: 18, height: 18, borderRadius: '50%', background: '#fff',
-                  position: 'absolute', top: 3, left: pushEnabled ? 23 : 3, transition: 'left 0.25s'
-                }} />
-              </button>
+              <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
+                <div style={{ width: 48, height: 26, borderRadius: 13, background: pushEnabled ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', position: 'absolute', top: 3, left: pushEnabled ? 25 : 3, transition: 'left 0.25s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                </div>
+              </div>
             </div>
 
             {/* Language Dropdown Selector */}
@@ -832,26 +786,20 @@ export default function MonCompteMobile() {
             </div>
 
             {/* Sound & Haptic Switch */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10 }}>
+            <div onClick={handleToggleSound} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
-                  <i className="bi bi-volume-up text-emerald-400" style={{ marginRight: 6 }} /> Effets sonores & Retours
+                  <i className="bi bi-volume-up" style={{ marginRight: 6, color: '#10b981' }} /> Effets sonores & Retours
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Alertes audio lors de l’envoi ou réception.</div>
+                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Alertes audio lors de l'envoi ou réception.</div>
               </div>
-              <button
-                onClick={handleToggleSound}
-                style={{
-                  width: 44, height: 24, borderRadius: 12,
-                  background: soundEffects ? '#10b981' : '#334155',
-                  border: 'none', position: 'relative', cursor: 'pointer', transition: 'background 0.25s'
-                }}
-              >
-                <div style={{
-                  width: 18, height: 18, borderRadius: '50%', background: '#fff',
-                  position: 'absolute', top: 3, left: soundEffects ? 23 : 3, transition: 'left 0.25s'
-                }} />
-              </button>
+              <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
+                <div style={{ width: 48, height: 26, borderRadius: 13, background: soundEffects ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', position: 'absolute', top: 3, left: soundEffects ? 25 : 3, transition: 'left 0.25s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+                </div>
+              </div>
             </div>
 
             {/* Theme Display */}

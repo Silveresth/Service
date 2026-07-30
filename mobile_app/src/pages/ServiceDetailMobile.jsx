@@ -80,7 +80,6 @@ export default function ServiceDetailMobile() {
 
   const toggleFavorite = async () => {
     if (!user) {
-      alert("Veuillez vous connecter pour ajouter des favoris.");
       navigate('/login');
       return;
     }
@@ -370,7 +369,6 @@ export default function ServiceDetailMobile() {
               <button
                 onClick={() => {
                   if (!user) {
-                    alert("Veuillez vous connecter pour signaler un prestataire.");
                     navigate('/login');
                   } else {
                     setShowReport(true);

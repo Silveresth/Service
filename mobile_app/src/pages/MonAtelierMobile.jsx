@@ -67,6 +67,12 @@ export default function MonAtelierMobile() {
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [mapErr, setMapErr] = useState('');
   const [mapReady, setMapReady] = useState(false);
+  const [toast, setToast] = useState(null); // { type: 'success'|'error', msg: string }
+
+  const showToast = (type, msg) => {
+    setToast({ type, msg });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
@@ -271,12 +277,12 @@ export default function MonAtelierMobile() {
         await api.patch(`/ateliers/${atelierId}/`, { est_actif: false });
       }
 
-      alert('Informations de votre atelier enregistrées avec succès !');
-      navigate('/prestataire/dashboard');
+      showToast('success', 'Informations de votre atelier enregistrées avec succès !');
+      setTimeout(() => navigate('/prestataire/dashboard'), 1800);
     } catch (err) {
       console.error('Erreur sauvegarde atelier:', err);
       const backendErr = err.response?.data ? JSON.stringify(err.response.data) : '';
-      alert(`Erreur lors de l'enregistrement: ${backendErr || 'Vérifiez votre connexion.'}`);
+      showToast('error', `Erreur lors de l'enregistrement: ${backendErr || 'Vérifiez votre connexion.'}`);
     } finally {
       setSaving(false);
     }
@@ -285,6 +291,25 @@ export default function MonAtelierMobile() {
   return (
     <>
       <MobileHeader title="Mon Atelier & Profil Partner" showBack={true} />
+
+      {/* In-app Toast */}
+      {toast && (
+        <div style={{
+          position: 'fixed', top: 72, left: '50%', transform: 'translateX(-50%)',
+          zIndex: 9999, pointerEvents: 'none',
+          background: toast.type === 'success'
+            ? 'linear-gradient(135deg, #10b981, #34d399)'
+            : 'linear-gradient(135deg, #ef4444, #f87171)',
+          color: '#fff', borderRadius: 14, padding: '12px 20px',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+          fontSize: '0.88rem', fontWeight: 600, maxWidth: '85vw',
+          display: 'flex', alignItems: 'center', gap: 8,
+          animation: 'fadeSlideIn 0.3s ease'
+        }}>
+          <i className={`bi ${toast.type === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'}`} />
+          {toast.msg}
+        </div>
+      )}
 
       <main className="mb-page" style={{ paddingBottom: 100 }}>
         {/* Title */}

@@ -72,6 +72,7 @@ export default function MobileHeader({ title, showBack = false, rightAction = nu
                 if (typeof onRefresh === 'function') {
                   onRefresh();
                 } else {
+                  localStorage.setItem('sm_skip_splash', 'true');
                   window.location.reload();
                 }
               }}

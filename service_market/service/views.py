@@ -1680,6 +1680,40 @@ class ReservationViewSet(viewsets.ModelViewSet):
             audio=audio,
             image=image
         )
+
+        # 🔔 Send FCM push to the OTHER party (like WhatsApp)
+        try:
+            sender = request.user
+            sender_name = sender.get_full_name() or sender.username
+            if is_client:
+                # Sender is client → notify the prestataire
+                recipient_user = reservation.service.prestataire.user
+            else:
+                # Sender is prestataire → notify the client
+                recipient_user = reservation.client.user
+
+            if contenu.strip():
+                preview = contenu[:60] + ('…' if len(contenu) > 60 else '')
+            elif audio:
+                preview = '🎤 Note vocale'
+            elif image:
+                preview = '📷 Photo/Vidéo'
+            else:
+                preview = 'Nouveau message'
+
+            send_fcm_push(
+                user=recipient_user,
+                title=f'💬 {sender_name}',
+                body=preview,
+                data={
+                    'type': 'message',
+                    'reservation_id': str(reservation.id),
+                    'url': f'/chat?reservation={reservation.id}'
+                }
+            )
+        except Exception as e:
+            logger.error(f"FCM push failed for message #{msg.id}: {e}")
+
         return Response(MessageSerializer(msg, context={'request': request}).data, status=201)
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
@@ -2420,6 +2454,9 @@ class SmartMatchViewSet(viewsets.ViewSet):
         if disponibilite is True:
             ateliers = ateliers.filter(prestataire__statut_activite='disponible')
 
+        # Extract significant words from user query for text relevance scoring
+        query_words = [w for w in normalize_accents(query).split() if len(w) >= 3 and w not in ["les", "des", "une", "pour", "dans", "avec", "chez", "sur", "par", "bon"]]
+
         def calculate_matches(d_max):
             matches_dict = {}
             for atelier in ateliers:
@@ -2462,6 +2499,16 @@ class SmartMatchViewSet(viewsets.ViewSet):
                     else:
                         prix_norm = 1.0
 
+                    # Calculate text similarity score
+                    text_score = 0.5  # Neutral default
+                    if query_words:
+                        service_text = normalize_accents(f"{service.nom} {service.description or ''} {service.categorie.nom if service.categorie else ''}")
+                        match_count = 0
+                        for word in query_words:
+                            if word in service_text:
+                                match_count += 1
+                        text_score = match_count / len(query_words)
+
                     avg = Evaluation.objects.filter(reservation__service=service).aggregate(_avg=Sum('note'))['_avg']
                     nb = Evaluation.objects.filter(reservation__service=service).count()
 
@@ -2475,20 +2522,24 @@ class SmartMatchViewSet(viewsets.ViewSet):
                     note_score = max(0.0, min(note_avg / 5.0, 1.0))
                     prix_score = prix_norm
 
-                    distance_w = 0.40
-                    note_w = 0.25
-                    prix_w = 0.25
+                    # Incorporate text_score weight (35% relevance, 30% distance, 20% rating, 15% price)
+                    distance_w = 0.30
+                    note_w = 0.20
+                    prix_w = 0.15
+                    text_w = 0.35
 
                     if mieux_note:
-                        note_w = 0.45
-                        distance_w = 0.30
+                        note_w = 0.35
+                        distance_w = 0.20
+                        text_w = 0.30
                         prix_w = 0.15
 
-                    weight_sum = (distance_w + note_w + prix_w) or 1.0
+                    weight_sum = (distance_w + note_w + prix_w + text_w) or 1.0
                     final_score = (
                         distance_w * distance_score +
                         note_w      * note_score +
-                        prix_w      * prix_score
+                        prix_w      * prix_score +
+                        text_w      * text_score
                     ) / weight_sum
 
                     current = matches_dict.get(service.id)

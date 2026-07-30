@@ -126,28 +126,77 @@ function SplashScreen({ onDone }) {
   );
 }
 
+// ─── Offline Network Watcher Banner ──────────────────────────────────────────
+function OfflineWatcher() {
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const handleOnline = async () => {
+      setIsOnline(true);
+      console.log('[Network] Back online. Processing queued offline requests...');
+      // Sync offline queue
+      const queue = JSON.parse(localStorage.getItem('sm_offline_queue') || '[]');
+      if (queue.length > 0) {
+        localStorage.removeItem('sm_offline_queue');
+        for (const req of queue) {
+          try {
+            await api({
+              url: req.url,
+              method: req.method,
+              data: req.data,
+              headers: req.headers
+            });
+            console.log('[Offline Sync] Sync succeeded for:', req.url);
+          } catch (err) {
+            console.error('[Offline Sync] Sync failed for:', req.url, err);
+          }
+        }
+      }
+    };
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    // Initial check
+    if (navigator.onLine) {
+      handleOnline();
+    }
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  if (isOnline) return null;
+
+  return (
+    <div style={{
+      position: 'fixed', bottom: 74, left: 16, right: 16, zIndex: 9998,
+      background: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)',
+      color: '#fff', padding: '10px 16px', borderRadius: 14, fontSize: '0.8rem',
+      fontWeight: 700, boxShadow: '0 4px 18px rgba(239,68,68,0.25)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+      animation: 'mbSlideUp 0.35s ease'
+    }}>
+      <div className="spinner" style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 0.8s linear infinite' }} />
+      <span>Mode hors-ligne · Données en cache</span>
+    </div>
+  );
+}
+
 // ─── App ─────────────────────────────────────────────────────────────────────
 export default function App() {
-  // Le splash ne doit s'afficher qu'à l'ouverture réelle de l'app, jamais lors
-  // d'un simple rafraîchissement (bouton "Actualiser" -> window.location.reload()).
-  //
-  // Sur le WEB, sessionStorage survit à un reload() mais est vidé quand l'onglet
-  // est vraiment relancé depuis zéro : c'est exactement le comportement voulu.
-  //
-  // Sur NATIF (Capacitor/Android WebView), sessionStorage peut, à cause d'un bug
-  // connu de la WebView Android, persister d'un lancement de l'app à l'autre
-  // (le process est tué puis relancé, mais le stockage disque n'est pas toujours
-  // nettoyé). Résultat : le splash ne s'affichait plus au démarrage réel de
-  // l'app. Sur natif il n'existe pas de notion de "simple refresh" dans l'usage
-  // courant (l'utilisateur ne déclenche pas location.reload()) donc on affiche
-  // systématiquement le splash à chaque exécution du bundle JS, sans se fier à
-  // sessionStorage.
   const isNative = Capacitor.isNativePlatform();
-  const alreadyLaunchedThisSession = !isNative && sessionStorage.getItem('sm_splash_shown') === 'true';
-  const [showSplash, setShowSplash] = useState(!alreadyLaunchedThisSession);
+  const skipSplash = 
+    (!isNative && sessionStorage.getItem('sm_splash_shown') === 'true') || 
+    (localStorage.getItem('sm_skip_splash') === 'true');
+  const [showSplash, setShowSplash] = useState(!skipSplash);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
+    localStorage.removeItem('sm_skip_splash');
     const onboarded = localStorage.getItem('servicemarket_onboarded');
     if (!onboarded) setShowOnboarding(true);
   }, []);
@@ -159,7 +208,6 @@ export default function App() {
   const handleFinishOnboarding = () => {
     localStorage.setItem('servicemarket_onboarded', 'true');
     setShowOnboarding(false);
-    // Redirect to Login so new users sign up or sign in
     window.location.replace('/login');
   };
 
@@ -211,6 +259,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <MobileChatbot />
+        <OfflineWatcher />
       </BrowserRouter>
     </AuthProvider>
     </ThemeProvider>

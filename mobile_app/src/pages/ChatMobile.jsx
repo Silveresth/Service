@@ -337,28 +337,38 @@ export default function ChatMobile() {
     }
   }, [searchParams, reservations]);
 
-  const fetchMessages = useCallback((resId) => {
-    setChatError('');
-    setLoadingMsgs(true);
+  // initialLoad = true → first load → show spinner and errors
+  // initialLoad = false → background poll → silent, never destroy UI
+  const fetchMessages = useCallback((resId, initialLoad = false) => {
+    if (initialLoad) {
+      setChatError('');
+      setLoadingMsgs(true);
+    }
     api.get(`/reservations/${resId}/messages/`)
       .then(res => {
         const data = Array.isArray(res.data) ? res.data : (res.data?.results || []);
         setMessages(data);
+        if (initialLoad) setChatError('');
       })
       .catch(err => {
-        const errMsg = err.response?.data?.error || 'Impossible de charger les messages.';
-        setChatError(errMsg);
-        setMessages([]);
+        // On background polls, silently ignore errors (network blip / reconnection)
+        // so the UI stays intact. Only show errors on the first load.
+        if (initialLoad) {
+          const errMsg = err.response?.data?.error || 'Impossible de charger les messages.';
+          setChatError(errMsg);
+          setMessages([]);
+        }
       })
-      .finally(() => setLoadingMsgs(false));
+      .finally(() => { if (initialLoad) setLoadingMsgs(false); });
   }, []);
 
   const openChat = (res) => {
     setActiveRes(res);
     setMessages([]);
-    fetchMessages(res.id);
+    fetchMessages(res.id, true); // initial load
     if (pollRef.current) clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => fetchMessages(res.id), 5000);
+    // Background poll — never show spinners or errors
+    pollRef.current = setInterval(() => fetchMessages(res.id, false), 5000);
   };
 
   const closeChat = () => {

@@ -53,6 +53,7 @@ export default function AteliersMobile() {
   const [filtreVille, setFiltreVille] = useState('all');
   const [selectedAtelier, setSelectedAtelier] = useState(null);
   const [gpsAtelier, setGpsAtelier] = useState(null);
+  const [geoError, setGeoError] = useState('');
 
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -199,7 +200,8 @@ export default function AteliersMobile() {
         }).addTo(mapRef.current).bindPopup('Votre position').openPopup();
       }
     } catch (err) {
-      alert('Impossible de vous géolocaliser : ' + err.message);
+      setGeoError('Impossible de vous géolocaliser : ' + err.message);
+      setTimeout(() => setGeoError(''), 4000);
     }
   };
 
@@ -220,7 +222,22 @@ export default function AteliersMobile() {
       <MobileHeader title="Carte des Ateliers" />
 
       <main className="mb-page animate-fadeIn" style={{ paddingBottom: 90, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        
+
+        {/* Geo Error Toast */}
+        {geoError && (
+          <div style={{
+            position: 'fixed', top: 70, left: '50%', transform: 'translateX(-50%)',
+            zIndex: 9999, background: 'rgba(239,68,68,0.95)', color: '#fff',
+            padding: '10px 20px', borderRadius: 14, fontSize: '0.82rem', fontWeight: 700,
+            boxShadow: '0 4px 16px rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', gap: 8,
+            animation: 'mbSlideDown 0.3s ease', maxWidth: 340, textAlign: 'center',
+            backdropFilter: 'blur(8px)'
+          }}>
+            <i className="bi bi-exclamation-triangle-fill" />
+            {geoError}
+          </div>
+        )}
+
         {/* Filters Row */}
         <div style={{ display: 'flex', gap: 10 }}>
           {/* Search box */}

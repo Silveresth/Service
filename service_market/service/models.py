@@ -12,6 +12,7 @@ class Compte(AbstractUser):
 
     telephone = models.CharField(max_length=20)
     adresse = models.TextField()
+    photo_profil = models.ImageField(upload_to='profiles/', blank=True, null=True)
     
     CHOIX_TYPE = (
         ('client', 'Client'),
