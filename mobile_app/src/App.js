@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 
@@ -127,7 +128,23 @@ function SplashScreen({ onDone }) {
 
 // ─── App ─────────────────────────────────────────────────────────────────────
 export default function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  // Le splash ne doit s'afficher qu'à l'ouverture réelle de l'app, jamais lors
+  // d'un simple rafraîchissement (bouton "Actualiser" -> window.location.reload()).
+  //
+  // Sur le WEB, sessionStorage survit à un reload() mais est vidé quand l'onglet
+  // est vraiment relancé depuis zéro : c'est exactement le comportement voulu.
+  //
+  // Sur NATIF (Capacitor/Android WebView), sessionStorage peut, à cause d'un bug
+  // connu de la WebView Android, persister d'un lancement de l'app à l'autre
+  // (le process est tué puis relancé, mais le stockage disque n'est pas toujours
+  // nettoyé). Résultat : le splash ne s'affichait plus au démarrage réel de
+  // l'app. Sur natif il n'existe pas de notion de "simple refresh" dans l'usage
+  // courant (l'utilisateur ne déclenche pas location.reload()) donc on affiche
+  // systématiquement le splash à chaque exécution du bundle JS, sans se fier à
+  // sessionStorage.
+  const isNative = Capacitor.isNativePlatform();
+  const alreadyLaunchedThisSession = !isNative && sessionStorage.getItem('sm_splash_shown') === 'true';
+  const [showSplash, setShowSplash] = useState(!alreadyLaunchedThisSession);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
@@ -135,7 +152,10 @@ export default function App() {
     if (!onboarded) setShowOnboarding(true);
   }, []);
 
-  const handleSplashDone = () => setShowSplash(false);
+  const handleSplashDone = () => {
+    if (!isNative) sessionStorage.setItem('sm_splash_shown', 'true');
+    setShowSplash(false);
+  };
   const handleFinishOnboarding = () => {
     localStorage.setItem('servicemarket_onboarded', 'true');
     setShowOnboarding(false);

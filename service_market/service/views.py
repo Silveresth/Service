@@ -297,7 +297,9 @@ class AuthViewSet(viewsets.ViewSet):
         type_compte_demande = request.data.get('type_compte', 'client')
 
         compte = Compte.objects.filter(email=email).first()
+        is_new_account = False
         if not compte:
+            is_new_account = True
             # Génère un username unique à partir de l'email
             base_username = email.split('@')[0]
             username = base_username
@@ -328,6 +330,7 @@ class AuthViewSet(viewsets.ViewSet):
             'access':  str(refresh.access_token),
             'refresh': str(refresh),
             'user':    CompteSerializer(compte).data,
+            'is_new':  is_new_account,
         })
 
     @action(detail=False, methods=['post'], url_path='forgot-password')

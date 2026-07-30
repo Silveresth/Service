@@ -62,6 +62,7 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
         size: 'large',
         width: 320,
         text: 'continue_with',
+        shape: 'pill',
         locale: 'fr',
       });
     }

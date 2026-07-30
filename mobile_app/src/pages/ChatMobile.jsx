@@ -43,27 +43,77 @@ export default function ChatMobile() {
   const [recognition, setRecognition] = useState(null);
 
   useEffect(() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) {
-      const rec = new SR();
-      rec.lang = 'fr-FR';
-      rec.continuous = false;
-      rec.interimResults = false;
-      rec.onstart = () => setIsListening(true);
-      rec.onresult = (e) => { setInputText(e.results[0][0].transcript); };
-      rec.onerror = () => setIsListening(false);
-      rec.onend = () => setIsListening(false);
-      setRecognition(rec);
+    // Sur Android/iOS natif, l'API Web Speech (webkitSpeechRecognition) n'existe
+    // pas dans la WebView : on utilise le plugin Capacitor natif en priorité,
+    // avec repli sur l'API Web uniquement quand elle est réellement disponible
+    // (navigateur desktop/mobile classique).
+    let cancelled = false;
+    import('@capacitor-community/speech-recognition')
+      .then(({ SpeechRecognition }) => {
+        SpeechRecognition.available().then((avail) => {
+          if (cancelled) return;
+          if (avail.available) {
+            setRecognition({
+              isPlugin: true,
+              start: async () => {
+                const hasPerm = await SpeechRecognition.hasPermission();
+                if (!hasPerm.permission) await SpeechRecognition.requestPermission();
+                setIsListening(true);
+                SpeechRecognition.start({ language: 'fr-FR', partialResults: false, popup: false })
+                  .then((result) => {
+                    if (result.matches && result.matches.length > 0) {
+                      setInputText(result.matches[0]);
+                    }
+                    setIsListening(false);
+                  })
+                  .catch(() => setIsListening(false));
+              },
+              stop: async () => {
+                await SpeechRecognition.stop();
+                setIsListening(false);
+              }
+            });
+          } else {
+            initWebSpeech();
+          }
+        }).catch(() => initWebSpeech());
+      })
+      .catch(() => initWebSpeech());
+
+    function initWebSpeech() {
+      if (cancelled) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        const rec = new SR();
+        rec.lang = 'fr-FR';
+        rec.continuous = false;
+        rec.interimResults = false;
+        rec.onstart = () => setIsListening(true);
+        rec.onresult = (e) => { setInputText(e.results[0][0].transcript); };
+        rec.onerror = () => setIsListening(false);
+        rec.onend = () => setIsListening(false);
+        setRecognition({ isPlugin: false, start: () => rec.start(), stop: () => rec.stop() });
+      }
     }
+
+    return () => { cancelled = true; };
   }, []);
 
   const toggleVoice = async () => {
-    if (!recognition) return;
+    if (!recognition) {
+      setChatError('La reconnaissance vocale n\'est pas disponible sur cet appareil.');
+      return;
+    }
     if (isListening) { recognition.stop(); return; }
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!recognition.isPlugin) {
+        await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       recognition.start();
-    } catch(e) { console.error('Micro refusé'); }
+    } catch(e) {
+      console.error('Micro refusé', e);
+      setChatError('L\'accès au microphone est nécessaire pour la dictée vocale. Autorisez-le dans les réglages.');
+    }
   };
 
   // ── Enregistrement note vocale ─────────────────────────────────────────────

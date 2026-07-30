@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import GoogleLoginButton from '../components/GoogleLoginButton';
@@ -15,6 +15,7 @@ export default function RegisterMobile() {
   const [form, setForm] = useState({
     prenom: '',
     nom: '',
+    username: '',
     email: '',
     telephone: '',
     adresse: '',
@@ -28,6 +29,70 @@ export default function RegisterMobile() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [categories, setCategories] = useState([]);
+  const [usernameTouched, setUsernameTouched] = useState(false);
+
+  // --- Vérification des champs en temps réel (username / email / téléphone) ---
+  // { checking: bool, valid: bool|null, error: string }
+  const [fieldStatus, setFieldStatus] = useState({
+    username: { checking: false, valid: null, error: '' },
+    email: { checking: false, valid: null, error: '' },
+    telephone: { checking: false, valid: null, error: '' },
+  });
+  const debounceRefs = useRef({});
+
+  const checkFieldRealtime = (field, value) => {
+    if (debounceRefs.current[field]) clearTimeout(debounceRefs.current[field]);
+    if (!value || !value.trim()) {
+      setFieldStatus(prev => ({ ...prev, [field]: { checking: false, valid: null, error: '' } }));
+      return;
+    }
+    setFieldStatus(prev => ({ ...prev, [field]: { ...prev[field], checking: true } }));
+    debounceRefs.current[field] = setTimeout(async () => {
+      try {
+        const res = await api.post('/auth/validate_field/', { field, value: value.trim() });
+        setFieldStatus(prev => ({
+          ...prev,
+          [field]: { checking: false, valid: !!res.data.valid, error: res.data.valid ? '' : (res.data.error || '') }
+        }));
+      } catch (err) {
+        // En cas d'erreur réseau, on ne bloque pas l'utilisateur : la vérification
+        // finale se fera de toute façon côté serveur à la soumission.
+        setFieldStatus(prev => ({ ...prev, [field]: { checking: false, valid: null, error: '' } }));
+      }
+    }, 500);
+  };
+
+  // Suggère automatiquement un nom d'utilisateur à partir du prénom/nom tant que
+  // l'utilisateur n'a pas lui-même modifié le champ.
+  useEffect(() => {
+    if (usernameTouched) return;
+    const base = `${form.prenom}${form.nom}`.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (base) {
+      const suggestion = base.substring(0, 20);
+      setForm(f => ({ ...f, username: suggestion }));
+      checkFieldRealtime('username', suggestion);
+    }
+  }, [form.prenom, form.nom]);
+
+  const renderFieldStatus = (field) => {
+    const s = fieldStatus[field];
+    if (!s || (!s.checking && s.valid === null)) return null;
+    if (s.checking) {
+      return <span style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 6, display: 'block' }}>Vérification...</span>;
+    }
+    if (s.valid) {
+      return (
+        <span style={{ fontSize: '0.78rem', color: '#34d399', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+          <i className="bi bi-check-circle-fill" /> Disponible
+        </span>
+      );
+    }
+    return (
+      <span style={{ fontSize: '0.78rem', color: '#fca5a5', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+        <i className="bi bi-exclamation-circle-fill" /> {s.error}
+      </span>
+    );
+  };
 
   useEffect(() => {
     api.get('/categories/')
@@ -47,15 +112,27 @@ export default function RegisterMobile() {
   }, [searchParams]);
 
   const steps = [
-    { id: 1, label: 'Profil' },
-    { id: 2, label: 'Contact' },
-    { id: 3, label: 'Sécurité' }
+    { id: 1, label: 'Profil type' },
+    { id: 2, label: 'Identité' },
+    { id: 3, label: 'Contact' },
+    { id: 4, label: 'Sécurité' }
   ];
 
   const handleNext = () => {
     setError('');
-    
+
+    // --- ÉTAPE 1 : CHOIX DU TYPE DE COMPTE ---
     if (step === 1) {
+      if (!typeCompte) {
+        setError('Veuillez choisir un type de compte pour continuer.');
+        return;
+      }
+      setStep(2);
+      return;
+    }
+
+    // --- ÉTAPE 2 : IDENTITÉ ---
+    if (step === 2) {
       if (!form.prenom.trim()) {
         setError('Le prénom est obligatoire.');
         return;
@@ -64,33 +141,61 @@ export default function RegisterMobile() {
         setError('Le nom de famille est obligatoire.');
         return;
       }
-      setStep(2);
-      return;
-    }
-
-    if (step === 2) {
-      if (!form.email.trim() && !form.telephone.trim()) {
-        setError('Veuillez renseigner au moins un email ou un numéro de téléphone.');
+      if (!form.username.trim()) {
+        setError("Le nom d'utilisateur est obligatoire.");
         return;
       }
-      // Simple regex checks
-      if (form.email && !/\S+@\S+\.\S+/.test(form.email)) {
-        setError('Format de l\'adresse email invalide.');
-        return;
-      }
-      if (!form.adresse.trim()) {
-        setError('L\'adresse est obligatoire.');
-        return;
-      }
-      if (typeCompte === 'prestataire' && !form.specialite) {
-        setError('Veuillez sélectionner une spécialité.');
+      if (fieldStatus.username.valid === false) {
+        setError(fieldStatus.username.error || "Ce nom d'utilisateur est déjà pris.");
         return;
       }
       setStep(3);
       return;
     }
 
+    // --- ÉTAPE 3 : CONTACT ---
     if (step === 3) {
+      // Email ET téléphone sont TOUS LES DEUX obligatoires côté serveur :
+      // ne pas les rendre optionnels ici sous peine de voir l'inscription
+      // rejetée par l'API (ex: "email: ce champ est obligatoire").
+      if (!form.email.trim()) {
+        setError('L\'adresse email est obligatoire.');
+        return;
+      }
+      if (!/\S+@\S+\.\S+/.test(form.email)) {
+        setError('Format de l\'adresse email invalide.');
+        return;
+      }
+      if (fieldStatus.email.valid === false) {
+        setError(fieldStatus.email.error || 'Un compte existe déjà avec cet email.');
+        return;
+      }
+      if (!form.telephone.trim()) {
+        setError('Le numéro de téléphone est obligatoire.');
+        return;
+      }
+      if (form.telephone.replace(/\D/g, '').length < 8) {
+        setError('Le numéro de téléphone doit contenir au moins 8 chiffres.');
+        return;
+      }
+      if (fieldStatus.telephone.valid === false) {
+        setError(fieldStatus.telephone.error || 'Ce numéro de téléphone est déjà utilisé.');
+        return;
+      }
+      if (!form.adresse.trim()) {
+        setError('L\'adresse / quartier est obligatoire.');
+        return;
+      }
+      if (typeCompte === 'prestataire' && !form.specialite) {
+        setError('Veuillez sélectionner une spécialité.');
+        return;
+      }
+      setStep(4);
+      return;
+    }
+
+    // --- ÉTAPE 4 : SÉCURITÉ ---
+    if (step === 4) {
       if (form.password.length < 4) {
         setError('Le mot de passe doit contenir au moins 4 caractères.');
         return;
@@ -119,11 +224,7 @@ export default function RegisterMobile() {
     setLoading(true);
     setError('');
 
-    // Générer un username robuste: préfixe email ou partie du téléphone + timestamp court
-    const emailPrefix = form.email ? form.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') : '';
-    const phoneClean = form.telephone ? form.telephone.replace(/\s/g, '') : '';
-    const base = emailPrefix || phoneClean || `user${Date.now().toString().slice(-6)}`;
-    const username = base.substring(0, 30); // DRF limite à 150 chars mais on est prudent
+    const username = form.username.trim().substring(0, 30);
 
     try {
       const payload = {
@@ -140,7 +241,22 @@ export default function RegisterMobile() {
         payload.specialite = form.specialite;
       }
       await api.post('/auth/register/', payload);
-      navigate('/login', { state: { registered: true } });
+
+      // Connexion automatique juste après l'inscription pour enchaîner directement
+      // sur la suite du parcours (pas besoin de re-taper ses identifiants).
+      try {
+        const loginRes = await api.post('/auth/login/', { username, password: form.password });
+        login(loginRes.data);
+        if (typeCompte === 'prestataire') {
+          navigate('/prestataire/atelier', { state: { fromRegister: true } });
+        } else {
+          navigate('/', { state: { registered: true } });
+        }
+      } catch (loginErr) {
+        // Si l'auto-connexion échoue pour une raison quelconque, on retombe
+        // sur l'écran de connexion classique sans bloquer l'inscription.
+        navigate('/login', { state: { registered: true } });
+      }
     } catch (err) {
       console.error('Erreur inscription:', err.response?.data || err);
       // Parser les erreurs DRF qui peuvent être sous forme d'objet de champs
@@ -248,44 +364,80 @@ export default function RegisterMobile() {
       )}
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-        {/* --- STEP 1: INFOS --- */}
+        {/* --- STEP 1: TYPE DE COMPTE (écran plein dédié, comme sur la maquette) --- */}
         {step === 1 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Account Type Toggle */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-                Type de compte
-              </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 4px', textAlign: 'center' }}>
+              Comment souhaitez-vous utiliser Service Market ?
+            </p>
+
+            {/* Carte Client */}
+            <div
+              onClick={() => setTypeCompte('client')}
+              style={{
+                background: typeCompte === 'client' ? 'linear-gradient(135deg, rgba(2,132,199,0.18), rgba(79,70,229,0.18))' : '#172133',
+                border: typeCompte === 'client' ? '2px solid #38bdf8' : '2px solid rgba(255,255,255,0.06)',
+                borderRadius: 20,
+                padding: '20px 18px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
               <div style={{
-                background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 16, padding: 4, display: 'flex', gap: 4
+                width: 52, height: 52, borderRadius: 16, flexShrink: 0,
+                background: 'linear-gradient(135deg, #0284c7, #4f46e5)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', color: '#fff'
               }}>
-                <button
-                  type="button"
-                  onClick={() => setTypeCompte('client')}
-                  style={{
-                    flex: 1, padding: '12px', borderRadius: 12, border: 'none',
-                    background: typeCompte === 'client' ? 'linear-gradient(135deg, #0284c7, #4f46e5)' : 'transparent',
-                    color: typeCompte === 'client' ? '#fff' : '#475569', fontWeight: 700, fontSize: '0.85rem',
-                    cursor: 'pointer', transition: 'all 0.2s'
-                  }}
-                >
-                  Client / Particulier
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTypeCompte('prestataire')}
-                  style={{
-                    flex: 1, padding: '12px', borderRadius: 12, border: 'none',
-                    background: typeCompte === 'prestataire' ? 'linear-gradient(135deg, #0284c7, #4f46e5)' : 'transparent',
-                    color: typeCompte === 'prestataire' ? '#fff' : '#475569', fontWeight: 700, fontSize: '0.85rem',
-                    cursor: 'pointer', transition: 'all 0.2s'
-                  }}
-                >
-                  Prestataire Pro
-                </button>
+                <i className="bi bi-person-fill" />
               </div>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ margin: '0 0 3px', fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>Client / Particulier</h3>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.35 }}>
+                  Je cherche un artisan ou une prestation à domicile.
+                </p>
+              </div>
+              {typeCompte === 'client' && <i className="bi bi-check-circle-fill" style={{ color: '#38bdf8', fontSize: '1.3rem' }} />}
             </div>
 
+            {/* Carte Prestataire */}
+            <div
+              onClick={() => setTypeCompte('prestataire')}
+              style={{
+                background: typeCompte === 'prestataire' ? 'linear-gradient(135deg, rgba(2,132,199,0.18), rgba(79,70,229,0.18))' : '#172133',
+                border: typeCompte === 'prestataire' ? '2px solid #38bdf8' : '2px solid rgba(255,255,255,0.06)',
+                borderRadius: 20,
+                padding: '20px 18px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              <div style={{
+                width: 52, height: 52, borderRadius: 16, flexShrink: 0,
+                background: 'linear-gradient(135deg, #0284c7, #4f46e5)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', color: '#fff'
+              }}>
+                <i className="bi bi-tools" />
+              </div>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ margin: '0 0 3px', fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>Prestataire Pro</h3>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.35 }}>
+                  Je propose mes services et je veux trouver des clients.
+                </p>
+              </div>
+              {typeCompte === 'prestataire' && <i className="bi bi-check-circle-fill" style={{ color: '#38bdf8', fontSize: '1.3rem' }} />}
+            </div>
+          </div>
+        )}
+
+        {/* --- STEP 2: IDENTITÉ --- */}
+        {step === 2 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                 Prénom
@@ -315,40 +467,81 @@ export default function RegisterMobile() {
                 }}
               />
             </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                Nom d'utilisateur <span style={{ color: '#38bdf8' }}>*</span>
+              </label>
+              <input
+                type="text"
+                placeholder="Ex: jean.dupont"
+                value={form.username}
+                onChange={(e) => {
+                  setUsernameTouched(true);
+                  const value = e.target.value;
+                  setForm({ ...form, username: value });
+                  checkFieldRealtime('username', value);
+                }}
+                autoCapitalize="none"
+                autoCorrect="off"
+                style={{
+                  width: '100%', padding: '14px 16px', background: '#0b1329',
+                  border: `1.5px solid ${fieldStatus.username.valid === false ? '#ef4444' : fieldStatus.username.valid === true ? '#34d399' : '#1e293b'}`,
+                  borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                }}
+              />
+              {renderFieldStatus('username')}
+            </div>
           </div>
         )}
 
-        {/* --- STEP 2: CONTACT --- */}
-        {step === 2 && (
+        {/* --- STEP 3: CONTACT --- */}
+        {step === 3 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-                Adresse email
+                Adresse email <span style={{ color: '#38bdf8' }}>*</span>
               </label>
               <input
                 type="email"
                 placeholder="Ex: jean.dupont@gmail.com"
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setForm({ ...form, email: value });
+                  checkFieldRealtime('email', value);
+                }}
+                autoCapitalize="none"
+                autoCorrect="off"
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  width: '100%', padding: '14px 16px', background: '#0b1329',
+                  border: `1.5px solid ${fieldStatus.email.valid === false ? '#ef4444' : fieldStatus.email.valid === true ? '#34d399' : '#1e293b'}`,
+                  borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
                 }}
               />
+              {renderFieldStatus('email')}
             </div>
 
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-                Numéro de téléphone (+228)
+                Numéro de téléphone (+228) <span style={{ color: '#38bdf8' }}>*</span>
               </label>
               <input
                 type="tel"
                 placeholder="Ex: 90 12 34 56"
                 value={form.telephone}
-                onChange={(e) => setForm({ ...form, telephone: e.target.value })}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setForm({ ...form, telephone: value });
+                  checkFieldRealtime('telephone', value);
+                }}
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  width: '100%', padding: '14px 16px', background: '#0b1329',
+                  border: `1.5px solid ${fieldStatus.telephone.valid === false ? '#ef4444' : fieldStatus.telephone.valid === true ? '#34d399' : '#1e293b'}`,
+                  borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
                 }}
               />
+              {renderFieldStatus('telephone')}
             </div>
 
             <div>
@@ -390,8 +583,8 @@ export default function RegisterMobile() {
           </div>
         )}
 
-        {/* --- STEP 3: SÉCURITÉ --- */}
-        {step === 3 && (
+        {/* --- STEP 4: SÉCURITÉ --- */}
+        {step === 4 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
@@ -498,7 +691,7 @@ export default function RegisterMobile() {
         >
           {loading ? (
             'Chargement...'
-          ) : step === 3 ? (
+          ) : step === 4 ? (
             'S\'inscrire'
           ) : (
             <>Suivant <i className="bi bi-arrow-right" /></>
@@ -526,7 +719,7 @@ export default function RegisterMobile() {
           login(data);
           const type = data?.user?.type_compte;
           if (type === 'prestataire') {
-            navigate('/prestataire/dashboard');
+            navigate(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard', { state: { fromRegister: !!data?.is_new } });
           } else {
             navigate('/');
           }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -45,7 +45,9 @@ function ensureStyle(href, id) {
 
 export default function MonAtelierMobile() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  const fromRegister = !!location.state?.fromRegister;
 
   const [typeLieu, setTypeLieu] = useState('Atelier');
   const [nomAtelier, setNomAtelier] = useState('');
@@ -286,6 +288,28 @@ export default function MonAtelierMobile() {
 
       <main className="mb-page" style={{ paddingBottom: 100 }}>
         {/* Title */}
+        {fromRegister && (
+          <div style={{
+            background: 'linear-gradient(135deg, rgba(16,185,129,0.15), rgba(56,189,248,0.15))',
+            border: '1px solid rgba(16,185,129,0.3)',
+            borderRadius: 16,
+            padding: '14px 16px',
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 10
+          }}>
+            <i className="bi bi-stars" style={{ color: '#34d399', fontSize: '1.2rem', marginTop: 2 }} />
+            <div>
+              <p style={{ margin: 0, color: '#f8fafc', fontWeight: 700, fontSize: '0.88rem' }}>
+                Bienvenue chez Service Market !
+              </p>
+              <p style={{ margin: '4px 0 0', color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.4 }}>
+                Encore une étape : complétez votre profil professionnel pour être visible par les clients.
+              </p>
+            </div>
+          </div>
+        )}
         <div style={{ marginBottom: 16 }}>
           <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 4px' }}>
             Informations sur votre atelier

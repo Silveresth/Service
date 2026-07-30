@@ -13,6 +13,10 @@ export default function HomeMobile() {
   const [services, setServices] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Rafraîchissement silencieux (bouton "Actualiser") : on ne touche PAS à
+  // `loading` ici, pour ne jamais réafficher les skeletons/loader — l'utilisateur
+  // ne doit rien voir de différent pendant que les données se mettent à jour.
+  const [refreshing, setRefreshing] = useState(false);
 
   // Fidélité points (clients only)
   const [fidelitePoints, setFidelitePoints] = useState(null);
@@ -59,9 +63,17 @@ export default function HomeMobile() {
     }
   ];
 
-  useEffect(() => {
-    setLoading(true);
-    Promise.all([
+  // fetchHomeData(silent) : silent=true -> utilisé par le bouton "Actualiser",
+  // ne déclenche AUCUN état de chargement visible (pas de skeleton, pas de spinner).
+  // Les données sont simplement remplacées une fois arrivées, sans que
+  // l'utilisateur ne remarque quoi que ce soit à l'écran.
+  const fetchHomeData = React.useCallback((silent = false) => {
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+    return Promise.all([
       api.get('/services/'),
       api.get('/categories/')
     ])
@@ -70,7 +82,17 @@ export default function HomeMobile() {
         setCategories(cRes.data || []);
       })
       .catch(err => console.error("Erreur de chargement home:", err))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (silent) {
+          setRefreshing(false);
+        } else {
+          setLoading(false);
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    fetchHomeData(false);
   }, []);
 
   // Fetch fidélité points for clients
@@ -91,7 +113,7 @@ export default function HomeMobile() {
 
   return (
     <>
-      <MobileHeader />
+      <MobileHeader onRefresh={() => fetchHomeData(true)} />
 
       <main className="mb-page" style={{ paddingBottom: 90 }}>
 

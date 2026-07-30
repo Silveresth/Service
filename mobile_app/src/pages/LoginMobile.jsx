@@ -282,7 +282,7 @@ export default function LoginMobile() {
             login(data);
             const type = data?.user?.type_compte;
             if (data?.user?.is_staff || type === 'admin' || type === 'prestataire') {
-              navigate('/prestataire/dashboard');
+              navigate(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard', { state: { fromRegister: !!data?.is_new } });
             } else {
               navigate('/');
             }
