@@ -68,8 +68,8 @@ export default function Footer() {
               {[
                 { icon: 'geo-alt-fill', text: 'Lomé, Togo', color: '#ef4444' },
                 { icon: 'telephone-fill', text: '+228 90 00 00 00', color: '#10b981' },
-                { icon: 'envelope-fill', text: 'contact@servicemarket.tg', color: 'var(--primary-color)' },
-                { icon: 'whatsapp', text: '+228 90 00 00 00', color: 'var(--whatsapp-color)' },
+                { icon: 'envelope-fill', text: 'contact@servicemarket.tg', color: '#0284c7' },
+                { icon: 'whatsapp', text: '+228 90 00 00 00', color: '#25D366' },
               ].map(item => (
                 <li key={item.icon} style={{ color: 'rgba(255,255,255,0.5)', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <i className={`bi bi-${item.icon}`} style={{ flexShrink: 0, color: item.color }}></i> {item.text}

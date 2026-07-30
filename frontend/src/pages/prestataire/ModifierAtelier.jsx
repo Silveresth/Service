@@ -2,9 +2,39 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import api from '../../api/axios';
-import { ensureScript, ensureStyle } from '../../utils/domLoaders';
 
+function ensureScript(src, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) {
+      const existing = document.getElementById(id);
+      if (existing && existing.dataset.loaded === 'true') return resolve();
+    }
+    const existingBySrc = src ? document.querySelector(`script[src="${src}"]`) : null;
+    if (existingBySrc && existingBySrc.dataset.loaded === 'true') return resolve();
+    const s = document.createElement('script');
+    if (id) s.id = id;
+    if (src) s.src = src;
+    s.async = true; s.defer = true;
+    s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
+    s.onerror = () => reject(new Error(`Failed to load script: ${src || id}`));
+    document.head.appendChild(s);
+  });
+}
 
+function ensureStyle(href, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) { const existing = document.getElementById(id); if (existing) return resolve(); }
+    const existingByHref = href ? document.querySelector(`link[href="${href}"]`) : null;
+    if (existingByHref) return resolve();
+    const l = document.createElement('link');
+    if (id) l.id = id; l.rel = 'stylesheet'; l.href = href;
+    l.onload = () => resolve();
+    l.onerror = () => reject(new Error(`Failed to load css: ${href || id}`));
+    document.head.appendChild(l);
+  });
+}
 
 export default function ModifierAtelier() {
   const { id } = useParams();
@@ -41,7 +71,7 @@ export default function ModifierAtelier() {
     let lat = null;
     let lng = null;
     try {
-      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
+      const coordinates = await Geolocation.getCurrentPosition();
       lat = coordinates.coords.latitude;
       lng = coordinates.coords.longitude;
     } catch {
@@ -63,8 +93,7 @@ export default function ModifierAtelier() {
               }
             }
           },
-          err => alert('Erreur de localisation : ' + err.message),
-          { enableHighAccuracy: false, timeout: 3500 }
+          err => alert('Erreur de localisation : ' + err.message)
         );
         return;
       } else {
@@ -180,9 +209,9 @@ export default function ModifierAtelier() {
                         width: '100%',
                         padding: '10px',
                         borderRadius: '10px',
-                        border: '1.5px solid var(--border-color)',
+                        border: '1.5px solid #bae6fd',
                         background: '#f0f9ff',
-                        color: 'var(--primary-color)',
+                        color: '#0284c7',
                         fontWeight: '800',
                         fontSize: '0.85rem',
                         display: 'flex',
@@ -200,11 +229,11 @@ export default function ModifierAtelier() {
                     <div style={{ display: 'flex', gap: 12 }}>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Latitude</label>
-                        <input type="number" readOnly value={form.latitude} className="form-control ma-input-readonly" style={{ background: 'var(--bg-primary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.latitude} className="form-control ma-input-readonly" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Longitude</label>
-                        <input type="number" readOnly value={form.longitude} className="form-control ma-input-readonly" style={{ background: 'var(--bg-primary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.longitude} className="form-control ma-input-readonly" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                     </div>
                   </div>

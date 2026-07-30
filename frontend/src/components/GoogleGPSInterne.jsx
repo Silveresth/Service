@@ -95,7 +95,8 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
   const routePolylineRef = useRef(null);
   const watchIdRef = useRef(null);
 
-  const apiKey = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
+  // Clé : ne pas mettre en dur en prod
+  const apiKey = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || 'AIzaSyBVTImZxaGl9u5XE4N8AOj5s39u9kCdnqo';
 
 
   const destLat = parseFloat(atelier?.latitude);
@@ -157,7 +158,7 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
       // petite info
       if (atelier?.adresse || atelier?.nom) {
         const info = new window.google.maps.InfoWindow({
-          content: `<div style="font-family:sans-serif;max-width:240px"><div style="font-weight:700;color: var(--text-dark);font-size:14px;margin-bottom:4px">${atelier?.nom || ''}</div><div style="color: var(--text-muted);font-size:12px">${atelier?.adresse || ''}</div></div>`,
+          content: `<div style="font-family:sans-serif;max-width:240px"><div style="font-weight:700;color:#0c2340;font-size:14px;margin-bottom:4px">${atelier?.nom || ''}</div><div style="color:#64748b;font-size:12px">${atelier?.adresse || ''}</div></div>`,
         });
         destMarkerRef.current.addListener('click', () => info.open({ map: mapRef.current, anchor: destMarkerRef.current }));
       }
@@ -209,7 +210,7 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
           // user marker
           const userIcon = {
             path: window.google.maps.SymbolPath.CIRCLE,
-            fillColor: 'var(--primary-color)',
+            fillColor: '#0284c7',
             fillOpacity: 1,
             strokeColor: 'white',
             strokeWeight: 3,
@@ -234,7 +235,7 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
               { lat, lng },
               { lat: destLat, lng: destLng },
             ],
-            strokeColor: 'var(--primary-color)',
+            strokeColor: '#0284c7',
             strokeOpacity: 0.7,
             strokeWeight: 4,
             geodesic: true,
@@ -322,15 +323,15 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
 
         {/* Infos navigation */}
         {navStarted && (
-          <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--border-light)' }}>
+          <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid #e2e8f0' }}>
             {[
               { icon: 'bi-geo-arrow', label: 'Distance', val: distance !== null ? formatDist(distance) : '…' },
               { icon: 'bi-compass', label: 'Direction', val: bearing !== null ? directionLabel(bearing) : '…' },
               { icon: 'bi-person-walking', label: 'Statut', val: arrived ? '✓ Arrivé !' : 'En route' },
             ].map((item, i) => (
-              <div key={i} style={{ flex: 1, textAlign: 'center', padding: '12px 8px', background: i === 2 && arrived ? '#f0fdf4' : 'white', borderRight: i < 2 ? '1px solid var(--border-light)' : 'none' }}>
+              <div key={i} style={{ flex: 1, textAlign: 'center', padding: '12px 8px', background: i === 2 && arrived ? '#f0fdf4' : 'white', borderRight: i < 2 ? '1px solid #e2e8f0' : 'none' }}>
                 <i className={item.icon} style={{ fontSize: '1.2rem', color: i === 2 && arrived ? '#22c55e' : 'var(--primary-color)', display: 'block', marginBottom: 4 }}></i>
-                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: i === 2 && arrived ? '#166534' : 'var(--text-dark)' }}>{item.val}</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: i === 2 && arrived ? '#166534' : '#0c2340' }}>{item.val}</div>
                 <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{item.label}</div>
               </div>
             ))}
@@ -341,7 +342,7 @@ export default function GoogleGPSInterne({ atelier, onClose }) {
         <div ref={containerRef} style={{ flex: 1, minHeight: 320 }} />
 
         {/* Contrôles */}
-        <div style={{ padding: '14px 20px', borderTop: '1px solid var(--border-light)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {errGps && (
             <div style={{ width: '100%', fontSize: '0.85rem', color: '#ef4444', marginBottom: 6 }}>
               <i className="bi bi-exclamation-triangle me-1"></i>

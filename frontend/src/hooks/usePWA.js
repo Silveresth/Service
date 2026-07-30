@@ -11,7 +11,9 @@ export function usePWA() {
           setSwReady(true); 
           if ('Notification' in window && Notification.permission === 'default') {
             setTimeout(() => {
-              Notification.requestPermission();
+              Notification.requestPermission().then(permission => {
+                console.log('[PWA] Notification permission:', permission);
+              });
             }, 6000);
           }
         })

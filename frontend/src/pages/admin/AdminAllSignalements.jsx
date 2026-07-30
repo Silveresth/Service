@@ -1,4 +1,3 @@
-import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
@@ -130,7 +129,7 @@ export default function AdminAllSignalements() {
                           <strong>{r.client_username}</strong>
                         </td>
                         <td>
-                          <Link to={`/prestataire/${r.prestataire}`} style={{ textDecoration: 'none', color: 'var(--primary-color)', fontWeight: 700 }}>
+                          <Link to={`/prestataire/${r.prestataire}`} style={{ textDecoration: 'none', color: '#0284c7', fontWeight: 700 }}>
                             {r.prestataire_nom} (@{r.prestataire_username})
                           </Link>
                         </td>
@@ -138,7 +137,7 @@ export default function AdminAllSignalements() {
                           <span className="badge bg-danger" style={{ fontSize: '0.72rem', padding: '4px 8px' }}>{r.motif}</span>
                         </td>
                         <td>
-                          <div style={{ maxWidth: 320, fontSize: '0.82rem', color: 'var(--text-muted, #475569)', wordBreak: 'break-word', lineHeight: 1.4 }}>
+                          <div style={{ maxWidth: 320, fontSize: '0.82rem', color: '#475569', wordBreak: 'break-word', lineHeight: 1.4 }}>
                             {r.justification}
                           </div>
                         </td>

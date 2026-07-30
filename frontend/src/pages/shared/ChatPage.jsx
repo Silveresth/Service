@@ -1,55 +1,898 @@
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useState, useRef } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
-import useChat from '../../hooks/useChat';
-import '../../styles/chatpage.css';
 
+const CHAT_STYLES = `
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
+
+  @keyframes ch-fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes ch-bubblePop {
+    from { opacity: 0; transform: scale(0.95) translateY(4px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  @keyframes ch-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  @keyframes ch-spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .ch-page-wrapper {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    min-height: calc(100vh - 64px);
+    background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+    display: flex; 
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+
+  :root[data-theme="dark"] .ch-page-wrapper {
+    background: linear-gradient(135deg, #060d19 0%, #0b1220 100%);
+  }
+
+
+  .ch-page {
+    display: flex; 
+    flex-direction: column;
+    height: 680px; 
+    max-height: 85vh;
+    background: white;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 24px;
+    box-shadow: 0 25px 50px -12px rgba(12, 35, 64, 0.15);
+    overflow: hidden;
+    animation: ch-fadeIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* ── Header ── */
+  .ch-header {
+    background: linear-gradient(135deg, #0c2340 0%, #0284c7 100%);
+    padding: 18px 20px;
+    display: flex; 
+    align-items: center; 
+    gap: 14px;
+    flex-shrink: 0;
+    box-shadow: 0 4px 20px rgba(12, 35, 64, 0.15);
+    position: relative; 
+    z-index: 10;
+  }
+
+  .ch-back {
+    color: white; 
+    text-decoration: none; 
+    font-size: 1.1rem;
+    width: 38px; 
+    height: 38px; 
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.12); 
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    transition: all 0.2s; 
+    flex-shrink: 0;
+  }
+
+  .ch-back:hover { 
+    background: rgba(255, 255, 255, 0.22); 
+    color: white; 
+    transform: translateX(-1px);
+  }
+
+  .ch-avatar {
+    width: 44px; 
+    height: 44px; 
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15); 
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    font-weight: 800; 
+    font-size: 1.1rem; 
+    color: white; 
+    flex-shrink: 0;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  }
+
+  .ch-header-info { 
+    flex: 1; 
+    min-width: 0; 
+  }
+
+  .ch-header-name { 
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700; 
+    color: white; 
+    font-size: 1.05rem; 
+    white-space: nowrap; 
+    overflow: hidden; 
+    text-overflow: ellipsis; 
+  }
+
+  .ch-header-sub  { 
+    font-size: 0.75rem; 
+    color: rgba(255, 255, 255, 0.8); 
+    display: flex; 
+    align-items: center; 
+    gap: 8px; 
+  }
+
+  .ch-status-dot {
+    width: 7px; 
+    height: 7px; 
+    border-radius: 50%;
+    display: inline-block; 
+    flex-shrink: 0;
+  }
+
+  .ch-status-dot.connected {
+    background: #4ade80;
+    box-shadow: 0 0 8px #4ade80;
+  }
+  
+  .ch-status-dot.connecting {
+    background: #fef08a;
+    animation: ch-pulse 1.5s infinite;
+  }
+
+  .ch-status-dot.disconnected {
+    background: #f87171;
+  }
+
+  .ch-status-pill {
+    display: flex; 
+    align-items: center; 
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  /* ── Service info bar ── */
+  .ch-service-bar {
+    background: #f0f9ff; 
+    border-bottom: 1px solid #e0f2fe;
+    padding: 10px 20px;
+    display: flex; 
+    align-items: center; 
+    gap: 10px;
+    font-size: 0.82rem; 
+    color: #0369a1; 
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .ch-service-bar i { font-size: 0.95rem; color: #0284c7; }
+
+  .ch-service-price {
+    margin-left: auto;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    color: #0284c7;
+    font-size: 0.9rem;
+    background: #e0f2fe;
+    padding: 2px 10px;
+    border-radius: 20px;
+  }
+
+  /* ── Messages area ── */
+  .ch-messages {
+    flex: 1; 
+    overflow-y: auto; 
+    padding: 24px 20px;
+    display: flex; 
+    flex-direction: column; 
+    gap: 14px;
+    background: #f8fafc;
+    scrollbar-width: thin; 
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  .ch-messages::-webkit-scrollbar { width: 4px; }
+  .ch-messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+  /* Empty state */
+  .ch-empty {
+    flex: 1; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center;
+    color: #94a3b8; 
+    text-align: center; 
+    padding: 40px 20px;
+  }
+
+  .ch-empty-icon {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+    background: #e0f2fe;
+    color: #0284c7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.2rem;
+    margin-bottom: 16px;
+  }
+
+  .ch-empty h4 { 
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700; 
+    color: #475569; 
+    margin-bottom: 6px; 
+    font-size: 1.1rem;
+  }
+
+  .ch-empty p { 
+    font-size: 0.85rem; 
+    margin: 0; 
+    max-width: 240px;
+    line-height: 1.5;
+  }
+
+  /* Date separator */
+  .ch-date-sep {
+    display: flex; 
+    align-items: center; 
+    gap: 12px;
+    font-size: 0.72rem; 
+    color: #94a3b8; 
+    font-weight: 700; 
+    margin: 12px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .ch-date-sep::before, .ch-date-sep::after { 
+    content: ''; 
+    flex: 1; 
+    height: 1px; 
+    background: #e2e8f0; 
+  }
+
+  /* Message bubble */
+  .ch-msg-row { 
+    display: flex; 
+    align-items: flex-end; 
+    gap: 8px; 
+  }
+
+  .ch-msg-row.me { justify-content: flex-end; }
+  .ch-msg-row.other { justify-content: flex-start; }
+
+  .ch-msg-mini-avatar {
+    width: 32px; 
+    height: 32px; 
+    border-radius: 50%; 
+    flex-shrink: 0;
+    background: #e2e8f0; 
+    color: #475569;
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    font-weight: 800; 
+    font-size: 0.8rem; 
+    margin-bottom: 2px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  }
+
+  .ch-bubble {
+    max-width: 75%; 
+    padding: 12px 16px; 
+    border-radius: 20px;
+    font-size: 0.92rem; 
+    line-height: 1.6;
+    word-break: break-word; 
+    position: relative;
+    box-shadow: 0 2px 8px rgba(12, 35, 64, 0.04);
+    animation: ch-bubblePop 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .ch-bubble.me {
+    background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+    color: white; 
+    border-radius: 20px 20px 4px 20px;
+    box-shadow: 0 4px 15px rgba(2, 132, 199, 0.25);
+  }
+
+  .ch-bubble.other {
+    background: white; 
+    color: #0c2340;
+    border: 1.5px solid #e2e8f0; 
+    border-radius: 20px 20px 20px 4px;
+  }
+
+  .ch-bubble-time {
+    font-size: 0.65rem; 
+    margin-top: 6px; 
+    display: block;
+    opacity: 0.7; 
+    text-align: right;
+    font-weight: 500;
+  }
+
+  .ch-bubble.other .ch-bubble-time { 
+    color: #94a3b8;
+    text-align: left; 
+  }
+
+  /* ── Input area ── */
+  .ch-input-area {
+    background: white; 
+    border-top: 1.5px solid #f1f5f9;
+    padding: 16px 20px; 
+    flex-shrink: 0;
+  }
+
+  .ch-input-row { 
+    display: flex; 
+    gap: 12px; 
+    align-items: flex-end; 
+  }
+
+  .ch-input-wrap {
+    flex: 1; 
+    display: flex; 
+    align-items: center;
+    background: #f8fafc; 
+    border: 1.5px solid #e2e8f0;
+    border-radius: 18px; 
+    overflow: hidden; 
+    padding: 6px 16px;
+    transition: all 0.25s ease;
+    max-width: 100%;
+  }
+
+  .ch-input-wrap:focus-within { 
+    border-color: #0284c7; 
+    box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12); 
+    background: white; 
+  }
+
+  .ch-input {
+    flex: 1; 
+    border: none; 
+    background: transparent;
+    padding: 6px 0; 
+    font-size: 0.92rem; 
+    color: #0c2340;
+    outline: none; 
+    font-family: inherit; 
+    resize: none;
+    max-height: 120px; 
+    overflow-y: auto;
+    line-height: 1.5;
+  }
+
+  .ch-input::placeholder { color: #94a3b8; }
+  .ch-input:disabled { cursor: not-allowed; }
+
+  .ch-send-btn {
+    width: 44px; 
+    height: 44px; 
+    border-radius: 16px; 
+    border: none;
+    background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+    color: white; 
+    cursor: pointer; 
+    flex-shrink: 0;
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    font-size: 1.05rem;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    transition: all 0.25s;
+  }
+
+  .ch-send-btn:hover:not(:disabled) { 
+    transform: translateY(-1.5px); 
+    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35); 
+  }
+
+  .ch-send-btn:disabled { 
+    opacity: 0.45; 
+    cursor: not-allowed; 
+    transform: none; 
+    box-shadow: none; 
+  }
+
+  /* Offline banner */
+  .ch-offline-banner {
+    background: #fffbe5; 
+    border-bottom: 1px solid #fef3c7;
+    padding: 8px 16px; 
+    text-align: center;
+    font-size: 0.8rem; 
+    color: #b45309; 
+    font-weight: 600;
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  @media(max-width: 520px) {
+    .ch-page-wrapper {
+      padding: 0;
+      background: white;
+    }
+    .ch-page {
+      height: 100vh;
+      max-height: 100vh;
+      border-radius: 0;
+      border: none;
+    }
+  }
+
+  @media(max-width:480px) {
+    .ch-bubble { max-width: 82%; }
+    .ch-messages { padding: 16px 12px; }
+  }
+
+  @keyframes ch-rec-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+    50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+  }
+  .ch-mic-btn {
+    background: #f1f5f9;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #64748b; font-size: 1.2rem;
+    transition: all 0.2s; flex-shrink: 0;
+  }
+  .ch-mic-btn:hover:not(:disabled) { background: #e2e8f0; }
+  .ch-mic-btn.recording {
+    background: #fee2e2; border-color: #fca5a5; color: #ef4444;
+    animation: ch-rec-pulse 1.2s infinite;
+  }
+  .ch-audio-preview {
+    display: flex; align-items: center; gap: 10px;
+    background: #f0fdf4; border: 1px solid #bbf7d0;
+    border-radius: 14px; padding: 8px 14px; margin-bottom: 10px;
+  }
+`;
 const fmtTime = d => d ? new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-
 const fmtDate = d => {
   if (!d) return '';
   const dt = new Date(d);
   const today = new Date();
-  if (dt.toDateString() === today.toDateString()) return "Aujourd'hui";
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
+  if (dt.toDateString() === today.toDateString()) return 'Aujourd\'hui';
+  const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
   if (dt.toDateString() === yesterday.toDateString()) return 'Hier';
   return dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 };
 
 export default function ChatPage() {
-  const { id } = useParams();
+  const { id }   = useParams();
   const { user } = useAuth();
 
-  const {
-    reservation,
-    messages,
-    loading,
-    wsStatus,
-    loadError,
-    chatUnavailable,
-    input,
-    selectedImage,
-    setSelectedImage,
-    imagePreview,
-    setImagePreview,
-    isSending,
-    isRecording,
-    audioBlob,
-    setAudioBlob,
-    fileInputRef,
-    endRef,
-    startRecording,
-    stopRecording,
-    sendAudio,
-    handleImageChange,
-    sendMessage,
-    handleKey,
-    isConnected,
-    isChatClosed,
-    typingUsers,
-    handleInputChange,
-  } = useChat(id, user);
+  const [reservation, setReservation] = useState(null);
+  const [messages, setMessages]       = useState([]);
+  const [loading, setLoading]         = useState(true);
+  const [wsStatus, setWsStatus]       = useState('connecting');
+  const [loadError, setLoadError]     = useState(false);
+  const [input, setInput]             = useState('');
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [isSending, setIsSending]     = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioBlob, setAudioBlob]     = useState(null);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef   = useRef([]);
 
+  const fileInputRef = useRef(null);
+  const wsRef  = useRef(null);
+  const reconnectTimerRef = useRef(null);
+  const endRef = useRef(null);
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        setAudioBlob(blob);
+        stream.getTracks().forEach(t => t.stop());
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setIsRecording(true);
+    } catch (err) {
+      console.error('Microphone access denied:', err);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const sendAudio = async (blob) => {
+    if (!blob) return;
+    setIsSending(true);
+    const clientRef = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const audioUrl = URL.createObjectURL(blob);
+    setMessages(prev => [...prev, {
+      reservation: id, message: '🎙️ Note vocale', sender: user?.username, sender_id: user?.id,
+      timestamp: new Date().toISOString(), is_me: true, client_ref: clientRef,
+      audio_url: audioUrl, status: 'pending',
+    }]);
+    const formData = new FormData();
+    formData.append('contenu', '🎙️ Note vocale');
+    formData.append('audio', blob, 'voice_note.webm');
+    formData.append('client_ref', clientRef);
+    try {
+      await api.post(`/reservations/${id}/messages/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setAudioBlob(null);
+    } catch {
+      setMessages(prev => prev.map(m => m.client_ref === clientRef ? { ...m, status: 'failed', error: "Échec envoi note vocale" } : m));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+
+  useEffect(() => {
+    let cancelled = false;
+    let retryTimer = null;
+
+    const loadReservation = () => {
+      api.get(`/reservations/${id}/`).then(r => {
+        if (!cancelled) {
+          setReservation(r.data);
+          if (r.data && (!r.data.confirmation || r.data.statut === 'annulee')) {
+            setChatUnavailable(true);
+          }
+        }
+      }).catch(() => { if (!cancelled) setReservation(null); });
+    };
+
+    const loadMessages = (isRetry = false) => {
+      api.get(`/reservations/${id}/messages/`)
+        .then(r => {
+          if (cancelled) return;
+          const normalized = (r.data || []).map(m => ({
+            ...m,
+            message: m.message || m.contenu || '',
+            sender: m.sender?.username || m.sender || '',
+            sender_id: m.sender?.id ?? m.sender_id,
+            timestamp: m.timestamp || m.date_envoi || null,
+            is_me: (m.sender?.username || m.sender) === user?.username,
+            status: 'sent',
+          }));
+          setMessages(normalized);
+          setLoadError(false);
+          setLoading(false);
+        })
+        .catch(err => {
+          if (cancelled) return;
+          // Backend bloque le chat tant que la réservation n'est pas 'confirmee'.
+          // Donc 403 = état normal côté produit.
+          const status = err?.response?.status;
+          if (status === 403) {
+            setChatUnavailable(true);
+            setLoading(false);
+            return;
+          }
+          // Erreur réseau / serveur (ex. Render qui se réveille) : avant, on
+          // ignorait silencieusement et l'écran restait vide sans explication,
+          // donnant l'impression que les messages avaient disparu. On affiche
+          // maintenant une vraie erreur et on retente une fois automatiquement
+          // (on garde le spinner pendant cette tentative plutôt que d'afficher
+          // brièvement un écran vide/erroné).
+          if (!isRetry) {
+            retryTimer = setTimeout(() => loadMessages(true), 3000);
+          } else {
+            setLoadError(true);
+            setLoading(false);
+          }
+        });
+    };
+
+    loadReservation();
+    loadMessages();
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [id, user?.username]);
+
+  useEffect(() => {
+    if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [messages]);
+
+  useEffect(() => {
+    if (!id || !user) return;
+
+    const handleNotif = (e) => {
+      const data = e.detail;
+      if (data && (data.notif_type === 'reservation' || data.notif_type === 'chat' || data.notif_type === 'systeme')) {
+        api.get(`/reservations/${id}/`).then(r => {
+          setReservation(r.data);
+          if (r.data) {
+            if (!r.data.confirmation || r.data.statut === 'annulee') {
+              setChatUnavailable(true);
+            } else {
+              setChatUnavailable(false);
+              // Also update messages if needed
+              api.get(`/reservations/${id}/messages/`)
+                .then(msgRes => {
+                  const normalized = (msgRes.data || []).map(m => ({
+                    ...m,
+                    message: m.message || m.contenu || '',
+                    sender: m.sender?.username || m.sender || '',
+                    sender_id: m.sender?.id ?? m.sender_id,
+                    timestamp: m.timestamp || m.date_envoi || null,
+                    is_me: (m.sender?.username || m.sender) === user?.username,
+                    status: 'sent',
+                  }));
+                  setMessages(normalized);
+                })
+                .catch(console.error);
+            }
+          }
+        }).catch(console.error);
+      }
+    };
+
+    window.addEventListener('app_notification', handleNotif);
+    return () => {
+      window.removeEventListener('app_notification', handleNotif);
+    };
+  }, [id, user]);
+
+  useEffect(() => {
+    if (!id || !user) return;
+
+    const token = localStorage.getItem('token');
+    const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    let base = process.env.REACT_APP_BACKEND_WS;
+    if (!base) {
+      const apiUrl = process.env.REACT_APP_API_URL;
+      if (apiUrl) {
+        base = apiUrl.replace(/^http/, 'ws').replace(/\/$/, '');
+      } else {
+        base = window.location.host.includes('localhost:')
+          ? `${proto}://localhost:8000`
+          : `wss://apk-back.onrender.com`;
+      }
+    }
+
+    const url = `${base}/ws/chat/${id}/?token=${token}`;
+
+    let attempt = 0;
+    let stopped = false;
+    let pingInterval = null;
+
+    const scheduleReconnect = () => {
+      if (stopped) return;
+      // Backoff exponentiel avec plafond : avant, une reconnexion fixe toutes
+      // les 2.5s en boucle pouvait marteler un serveur/Redis déjà en
+      // difficulté et l'empêcher de se stabiliser (boucle infinie de
+      // déconnexions). On espace de plus en plus les tentatives.
+      const delay = Math.min(2000 * Math.pow(1.6, attempt), 20000) + Math.random() * 500;
+      attempt += 1;
+      reconnectTimerRef.current = setTimeout(() => connect(), delay);
+    };
+
+    const connect = () => {
+      if (stopped) return;
+      const ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        setWsStatus('connected');
+        attempt = 0; // succès -> on repart de zéro pour la prochaine coupure
+        if (reconnectTimerRef.current) {
+          clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current = null;
+        }
+        // Ping applicatif léger pour garder la connexion "active" côté
+        // proxy/infra et détecter plus vite une coupure silencieuse.
+        if (pingInterval) clearInterval(pingInterval);
+        pingInterval = setInterval(() => {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'ping' }));
+        }, 25000);
+      };
+
+      ws.onclose = () => {
+        setWsStatus('disconnected');
+        if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
+        if (stopped) return;
+        scheduleReconnect();
+      };
+
+      ws.onerror = () => setWsStatus('error');
+
+      ws.onmessage = e => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.type === 'chat_message') {
+            setMessages(prev => {
+              // Priorité au rapprochement par client_ref (notre propre message qui revient confirmé)
+              if (data.client_ref) {
+                const idx = prev.findIndex(m => m.client_ref === data.client_ref);
+                if (idx !== -1) {
+                  const next = [...prev];
+                  next[idx] = { ...data, is_me: data.sender === user?.username, status: 'sent' };
+                  return next;
+                }
+              }
+              const isDup = prev.some(m =>
+                m.message === data.message &&
+                m.sender === data.sender &&
+                Math.abs(new Date(m.timestamp) - new Date(data.timestamp)) < 4000
+              );
+              return isDup ? prev : [...prev, { ...data, is_me: data.sender === user?.username, status: 'sent' }];
+            });
+          } else if (data.type === 'send_error') {
+            // Le backend a explicitement refusé/échoué à traiter le message :
+            // avant, rien n'était renvoyé et la bulle restait affichée comme
+            // "envoyée" alors qu'elle ne l'était pas (d'où la disparition au
+            // rafraîchissement). On marque maintenant la bulle en erreur.
+            setMessages(prev => {
+              if (!data.client_ref) return prev;
+              const idx = prev.findIndex(m => m.client_ref === data.client_ref);
+              if (idx === -1) return prev;
+              const next = [...prev];
+              next[idx] = { ...next[idx], status: data.saved ? 'sent_no_broadcast' : 'failed', error: data.error };
+              return next;
+            });
+          }
+        } catch { }
+      };
+
+      wsRef.current = ws;
+    };
+
+    connect();
+
+    return () => {
+      stopped = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
+  }, [id, user]);
+
+  useEffect(() => {
+    if (!id || !user || wsStatus === 'connected') return;
+
+    // Fallback polling every 5 seconds if WebSocket is not connected
+    const interval = setInterval(() => {
+      api.get(`/reservations/${id}/messages/`)
+        .then(r => {
+          const normalized = (r.data || []).map(m => ({
+            ...m,
+            message: m.message || m.contenu || '',
+            sender: m.sender?.username || m.sender || '',
+            sender_id: m.sender?.id ?? m.sender_id,
+            timestamp: m.timestamp || m.date_envoi || null,
+            is_me: (m.sender?.username || m.sender) === user?.username,
+            status: 'sent',
+          }));
+
+          setMessages(prev => {
+            const next = [...prev];
+            normalized.forEach(nm => {
+              const alreadyExists = next.some(m => 
+                (nm.id && m.id === nm.id) ||
+                (nm.client_ref && m.client_ref === nm.client_ref) ||
+                (m.message === nm.message && m.sender === nm.sender && Math.abs(new Date(m.timestamp) - new Date(nm.timestamp)) < 4000)
+              );
+              if (!alreadyExists) {
+                next.push(nm);
+              }
+            });
+            return next;
+          });
+        })
+        .catch(console.error);
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [id, user, wsStatus]);
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setSelectedImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const sendMessage = async () => {
+    if (!input.trim() && !selectedImage) return;
+
+    const content = input.trim();
+    const imageToSend = selectedImage;
+
+    setInput('');
+    setSelectedImage(null);
+    setImagePreview(null);
+
+    const clientRef = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+    // Add local optimistic message
+    setMessages(prev => [...prev, {
+      reservation: id,
+      message: content,
+      sender: user?.username,
+      sender_id: user?.id,
+      contenu: content,
+      timestamp: new Date().toISOString(),
+      is_me: true,
+      client_ref: clientRef,
+      image_url: imageToSend ? URL.createObjectURL(imageToSend) : null,
+      status: 'pending',
+    }]);
+
+    if (imageToSend) {
+      setIsSending(true);
+      const formData = new FormData();
+      formData.append('contenu', content);
+      formData.append('image', imageToSend);
+      formData.append('client_ref', clientRef);
+
+      try {
+        await api.post(`/reservations/${id}/messages/`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+      } catch (err) {
+        setMessages(prev => prev.map(m => m.client_ref === clientRef ? { ...m, status: 'failed', error: "Échec de l'envoi de l'image" } : m));
+      } finally {
+        setIsSending(false);
+      }
+    } else {
+      if (wsRef.current?.readyState === 1) {
+        wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content, client_ref: clientRef }));
+      } else {
+        try {
+          await api.post(`/reservations/${id}/messages/`, { contenu: content, client_ref: clientRef });
+        } catch {
+          setMessages(prev => prev.map(m => m.client_ref === clientRef ? { ...m, status: 'failed' } : m));
+        }
+      }
+    }
+  };
+
+  const handleKey = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
+
+  useEffect(() => {
+    // Réinitialiser l'état de disponibilité quand on change de réservation
+    setChatUnavailable(false);
+  }, [id, user]);
+
+  const isConnected = wsStatus === 'connected';
+  const isChatClosed = ['terminee', 'annulee'].includes(reservation?.statut);
+  const [chatUnavailable, setChatUnavailable] = useState(false);
   const otherUser = user?.type_compte === 'client'
     ? reservation?.service?.prestataire?.user
     : reservation?.client?.user;
@@ -59,260 +902,208 @@ export default function ChatPage() {
   let lastDate = '';
   messages.forEach((m, i) => {
     const d = fmtDate(m.timestamp);
-    if (d !== lastDate) {
-      groupedMessages.push({ type: 'date', label: d, key: `d-${i}` });
-      lastDate = d;
-    }
+    if (d !== lastDate) { groupedMessages.push({ type: 'date', label: d, key: `d-${i}` }); lastDate = d; }
     groupedMessages.push({ type: 'msg', data: m, key: `m-${i}` });
   });
 
-  if (loading) {
-    return (
-      <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: 'var(--bg-tertiary)' }}>
-        <div style={{ width: 44, height: 44, border: '4px solid var(--border-light)', borderTopColor: 'var(--primary-color)', borderRadius: '50%', animation: 'ch-spin .8s linear infinite' }}></div>
-        <p style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.9rem' }}>Chargement de la messagerie…</p>
+  if (loading) return (
+    <>
+      <style>{`@keyframes ch-spin{to{transform:rotate(360deg)}}`}</style>
+      <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f8fafc' }}>
+        <div style={{ width: 44, height: 44, border: '4px solid #e2e8f0', borderTopColor: '#0284c7', borderRadius: '50%', animation: 'ch-spin .8s linear infinite' }}></div>
+        <p style={{ color: '#64748b', fontWeight: 600, fontSize: '0.9rem' }}>Chargement de la messagerie…</p>
       </div>
-    );
-  }
+    </>
+  );
 
   return (
-    <div className="ch-page-wrapper">
-      <div className="ch-page">
+    <>
+      <style>{CHAT_STYLES}</style>
+      <div className="ch-page-wrapper">
+        <div className="ch-page">
 
-        {/* Header */}
-        <div className="ch-header">
-          <Link to="/mes-reservations" className="ch-back" title="Retour" aria-label="Retour à mes réservations">
-            <i className="bi bi-chevron-left" aria-hidden="true"></i>
-          </Link>
+          {/* Header */}
+          <div className="ch-header">
+            <Link to="/mes-reservations" className="ch-back" title="Retour" aria-label="Retour à mes réservations">
+              <i className="bi bi-chevron-left" aria-hidden="true"></i>
+            </Link>
 
-          <div className="ch-avatar">{otherInit?.toUpperCase()}</div>
+            <div className="ch-avatar">{otherInit?.toUpperCase()}</div>
 
-          <div className="ch-header-info">
-            <div className="ch-header-name">
-              {otherUser?.first_name ? `${otherUser.first_name} ${otherUser.last_name || ''}`.trim() : otherUser?.username || 'Utilisateur'}
-            </div>
-            <div className="ch-header-sub">
-              {(() => {
-                const activeTypers = Object.entries(typingUsers).filter(([,v]) => v).map(([k]) => k);
-                if (activeTypers.length > 0) {
-                  return (
-                    <span className="ch-typing-header">
-                      <span className="ch-typing-dots"><span/><span/><span/></span>
-                      {activeTypers[0]} est en train d’écrire…
-                    </span>
-                  );
-                }
-                return (
-                  <div className="ch-status-pill">
-                    <span className={`ch-status-dot ${isConnected ? 'connected' : wsStatus === 'connecting' ? 'connecting' : 'disconnected'}`}></span>
-                    {isConnected ? 'En ligne' : wsStatus === 'connecting' ? 'Connexion en cours...' : 'Hors ligne'}
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-        </div>
-
-        {/* Service bar */}
-        {reservation?.service?.nom && (
-          <div className="ch-service-bar">
-            <i className="bi bi-briefcase"></i>
-            <span>{reservation.service.nom}</span>
-            <span className="ch-service-price">
-              {Number(reservation.montant).toLocaleString()} FCFA
-            </span>
-          </div>
-        )}
-
-        {/* Offline warning */}
-        {!isConnected && wsStatus !== 'connecting' && (
-          <div className="ch-offline-banner">
-            <i className="bi bi-wifi-off"></i>
-            Connexion interrompue. Reconnexion en cours…
-          </div>
-        )}
-
-        {/* Messages */}
-        <div className="ch-messages">
-          {chatUnavailable ? (
-            <div className="ch-empty">
-              <div className="ch-empty-icon">
-                <i className="bi bi-lock-fill" style={{ color: 'var(--text-muted)' }}></i>
+            <div className="ch-header-info">
+              <div className="ch-header-name">
+                {otherUser?.first_name ? `${otherUser.first_name} ${otherUser.last_name || ''}`.trim() : otherUser?.username || 'Utilisateur'}
               </div>
-              <h4>Chat indisponible</h4>
-              <p>La discussion est fermée ou en attente d'acceptation de la réservation par le prestataire.</p>
-            </div>
-          ) : loadError ? (
-            <div className="ch-empty">
-              <div className="ch-empty-icon">
-                <i className="bi bi-exclamation-triangle-fill"></i>
-              </div>
-              <h4>Erreur de chargement</h4>
-              <p>Impossible de récupérer les messages. Vérifiez votre connexion et réessayez.</p>
-              <button
-                onClick={() => window.location.reload()}
-                style={{ marginTop: 12, padding: '8px 18px', borderRadius: 20, border: 'none', background: 'var(--primary-color)', color: 'white', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Réessayer
-              </button>
-            </div>
-          ) : groupedMessages.length === 0 ? (
-            <div className="ch-empty">
-              <div className="ch-empty-icon">
-                <i className="bi bi-chat-square-dots-fill"></i>
-              </div>
-              <h4>Aucun message</h4>
-              <p>N'hésitez pas à lancer la discussion avec {otherUser?.first_name || otherUser?.username || 'votre artisan'}.</p>
-            </div>
-          ) : groupedMessages.map(item => {
-            if (item.type === 'date') {
-              return <div key={item.key} className="ch-date-sep">{item.label}</div>;
-            }
-            const m = item.data;
-            return (
-              <div key={item.key} className={`ch-msg-row ${m.is_me ? 'me' : 'other'}`}>
-                {!m.is_me && (
-                  <div className="ch-msg-mini-avatar">{otherInit?.toUpperCase()}</div>
-                )}
-                <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`} style={m.status === 'failed' ? { opacity: 0.6, border: '1px solid #f87171' } : undefined}>
-                  {m.image_url && (
-                    <div style={{ marginBottom: m.message ? 8 : 0, borderRadius: 12, overflow: 'hidden', maxWidth: '240px' }}>
-                      <img
-                        src={m.image_url}
-                        alt="Attachment"
-                        style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', cursor: 'pointer' }}
-                        onClick={() => window.open(m.image_url, '_blank')}
-                      />
-                    </div>
-                  )}
-                  {m.audio_url && (
-                    <div style={{ marginBottom: m.message && m.message !== '🎙️ Note vocale' ? 8 : 0, marginTop: 4 }}>
-                      <audio controls src={m.audio_url} style={{ height: 34, outline: 'none', borderRadius: 8, maxWidth: '220px' }} />
-                    </div>
-                  )}
-                  {m.message && m.message !== '🎙️ Note vocale' && <span>{m.message}</span>}
-                  {m.message === '🎙️ Note vocale' && !m.audio_url && <span style={{ opacity: 0.8, fontStyle: 'italic' }}>🎙️ Note vocale</span>}
-                  <span className="ch-bubble-time">
-                    {fmtTime(m.timestamp)}
-                    {m.is_me && m.status === 'pending' && <i className="bi bi-clock" style={{ marginLeft: 6 }} title="Envoi en cours…"></i>}
-                    {m.is_me && m.status === 'failed' && <i className="bi bi-exclamation-circle-fill" style={{ marginLeft: 6, color: '#f87171' }} title={m.error || "Échec de l'envoi"}></i>}
-                    {m.is_me && m.status === 'sent_no_broadcast' && <i className="bi bi-cloud-check" style={{ marginLeft: 6 }} title="Enregistré, diffusion en direct retardée"></i>}
-                    {m.is_me && m.status === 'offline_queued' && <i className="bi bi-cloud-arrow-up" style={{ marginLeft: 6, color: '#f59e0b' }} title="En attente de connexion…"></i>}
-                    {/* Accusé de lecture : double coche */}
-                    {m.is_me && (m.status === 'sent' || !m.status) && (
-                      m.lu
-                        ? <i className="bi bi-check2-all" style={{ marginLeft: 6, color: '#60a5fa' }} title="Lu"></i>
-                        : <i className="bi bi-check2" style={{ marginLeft: 6, opacity: 0.6 }} title="Envoyé"></i>
-                    )}
-                  </span>
+              <div className="ch-header-sub">
+                <div className="ch-status-pill">
+                  <span className={`ch-status-dot ${isConnected ? 'connected' : wsStatus === 'connecting' ? 'connecting' : 'disconnected'}`}></span>
+                  {isConnected ? 'En ligne' : wsStatus === 'connecting' ? 'Connexion en cours...' : 'Hors ligne'}
                 </div>
               </div>
-            );
-          })}
-          {/* Indicateur de frappe */}
-          {Object.entries(typingUsers).some(([,v]) => v) && (
-            <div className="ch-typing-row">
-              <div className="ch-msg-mini-avatar">{otherInit?.toUpperCase()}</div>
-              <div className="ch-bubble other ch-typing-bubble">
-                <span className="ch-typing-dots"><span/><span/><span/></span>
-              </div>
             </div>
-          )}
-          <div ref={endRef}></div>
-        </div>
-
-        {/* Input */}
-        <div className="ch-input-area">
-          {audioBlob && (
-            <div className="ch-audio-preview">
-              <i className="bi bi-soundwave" style={{ color: '#16a34a', fontSize: '1.1rem' }}></i>
-              <audio controls src={URL.createObjectURL(audioBlob)} style={{ height: 36, flex: 1, outline: 'none' }} />
-              <button
-                onClick={() => sendAudio(audioBlob)}
-                disabled={isSending}
-                style={{ padding: '6px 14px', borderRadius: 10, border: 'none', background: '#16a34a', color: 'white', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
-              >
-                <i className="bi bi-send-fill"></i> Envoyer
-              </button>
-              <button
-                onClick={() => setAudioBlob(null)}
-                style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--border-light)', background: 'transparent', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          {imagePreview && (
-            <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: 'var(--bg-primary)', borderRadius: 12 }}>
-              <img src={imagePreview} alt="Preview" style={{ height: 80, borderRadius: 8, objectFit: 'cover' }} />
-              <button
-                onClick={() => { setSelectedImage(null); setImagePreview(null); }}
-                style={{ position: 'absolute', top: -6, right: -6, background: '#ef4444', color: 'white', border: 'none', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 'bold' }}
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          <div className="ch-input-row">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isChatClosed}
-              style={{ background: 'var(--bg-primary)', border: '1.5px solid var(--border-light)', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
-              onMouseEnter={e => e.currentTarget.style.background = 'var(--border-light)'}
-              onMouseLeave={e => e.currentTarget.style.background = 'var(--bg-primary)'}
-              title="Envoyer une image"
-            >
-              <i className="bi bi-image"></i>
-            </button>
-            <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" style={{ display: 'none' }} />
-
-            {/* Mic button */}
-            <button
-              className={`ch-mic-btn${isRecording ? ' recording' : ''}`}
-              disabled={isChatClosed || isSending}
-              title={isRecording ? 'Arrêter l\'enregistrement' : 'Note vocale'}
-              onClick={isRecording ? stopRecording : startRecording}
-            >
-              <i className={`bi bi-${isRecording ? 'stop-circle-fill' : 'mic-fill'}`}></i>
-            </button>
-
-            <div className="ch-input-wrap">
-              <textarea
-                id="chat-message-input"
-                name="chatMessage"
-                className="ch-input"
-                placeholder={
-                  isChatClosed
-                    ? 'La discussion est fermée (réservation terminée/annulée)'
-                    : isConnected
-                    ? 'Écrivez votre message…'
-                    : 'Connexion...'
-                }
-                aria-label="Écrivez votre message"
-                value={input}
-                onChange={e => handleInputChange(e.target.value)}
-                onKeyDown={handleKey}
-                disabled={!isConnected || isChatClosed}
-                rows={1}
-              />
-            </div>
-            <button
-              className="ch-send-btn"
-              onClick={sendMessage}
-              disabled={(!input.trim() && !selectedImage) || !isConnected || isChatClosed || isSending}
-              title="Envoyer"
-              aria-label="Envoyer le message"
-            >
-              {isSending ? (
-                <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,.4)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'ch-spin .7s linear infinite', display: 'inline-block' }} />
-              ) : (
-                <i className="bi bi-send-fill" aria-hidden="true"></i>
-              )}
-            </button>
           </div>
-        </div>
 
+          {/* Service bar */}
+          {reservation?.service?.nom && (
+            <div className="ch-service-bar">
+              <i className="bi bi-briefcase"></i>
+              <span>{reservation.service.nom}</span>
+              <span className="ch-service-price">
+                {Number(reservation.montant).toLocaleString()} FCFA
+              </span>
+            </div>
+          )}
+
+          {/* Offline warning */}
+          {!isConnected && wsStatus !== 'connecting' && (
+            <div className="ch-offline-banner">
+              <i className="bi bi-wifi-off"></i>
+              Connexion interrompue. Reconnexion en cours…
+            </div>
+          )}
+
+          {/* Messages */}
+          <div className="ch-messages">
+            {chatUnavailable ? (
+              <div className="ch-empty">
+                <div className="ch-empty-icon">
+                  <i className="bi bi-lock-fill" style={{ color: '#64748b' }}></i>
+                </div>
+                <h4>Chat indisponible</h4>
+                <p>La discussion est fermée ou en attente d'acceptation de la réservation par le prestataire.</p>
+              </div>
+            ) : loadError ? (
+              <div className="ch-empty">
+                <div className="ch-empty-icon">
+                  <i className="bi bi-exclamation-triangle-fill"></i>
+                </div>
+                <h4>Erreur de chargement</h4>
+                <p>Impossible de récupérer les messages. Vérifiez votre connexion et réessayez.</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  style={{ marginTop: 12, padding: '8px 18px', borderRadius: 20, border: 'none', background: '#0284c7', color: 'white', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Réessayer
+                </button>
+              </div>
+            ) : groupedMessages.length === 0 ? (
+              <div className="ch-empty">
+                <div className="ch-empty-icon">
+                  <i className="bi bi-chat-square-dots-fill"></i>
+                </div>
+                <h4>Aucun message</h4>
+                <p>N'hésitez pas à lancer la discussion avec {otherUser?.first_name || otherUser?.username || 'votre artisan'}.</p>
+              </div>
+            ) : groupedMessages.map(item => {
+              if (item.type === 'date') return (
+                <div key={item.key} className="ch-date-sep">{item.label}</div>
+              );
+              const m = item.data;
+              return (
+                <div key={item.key} className={`ch-msg-row ${m.is_me ? 'me' : 'other'}`}>
+                  {!m.is_me && (
+                    <div className="ch-msg-mini-avatar">{otherInit?.toUpperCase()}</div>
+                  )}
+                  <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`} style={m.status === 'failed' ? { opacity: 0.6, border: '1px solid #f87171' } : undefined}>
+                    {m.image_url && (
+                      <div style={{ marginBottom: m.message ? 8 : 0, borderRadius: 12, overflow: 'hidden', maxWidth: '240px' }}>
+                        <img src={m.image_url} alt="Attachment" style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', cursor: 'pointer' }} 
+                          onClick={() => window.open(m.image_url, '_blank')} />
+                      </div>
+                    )}
+                    {(m.audio_url) && (
+                      <div style={{ marginBottom: m.message && m.message !== '🎙️ Note vocale' ? 8 : 0, marginTop: 4 }}>
+                        <audio controls src={m.audio_url} style={{ height: 34, outline: 'none', borderRadius: 8, maxWidth: '220px' }} />
+                      </div>
+                    )}
+                    {m.message && m.message !== '🎙️ Note vocale' && <span>{m.message}</span>}
+                    {m.message === '🎙️ Note vocale' && !m.audio_url && <span style={{ opacity: 0.8, fontStyle: 'italic' }}>🎙️ Note vocale</span>}
+                    <span className="ch-bubble-time">
+                      {fmtTime(m.timestamp)}
+                      {m.is_me && m.status === 'pending' && <i className="bi bi-clock" style={{ marginLeft: 6 }} title="Envoi en cours…"></i>}
+                      {m.is_me && m.status === 'failed' && <i className="bi bi-exclamation-circle-fill" style={{ marginLeft: 6, color: '#f87171' }} title={m.error || 'Échec de l\'envoi'}></i>}
+                      {m.is_me && m.status === 'sent_no_broadcast' && <i className="bi bi-cloud-check" style={{ marginLeft: 6 }} title="Enregistré, diffusion en direct retardée"></i>}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={endRef}></div>
+          </div>
+
+          {/* Input */}
+          <div className="ch-input-area">
+            {audioBlob && (
+              <div className="ch-audio-preview">
+                <i className="bi bi-soundwave" style={{ color: '#16a34a', fontSize: '1.1rem' }}></i>
+                <audio controls src={URL.createObjectURL(audioBlob)} style={{ height: 36, flex: 1, outline: 'none' }} />
+                <button onClick={() => sendAudio(audioBlob)} disabled={isSending}
+                  style={{ padding: '6px 14px', borderRadius: 10, border: 'none', background: '#16a34a', color: 'white', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <i className="bi bi-send-fill"></i> Envoyer
+                </button>
+                <button onClick={() => setAudioBlob(null)}
+                  style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid #e2e8f0', background: 'transparent', color: '#64748b', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
+              </div>
+            )}
+            {imagePreview && (
+              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: '#f1f5f9', borderRadius: 12 }}>
+                <img src={imagePreview} alt="Preview" style={{ height: 80, borderRadius: 8, objectFit: 'cover' }} />
+                <button onClick={() => { setSelectedImage(null); setImagePreview(null); }}
+                  style={{ position: 'absolute', top: -6, right: -6, background: '#ef4444', color: 'white', border: 'none', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 'bold' }}>✕</button>
+              </div>
+            )}
+            <div className="ch-input-row">
+              <button onClick={() => fileInputRef.current?.click()} disabled={isChatClosed}
+                style={{ background: '#f1f5f9', border: '1.5px solid #e2e8f0', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
+                onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
+                onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+                title="Envoyer une image">
+                <i className="bi bi-image"></i>
+              </button>
+              <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" style={{ display: 'none' }} />
+
+              {/* Mic button */}
+              <button
+                className={`ch-mic-btn${isRecording ? ' recording' : ''}`}
+                disabled={isChatClosed || isSending}
+                title={isRecording ? 'Arrêter l\'enregistrement' : 'Note vocale'}
+                onClick={isRecording ? stopRecording : startRecording}
+              >
+                <i className={`bi bi-${isRecording ? 'stop-circle-fill' : 'mic-fill'}`}></i>
+              </button>
+
+              <div className="ch-input-wrap">
+                <textarea
+                  id="chat-message-input"
+                  name="chatMessage"
+                  className="ch-input"
+                  placeholder={
+                    isChatClosed
+                      ? 'La discussion est fermée (réservation terminée/annulée)'
+                      : isConnected
+                      ? 'Écrivez votre message…'
+                      : 'Connexion...'
+                  }
+                  aria-label="Écrivez votre message"
+                  value={input}
+                  onChange={e => setInput(e.target.value)}
+                  onKeyDown={handleKey}
+                  disabled={!isConnected || isChatClosed}
+                  rows={1}
+                />
+              </div>
+              <button className="ch-send-btn" onClick={sendMessage} disabled={(!input.trim() && !selectedImage) || !isConnected || isChatClosed || isSending} title="Envoyer" aria-label="Envoyer le message">
+                {isSending ? (
+                  <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,.4)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'ch-spin .7s linear infinite', display: 'inline-block' }} />
+                ) : (
+                  <i className="bi bi-send-fill" aria-hidden="true"></i>
+                )}
+              </button>
+            </div>
+          </div>
+
+        </div>
       </div>
-    </div>
+    </>
   );
 }

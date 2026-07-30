@@ -1,20 +1,22 @@
-/* Forcer le thème clair et supprimer le dark mode */
-:root{color-scheme: light;}
-:root{--bg-primary:#ffffff;--bg-tertiary:#f3f4f6;--border-light:rgba(148,163,184,0.35);}
-
 html, body {
   margin: 0;
   font-family: 'Plus Jakarta Sans', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Standard property alongside the vendor-prefixed one injected by
+     third-party libs (e.g. -webkit-text-size-adjust), for Chrome 54+ /
+     Chrome Android 54+ / Edge 79+ support in addition to Safari/iOS. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
-* { font-family: inherit; }
+* {
+  font-family: inherit;
+}
+
+
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
-

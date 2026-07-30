@@ -179,7 +179,7 @@ const MBN_STYLES = `
   width: 28px;
   height: 28px;
   border-radius: 9px;
-  background: linear-gradient(135deg, var(--primary-color), #4f46e5);
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -227,18 +227,14 @@ export default function MobileBottomNav({ unreadCount = 0 }) {
   // eslint-disable-next-line no-unused-vars
   const [ripple, setRipple] = useState(null);
 
-  const isActive = (path) => {
-    if (path === '/') {
-      return location.pathname === '/' || location.pathname === '/services';
-    }
-    return location.pathname === path;
-  };
+  const isActive = (path) => location.pathname === path;
 
-  const handleNav = (to, e) => {
+  const handleNav = async (to, e) => {
+    await triggerHaptic(ImpactStyle.Light);
+    // ripple effect
     const rect = e.currentTarget.getBoundingClientRect();
     setRipple({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: Date.now() });
     setTimeout(() => setRipple(null), 500);
-    triggerHaptic(ImpactStyle.Light).catch(() => {});
     navigate(to);
   };
 
@@ -254,7 +250,7 @@ export default function MobileBottomNav({ unreadCount = 0 }) {
     ? user.is_staff
       ? 'Admin'
       : user.type_compte === 'prestataire'
-      ? 'Pro'
+      ? 'Dashboard'
       : 'Profil'
     : 'Connexion';
 
@@ -263,40 +259,52 @@ export default function MobileBottomNav({ unreadCount = 0 }) {
       <style>{MBN_STYLES}</style>
       <nav className="mbn-bar" aria-label="Navigation principale">
         <div className="mbn-inner">
-          {/* Services */}
+          {/* Accueil */}
           <button
             className={`mbn-item ${isActive('/') ? 'active' : ''}`}
             onClick={(e) => handleNav('/', e)}
+            aria-label="Accueil"
+          >
+            <div className="mbn-icon-wrap">
+              <i className={`bi ${isActive('/') ? 'bi-house-door-fill' : 'bi-house-door'} mbn-icon`} />
+            </div>
+            <span className="mbn-label">Accueil</span>
+          </button>
+
+          {/* Services */}
+          <button
+            className={`mbn-item ${isActive('/services') ? 'active' : ''}`}
+            onClick={(e) => handleNav('/services', e)}
             aria-label="Services"
           >
             <div className="mbn-icon-wrap">
-              <i className={`bi ${isActive('/') ? 'bi-grid-3x3-gap-fill' : 'bi-grid-3x3-gap'} mbn-icon`} />
+              <i className={`bi ${isActive('/services') ? 'bi-grid-3x3-gap-fill' : 'bi-grid-3x3-gap'} mbn-icon`} />
             </div>
             <span className="mbn-label">Services</span>
           </button>
 
-          {/* Carte */}
+          {/* Prestataires */}
+          <button
+            className={`mbn-item ${isActive('/prestataires') ? 'active' : ''}`}
+            onClick={(e) => handleNav('/prestataires', e)}
+            aria-label="Prestataires"
+          >
+            <div className="mbn-icon-wrap">
+              <i className={`bi ${isActive('/prestataires') ? 'bi-people-fill' : 'bi-people'} mbn-icon`} />
+            </div>
+            <span className="mbn-label">Pros</span>
+          </button>
+
+          {/* Ateliers */}
           <button
             className={`mbn-item ${isActive('/ateliers') ? 'active' : ''}`}
             onClick={(e) => handleNav('/ateliers', e)}
-            aria-label="Carte"
+            aria-label="Ateliers"
           >
             <div className="mbn-icon-wrap">
               <i className={`bi ${isActive('/ateliers') ? 'bi-geo-alt-fill' : 'bi-geo-alt'} mbn-icon`} />
             </div>
             <span className="mbn-label">Carte</span>
-          </button>
-
-          {/* Artisans */}
-          <button
-            className={`mbn-item ${isActive('/prestataires') ? 'active' : ''}`}
-            onClick={(e) => handleNav('/prestataires', e)}
-            aria-label="Artisans"
-          >
-            <div className="mbn-icon-wrap">
-              <i className={`bi ${isActive('/prestataires') ? 'bi-people-fill' : 'bi-people'} mbn-icon`} />
-            </div>
-            <span className="mbn-label">Artisans</span>
           </button>
 
           {/* Profile / Connexion */}

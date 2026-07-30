@@ -27,11 +27,13 @@
 @media (max-width: 900px) {
   html {
     -webkit-overflow-scrolling: touch;
+    overflow-x: hidden;
   }
 
   body {
     -webkit-overflow-scrolling: touch;
-    overscroll-behavior-y: none;
+    overscroll-behavior-y: contain;
+    overflow-x: hidden;
   }
 
   /* Prevent text size adjustment on orientation change */
@@ -279,36 +281,12 @@
   }
 }
 
-/* ─── Mobile-only: make the main content area account for top navbar ───
-   NOTE: on ne force plus min-height: 100dvh ici. .App (min-height:100vh)
-   + .App > main (flex:1) suffisent déjà à faire remplir "main" sur toute
-   la hauteur disponible sous la navbar. Ajouter un min-height:100dvh en
-   plus faisait déborder "main" d'une hauteur égale à celle de la navbar,
-   ce qui créait l'espace blanc visible sous les formulaires (Login,
-   Register) uniquement en mobile, puisque cette règle est scoped
-   max-width:900px et n'existe pas sur desktop. */
+/* ─── Mobile-only: make the main content area account for top navbar ─── */
 @media (max-width: 900px) {
   main {
+    min-height: 100dvh;
     /* Account for bottom nav + safe area */
     padding-bottom: calc(var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
-    /* Le fond de "main" doit correspondre au thème de la page : sans ça, la
-       bande réservée ci-dessus (le padding-bottom) n'a aucune couleur et
-       laisse transparaître le fond clair de body/#root, ce qui donnait
-       l'impression d'un "espace blanc" juste au-dessus de la bottom nav,
-       visible sur Home, Login et Register. */
-    background: var(--bg-primary);
-  }
-
-  /* Login/Register ont leur propre fond sombre (indépendant du thème) qui
-     doit couvrir TOUTE la hauteur de "main", bottom-nav comprise. On retire
-     donc le padding-bottom de "main" pour ces pages précises, et on le
-     reporte sur le conteneur de la page lui-même (voir App.css), pour que
-     son propre fond foncé s'étende jusqu'en bas sans zone non colorée. */
-  main:has(.login-container),
-  main:has(.rf-page),
-  main:has(.rp-page) {
-    padding-bottom: 0;
-    background: transparent;
   }
 }
 

@@ -26,19 +26,18 @@ const MOOD_LABELS = [
   { key: 'professional', icon: '💼', label: 'Pro' },
 ];
 
-const renderFormatting = (text, keyPrefix) => {
+const renderFormatting = (text) => {
   const parts = text.split('**');
   return parts.map((part, index) => {
     const isBold = index % 2 === 1;
     const lines = part.split('\n');
     const content = lines.map((line, lineIdx) => (
-      <React.Fragment key={`${keyPrefix}-${index}-line-${lineIdx}`}>
+      <React.Fragment key={lineIdx}>
         {line}
         {lineIdx < lines.length - 1 && <br />}
       </React.Fragment>
     ));
-    const finalKey = `${keyPrefix}-${index}`;
-    return isBold ? <strong key={finalKey}>{content}</strong> : <span key={finalKey}>{content}</span>;
+    return isBold ? <strong key={index}>{content}</strong> : <span key={index}>{content}</span>;
   });
 };
 
@@ -48,33 +47,26 @@ const renderMessageContent = (content) => {
   const parts = [];
   let lastIndex = 0;
   let match;
-  let sectionIndex = 0;
 
   while ((match = linkRegex.exec(content)) !== null) {
     const textBefore = content.substring(lastIndex, match.index);
-    if (textBefore) {
-      parts.push(...renderFormatting(textBefore, `before-${sectionIndex}`));
-    }
+    if (textBefore) parts.push(...renderFormatting(textBefore));
 
     const label = match[1];
     const url = match[2];
-    const linkKey = `link-${sectionIndex}-${match.index}`;
 
     if (url.startsWith('/')) {
-      parts.push(<Link key={linkKey} to={url} className="cb-link">{label}</Link>);
+      parts.push(<Link key={match.index} to={url} className="cb-link">{label}</Link>);
     } else {
-      parts.push(<a key={linkKey} href={url} target="_blank" rel="noopener noreferrer" className="cb-link">{label}</a>);
+      parts.push(<a key={match.index} href={url} target="_blank" rel="noopener noreferrer" className="cb-link">{label}</a>);
     }
     lastIndex = linkRegex.lastIndex;
-    sectionIndex++;
   }
 
   const textAfter = content.substring(lastIndex);
-  if (textAfter) {
-    parts.push(...renderFormatting(textAfter, `after-${sectionIndex}`));
-  }
+  if (textAfter) parts.push(...renderFormatting(textAfter));
 
-  return parts;
+  return parts.length > 0 ? parts : renderFormatting(content);
 };
 
 export default function Chatbot() {
@@ -165,17 +157,8 @@ export default function Chatbot() {
     const text = ((overrideText ?? message) || '').trim();
     if (!text || loading) return;
 
-    const moodMeta =
-      mood === 'urgent'
-        ? { tag: '[URGENT] ', emoji: '🚨', prefix: 'Réponse rapide et actionnable : ' }
-        : mood === 'professional'
-        ? { tag: '[PRO] ', emoji: '💼', prefix: 'Réponse claire et structurée : ' }
-        : { tag: '', emoji: '😊', prefix: 'Réponse simple et conviviale : ' };
-
-    // Influencer légèrement la forme de la réponse côté backend (texte), tout en gardant
-    // des messages courts pour éviter les overlaps UI.
-    const finalText = `${moodMeta.tag}${moodMeta.emoji} ${moodMeta.prefix}${text}`;
-
+    const moodPrefix = mood === 'urgent' ? '[URGENT] ' : mood === 'professional' ? '[PRO] ' : '';
+    const finalText = moodPrefix + text;
 
     const userMsg = { role: 'user', content: text, time: getTime() };
     setMessages(prev => [...prev, userMsg]);
@@ -394,16 +377,17 @@ export default function Chatbot() {
 
             <form className="cb-input-wrap" onSubmit={handleSendMessage}>
               {/* Voice button */}
-              <button
-                type="button"
-                className={`cb-voice-btn ${isListening ? 'listening' : ''}`}
-                onClick={recognition ? toggleListening : () => alert("La reconnaissance vocale n'est pas supportée par votre navigateur actuel ou l'application mobile.")}
-                aria-label={isListening ? 'Arrêter la dictée' : 'Dicter un message'}
-                title="Dicter"
-                style={!recognition ? { opacity: 0.5 } : {}}
-              >
-                <i className={`bi ${isListening ? 'bi-stop-circle-fill' : 'bi-mic'}`} />
-              </button>
+              {recognition && (
+                <button
+                  type="button"
+                  className={`cb-voice-btn ${isListening ? 'listening' : ''}`}
+                  onClick={toggleListening}
+                  aria-label={isListening ? 'Arrêter la dictée' : 'Dicter un message'}
+                  title="Dicter"
+                >
+                  <i className={`bi ${isListening ? 'bi-stop-circle-fill' : 'bi-mic'}`} />
+                </button>
+              )}
 
               <div className="cb-input-inner">
                 <textarea
