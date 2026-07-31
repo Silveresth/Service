@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     AuthViewSet, CompteViewSet, ServiceViewSet, ReservationViewSet,
     PrestataireViewSet, AtelierViewSet, CategorieViewSet, AdminViewSet,
-    EvaluationViewSet, NotificationViewSet, initier_paiement, initier_paiement_abonnement, paygate_callback, verifier_paiement, SmartMatchViewSet,
+    EvaluationViewSet, NotificationViewSet, initier_paiement, initier_paiement_abonnement, initier_recharge_solde, paygate_callback, verifier_paiement, SmartMatchViewSet,
     mes_points_fidelite, prestataire_profil, rapport_pdf_admin, ajouter_points, chatbot_view, DemandeRetraitViewSet,
     SignalementViewSet, FavoriViewSet, FCMViewSet
 )
@@ -28,6 +28,7 @@ router.register('admin',         AdminViewSet,        basename='admin')
 urlpatterns = router.urls + [
     path('paiement/initier/',       initier_paiement,     name='paiement-initier'),
     path('paiement/abonnement/initier/', initier_paiement_abonnement, name='paiement-abonnement-initier'),
+    path('paiement/recharge/initier/', initier_recharge_solde, name='paiement-recharge-initier'),
     path('paiement/callback/',      paygate_callback,     name='paiement-callback'),
     path('paiement/statut/',        verifier_paiement,    name='paiement-statut'),
     path('fidelite/mes-points/',    mes_points_fidelite,  name='fidelite-points'),

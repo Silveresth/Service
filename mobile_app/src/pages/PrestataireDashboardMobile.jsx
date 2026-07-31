@@ -116,6 +116,16 @@ export default function PrestataireDashboardMobile() {
 
   useEffect(() => { loadData(); }, [user]);
 
+  // ── Reset data on role switch to avoid cross-role data leakage ──────────────
+  useEffect(() => {
+    const handleRoleSwitch = () => {
+      setReservations([]);
+      setStats({});
+    };
+    window.addEventListener('role_switched', handleRoleSwitch);
+    return () => window.removeEventListener('role_switched', handleRoleSwitch);
+  }, []);
+
   // ── Auto-polling (silent refresh every 20s) ──────────────────────────────
   useEffect(() => {
     const interval = setInterval(() => {

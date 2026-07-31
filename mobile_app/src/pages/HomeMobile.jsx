@@ -18,8 +18,6 @@ export default function HomeMobile() {
   // ne doit rien voir de différent pendant que les données se mettent à jour.
   const [refreshing, setRefreshing] = useState(false);
 
-  // Fidélité points (clients only)
-  const [fidelitePoints, setFidelitePoints] = useState(null);
   const isClient = user && !(user.type_compte === 'prestataire' || user.is_prestataire);
 
   const sortedServices = React.useMemo(() => {
@@ -95,13 +93,7 @@ export default function HomeMobile() {
     fetchHomeData(false);
   }, []);
 
-  // Fetch fidélité points for clients
-  useEffect(() => {
-    if (!isClient) return;
-    api.get('/fidelite/mes-points/')
-      .then(res => setFidelitePoints(res.data))
-      .catch(() => {});
-  }, [isClient]);
+
 
   useEffect(() => {
     if (slides.length <= 1) return;
@@ -196,52 +188,7 @@ export default function HomeMobile() {
           </div>
         </div>
 
-        {/* Fidélité Points Mini-Badge (clients uniquement) */}
-        {isClient && fidelitePoints !== null && (
-          <div
-            onClick={() => navigate('/mon-compte')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(16,185,129,0.08) 100%)',
-              border: '1px solid rgba(99,102,241,0.22)',
-              borderRadius: 16,
-              padding: '10px 16px',
-              marginBottom: 14,
-              cursor: 'pointer',
-              transition: 'opacity 0.2s'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: '1.4rem' }}>
-                {fidelitePoints.points >= 10 ? '💎' : fidelitePoints.points >= 5 ? '🏆' : '⭐'}
-              </span>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Points Fidélité
-                </div>
-                <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.2 }}>
-                  {fidelitePoints.points}
-                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginLeft: 4 }}>pts</span>
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{
-                background: fidelitePoints.points >= 10 ? 'rgba(99,102,241,0.2)' : fidelitePoints.points >= 5 ? 'rgba(245,158,11,0.15)' : 'rgba(180,83,9,0.15)',
-                color: fidelitePoints.points >= 10 ? '#818cf8' : fidelitePoints.points >= 5 ? '#fbbf24' : '#d97706',
-                padding: '3px 9px',
-                borderRadius: 8,
-                fontSize: '0.7rem',
-                fontWeight: 700
-              }}>
-                {fidelitePoints.points >= 10 ? 'Platine' : fidelitePoints.points >= 5 ? 'Or' : 'Bronze'}
-              </span>
-              <i className="bi bi-chevron-right" style={{ color: '#64748b', fontSize: '0.75rem' }} />
-            </div>
-          </div>
-        )}
+
 
         {/* Banner Smart Match (matching Web NLP matching) */}
         <div

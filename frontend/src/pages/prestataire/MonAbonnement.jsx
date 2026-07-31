@@ -161,6 +161,22 @@ const STYLE = `
   box-shadow: 0 20px 40px rgba(217, 119, 6, 0.09);
 }
 
+/* Active plan highlights */
+.sub-card.sub-card-active {
+  border: 2.5px solid #0284c7 !important;
+  box-shadow: 0 0 0 4px rgba(2,132,199,0.1), 0 20px 40px rgba(2,132,199,0.12) !important;
+  transform: translateY(-6px);
+  padding-top: 44px;
+}
+.sub-card.sub-card-active.sub-card-active-pro {
+  border-color: #16a34a !important;
+  box-shadow: 0 0 0 4px rgba(22,163,74,0.1), 0 20px 40px rgba(22,163,74,0.12) !important;
+}
+.sub-card.sub-card-active.sub-card-active-prestige {
+  border-color: #d97706 !important;
+  box-shadow: 0 0 0 4px rgba(217,119,6,0.1), 0 20px 40px rgba(217,119,6,0.12) !important;
+}
+
 .sub-badge-pop {
   position: absolute;
   top: 18px;
@@ -438,7 +454,45 @@ export default function MonAbonnement() {
   const [payPhone, setPayPhone] = useState('');
   const [payNetwork, setPayNetwork] = useState('flooz');
   const [payError, setPayError] = useState('');
+  const [rechargeModal, setRechargeModal] = useState(false);
+  const [rechargeMontant, setRechargeMontant] = useState('');
+  const [rechargePhone, setRechargePhone] = useState('');
+  const [rechargeNetwork, setRechargeNetwork] = useState('flooz');
+  const [rechargeError, setRechargeError] = useState('');
   const navigate = useNavigate();
+
+  const handleRecharge = async () => {
+    if (!rechargeMontant || parseInt(rechargeMontant) <= 0) {
+      setRechargeError('Entrez un montant valide supérieur à 0.');
+      return;
+    }
+    if (!rechargePhone) {
+      setRechargeError('Entrez votre numéro de téléphone.');
+      return;
+    }
+    setSubmitting(true);
+    setRechargeError('');
+    try {
+      const res = await api.post('/paiement/recharge/initier/', {
+        montant: rechargeMontant,
+        phone_number: rechargePhone,
+        network: rechargeNetwork
+      });
+      if (res.data.simulation) {
+        const refreshed = await api.get('/prestataires/stats/');
+        setProfile(refreshed.data);
+        setRechargeModal(false);
+        triggerToast(`Votre compte a été rechargé de ${parseInt(rechargeMontant).toLocaleString()} FCFA avec succès !`);
+      } else {
+        setRechargeModal(false);
+        triggerToast("Recharge initiée. Veuillez valider le paiement sur votre téléphone.");
+      }
+    } catch (err) {
+      setRechargeError(err.response?.data?.error || "Erreur de communication avec le serveur.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const triggerToast = (msg) => {
     setToastMessage(msg);
@@ -593,11 +647,41 @@ export default function MonAbonnement() {
                 )}
               </div>
             </div>
-            <div className="sub-current-balance">
-              <div className="sub-balance-lbl">Votre solde disponible</div>
-              <div className="sub-balance-val">
-                {profile.solde.toLocaleString()} <span style={{ fontSize: '0.8rem', fontWeight: 800 }}>FCFA</span>
+            <div className="sub-current-balance" style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
+              <div>
+                <div className="sub-balance-lbl">Votre solde disponible</div>
+                <div className="sub-balance-val">
+                  {profile.solde.toLocaleString()} <span style={{ fontSize: '0.8rem', fontWeight: 800 }}>FCFA</span>
+                </div>
               </div>
+              <button 
+                onClick={() => {
+                  setRechargeMontant('');
+                  setRechargePhone('');
+                  setRechargeNetwork('flooz');
+                  setRechargeError('');
+                  setRechargeModal(true);
+                }}
+                style={{
+                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                  color: 'white',
+                  border: 'none',
+                  padding: '8px 16px',
+                  borderRadius: 10,
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  transition: 'transform 0.2s',
+                  fontFamily: 'Outfit, sans-serif'
+                }}
+                onMouseOver={e => e.currentTarget.style.transform = 'scale(1.05)'}
+                onMouseOut={e => e.currentTarget.style.transform = 'none'}
+              >
+                <i className="bi bi-wallet2" /> Recharger le solde
+              </button>
             </div>
           </div>
 
@@ -605,7 +689,12 @@ export default function MonAbonnement() {
           <div className="sub-grid">
             
             {/* GRATUIT */}
-            <div className="sub-card">
+            <div className={`sub-card${isGratuit ? ' sub-card-active' : ''}`}>
+              {isGratuit && (
+                <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', boxShadow: '0 4px 12px rgba(2,132,199,0.4)', zIndex: 2 }}>
+                  <i className="bi bi-check-circle-fill" style={{ marginRight: 4 }} />Votre plan actuel
+                </div>
+              )}
               <h4 className="sub-card-title">Gratuit</h4>
               <div className="sub-card-price">
                 0 <span>FCFA / mois</span>
@@ -618,7 +707,7 @@ export default function MonAbonnement() {
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" />
-                  <span><strong>10%</strong> de commission par vente</span>
+                  <span><strong>15%</strong> de commission par vente</span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" />
@@ -640,7 +729,12 @@ export default function MonAbonnement() {
             </div>
 
             {/* PRO */}
-            <div className="sub-card pro">
+            <div className={`sub-card pro${isPro ? ' sub-card-active sub-card-active-pro' : ''}`}>
+              {isPro && (
+                <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: 'linear-gradient(135deg, #16a34a, #15803d)', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', boxShadow: '0 4px 12px rgba(22,163,74,0.4)', zIndex: 2 }}>
+                  <i className="bi bi-check-circle-fill" style={{ marginRight: 4 }} />Votre plan actuel
+                </div>
+              )}
               <span className="sub-badge-pop" style={{ background: '#f0fdf4', color: '#16a34a' }}>Populaire</span>
               <h4 className="sub-card-title" style={{ color: '#15803d' }}>Professionnel</h4>
               <div className="sub-card-price">
@@ -682,11 +776,16 @@ export default function MonAbonnement() {
             </div>
 
             {/* PRESTIGE */}
-            <div className="sub-card prestige">
+            <div className={`sub-card prestige${isPrestige ? ' sub-card-active sub-card-active-prestige' : ''}`}>
+              {isPrestige && (
+                <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: 'linear-gradient(135deg, #d97706, #b45309)', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', boxShadow: '0 4px 12px rgba(217,119,6,0.4)', zIndex: 2 }}>
+                  <i className="bi bi-check-circle-fill" style={{ marginRight: 4 }} />Votre plan actuel
+                </div>
+              )}
               <span className="sub-badge-pop">Prestige</span>
               <h4 className="sub-card-title" style={{ color: '#b45309' }}>Prestige</h4>
               <div className="sub-card-price">
-                10 000 <span>FCFA / mois</span>
+                15 000 <span>FCFA / mois</span>
               </div>
 
               <ul className="sub-features-list">
@@ -738,7 +837,7 @@ export default function MonAbonnement() {
 
       {/* TRANSACTION MODAL */}
       {buyModal && (() => {
-        const cost = buyModal === 'pro' ? 5000 : buyModal === 'prestige' ? 10000 : 0;
+        const cost = buyModal === 'pro' ? 5000 : buyModal === 'prestige' ? 15000 : 0;
         const dejaPayeGratuit = isReactivationGratuite(buyModal);
         const soldeSuffisant = profile.solde >= cost;
 
@@ -888,6 +987,85 @@ export default function MonAbonnement() {
         </div>
         );
       })()}
+
+      {/* RECHARGE SOLDE MODAL */}
+      {rechargeModal && (
+        <div className="sub-modal-overlay" onClick={() => setRechargeModal(false)}>
+          <div className="sub-modal-box" onClick={e => e.stopPropagation()}>
+            
+            <div className="sub-modal-header">
+              <h5>Recharger votre solde</h5>
+              <button className="sub-modal-close" onClick={() => setRechargeModal(false)}>×</button>
+            </div>
+
+            <div className="sub-modal-body">
+              <p>
+                Ajoutez des fonds sur votre portefeuille virtuel pour payer vos abonnements ou rembourser vos commissions en espèces.
+              </p>
+
+              <div style={{ marginTop: 14 }}>
+                <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                  Montant à recharger (FCFA)
+                </label>
+                <input 
+                  type="number" 
+                  placeholder="Ex: 5000" 
+                  value={rechargeMontant} 
+                  onChange={e => setRechargeMontant(e.target.value)}
+                  style={{ width: '100%', padding: '12px', borderRadius: 10, border: '1.5px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', color: '#0c2340', boxSizing: 'border-box' }} 
+                />
+              </div>
+
+              <div style={{ marginTop: 18 }}>
+                <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                  Réseau Mobile Money
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+                  {[{ val: 'flooz', label: 'Flooz' }, { val: 'tmoney', label: 'Mix By Yas' }].map(m => (
+                    <button key={m.val} onClick={() => setRechargeNetwork(m.val)}
+                      style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${rechargeNetwork === m.val ? '#0284c7' : '#e2e8f0'}`, background: rechargeNetwork === m.val ? '#e0f2fe' : '#f8fafc', color: rechargeNetwork === m.val ? '#0284c7' : '#475569', fontWeight: rechargeNetwork === m.val ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}>
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                  Numéro de téléphone
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
+                  <span style={{ padding: '0 12px', color: '#94a3b8', fontSize: '0.88rem', borderRight: '1px solid #e2e8f0', lineHeight: '46px' }}>+228</span>
+                  <input type="tel" placeholder="90 12 34 56" value={rechargePhone} onChange={e => setRechargePhone(e.target.value)}
+                    style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: '#0c2340' }} />
+                </div>
+              </div>
+
+              {rechargeError && (
+                <div style={{ color: '#dc2626', fontSize: '.82rem', fontWeight: 600, marginTop: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <i className="bi bi-exclamation-circle" />{rechargeError}
+                </div>
+              )}
+            </div>
+
+            <div className="sub-modal-footer">
+              <button className="sub-btn-modal-cancel" onClick={() => setRechargeModal(false)} disabled={submitting}>
+                Annuler
+              </button>
+              <button 
+                className="sub-btn-modal-confirm" 
+                onClick={handleRecharge}
+                disabled={submitting || !rechargeMontant || !rechargePhone}
+                style={{
+                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                  opacity: (submitting || !rechargeMontant || !rechargePhone) ? 0.5 : 1
+                }}
+              >
+                {submitting ? 'Traitement...' : 'Recharger'}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
     </>
   );
 }

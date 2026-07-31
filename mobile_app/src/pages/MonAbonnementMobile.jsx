@@ -14,8 +14,46 @@ export default function MonAbonnementMobile() {
   const [payPhone, setPayPhone] = useState('');
   const [payNetwork, setPayNetwork] = useState('flooz');
   const [payError, setPayError] = useState('');
+  const [rechargeModal, setRechargeModal] = useState(false);
+  const [rechargeMontant, setRechargeMontant] = useState('');
+  const [rechargePhone, setRechargePhone] = useState('');
+  const [rechargeNetwork, setRechargeNetwork] = useState('flooz');
+  const [rechargeError, setRechargeError] = useState('');
 
   const planKey = { PRO: 'pro', PRESTIGE: 'prestige', FREE: 'gratuit' };
+
+  const handleRecharge = async () => {
+    if (!rechargeMontant || parseInt(rechargeMontant) <= 0) {
+      setRechargeError('Entrez un montant valide.');
+      return;
+    }
+    if (!rechargePhone) {
+      setRechargeError('Entrez votre numéro.');
+      return;
+    }
+    setSubmitting(true);
+    setRechargeError('');
+    try {
+      const res = await api.post('/paiement/recharge/initier/', {
+        montant: rechargeMontant,
+        phone_number: rechargePhone,
+        network: rechargeNetwork
+      });
+      if (res.data.simulation) {
+        const refreshed = await api.get('/prestataires/stats/');
+        setProfile(refreshed.data);
+        setRechargeModal(false);
+        showToast(`Votre compte a été rechargé de ${parseInt(rechargeMontant).toLocaleString()} FCFA !`);
+      } else {
+        setRechargeModal(false);
+        showToast("Recharge initiée. Veuillez valider le paiement.");
+      }
+    } catch (err) {
+      setRechargeError(err.response?.data?.error || "Erreur.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     api.get('/prestataires/stats/')
@@ -148,6 +186,32 @@ export default function MonAbonnementMobile() {
               </div>
             </div>
           </div>
+          <div style={{ marginTop: 14, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              onClick={() => {
+                setRechargeMontant('');
+                setRechargePhone('');
+                setRechargeNetwork('flooz');
+                setRechargeError('');
+                setRechargeModal(true);
+              }}
+              style={{
+                background: 'linear-gradient(135deg, #10b981, #059669)',
+                color: 'white',
+                border: 'none',
+                padding: '6px 14px',
+                borderRadius: 10,
+                fontSize: '0.75rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6
+              }}
+            >
+              <i className="bi bi-wallet2" /> Recharger le solde
+            </button>
+          </div>
         </div>
 
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
@@ -203,6 +267,7 @@ export default function MonAbonnementMobile() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: '#cbd5e1', marginTop: 12 }}>
               <div>✓ Jusqu'à 10 services actifs</div>
+              <div>✓ Commission réduite à 3%</div>
               <div>✓ 10 réservations reçues par jour</div>
               <div>✓ Positionnement prioritaire en tête de recherche</div>
               <div>✓ Badge Pro vert vérifié</div>
@@ -249,6 +314,7 @@ export default function MonAbonnementMobile() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: '#cbd5e1', marginTop: 12 }}>
               <div>✓ Tout le plan Pro inclus</div>
+              <div>✓ 0% de commission (100% de gains)</div>
               <div>✓ Services illimités</div>
               <div>✓ Réservations illimitées par jour</div>
               <div>✓ Badge Prestige doré exclusif</div>
@@ -290,7 +356,7 @@ export default function MonAbonnementMobile() {
               </div>
             </div>
             <div style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
-              Jusqu'à 3 services actifs et 3 réservations reçues par jour.
+              Jusqu'à 3 services actifs, 3 réservations reçues par jour et 15% de commission.
             </div>
           </div>
         </div>
@@ -414,6 +480,116 @@ export default function MonAbonnementMobile() {
       </main>
 
       <MobileBottomNav />
+
+      {/* Recharge Modal */}
+      {rechargeModal && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(12,35,64,0.6)', backdropFilter: 'blur(5px)',
+          zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
+        }} onClick={() => setRechargeModal(false)}>
+          <div style={{
+            background: '#172133', borderRadius: 24, padding: 22,
+            width: '100%', maxWidth: 360, border: '1px solid rgba(255,255,255,0.08)'
+          }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc', marginTop: 0, marginBottom: 8 }}>
+              Recharger le solde
+            </h3>
+            <p style={{ color: '#94a3b8', fontSize: '0.82rem', marginBottom: 16 }}>
+              Ajoutez des fonds sur votre portefeuille virtuel pour payer vos abonnements ou vos commissions cash.
+            </p>
+
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', marginBottom: 6, textTransform: 'uppercase' }}>
+              Montant (FCFA)
+            </label>
+            <input
+              type="number"
+              value={rechargeMontant}
+              onChange={e => setRechargeMontant(e.target.value)}
+              placeholder="Ex: 5000"
+              style={{
+                width: '100%', padding: '12px 14px', background: '#1e2b40',
+                border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14,
+                color: '#f8fafc', fontSize: '0.92rem', outline: 'none', marginBottom: 14, boxSizing: 'border-box'
+              }}
+            />
+
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', marginBottom: 6, textTransform: 'uppercase' }}>
+              Réseau Mobile Money
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+              <button
+                type="button"
+                onClick={() => setRechargeNetwork('tmoney')}
+                style={{
+                  padding: '10px', borderRadius: 12, border: rechargeNetwork === 'tmoney' ? '2px solid #facc15' : '1px solid rgba(255,255,255,0.08)',
+                  background: rechargeNetwork === 'tmoney' ? 'rgba(250,204,21,0.15)' : '#1e2b40',
+                  color: rechargeNetwork === 'tmoney' ? '#facc15' : '#94a3b8',
+                  fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer'
+                }}
+              >
+                T-Money
+              </button>
+              <button
+                type="button"
+                onClick={() => setRechargeNetwork('flooz')}
+                style={{
+                  padding: '10px', borderRadius: 12, border: rechargeNetwork === 'flooz' ? '2px solid #0284c7' : '1px solid rgba(255,255,255,0.08)',
+                  background: rechargeNetwork === 'flooz' ? 'rgba(2,132,199,0.15)' : '#1e2b40',
+                  color: rechargeNetwork === 'flooz' ? '#38bdf8' : '#94a3b8',
+                  fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer'
+                }}
+              >
+                Flooz
+              </button>
+            </div>
+
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', marginBottom: 6, textTransform: 'uppercase' }}>
+              Numéro de téléphone
+            </label>
+            <input
+              type="tel"
+              value={rechargePhone}
+              onChange={e => setRechargePhone(e.target.value)}
+              placeholder="Numéro (ex: 90123456)"
+              style={{
+                width: '100%', padding: '12px 14px', background: '#1e2b40',
+                border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14,
+                color: '#f8fafc', fontSize: '0.92rem', outline: 'none', marginBottom: 16, boxSizing: 'border-box'
+              }}
+            />
+
+            {rechargeError && (
+              <div style={{ color: '#ef4444', fontSize: '0.78rem', marginBottom: 12 }}>
+                {rechargeError}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setRechargeModal(false)}
+                style={{
+                  background: 'transparent', border: 'none', color: '#cbd5e1',
+                  fontSize: '0.85rem', fontWeight: 700, padding: '10px 16px', cursor: 'pointer'
+                }}
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleRecharge}
+                disabled={submitting || !rechargeMontant || !rechargePhone}
+                style={{
+                  background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: '#fff',
+                  fontSize: '0.85rem', fontWeight: 800, padding: '10px 20px', borderRadius: 12, cursor: 'pointer',
+                  opacity: (submitting || !rechargeMontant || !rechargePhone) ? 0.5 : 1
+                }}
+              >
+                {submitting ? 'Chargement...' : 'Recharger'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

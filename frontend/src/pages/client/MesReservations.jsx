@@ -335,7 +335,7 @@ export default function MesReservations() {
                       {r.service?.nom || 'Service'}
                     </div>
                     <div style={{ fontSize:'.78rem', color:'#64748b', display:'flex', gap:10, flexWrap:'wrap', marginBottom:5 }}>
-                      <span><i className="bi bi-person me-1" />{r.service?.prestataire?.user?.username || '—'}</span>
+                      <span><i className="bi bi-person me-1" />{isPrestataire ? (r.client?.user?.first_name ? `${r.client.user.first_name} ${r.client.user.last_name || ''}`.trim() : r.client?.user?.username) : (r.service?.prestataire?.user?.first_name ? `${r.service.prestataire.user.first_name} ${r.service.prestataire.user.last_name || ''}`.trim() : r.service?.prestataire?.user?.username || '—')}</span>
                       <span><i className="bi bi-clock me-1" />{fmt(r.date_res || r.created_at)}</span>
                     </div>
                     <span style={{ display:'inline-flex', alignItems:'center', gap:5, padding:'3px 10px', borderRadius:50, fontSize:'.72rem', fontWeight:700, background:s.bg, color:s.color, border:`1px solid ${s.border}` }}>
@@ -354,19 +354,99 @@ export default function MesReservations() {
                 {/* Corps expandé */}
                 {isOpen && (
                   <div style={{ padding:'0 18px 18px', borderTop:'1px solid #f1f5f9', animation:'fadeUp .2s ease' }}>
-                    <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, margin:'14px 0' }}>
+
+                    {/* Provider info block — shown to client */}
+                    {user?.type_compte === 'client' && r.service?.prestataire && (
+                      <div style={{ display:'flex', alignItems:'center', gap:12, background:'linear-gradient(135deg,#eff6ff,#f0f9ff)', borderRadius:14, padding:'12px 14px', margin:'14px 0 10px', border:'1px solid #bae6fd' }}>
+                        <div style={{ width:42, height:42, borderRadius:12, background:'linear-gradient(135deg,#0c2340,#0284c7)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, overflow:'hidden', color:'white', fontWeight:800 }}>
+                          {r.service.prestataire.photo_url
+                            ? <img src={r.service.prestataire.photo_url} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                            : (r.service.prestataire.user?.first_name?.[0] || r.service.prestataire.user?.username?.[0] || '?')}
+                        </div>
+                        <div style={{ flex:1, minWidth:0 }}>
+                          <div style={{ fontSize:'.7rem', color:'#0284c7', fontWeight:700, textTransform:'uppercase', letterSpacing:'.05em', marginBottom:2 }}>Votre prestataire</div>
+                          <div style={{ fontWeight:800, color:'#0c2340', fontSize:'.9rem' }}>
+                            {`${r.service.prestataire.user?.first_name || ''} ${r.service.prestataire.user?.last_name || ''}`.trim() || r.service.prestataire.user?.username || 'Artisan'}
+                          </div>
+                          {r.service.prestataire.specialite && <div style={{ fontSize:'.75rem', color:'#64748b' }}>{r.service.prestataire.specialite}</div>}
+                        </div>
+                        {r.service.prestataire.id && (
+                          <a href={`#/prestataire/${r.service.prestataire.id}`} style={{ padding:'6px 12px', borderRadius:8, background:'#0284c7', color:'white', textDecoration:'none', fontSize:'.72rem', fontWeight:700, flexShrink:0, display:'flex', alignItems:'center', gap:4 }}>
+                            <i className="bi bi-person-fill" /> Profil
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Client info block — shown to provider */}
+                    {user?.type_compte === 'prestataire' && r.client && (
+                      <div style={{ display:'flex', alignItems:'center', gap:12, background:'linear-gradient(135deg,#f0fdf4,#ecfdf5)', borderRadius:14, padding:'12px 14px', margin:'14px 0 10px', border:'1px solid #a7f3d0' }}>
+                        <div style={{ width:42, height:42, borderRadius:12, background:'linear-gradient(135deg,#0c2340,#059669)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, overflow:'hidden', color:'white', fontWeight:800 }}>
+                          {r.client.user?.first_name?.[0] || r.client.user?.username?.[0] || '?'}
+                        </div>
+                        <div style={{ flex:1, minWidth:0 }}>
+                          <div style={{ fontSize:'.7rem', color:'#059669', fontWeight:700, textTransform:'uppercase', letterSpacing:'.05em', marginBottom:2 }}>Votre client</div>
+                          <div style={{ fontWeight:800, color:'#0c2340', fontSize:'.9rem' }}>
+                            {`${r.client.user?.first_name || ''} ${r.client.user?.last_name || ''}`.trim() || r.client.user?.username || 'Client'}
+                          </div>
+                          {r.client.user?.telephone && <div style={{ fontSize:'.75rem', color:'#64748b' }}>📞 {r.client.user.telephone}</div>}
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, margin:'10px 0' }}>
                       {[
                         { lbl:'Date réservation', val:fmt(r.date_res || r.created_at) },
                         { lbl:'Date prestation',  val:r.date_debut ? fmt(r.date_debut) : 'Non définie' },
                         { lbl:'Lieu',             val:r.lieu || 'Non précisé' },
+                        { lbl:'Mode',             val: r.type_demande === 'urgente' ? '🚨 Urgente' : r.type_demande === 'programmee' ? '📅 Programmée' : '📌 Planifiée' },
+                        { lbl:'Déplacement',      val: r.client_se_deplace ? '🚶 Client chez le prestataire' : '🏠 Prestataire se déplace' },
                         { lbl:'Notes',            val:r.notes || 'Aucune note' },
                       ].map((d,i) => (
-                        <div key={i} style={{ background:'var(--bg-detail-box, #f8faff)', borderRadius:10, padding:'10px 12px' }}>
+                        <div key={i} style={{ background:'var(--bg-detail-box, #f8faff)', borderRadius:10, padding:'10px 12px', gridColumn: (i === 5) ? 'span 2' : undefined }}>
                           <div style={{ fontSize:'.68rem', color:'var(--text-muted, #94a3b8)', textTransform:'uppercase', letterSpacing:'.05em', marginBottom:2 }}>{d.lbl}</div>
                           <div style={{ fontSize:'.85rem', fontWeight:600, color:'var(--text-dark, #0c2340)' }}>{d.val}</div>
                         </div>
                       ))}
                     </div>
+
+                    {/* Media attachments from reservation */}
+                    {(r.images?.length > 0 || r.photo || r.audio_url || r.video_url || r.photo_url) && (
+                      <div style={{ marginTop: 14, background: '#f8fafc', borderRadius: 14, padding: 14, border: '1.5px solid #e2e8f0' }}>
+                        <div style={{ fontSize: '.68rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 700, marginBottom: 8 }}>
+                          📁 Médias & Fichiers de la demande
+                        </div>
+                        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                          {/* Image principale si présente */}
+                          {(r.photo_url || r.photo) && (
+                            <div style={{ width: 80, height: 80, borderRadius: 10, overflow: 'hidden', border: '1px solid #cbd5e1', cursor: 'pointer' }} onClick={() => window.open(r.photo_url || r.photo, '_blank')}>
+                              <img src={r.photo_url || r.photo} alt="Demande" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </div>
+                          )}
+                          {/* Galerie d'images */}
+                          {r.images?.map((img, idx) => (
+                            <div key={idx} style={{ width: 80, height: 80, borderRadius: 10, overflow: 'hidden', border: '1px solid #cbd5e1', cursor: 'pointer' }} onClick={() => window.open(img.image_url || img.image, '_blank')}>
+                              <img src={img.image_url || img.image} alt={`Demande ${idx}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </div>
+                          ))}
+                          {/* Audio */}
+                          {(r.audio || r.audio_url) && (
+                            <div style={{ width: '100%', marginTop: 6 }}>
+                              <div style={{ fontSize: '.75rem', fontWeight: 600, color: '#475569', marginBottom: 4 }}>🎙️ Note vocale explicative</div>
+                              <audio controls src={r.audio_url || r.audio} style={{ width: '100%', height: 36, outline: 'none' }} />
+                            </div>
+                          )}
+                          {/* Vidéo */}
+                          {(r.video || r.video_url) && (
+                            <div style={{ width: '100%', marginTop: 8 }}>
+                              <div style={{ fontSize: '.75rem', fontWeight: 600, color: '#475569', marginBottom: 4 }}>🎥 Vidéo explicative</div>
+                              <video controls src={r.video_url || r.video} style={{ width: '100%', maxHeight: 200, borderRadius: 8, background: '#000' }} />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
 
                     {r.statut === 'en_attente_paiement' && !r.prix_fixe && user?.type_compte === 'client' && (
                       <div style={{ background: '#fff9db', border: '1px solid #ffe3d3', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: '#b45309', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>

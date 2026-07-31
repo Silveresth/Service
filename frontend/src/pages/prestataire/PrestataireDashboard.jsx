@@ -113,6 +113,16 @@ export default function PrestataireDashboard() {
     };
   }, []);
 
+  // ── Reset data on role switch ──────────────────────────────────────────────
+  useEffect(() => {
+    const handleRoleSwitch = () => {
+      setRes([]);
+      setStats({});
+    };
+    window.addEventListener('role_switched', handleRoleSwitch);
+    return () => window.removeEventListener('role_switched', handleRoleSwitch);
+  }, []);
+
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   // Ouvre la modale pour fixer le prix avant de confirmer
@@ -963,42 +973,99 @@ export default function PrestataireDashboard() {
 
       {/* Modal KYC */}
       {showKycModal && (
-        <div className="modal-overlay" onClick={() => setShowKycModal(false)} style={{ background: 'rgba(12,35,64,0.6)' }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', borderRadius: '16px' }}>
-            <div className="modal-header-custom" style={{ backgroundColor: '#0c2340', color: 'white' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'white', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <i className="bi bi-patch-check-fill"></i> Soumettre mes documents de vérification (KYC)
+        <div className="modal-overlay" onClick={() => setShowKycModal(false)} style={{ background: 'rgba(12,35,64,0.7)', backdropFilter: 'blur(8px)' }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px', borderRadius: '24px', overflow: 'hidden', padding: 0 }}>
+            <div style={{ background: 'linear-gradient(135deg, #0c2340 0%, #1e3a8a 100%)', padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'white', display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800 }}>
+                <span style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <i className="bi bi-patch-check-fill" style={{ fontSize: '1.1rem' }}></i>
+                </span>
+                Vérification d'identité (KYC)
               </h3>
-              <button onClick={() => setShowKycModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
+              <button onClick={() => setShowKycModal(false)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', width: 32, height: 32, borderRadius: 8, cursor: 'pointer', color: 'white', fontSize: '1.1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
             </div>
             <form onSubmit={handleKycSubmit}>
-              <div className="modal-body-custom" style={{ padding: 24 }}>
-                <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 12, padding: 12, marginBottom: 20, fontSize: '0.85rem', color: '#0369a1' }}>
-                  <i className="bi bi-info-circle-fill me-2"></i>
-                  Votre dossier sera examiné par notre équipe dans les 24-48h. Vous recevrez une notification dès la validation.
+              <div style={{ padding: '20px 24px', background: '#fff' }}>
+                <div style={{ background: 'linear-gradient(135deg, #eff6ff, #f0f9ff)', border: '1px solid #bae6fd', borderRadius: 14, padding: '12px 14px', marginBottom: 20, fontSize: '0.82rem', color: '#0369a1', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <i className="bi bi-info-circle-fill" style={{ fontSize: '1rem', flexShrink: 0, marginTop: 1 }}></i>
+                  <span>Votre dossier sera examiné par notre équipe dans les <strong>24-48h</strong>. Vous recevrez une notification dès la validation.</span>
                 </div>
+
+                {/* Upload Pièce d'identité */}
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ fontWeight: 700, fontSize: '0.85rem', display: 'block', marginBottom: 6 }}>
-                    <i className="bi bi-card-text me-2" style={{ color: '#0284c7' }}></i>
-                    Pièce d'identité (CNI, Passeport) *
+                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: '#0c2340' }}>
+                    <i className="bi bi-card-text" style={{ color: '#0284c7' }}></i>
+                    Pièce d'identité (CNI, Passeport) <span style={{ color: '#ef4444' }}>*</span>
                   </label>
-                  <input type="file" accept="image/*,application/pdf"
-                    onChange={(e) => setKycDocIdentite(e.target.files[0])}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>JPG, PNG ou PDF. Taille max: 5 MB</div>
+                  <div
+                    onClick={() => document.getElementById('kyc-identite-input').click()}
+                    style={{
+                      border: `2px dashed ${kycDocIdentite ? '#0284c7' : '#cbd5e1'}`,
+                      borderRadius: 16, padding: '24px 16px', textAlign: 'center', cursor: 'pointer',
+                      background: kycDocIdentite ? 'linear-gradient(135deg, #eff6ff, #f0f9ff)' : '#f8fafc',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <input type="file" id="kyc-identite-input" hidden accept="image/*,application/pdf"
+                      onChange={(e) => setKycDocIdentite(e.target.files[0])} />
+                    {kycDocIdentite ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
+                        <div style={{ width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg, #0284c7, #0369a1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <i className="bi bi-file-earmark-check-fill" style={{ color: 'white', fontSize: '1.2rem' }}></i>
+                        </div>
+                        <div style={{ textAlign: 'left' }}>
+                          <div style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{kycDocIdentite.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{(kycDocIdentite.size / 1024).toFixed(0)} KB · Cliquer pour changer</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <i className="bi bi-cloud-arrow-up" style={{ fontSize: '2rem', color: '#7dd3fc', display: 'block', marginBottom: 8 }}></i>
+                        <div style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
+                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>JPG, PNG ou PDF · Max 5 MB</div>
+                      </>
+                    )}
+                  </div>
                 </div>
+
+                {/* Upload Diplôme */}
                 <div>
-                  <label style={{ fontWeight: 700, fontSize: '0.85rem', display: 'block', marginBottom: 6 }}>
-                    <i className="bi bi-award-fill me-2" style={{ color: '#059669' }}></i>
-                    Diplôme / Attestation de qualification (optionnel)
+                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: '#0c2340' }}>
+                    <i className="bi bi-award-fill" style={{ color: '#059669' }}></i>
+                    Diplôme / Attestation de qualification <span style={{ color: '#94a3b8', fontWeight: 500 }}>(optionnel)</span>
                   </label>
-                  <input type="file" accept="image/*,application/pdf"
-                    onChange={(e) => setKycDocCertif(e.target.files[0])}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>Attestation professionnelle, certificat de formation, etc.</div>
+                  <div
+                    onClick={() => document.getElementById('kyc-certif-input').click()}
+                    style={{
+                      border: `2px dashed ${kycDocCertif ? '#059669' : '#cbd5e1'}`,
+                      borderRadius: 16, padding: '24px 16px', textAlign: 'center', cursor: 'pointer',
+                      background: kycDocCertif ? 'linear-gradient(135deg, #f0fdf4, #ecfdf5)' : '#f8fafc',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <input type="file" id="kyc-certif-input" hidden accept="image/*,application/pdf"
+                      onChange={(e) => setKycDocCertif(e.target.files[0])} />
+                    {kycDocCertif ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
+                        <div style={{ width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg, #059669, #047857)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <i className="bi bi-file-earmark-check-fill" style={{ color: 'white', fontSize: '1.2rem' }}></i>
+                        </div>
+                        <div style={{ textAlign: 'left' }}>
+                          <div style={{ fontWeight: 700, color: '#059669', fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{kycDocCertif.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{(kycDocCertif.size / 1024).toFixed(0)} KB · Cliquer pour changer</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <i className="bi bi-cloud-arrow-up" style={{ fontSize: '2rem', color: '#6ee7b7', display: 'block', marginBottom: 8 }}></i>
+                        <div style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
+                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Attestation professionnelle, certificat · Max 5 MB</div>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="modal-footer-custom" style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '12px', justifyContent: 'flex-end', background: '#f8fafc' }}>
                 <button type="button" className="btn-secondary-custom" onClick={() => setShowKycModal(false)}>Annuler</button>
                 <button type="submit" className="btn-primary-custom" disabled={kycUploading}
                   style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1009,6 +1076,7 @@ export default function PrestataireDashboard() {
           </div>
         </div>
       )}
+
 
       {/* Modal Portfolio */}
       {showPortfolioModal && (

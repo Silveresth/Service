@@ -241,6 +241,31 @@ export default function MonCompte() {
     }
   };
 
+  const isPrestataire = user.type_compte === 'prestataire';
+
+  const toggleRole = async () => {
+    const newRole = isPrestataire ? 'client' : 'prestataire';
+    setLoading(true);
+    try {
+      const res = await api.patch('/comptes/me/', { type_compte: newRole });
+      updateUser(res.data);
+      // Notifier toutes les pages montées de vider leur cache
+      window.dispatchEvent(new CustomEvent('role_switched', { detail: { newRole } }));
+      notify(`Basculement réussi en mode ${newRole === 'prestataire' ? 'Prestataire' : 'Client'}`);
+      setTimeout(() => {
+        if (newRole === 'prestataire') {
+          navigate('/prestataire-dashboard');
+        } else {
+          navigate('/');
+        }
+      }, 1200);
+    } catch (err) {
+      notify('Impossible de changer de mode.', true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!user) return null;
 
   const typeInfo = TYPE_INFO[user.type_compte] || TYPE_INFO.client;
@@ -291,10 +316,35 @@ export default function MonCompte() {
           <div className="mc-hero-inner">
             <div className="mc-avatar">{initials}</div>
             <h1 className="mc-username">{user.username}</h1>
-            <span className="mc-type-badge">
+            <span className="mc-type-badge" style={{ marginBottom: 8 }}>
               <i className={`bi ${typeInfo.icon}`} style={{ color: typeInfo.color }}></i>
               {typeInfo.label}
             </span>
+            <button 
+              onClick={toggleRole}
+              disabled={loading}
+              style={{
+                background: 'rgba(255,255,255,0.15)',
+                backdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255,255,255,0.25)',
+                color: 'white',
+                padding: '6px 14px',
+                borderRadius: 20,
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                transition: 'all 0.2s',
+                fontFamily: 'Outfit, sans-serif',
+                marginTop: 8
+              }}
+              onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.3)'}
+              onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
+            >
+              <i className="bi bi-arrow-left-right" /> Basculer en mode {isPrestataire ? 'Client' : 'Prestataire'}
+            </button>
           </div>
         </div>
 

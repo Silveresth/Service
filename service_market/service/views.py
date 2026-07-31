@@ -1236,26 +1236,78 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 def liberer_fonds_escrow(reservation):
-    """Crédite le solde du prestataire une fois la prestation validée/terminée (système séquestre)."""
+    """Crédite le solde du prestataire (si paiement Mobile) ou déduit la commission de son solde virtuel (si paiement en Espèces)."""
     from django.db import transaction
     from django.db.models import F
     from .models import Prestataire, Paiement
     
     try:
-        paiement = reservation.paiement
-        if paiement and paiement.statut == 'confirme' and not getattr(paiement, 'fonds_liberes', False):
+        # Determine prestataire commission rate based on subscription (Gratuit/standard: 15%, Pro: 3%, Prestige: 0%)
+        prestataire = Prestataire.objects.get(id=reservation.service.prestataire_id)
+        from .views import expirer_abonnement_si_necessaire
+        prestataire = expirer_abonnement_si_necessaire(prestataire)
+        plan = prestataire.type_abonnement
+        
+        commission_rate = 0.15
+        if plan == 'pro':
+            commission_rate = 0.03
+        elif plan == 'prestige':
+            commission_rate = 0.00
+            
+        prix = float(reservation.montant)
+        frais = round(prix * commission_rate, 2)
+        montant_prestataire = round(prix - frais, 2)
+
+        moyen = str(reservation.moyen_paiement).lower()
+        is_cash = moyen in ['cash', 'espèces', 'espece', 'especes', 'espèces']
+
+        if is_cash:
+            # For Cash payments: client pays the provider directly in cash.
+            # Platform deducts the commission (frais) from the provider's virtual wallet.
             with transaction.atomic():
-                paiement = Paiement.objects.select_for_update().get(pk=paiement.pk)
-                if not paiement.fonds_liberes:
-                    prestataire = Prestataire.objects.select_for_update().get(id=reservation.service.prestataire_id)
-                    prestataire.solde = F('solde') + paiement.montant_prestataire
+                prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
+                # Create a simulated payment object representing this cash transaction and commission deduction
+                paiement, created = Paiement.objects.get_or_create(
+                    reservation=reservation,
+                    defaults={
+                        'methode': 'cash',
+                        'montant_total': prix,
+                        'montant_prestataire': montant_prestataire,
+                        'montant_frais': frais,
+                        'statut': 'confirme',
+                        'fonds_liberes': True
+                    }
+                )
+                if created or not paiement.fonds_liberes:
+                    prestataire.solde = F('solde') - frais
                     prestataire.save()
-                    
                     paiement.fonds_liberes = True
+                    paiement.statut = 'confirme'
                     paiement.save()
-                    logger.info(f"Séquestre libéré : {paiement.montant_prestataire} FCFA versés au prestataire {prestataire.user.username} pour résa #{reservation.id}")
+                    reservation.paiement = paiement
+                    reservation.save()
+                    logger.info(f"Paiement Espèces complété: Commission de {frais} FCFA déduite du solde virtuel du prestataire {prestataire.user.username} pour résa #{reservation.id}")
+        else:
+            # Mobile Money Escrow logic
+            paiement = reservation.paiement
+            if paiement and paiement.statut == 'confirme' and not getattr(paiement, 'fonds_liberes', False):
+                with transaction.atomic():
+                    paiement = Paiement.objects.select_for_update().get(pk=paiement.pk)
+                    if not paiement.fonds_liberes:
+                        prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
+                        # Re-calculate correct provider share dynamically in case of rate updates
+                        paiement.montant_frais = frais
+                        paiement.montant_prestataire = montant_prestataire
+                        
+                        prestataire.solde = F('solde') + paiement.montant_prestataire
+                        prestataire.save()
+                        
+                        paiement.fonds_liberes = True
+                        paiement.save()
+                        logger.info(f"Séquestre Mobile libéré : {paiement.montant_prestataire} FCFA versés au prestataire {prestataire.user.username} pour résa #{reservation.id}")
     except Exception as e:
         logger.error(f"Erreur lors de la libération des fonds pour la réservation {reservation.id} : {e}", exc_info=True)
+
 
 
 # ── Reservation ──────────────────────────────────────────────────
@@ -1285,15 +1337,22 @@ class ReservationViewSet(viewsets.ModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())
         obj = super(ReservationViewSet, self).get_object()
         user = self.request.user
-        # Ownership check
-        is_client_owner = hasattr(user, 'client_profile') and obj.client.user == user
-        is_prestataire_owner = hasattr(user, 'prestataire_profile') and obj.service.prestataire.user == user
-        if not (is_client_owner or is_prestataire_owner or user.is_staff or user.is_superuser or getattr(user, 'type_compte', None) == 'admin'):
-            # IMPORTANT : get_object() doit renvoyer une instance de modèle ou
-            # lever une exception, jamais un objet Response. Avant, un
-            # Response était retourné ici, ce qui faisait planter en 500
-            # (au lieu d'un 403 propre) le code appelant (retrieve/update)
-            # qui essaie ensuite de sérialiser ce qu'il croit être l'objet.
+        # STRICT ownership check — tied strictly to current type_compte to prevent
+        # a dual-profile user (client who also became prestataire) from managing
+        # reservations from the wrong role.
+        current_role = getattr(user, 'type_compte', 'client')
+        is_admin = user.is_staff or user.is_superuser or current_role == 'admin'
+        is_client_owner = (
+            current_role == 'client'
+            and hasattr(user, 'client_profile')
+            and obj.client.user == user
+        )
+        is_prestataire_owner = (
+            current_role == 'prestataire'
+            and hasattr(user, 'prestataire_profile')
+            and obj.service.prestataire.user == user
+        )
+        if not (is_client_owner or is_prestataire_owner or is_admin):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('Accès refusé à cette réservation')
         return obj
@@ -1368,8 +1427,18 @@ class ReservationViewSet(viewsets.ModelViewSet):
         is_status_only = not new_data  # Only statut change if no other fields
 
         user = self.request.user
-        is_client_owner = hasattr(user, 'client_profile') and instance.client.user == user
-        is_prestataire_owner = hasattr(user, 'prestataire_profile') and instance.service.prestataire.user == user
+        current_role = getattr(user, 'type_compte', 'client')
+        # STRICT role-based ownership — user must be in the matching mode
+        is_client_owner = (
+            current_role == 'client'
+            and hasattr(user, 'client_profile')
+            and instance.client.user == user
+        )
+        is_prestataire_owner = (
+            current_role == 'prestataire'
+            and hasattr(user, 'prestataire_profile')
+            and instance.service.prestataire.user == user
+        )
 
         if user.is_staff:
             # Staff can do anything
@@ -1380,7 +1449,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return super().update(request, *args, **kwargs)
 
         if not (is_client_owner or is_prestataire_owner):
-            return Response({'error': 'Permission refusée'}, status=403)
+            return Response({'error': 'Permission refusée — vous n\'êtes pas dans le bon mode'}, status=403)
 
         # Status transitions
         if new_statut:
@@ -1474,15 +1543,19 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        is_owner_client = False
-        try:
-            client = Client.objects.get(user=request.user)
-            is_owner_client = instance.client == client
-        except Client.DoesNotExist:
-            pass
-        # Meme correction que dans messages() : related_name est 'prestataire_profile'.
-        is_owner_prestataire = hasattr(request.user, 'prestataire_profile') and instance.service.prestataire.user == request.user
-        if not (is_owner_client or is_owner_prestataire or request.user.is_staff):
+        user = request.user
+        current_role = getattr(user, 'type_compte', 'client')
+        is_owner_client = (
+            current_role == 'client'
+            and hasattr(user, 'client_profile')
+            and instance.client.user == user
+        )
+        is_owner_prestataire = (
+            current_role == 'prestataire'
+            and hasattr(user, 'prestataire_profile')
+            and instance.service.prestataire.user == user
+        )
+        if not (is_owner_client or is_owner_prestataire or user.is_staff):
             return Response({'error': 'Vous ne pouvez pas supprimer cette réservation'}, status=403)
         return super().destroy(request, *args, **kwargs)
 
@@ -3300,7 +3373,7 @@ def initier_paiement(request):
             prestataire = expirer_abonnement_si_necessaire(prestataire)
             plan = prestataire.type_abonnement
 
-            commission_rate = 0.10
+            commission_rate = 0.15
             if plan == 'pro':
                 commission_rate = 0.03
             elif plan == 'prestige':
@@ -3582,6 +3655,133 @@ def initier_paiement_abonnement(request):
     })
 
 
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def initier_recharge_solde(request):
+    """Permet à un prestataire de recharger son solde virtuel par Mobile Money (Flooz / Mix by Yas)."""
+    from django.db import transaction
+    from django.db.models import F
+    
+    montant = request.data.get('montant')
+    phone_number = request.data.get('phone_number')
+    network = request.data.get('network')
+    identifier = f"RCG{uuid.uuid4().hex[:12].upper()}"
+
+    if not montant:
+        return Response({"error": "Montant requis."}, status=400)
+    try:
+        montant = int(montant)
+        if montant <= 0:
+            return Response({"error": "Le montant doit être supérieur à 0."}, status=400)
+    except ValueError:
+        return Response({"error": "Montant invalide."}, status=400)
+
+    if not phone_number:
+        return Response({"error": "Numéro de téléphone requis."}, status=400)
+
+    try:
+        prestataire = Prestataire.objects.get(user=request.user)
+    except Prestataire.DoesNotExist:
+        return Response({"error": "Vous devez être prestataire pour recharger votre solde."}, status=403)
+
+    # ── MODE SIMULATION (DEBUG ou SIMULATE_PAYMENTS) ──────────
+    if settings.DEBUG or getattr(settings, 'SIMULATE_PAYMENTS', False):
+        with transaction.atomic():
+            prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
+            Paiement.objects.create(
+                prestataire=prestataire,
+                type_abonnement_vise='recharge',
+                montant_total=montant,
+                montant_prestataire=montant,
+                montant_frais=0,
+                telephone=phone_number,
+                methode=network.lower() if network else 'flooz',
+                transaction_ref=identifier,
+                tx_reference_paygate=f'SIM-{identifier}',
+                statut='confirme',
+            )
+            prestataire.solde = F('solde') + montant
+            prestataire.save()
+
+        try:
+            create_notification(
+                request.user,
+                f"Votre solde a été rechargé de {montant:,} FCFA via Mobile Money.",
+                "compte"
+            )
+        except Exception:
+            pass
+
+        # Reload profile to get actual updated numeric balance
+        prestataire.refresh_from_db()
+        return Response({
+            "tx_reference": f'SIM-{identifier}',
+            "identifier": identifier,
+            "simulation": True,
+            "message": "Recharge simulée avec succès",
+            "solde": float(prestataire.solde),
+        })
+    # ────────────────────────────────────────────────────────
+
+    # --- PRODUCTION MODE : appel PayGate ---
+    try:
+        pg_response = requests.post(
+            "https://paygateglobal.com/api/v1/pay",
+            json={
+                "auth_token":   settings.PAYGATE_TOKEN,
+                "phone_number": phone_number,
+                "amount":       montant,
+                "network":      network.upper() if network else "TMONEY",
+                "identifier":   identifier,
+                "description":  f"Recharge de solde prestataire",
+            },
+            timeout=15
+        )
+        logger.info(f"PayGate response (recharge) status: {pg_response.status_code}, content: {pg_response.text}")
+        pg_data = pg_response.json()
+    except Exception as e:
+        logger.error(f"Erreur reseau/JSON Paygate (recharge): {str(e)}")
+        return Response({"error": f"Erreur réseau/JSON PayGate : {str(e)}"}, status=502)
+
+    status_code = pg_data.get('status')
+    if status_code not in [0, '0']:
+        error_msgs = {
+            2: "Jeton d'authentification invalide (auth_token incorrect)",
+            4: "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+            6: "Doublon détecté (cette transaction existe déjà)",
+            '2': "Jeton d'authentification invalide (auth_token incorrect)",
+            '4': "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+            '6': "Doublon détecté (cette transaction existe déjà)",
+        }
+        msg = error_msgs.get(status_code, pg_data.get('message'))
+        if not msg:
+            msg = f"Réponse PayGate inattendue : {pg_response.text}"
+        return Response({"error": msg}, status=400)
+
+    try:
+        with transaction.atomic():
+            Paiement.objects.create(
+                prestataire=prestataire,
+                type_abonnement_vise='recharge',
+                montant_total=montant,
+                montant_prestataire=montant,
+                montant_frais=0,
+                telephone=phone_number,
+                methode=network.lower() if network else 'tmoney',
+                transaction_ref=identifier,
+                tx_reference_paygate=pg_data.get('tx_reference', ''),
+                statut='pending',
+            )
+    except Exception as e:
+        logger.error(f"Erreur lors de la création du paiement de recharge pending: {str(e)}", exc_info=True)
+        return Response({"error": "Erreur interne lors de l'enregistrement du paiement."}, status=500)
+
+    return Response({
+        "tx_reference": pg_data.get('tx_reference'),
+        "identifier": identifier,
+    })
+
+
 @csrf_exempt
 def paygate_callback(request):
     from django.db import transaction
@@ -3640,23 +3840,33 @@ def paygate_callback(request):
             # ou renvoie statut 0. Donc s'il est None ou égal à 0/'success', on valide.
             paiement_reussi = statut_pg is None or statut_pg in [0, '0', 'success', 'SUCCESS']
 
-            # ── Cas 1 : paiement d'un abonnement prestataire (pas de réservation liée) ──
+            # ── Cas 1 : paiement d'un abonnement prestataire ou recharge de solde (pas de réservation liée) ──
             if reservation is None and paiement.prestataire_id:
                 if paiement_reussi:
                     paiement.statut = 'confirme'
                     paiement.save()
 
-                    from django.utils import timezone
                     prestataire = paiement.prestataire
-                    plan = paiement.type_abonnement_vise
-                    expiration = timezone.now() + timezone.timedelta(days=30)
-                    enregistrer_paiement_abonnement(prestataire, plan, expiration)
+                    if paiement.type_abonnement_vise == 'recharge':
+                        from django.db.models import F
+                        prestataire.solde = F('solde') + paiement.montant_total
+                        prestataire.save()
+                        transaction.on_commit(lambda: create_notification(
+                            prestataire.user,
+                            f"Votre compte a été rechargé de {float(paiement.montant_total):,} FCFA avec succès via Mobile Money.",
+                            'compte'
+                        ))
+                    else:
+                        from django.utils import timezone
+                        plan = paiement.type_abonnement_vise
+                        expiration = timezone.now() + timezone.timedelta(days=30)
+                        enregistrer_paiement_abonnement(prestataire, plan, expiration)
 
-                    transaction.on_commit(lambda: create_notification(
-                        prestataire.user,
-                        f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours via Mobile Money.",
-                        'compte'
-                    ))
+                        transaction.on_commit(lambda: create_notification(
+                            prestataire.user,
+                            f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours via Mobile Money.",
+                            'compte'
+                        ))
                 else:
                     paiement.statut = 'echoue'
                     paiement.save()

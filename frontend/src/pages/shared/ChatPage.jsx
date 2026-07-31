@@ -497,7 +497,7 @@ const renderText = (text) => {
 
 export default function ChatPage() {
   const { id }   = useParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const [reservation, setReservation] = useState(null);
   const [messages, setMessages]       = useState([]);
@@ -941,7 +941,7 @@ export default function ChatPage() {
     groupedMessages.push({ type: 'msg', data: m, key: `m-${i}` });
   });
 
-  if (loading) return (
+  if (authLoading || loading) return (
     <>
       <style>{`@keyframes ch-spin{to{transform:rotate(360deg)}}`}</style>
       <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f8fafc' }}>

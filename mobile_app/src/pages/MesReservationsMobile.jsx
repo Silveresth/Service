@@ -133,6 +133,16 @@ export default function MesReservationsMobile() {
 
   useEffect(() => { fetchReservations(); }, [fetchReservations]);
 
+  // ── Reset data when role changes to avoid cross-role data leakage ───────────
+  useEffect(() => {
+    const handleRoleSwitch = () => {
+      setReservations([]);
+      setSelected(null);
+    };
+    window.addEventListener('role_switched', handleRoleSwitch);
+    return () => window.removeEventListener('role_switched', handleRoleSwitch);
+  }, []);
+
   // ── Auto-polling (silent refresh every 25s) ──────────────────────────────
   useEffect(() => {
     if (!user) return;

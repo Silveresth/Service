@@ -43,6 +43,11 @@ body {
   .nb-hamburger {
     display: none !important;
   }
+
+  /* Prevent double bottom padding — mbn-spacer already provides 60px clearance */
+  .mr-page, .rv-page, .pas-page, .sub-container, .pd-root {
+    padding-bottom: 0 !important;
+  }
 }
 
 /* ── THEME DARK (via data-theme on <html>) ── */

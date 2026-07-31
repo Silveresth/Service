@@ -32,7 +32,7 @@ class CompteSerializer(serializers.ModelSerializer):
 class CompteUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Compte
-        fields = ['first_name', 'last_name', 'email', 'telephone', 'adresse', 'photo_profil']
+        fields = ['first_name', 'last_name', 'email', 'telephone', 'adresse', 'photo_profil', 'type_compte']
 
     def validate_email(self, value):
         qs = Compte.objects.filter(email=value)

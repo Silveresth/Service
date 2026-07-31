@@ -216,6 +216,8 @@ export default function MonCompteMobile() {
     try {
       const res = await api.patch('/comptes/me/', { type_compte: newRole });
       updateUser(res.data);
+      // Notifier toutes les pages montées de vider leur cache et recharger les données
+      window.dispatchEvent(new CustomEvent('role_switched', { detail: { newRole } }));
       showPopup('Changement de mode', `Basculement réussi en mode ${newRole === 'prestataire' ? 'Prestataire Partner' : 'Client Particulier'}`, 'success');
       
       setTimeout(() => {

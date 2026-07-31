@@ -21,7 +21,7 @@ const CHAT_COLORS = ['#10b981', '#3b82f6', '#ec4899', '#f59e0b', '#a855f7', '#02
 export default function ChatMobile() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading, authChecked } = useAuth();
 
   const [reservations, setReservations] = useState([]);
   const [activeRes, setActiveRes] = useState(null);
@@ -444,6 +444,21 @@ export default function ChatMobile() {
   const getInitials = (name) => {
     return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'AB';
   };
+
+  if (loading || !authChecked) {
+    return (
+      <>
+        <MobileHeader />
+        <main className="mb-page" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', textAlign: 'center' }}>
+          <div style={{ width: 36, height: 36, border: '3px solid #172133', borderTopColor: '#10b981', borderRadius: '50%', animation: 'mbSpin 1s linear infinite' }} />
+        </main>
+        <MobileBottomNav />
+        <style>{`
+          @keyframes mbSpin { to { transform: rotate(360deg); } }
+        `}</style>
+      </>
+    );
+  }
 
   if (!user) {
     return (
