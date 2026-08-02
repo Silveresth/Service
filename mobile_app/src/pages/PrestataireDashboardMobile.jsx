@@ -595,7 +595,7 @@ export default function PrestataireDashboardMobile() {
                           <i className="bi bi-credit-card-fill" /> En attente de paiement client ({waitPayReq.length})
                         </div>
                         {waitPayReq.map(d => (
-                          <WaitPayCard key={d.id} r={d} onChat={handleChat} onDevis={openQuoteModal} />
+                          <WaitPayCard key={d.id} r={d} onChat={handleChat} onDevis={openQuoteModal} onIntervenir={handleIntervenir} />
                         ))}
                       </>
                     )}
@@ -1154,9 +1154,12 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }
   );
 }
 
-function WaitPayCard({ r, onChat, onDevis }) {
+function WaitPayCard({ r, onChat, onDevis, onIntervenir }) {
   const clientName = `${r.client?.first_name || ''} ${r.client?.last_name || ''}`.trim() || r.client?.username || 'Client';
   const showFixPrice = !r.prix_fixe;
+  // Intervenir disponible si prestataire se déplace chez le client et coordonnées GPS connues
+  const prestataireSeDeplace = !r.client_se_deplace;
+  const hasGps = r.latitude && r.longitude && prestataireSeDeplace;
   return (
     <div style={{ background: 'var(--mb-card)', borderRadius: 18, padding: 16, border: '1px solid var(--mb-border)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -1172,19 +1175,25 @@ function WaitPayCard({ r, onChat, onDevis }) {
         <i className="bi bi-clock-fill" style={{ marginRight: 4 }} />
         {showFixPrice ? 'Réservation confirmée. Fixez le prix final pour le client.' : 'En attente du paiement client…'}
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: showFixPrice ? '1fr 1fr' : '1fr', gap: 8 }}>
-        <button onClick={() => onChat(r)} style={{ padding: '9px', borderRadius: 10, border: '1px solid rgba(56,189,248,0.3)', background: 'rgba(56,189,248,0.08)', color: '#38bdf8', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <button onClick={() => onChat(r)} style={{ flex: '1 1 45%', padding: '9px', borderRadius: 10, border: '1px solid rgba(56,189,248,0.3)', background: 'rgba(56,189,248,0.08)', color: '#38bdf8', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
           <i className="bi bi-chat-dots-fill" /> Contacter
         </button>
         {showFixPrice && (
-          <button onClick={() => onDevis(r)} style={{ padding: '9px', borderRadius: 10, border: 'none', background: '#10b981', color: '#fff', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
+          <button onClick={() => onDevis(r)} style={{ flex: '1 1 45%', padding: '9px', borderRadius: 10, border: 'none', background: '#10b981', color: '#fff', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
             <i className="bi bi-tag-fill" /> Fixer le prix
+          </button>
+        )}
+        {hasGps && onIntervenir && (
+          <button onClick={() => onIntervenir(r)} style={{ flex: '1 1 90%', padding: '9px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
+            <i className="bi bi-compass-fill" /> Intervenir (GPS)
           </button>
         )}
       </div>
     </div>
   );
 }
+
 
 function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, onViewMedia }) {
   const [localLoading, setLocalLoading] = React.useState(null); // 'demarrer' | 'terminer'
