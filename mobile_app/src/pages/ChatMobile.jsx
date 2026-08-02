@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+﻿import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
@@ -382,6 +382,20 @@ export default function ChatMobile() {
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, []);
 
+  // ── Real-time chat messages refresh via WebSocket notifications ───────────
+  useEffect(() => {
+    const handleWsMessage = (e) => {
+      const data = e.detail;
+      // If we receive a message notification for the active chat, refresh messages immediately!
+      if (data.type === 'notification' && data.notif_type === 'chat' && activeRes) {
+        fetchMessages(activeRes.id, false);
+      }
+    };
+
+    window.addEventListener('ws_message', handleWsMessage);
+    return () => window.removeEventListener('ws_message', handleWsMessage);
+  }, [activeRes, fetchMessages]);
+
   useEffect(() => {
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -450,7 +464,7 @@ export default function ChatMobile() {
       <>
         <MobileHeader />
         <main className="mb-page" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', textAlign: 'center' }}>
-          <div style={{ width: 36, height: 36, border: '3px solid #172133', borderTopColor: '#10b981', borderRadius: '50%', animation: 'mbSpin 1s linear infinite' }} />
+          <div style={{ width: 36, height: 36, border: '3px solid var(--mb-card)', borderTopColor: '#10b981', borderRadius: '50%', animation: 'mbSpin 1s linear infinite' }} />
         </main>
         <MobileBottomNav />
         <style>{`
@@ -466,8 +480,8 @@ export default function ChatMobile() {
         <MobileHeader />
         <main className="mb-page" style={{ textAlign: 'center', padding: '60px 20px' }}>
           <div style={{ fontSize: '3rem', marginBottom: 12 }}>💬</div>
-          <h3 style={{ color: '#f8fafc', fontFamily: 'Outfit, sans-serif', marginBottom: 8 }}>Connexion requise</h3>
-          <p style={{ color: '#64748b', fontSize: '0.88rem', marginBottom: 20 }}>Connectez-vous pour accéder à vos messages.</p>
+          <h3 style={{ color: 'var(--mb-text-main)', fontFamily: 'Outfit, sans-serif', marginBottom: 8 }}>Connexion requise</h3>
+          <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', marginBottom: 20 }}>Connectez-vous pour accéder à vos messages.</p>
           <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>
             Se connecter
           </button>
@@ -481,7 +495,7 @@ export default function ChatMobile() {
   if (activeRes) {
     const partnerName = getPartnerName(activeRes);
     const initials = getInitials(partnerName);
-    const cfg = STATUS_CONFIG[activeRes.statut] || { label: activeRes.statut, color: '#64748b', icon: 'bi-circle' };
+    const cfg = STATUS_CONFIG[activeRes.statut] || { label: activeRes.statut, color: 'var(--mb-text-sub)', icon: 'bi-circle' };
     const chatAllowed = activeRes.confirmation || ['en_attente_paiement', 'confirmee', 'en_cours', 'terminee'].includes(activeRes.statut);
 
     return (
@@ -520,7 +534,7 @@ export default function ChatMobile() {
         <main className="mb-page" style={{ paddingBottom: 200 }}>
           {/* Info bar réservation */}
           <div style={{
-            background: '#172133', borderRadius: 14, padding: '10px 14px',
+            background: 'var(--mb-card)', borderRadius: 14, padding: '10px 14px',
             marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10
           }}>
             <div style={{
@@ -532,7 +546,7 @@ export default function ChatMobile() {
               {initials}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontWeight: 700, color: 'var(--mb-text-main)', fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {activeRes.service?.nom || 'Service'}
               </div>
               <div style={{ color: cfg.color, fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -541,7 +555,7 @@ export default function ChatMobile() {
             </div>
             <button
               onClick={closeChat}
-              style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: 4, fontSize: '1.2rem' }}
+              style={{ background: 'none', border: 'none', color: 'var(--mb-text-sub)', cursor: 'pointer', padding: 4, fontSize: '1.2rem' }}
             >
               <i className="bi bi-x-lg" />
             </button>
@@ -571,7 +585,7 @@ export default function ChatMobile() {
 
           {/* Messages */}
           {loadingMsgs ? (
-            <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+            <div style={{ textAlign: 'center', padding: 40, color: 'var(--mb-text-sub)' }}>
               <i className="bi bi-hourglass-split" style={{ fontSize: '1.5rem' }} />
             </div>
           ) : !chatError && messages.length === 0 ? (
@@ -591,9 +605,9 @@ export default function ChatMobile() {
                   <div key={m.id} style={{
                     alignSelf: mine ? 'flex-end' : 'flex-start',
                     maxWidth: '82%',
-                    background: mine ? 'linear-gradient(135deg, #10b981, #059669)' : '#172133',
-                    color: mine ? '#fff' : '#f8fafc',
-                    border: mine ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                    background: mine ? 'linear-gradient(135deg, #10b981, #059669)' : 'var(--mb-card)',
+                    color: mine ? '#fff' : 'var(--mb-text-main)',
+                    border: mine ? 'none' : '1px solid var(--mb-border)',
                     borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                     padding: '11px 15px',
                     opacity: m._pending ? 0.7 : 1,
@@ -648,7 +662,7 @@ export default function ChatMobile() {
               animation: 'pulse 1s infinite',
               flexShrink: 0
             }} />
-            <div style={{ flex: 1, color: '#f8fafc', fontSize: '0.9rem', fontWeight: 600 }}>
+            <div style={{ flex: 1, color: 'var(--mb-text-main)', fontSize: '0.9rem', fontWeight: 600 }}>
               Enregistrement... {formatSeconds(recordingSeconds)}
             </div>
             <button
@@ -679,7 +693,7 @@ export default function ChatMobile() {
               <button
                 onClick={() => fileInputRef.current?.click()}
                 style={{
-                  background: '#172133', border: '1px solid rgba(255,255,255,0.12)', color: '#94a3b8',
+                  background: 'var(--mb-card)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--mb-text-muted)',
                   borderRadius: 12, padding: '7px 14px', fontSize: '0.8rem', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600,
                 }}
@@ -689,7 +703,7 @@ export default function ChatMobile() {
               <button
                 onClick={() => videoInputRef.current?.click()}
                 style={{
-                  background: '#172133', border: '1px solid rgba(255,255,255,0.12)', color: '#94a3b8',
+                  background: 'var(--mb-card)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--mb-text-muted)',
                   borderRadius: 12, padding: '7px 14px', fontSize: '0.8rem', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600,
                 }}
@@ -699,7 +713,7 @@ export default function ChatMobile() {
               <button
                 onClick={handleVocalClick}
                 style={{
-                  background: isRecording ? '#ef4444' : '#172133',
+                  background: isRecording ? '#ef4444' : 'var(--mb-card)',
                   border: `1px solid ${isRecording ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.12)'}`,
                   color: isRecording ? '#fff' : '#94a3b8',
                   borderRadius: 12, padding: '7px 14px', fontSize: '0.8rem', cursor: 'pointer',
@@ -713,7 +727,7 @@ export default function ChatMobile() {
 
             {/* Barre de texte */}
             <div style={{
-              background: '#172133',
+              background: 'var(--mb-card)',
               border: '1px solid rgba(255,255,255,0.12)',
               borderRadius: 28,
               padding: '8px 10px 8px 18px',
@@ -726,7 +740,7 @@ export default function ChatMobile() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSend(e)}
-                style={{ flex: 1, background: 'transparent', border: 'none', color: '#f8fafc', fontSize: '0.98rem', outline: 'none' }}
+                style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--mb-text-main)', fontSize: '0.98rem', outline: 'none' }}
               />
               {recognition && (
                 <button
@@ -746,7 +760,7 @@ export default function ChatMobile() {
                 disabled={!inputText.trim() || sending}
                 style={{
                   width: 44, height: 44, borderRadius: 16,
-                  background: inputText.trim() && !sending ? '#10b981' : '#1e2b40',
+                  background: inputText.trim() && !sending ? '#10b981' : 'var(--mb-surface)',
                   border: 'none', color: '#fff',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: '1.2rem', cursor: 'pointer',
@@ -793,24 +807,24 @@ export default function ChatMobile() {
       <MobileHeader />
 
       <main className="mb-page" style={{ paddingBottom: 90 }}>
-        <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.4rem', fontWeight: 800, color: '#f8fafc', marginBottom: 4 }}>
+        <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.4rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 4 }}>
           Messages
         </h1>
-        <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginBottom: 20 }}>
+        <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', marginBottom: 20 }}>
           {chatableRes.length} réservation(s) active(s)
         </p>
 
         {loadingRes ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {[1, 2, 3].map(i => (
-              <div key={i} style={{ background: '#172133', borderRadius: 14, height: 72, opacity: 0.5, marginBottom: 2 }} />
+              <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 14, height: 72, opacity: 0.5, marginBottom: 2 }} />
             ))}
           </div>
         ) : chatableRes.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 20px' }}>
             <div style={{ fontSize: '3rem', marginBottom: 12 }}>💬</div>
-            <div style={{ fontWeight: 700, color: '#f8fafc', marginBottom: 8, fontFamily: 'Outfit, sans-serif' }}>Aucune conversation</div>
-            <div style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: 20 }}>
+            <div style={{ fontWeight: 700, color: 'var(--mb-text-main)', marginBottom: 8, fontFamily: 'Outfit, sans-serif' }}>Aucune conversation</div>
+            <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.85rem', marginBottom: 20 }}>
               Vos échanges avec les prestataires apparaîtront ici après réservation.
             </div>
             <button onClick={() => navigate('/services')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>
@@ -822,7 +836,7 @@ export default function ChatMobile() {
             {chatableRes.map((res, idx) => {
               const partnerName = getPartnerName(res);
               const initials = getInitials(partnerName);
-              const cfg = STATUS_CONFIG[res.statut] || { label: res.statut, color: '#64748b', icon: 'bi-circle' };
+              const cfg = STATUS_CONFIG[res.statut] || { label: res.statut, color: 'var(--mb-text-sub)', icon: 'bi-circle' };
               const chatAllowed = res.confirmation || ['en_attente_paiement', 'confirmee', 'en_cours', 'terminee'].includes(res.statut);
               const lastMsg = res.dernier_message?.contenu || res.last_message || '';
               const lastTime = formatTime(res.dernier_message?.date_envoi || res.updated_at);
@@ -855,7 +869,7 @@ export default function ChatMobile() {
                       <div style={{
                         position: 'absolute', bottom: 2, right: 2,
                         width: 10, height: 10, borderRadius: '50%',
-                        background: '#10b981', border: '2px solid #0d1527'
+                        background: '#10b981', border: '2px solid var(--mb-bg)'
                       }} />
                     )}
                   </div>
@@ -863,7 +877,7 @@ export default function ChatMobile() {
                   {/* Content */}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                      <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 170 }}>
+                      <div style={{ fontWeight: 700, color: 'var(--mb-text-main)', fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 170 }}>
                         {partnerName}
                       </div>
                       <div style={{ color: '#475569', fontSize: '0.72rem', fontWeight: 600, flexShrink: 0 }}>
@@ -871,7 +885,7 @@ export default function ChatMobile() {
                       </div>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ color: '#64748b', fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 200 }}>
+                      <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 200 }}>
                         {lastMsg ? lastMsg : <em style={{ color: '#334155' }}>{res.service?.nom || 'Réservation'}</em>}
                       </div>
                       <span style={{

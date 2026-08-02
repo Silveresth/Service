@@ -53,8 +53,8 @@ export default function SecteursMobile() {
 
         {/* Header banner */}
         <div style={{
-          background: 'linear-gradient(135deg, #0b1329 0%, #1e2b40 100%)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          background: 'var(--mb-card)',
+          border: '1px solid var(--mb-border)',
           borderRadius: 20, padding: '18px 20px', marginBottom: 16,
           display: 'flex', alignItems: 'center', gap: 14
         }}>
@@ -67,10 +67,10 @@ export default function SecteursMobile() {
             <i className="bi bi-grid-3x3-gap-fill" />
           </div>
           <div>
-            <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+            <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
               {loading ? '...' : categories.length} secteurs disponibles
             </h2>
-            <p style={{ color: '#64748b', fontSize: '0.78rem', margin: '3px 0 0' }}>
+            <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.78rem', margin: '3px 0 0' }}>
               Trouvez un artisan par domaine d'activité
             </p>
           </div>
@@ -89,7 +89,7 @@ export default function SecteursMobile() {
           {query && (
             <button
               onClick={() => setQuery('')}
-              style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: '0 8px', fontSize: '1rem' }}
+              style={{ background: 'none', border: 'none', color: 'var(--mb-text-sub)', cursor: 'pointer', padding: '0 8px', fontSize: '1rem' }}
             >
               <i className="bi bi-x-circle-fill" />
             </button>
@@ -101,13 +101,13 @@ export default function SecteursMobile() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[...Array(6)].map((_, i) => (
               <div key={i} style={{
-                background: '#172133', borderRadius: 20, padding: '16px 18px',
+                background: 'var(--mb-card)', borderRadius: 20, padding: '16px 18px',
                 display: 'flex', alignItems: 'center', gap: 16, opacity: 0.5
               }}>
-                <div style={{ width: 52, height: 52, borderRadius: 16, background: '#1e2b40', flexShrink: 0 }} />
+                <div style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--mb-surface)', flexShrink: 0 }} />
                 <div style={{ flex: 1 }}>
-                  <div style={{ height: 16, background: '#1e2b40', borderRadius: 8, width: '60%', marginBottom: 8 }} />
-                  <div style={{ height: 12, background: '#1e2b40', borderRadius: 8, width: '80%' }} />
+                  <div style={{ height: 16, background: 'var(--mb-surface)', borderRadius: 8, width: '60%', marginBottom: 8 }} />
+                  <div style={{ height: 12, background: 'var(--mb-surface)', borderRadius: 8, width: '80%' }} />
                 </div>
               </div>
             ))}
@@ -120,7 +120,7 @@ export default function SecteursMobile() {
             {filtered.length === 0 ? (
               <div style={{ textAlign: 'center', paddingTop: 40 }}>
                 <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🔍</div>
-                <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+                <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.9rem' }}>
                   Aucun secteur trouvé pour « {query} »
                 </p>
               </div>
@@ -135,16 +135,16 @@ export default function SecteursMobile() {
                       key={cat.id || idx}
                       onClick={() => navigate(`/services?categorie=${cat.id}`)}
                       style={{
-                        background: '#172133',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'var(--mb-card)',
+                        border: '1px solid var(--mb-border)',
                         borderRadius: 20, padding: '16px 18px',
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         cursor: 'pointer',
                         transition: 'border-color 0.2s, background 0.2s',
                         WebkitTapHighlightColor: 'transparent'
                       }}
-                      onTouchStart={e => e.currentTarget.style.background = '#1e2b40'}
-                      onTouchEnd={e => e.currentTarget.style.background = '#172133'}
+                      onTouchStart={e => e.currentTarget.style.background = 'var(--mb-card-hover)'}
+                      onTouchEnd={e => e.currentTarget.style.background = 'var(--mb-card)'}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                         <div style={{
@@ -158,12 +158,12 @@ export default function SecteursMobile() {
                           <i className={`bi ${icon}`} />
                         </div>
                         <div>
-                          <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '1.02rem', color: '#f8fafc', margin: 0 }}>
+                          <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '1.02rem', color: 'var(--mb-text-main)', margin: 0 }}>
                             {name}
                           </h3>
                           {cat.description && (
                             <p style={{
-                              color: '#94a3b8', fontSize: '0.78rem', margin: '4px 0 0',
+                              color: 'var(--mb-text-muted)', fontSize: '0.78rem', margin: '4px 0 0',
                               lineHeight: 1.35,
                               display: '-webkit-box', WebkitLineClamp: 2,
                               WebkitBoxOrient: 'vertical', overflow: 'hidden'
@@ -183,7 +183,7 @@ export default function SecteursMobile() {
                           )}
                         </div>
                       </div>
-                      <i className="bi bi-chevron-right" style={{ color: '#64748b', fontSize: '1.1rem', flexShrink: 0 }} />
+                      <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)', fontSize: '1.1rem', flexShrink: 0 }} />
                     </div>
                   );
                 })}

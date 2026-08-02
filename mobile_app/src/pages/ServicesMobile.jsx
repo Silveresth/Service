@@ -79,7 +79,7 @@ export default function ServicesMobile() {
             )}
           </div>
           {/* Grid/List toggle */}
-          <div style={{ display: 'flex', background: '#172133', borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden', flexShrink: 0 }}>
+          <div style={{ display: 'flex', background: 'var(--mb-card)', borderRadius: 12, border: '1px solid var(--mb-border)', overflow: 'hidden', flexShrink: 0 }}>
             <button onClick={() => setViewMode('grid')} style={{ padding: '10px 12px', border: 'none', background: viewMode === 'grid' ? '#10b981' : 'transparent', color: viewMode === 'grid' ? '#fff' : '#64748b', cursor: 'pointer', transition: 'all 0.2s' }}>
               <i className="bi bi-grid-3x3-gap" />
             </button>
@@ -108,7 +108,7 @@ export default function ServicesMobile() {
 
         {/* Count + active filter pill */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc' }}>
+          <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
             {loading ? 'Chargement…' : `${filteredServices.length} prestation${filteredServices.length > 1 ? 's' : ''}`}
           </div>
           {(debouncedQuery || activeCategory !== 'all') && (
@@ -123,10 +123,10 @@ export default function ServicesMobile() {
         {loading && (
           viewMode === 'grid'
             ? <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                {[1, 2, 3, 4].map(i => <div key={i} style={{ background: '#172133', borderRadius: 18, height: 150, opacity: 0.4, animation: 'mbFadeIn 0.8s infinite alternate' }} />)}
+                {[1, 2, 3, 4].map(i => <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 18, height: 150, opacity: 0.4, animation: 'mbFadeIn 0.8s infinite alternate' }} />)}
               </div>
             : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {[1, 2, 3].map(i => <div key={i} style={{ background: '#172133', borderRadius: 18, height: 80, opacity: 0.4 }} />)}
+                {[1, 2, 3].map(i => <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 18, height: 80, opacity: 0.4 }} />)}
               </div>
         )}
 
@@ -134,7 +134,7 @@ export default function ServicesMobile() {
         {!loading && filteredServices.length === 0 && (
           <div style={{ textAlign: 'center', padding: '50px 20px' }}>
             <div style={{ fontSize: '3rem', marginBottom: 10 }}>🔍</div>
-            <div style={{ fontWeight: 800, color: '#f8fafc', marginBottom: 6, fontFamily: 'Outfit' }}>Aucun résultat</div>
+            <div style={{ fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 6, fontFamily: 'Outfit' }}>Aucun résultat</div>
             <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Essayez un autre mot-clé ou secteur</div>
           </div>
         )}
@@ -148,8 +148,8 @@ export default function ServicesMobile() {
                 onClick={() => navigate(`/services/${svc.id}`)}
                 className="animate-fadeIn"
                 style={{
-                  background: (svc.prestataire?.type_abonnement === 'pro' || svc.prestataire?.type_abonnement === 'prestige') ? 'linear-gradient(145deg, #1e293b, #172133)' : '#172133',
-                  border: svc.prestataire?.type_abonnement === 'prestige' ? '1px solid #fbbf24' : (svc.prestataire?.type_abonnement === 'pro' ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.06)'),
+                  background: (svc.prestataire?.type_abonnement === 'pro' || svc.prestataire?.type_abonnement === 'prestige') ? 'linear-gradient(145deg, var(--mb-card-hover), var(--mb-card))' : 'var(--mb-card)',
+                  border: svc.prestataire?.type_abonnement === 'prestige' ? '1px solid #fbbf24' : (svc.prestataire?.type_abonnement === 'pro' ? '1px solid #22c55e' : '1px solid var(--mb-border)'),
                   boxShadow: svc.prestataire?.type_abonnement === 'prestige' ? '0 4px 15px rgba(251, 191, 36, 0.15)' : (svc.prestataire?.type_abonnement === 'pro' ? '0 4px 15px rgba(34, 197, 94, 0.1)' : 'none'),
                   borderRadius: 18, padding: 14, cursor: 'pointer', transition: 'all 0.2s',
                   animationDelay: `${idx * 0.05}s`
@@ -158,7 +158,7 @@ export default function ServicesMobile() {
                 {/* Icon / Image */}
                 <div style={{
                   width: '100%', height: 80, borderRadius: 12, marginBottom: 10, overflow: 'hidden',
-                  background: 'linear-gradient(135deg, #0b1329 0%, #1e293b 100%)',
+                  background: 'var(--mb-surface)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'
                 }}>
                   {svc.image_url
@@ -183,7 +183,7 @@ export default function ServicesMobile() {
                   )}
                 </div>
 
-                <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.88rem', color: '#f8fafc', marginBottom: 3, lineHeight: 1.2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.88rem', color: 'var(--mb-text-main)', marginBottom: 3, lineHeight: 1.2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {svc.nom}
                 </div>
                 <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginBottom: 8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -206,8 +206,8 @@ export default function ServicesMobile() {
                 onClick={() => navigate(`/services/${svc.id}`)}
                 className="animate-fadeIn"
                 style={{
-                  background: (svc.prestataire?.type_abonnement === 'pro' || svc.prestataire?.type_abonnement === 'prestige') ? 'linear-gradient(145deg, #1e293b, #172133)' : '#172133',
-                  border: svc.prestataire?.type_abonnement === 'prestige' ? '1px solid #fbbf24' : (svc.prestataire?.type_abonnement === 'pro' ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.06)'),
+                  background: (svc.prestataire?.type_abonnement === 'pro' || svc.prestataire?.type_abonnement === 'prestige') ? 'linear-gradient(145deg, var(--mb-card-hover), var(--mb-card))' : 'var(--mb-card)',
+                  border: svc.prestataire?.type_abonnement === 'prestige' ? '1px solid #fbbf24' : (svc.prestataire?.type_abonnement === 'pro' ? '1px solid #22c55e' : '1px solid var(--mb-border)'),
                   boxShadow: svc.prestataire?.type_abonnement === 'prestige' ? '0 4px 15px rgba(251, 191, 36, 0.15)' : (svc.prestataire?.type_abonnement === 'pro' ? '0 4px 15px rgba(34, 197, 94, 0.1)' : 'none'),
                   borderRadius: 18, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer', transition: 'all 0.2s',
                   animationDelay: `${idx * 0.04}s`
@@ -215,8 +215,8 @@ export default function ServicesMobile() {
               >
                 <div style={{
                   width: 54, height: 54, borderRadius: 14, flexShrink: 0, overflow: 'hidden',
-                  background: 'linear-gradient(135deg, #0b1329 0%, #1e293b 100%)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'var(--mb-surface)',
+                  border: '1px solid var(--mb-border)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', color: '#38bdf8',
                   position: 'relative'
                 }}>
@@ -234,7 +234,7 @@ export default function ServicesMobile() {
                 </div>
 
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.92rem', color: '#f8fafc', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
+                  <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.92rem', color: 'var(--mb-text-main)', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
                   <div style={{ color: '#94a3b8', fontSize: '0.76rem', marginBottom: 4 }}>{svc.prestataire_nom || svc.prestataire?.user?.first_name || 'Artisan certifié'}</div>
                   {svc.note_avg && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 3, color: '#f59e0b', fontSize: '0.72rem' }}>

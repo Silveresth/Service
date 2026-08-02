@@ -284,17 +284,17 @@ export default function SmartMatchMobile() {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0d1527', color: '#f8fafc', paddingBottom: 90 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--mb-bg)', color: 'var(--mb-text-main)', overflowY: 'auto' }}>
       <MobileHeader title="Smart Match IA" showBack={true} />
 
       {step === 'wizard' && (
-        <div style={{ padding: '16px 20px' }}>
+        <div style={{ padding: '16px 20px', paddingBottom: 'calc(var(--mb-nav-height, 68px) + 100px)' }}>
           
           {/* Tabs to toggle mode: Wizard vs NLP */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
-            background: '#172133',
+            background: 'var(--mb-card)',
             borderRadius: 14,
             padding: 4,
             marginBottom: 20
@@ -352,95 +352,80 @@ export default function SmartMatchMobile() {
                 })}
               </div>
 
-              {/* STEP 1: CATEGORY SELECTION */}
+              {/* STEP 1: CATEGORY SELECTION — dropdown */}
               {wizardStep === 1 && (
                 <div>
                   <div style={{ marginBottom: 18, textAlign: 'center' }}>
-                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc', marginBottom: 6 }}>
+                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 6 }}>
                       De quel type de service avez-vous besoin ?
                     </h3>
-                    <p style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--mb-text-muted)' }}>
                       Sélectionnez un secteur d'activité ou lancez une recherche globale.
                     </p>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 20 }}>
-                    <div
-                      onClick={() => setSelectedCat('')}
+                  <div style={{ position: 'relative', marginBottom: 16 }}>
+                    <i className="bi bi-grid-3x3-gap-fill" style={{
+                      position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
+                      color: 'var(--mb-primary)', fontSize: '1rem', pointerEvents: 'none', zIndex: 1
+                    }} />
+                    <select
+                      value={selectedCat}
+                      onChange={e => setSelectedCat(e.target.value)}
                       style={{
-                        gridColumn: 'span 2',
-                        background: selectedCat === '' ? 'rgba(16, 185, 129, 0.15)' : '#172133',
-                        border: selectedCat === '' ? '2.5px solid #10b981' : '1px solid rgba(255,255,255,0.06)',
+                        width: '100%',
+                        padding: '14px 42px 14px 42px',
+                        background: 'var(--mb-card)',
+                        border: `2px solid ${selectedCat !== '' ? 'var(--mb-primary)' : 'var(--mb-border)'}`,
                         borderRadius: 16,
-                        padding: '16px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 10,
+                        color: 'var(--mb-text-main)',
+                        fontSize: '0.92rem',
+                        fontWeight: 600,
+                        outline: 'none',
+                        appearance: 'none',
                         cursor: 'pointer',
-                        fontWeight: 800,
-                        fontSize: '0.9rem',
-                        transition: 'all 0.2s'
+                        transition: 'border-color 0.2s',
+                        boxShadow: selectedCat !== '' ? '0 0 0 3px rgba(16,185,129,0.12)' : 'none'
                       }}
                     >
-                      <i className="bi bi-stars" style={{ color: '#10b981', fontSize: '1.2rem' }} />
-                      ✨ Toutes les catégories
-                    </div>
-
-                    {categories.map((cat, idx) => {
-                      const color = CAT_COLORS[idx % CAT_COLORS.length];
-                      const isSelected = String(selectedCat) === String(cat.id);
-                      return (
-                        <div
-                          key={cat.id}
-                          onClick={() => setSelectedCat(String(cat.id))}
-                          style={{
-                            background: isSelected ? `${color}20` : '#172133',
-                            border: isSelected ? `2.5px solid ${color}` : '1px solid rgba(255,255,255,0.05)',
-                            borderRadius: 16,
-                            padding: '16px 12px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            textAlign: 'center',
-                            cursor: 'pointer',
-                            gap: 8,
-                            transition: 'all 0.2s'
-                          }}
-                        >
-                          <div style={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: 12,
-                            background: `${color}18`,
-                            color: color,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '1.35rem'
-                          }}>
-                            <i className={`bi ${cat.icone || 'bi-briefcase'}`} />
-                          </div>
-                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f8fafc' }}>
-                            {cat.nom}
-                          </span>
-                        </div>
-                      );
-                    })}
+                      <option value="">✨ Toutes les catégories</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={String(cat.id)}>{cat.nom}</option>
+                      ))}
+                    </select>
+                    <i className="bi bi-chevron-down" style={{
+                      position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+                      color: 'var(--mb-text-muted)', pointerEvents: 'none'
+                    }} />
                   </div>
+
+                  {selectedCat !== '' && (
+                    <div style={{
+                      background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)',
+                      borderRadius: 12, padding: '10px 14px', marginBottom: 12,
+                      display: 'flex', alignItems: 'center', gap: 8,
+                      fontSize: '0.8rem', color: 'var(--mb-primary)'
+                    }}>
+                      <i className="bi bi-check-circle-fill" />
+                      <span>Catégorie : <b>{categories.find(c => String(c.id) === selectedCat)?.nom || ''}</b></span>
+                      <button
+                        onClick={() => setSelectedCat('')}
+                        style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--mb-text-muted)', cursor: 'pointer', fontSize: '1rem' }}
+                      ><i className="bi bi-x" /></button>
+                    </div>
+                  )}
                 </div>
               )}
 
               {/* STEP 2: DISTANCE & LOCATION */}
               {wizardStep === 2 && (
-                <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
+                <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20 }}>
                   <div style={{ textAlign: 'center', marginBottom: 20 }}>
                     <i className="bi bi-geo-alt-fill" style={{ fontSize: '2rem', color: '#10b981', display: 'block', marginBottom: 10 }} />
-                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
+                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
                       Zone de recherche
                     </h3>
-                    <p style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: 4 }}>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--mb-text-muted)', marginTop: 4 }}>
                       Déterminez la distance maximale de l'artisan par rapport à vous.
                     </p>
                   </div>
@@ -491,8 +476,8 @@ export default function SmartMatchMobile() {
               {/* STEP 3: PREFERENCES & LAUNCH */}
               {wizardStep === 3 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
-                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', color: '#f8fafc', marginBottom: 14 }}>
+                  <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20 }}>
+                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', color: 'var(--mb-text-main)', marginBottom: 14 }}>
                       Préférences de l'IA
                     </h3>
 
@@ -506,7 +491,7 @@ export default function SmartMatchMobile() {
                         borderRadius: 14,
                         border: '1px solid',
                         borderColor: mieuxNote ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255,255,255,0.06)',
-                        background: mieuxNote ? 'rgba(16, 185, 129, 0.08)' : '#0b1329',
+                        background: mieuxNote ? 'rgba(16, 185, 129, 0.08)' : 'var(--mb-bg)',
                         cursor: 'pointer',
                         marginBottom: 12
                       }}
@@ -514,7 +499,7 @@ export default function SmartMatchMobile() {
                       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                         <span style={{ fontSize: '1.4rem' }}>⭐</span>
                         <div>
-                          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#f8fafc' }}>Mieux notés en priorité</div>
+                          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--mb-text-main)' }}>Mieux notés en priorité</div>
                           <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Artisans qualifiés 4 étoiles ou +</div>
                         </div>
                       </div>
@@ -536,14 +521,14 @@ export default function SmartMatchMobile() {
                         borderRadius: 14,
                         border: '1px solid',
                         borderColor: disponibleMaintenant ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255,255,255,0.06)',
-                        background: disponibleMaintenant ? 'rgba(16, 185, 129, 0.08)' : '#0b1329',
+                        background: disponibleMaintenant ? 'rgba(16, 185, 129, 0.08)' : 'var(--mb-bg)',
                         cursor: 'pointer'
                       }}
                     >
                       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                         <span style={{ fontSize: '1.4rem' }}>🟢</span>
                         <div>
-                          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#f8fafc' }}>Disponible immédiatement</div>
+                          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--mb-text-main)' }}>Disponible immédiatement</div>
                           <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Garantie de réponse rapide</div>
                         </div>
                       </div>
@@ -556,7 +541,7 @@ export default function SmartMatchMobile() {
                     </div>
                   </div>
 
-                  <div style={{ background: '#122538', border: '1px solid rgba(2, 132, 199, 0.2)', borderRadius: 14, padding: 14, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ background: 'var(--mb-surface)', border: '1px solid var(--mb-border)', borderRadius: 14, padding: 14, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <span style={{ background: 'rgba(255,255,255,0.06)', padding: '4px 10px', borderRadius: 8, fontSize: '0.7rem', fontWeight: 700 }}>
                       📍 Rayon: {distanceMax} km
                     </span>
@@ -599,14 +584,14 @@ export default function SmartMatchMobile() {
           ) : (
             /* NLP TEXT AND SPEECH ENTRY MODE */
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="mb-card" style={{ background: '#172133', padding: 22 }}>
+              <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 22 }}>
                 {/* Header */}
                 <div style={{ textAlign: 'center', marginBottom: 18 }}>
                   <i className="bi bi-robot" style={{ fontSize: '2rem', color: '#38bdf8', display: 'block', marginBottom: 8 }} />
-                  <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 6px' }}>
+                  <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 6px' }}>
                     Recherche intelligente IA
                   </h3>
-                  <p style={{ fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.45, margin: 0 }}>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', lineHeight: 1.45, margin: 0 }}>
                     Parlez ou écrivez en français naturel — l'IA comprend votre besoin.
                   </p>
                 </div>
@@ -651,9 +636,9 @@ export default function SmartMatchMobile() {
                   style={{
                     width: '100%', boxSizing: 'border-box',
                     padding: '12px 14px',
-                    background: '#0b1329',
-                    border: `1.5px solid ${nlpQuery.trim() ? 'rgba(16,185,129,0.5)' : '#1e293b'}`,
-                    borderRadius: 14, color: '#f8fafc', fontSize: '0.88rem',
+                    background: 'var(--mb-bg)',
+                    border: `1.5px solid ${nlpQuery.trim() ? 'rgba(16,185,129,0.5)' : 'var(--mb-input-border)'}`,
+                    borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.88rem',
                     outline: 'none', resize: 'none', fontFamily: 'inherit',
                     transition: 'border-color 0.2s'
                   }}
@@ -683,8 +668,8 @@ export default function SmartMatchMobile() {
               {/* GPS location status row */}
               <div style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                background: '#172133', borderRadius: 12, padding: '10px 14px',
-                border: `1px solid ${latitude ? 'rgba(16,185,129,0.3)' : 'rgba(255,255,255,0.06)'}`
+                background: 'var(--mb-card)', borderRadius: 12, padding: '10px 14px',
+                border: `1px solid ${latitude ? 'rgba(16,185,129,0.3)' : 'var(--mb-border)'}`
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', color: '#94a3b8' }}>
                   <i className={`bi ${latitude ? 'bi-geo-alt-fill' : 'bi-geo-alt'}`} style={{ color: latitude ? '#10b981' : '#64748b', fontSize: '1rem' }} />
@@ -746,10 +731,10 @@ export default function SmartMatchMobile() {
             animation: 'smSpin 0.95s linear infinite',
             marginBottom: 24
           }} />
-          <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: '#ffffff', marginBottom: 8 }}>
+          <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 8 }}>
             {['Analyse géolocalisée...', 'Recherche des prestataires...', 'Calcul de pertinence IA...'][loadingTextIndex]}
           </h3>
-          <p style={{ color: '#94a3b8', fontSize: '0.88rem' }}>
+          <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.88rem' }}>
             Veuillez patienter pendant que notre algorithme identifie les meilleurs artisans.
           </p>
 
@@ -779,21 +764,21 @@ export default function SmartMatchMobile() {
             }}>
               ✓
             </div>
-            <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+            <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
               {matches.length} artisans recommandés
             </h3>
-            <p style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+            <p style={{ fontSize: '0.8rem', color: 'var(--mb-text-muted)' }}>
               Classés selon vos critères et la proximité.
             </p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
             {matches.length === 0 ? (
-              <div className="mb-card" style={{ background: '#172133', padding: 24, textAlign: 'center' }}>
+              <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 24, textAlign: 'center' }}>
                 <i className="bi bi-search" style={{ fontSize: '2.2rem', color: '#64748b', display: 'block', marginBottom: 12 }} />
-                <h4 style={{ color: '#f8fafc', fontWeight: 800, marginBottom: 8, fontSize: '1rem' }}>Aucun prestataire trouvé</h4>
+                <h4 style={{ color: 'var(--mb-text-main)', fontWeight: 800, marginBottom: 8, fontSize: '1rem' }}>Aucun prestataire trouvé</h4>
                 {nlpFilters && nlpFilters.categories && nlpFilters.categories.length > 0 && (
-                  <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: 12 }}>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', marginBottom: 12 }}>
                     L'IA a cherché dans les catégories : <strong style={{ color: '#38bdf8' }}>{nlpFilters.categories.join(', ')}</strong>
                     {nlpFilters.distance_max && ` dans un rayon de ${nlpFilters.distance_max} km`}.
                   </p>
@@ -815,7 +800,7 @@ export default function SmartMatchMobile() {
                     key={m.service_id}
                     className="mb-card"
                     style={{
-                      background: '#172133',
+                      background: 'var(--mb-card)',
                       border: '1.5px solid rgba(16, 185, 129, 0.15)',
                       padding: 14,
                       display: 'flex',
@@ -825,8 +810,8 @@ export default function SmartMatchMobile() {
                   >
                     <div style={{ display: 'flex', justifycontent: 'space-between', alignItems: 'flex-start' }}>
                       <div style={{ flex: 1, minWidth: 0, paddingRight: 10 }}>
-                        <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.nom}</h4>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, fontSize: '0.78rem', color: '#94a3b8' }}>
+                        <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: 'var(--mb-text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.nom}</h4>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, fontSize: '0.78rem', color: 'var(--mb-text-muted)' }}>
                           <span>{m.prestataire}</span>
                           {m.note_moyenne > 0 && (
                             <span style={{ color: '#f59e0b', fontWeight: 700 }}>
@@ -852,7 +837,7 @@ export default function SmartMatchMobile() {
                       <div style={{ width: `${pct}%`, height: '100%', background: '#10b981' }} />
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: '#cbd5e1', paddingTop: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: 'var(--mb-text-muted)', paddingTop: 4 }}>
                       <div style={{ display: 'flex', gap: 10 }}>
                         {m.distance != null && (
                           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -898,10 +883,10 @@ export default function SmartMatchMobile() {
 
       {step === 'error' && (
         <div style={{ padding: '16px 20px', textAlign: 'center' }}>
-          <div className="mb-card" style={{ background: '#172133', padding: 24, border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+          <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 24, border: '1px solid rgba(239, 68, 68, 0.2)' }}>
             <i className="bi bi-exclamation-triangle" style={{ fontSize: '2.5rem', color: '#ef4444', display: 'block', marginBottom: 12 }} />
-            <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', marginBottom: 8 }}>Échec du matching</h4>
-            <p style={{ fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.45 }}>
+            <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 8 }}>Échec du matching</h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--mb-text-muted)', lineHeight: 1.45 }}>
               {errorMsg || 'Une erreur réseau est survenue. Veuillez vérifier votre connexion.'}
             </p>
           </div>
@@ -919,7 +904,7 @@ export default function SmartMatchMobile() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="mb-sheet-overlay" onClick={() => setPopup(p => ({ ...p, show: false }))} style={{ position: 'absolute', inset: 0 }} />
           <div style={{
-            position: 'relative', background: '#172133', width: '100%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
+            position: 'relative', background: 'var(--mb-card)', width: '100%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
             boxShadow: '0 20px 50px rgba(0,0,0,0.5)', border: '1.5px solid rgba(255,255,255,0.08)', textAlign: 'center',
             animation: 'mbScaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }}>
@@ -931,8 +916,8 @@ export default function SmartMatchMobile() {
             }}>
               <i className={`bi ${popup.type === 'success' ? 'bi-check-lg' : popup.type === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill'}`} />
             </div>
-            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', fontFamily: 'Outfit' }}>{popup.title}</h4>
-            <p style={{ margin: '0 0 20px', fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.5 }}>{popup.message}</p>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', fontFamily: 'Outfit' }}>{popup.title}</h4>
+            <p style={{ margin: '0 0 20px', fontSize: '0.82rem', color: 'var(--mb-text-muted)', lineHeight: 1.5 }}>{popup.message}</p>
             <button onClick={() => setPopup({ show: false })}
               style={{ width: '100%', padding: 12, borderRadius: 12, border: 'none', background: '#10b981', color: '#fff', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
               OK

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 
 const ONBOARDING_SLIDES = [
   {
@@ -94,8 +94,8 @@ export default function Onboarding({ onFinish }) {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#0d1527',
-      color: '#f8fafc',
+      background: 'var(--mb-bg)',
+      color: 'var(--mb-text-main)',
       display: 'flex',
       flexDirection: 'column',
       padding: '24px 20px 32px',
@@ -173,7 +173,7 @@ export default function Onboarding({ onFinish }) {
 
       {/* White Bottom Info Card */}
       <div style={{
-        background: '#172133',
+        background: 'var(--mb-card)',
         borderRadius: 28,
         padding: '24px 22px',
         marginBottom: 'auto',
@@ -185,7 +185,7 @@ export default function Onboarding({ onFinish }) {
           fontWeight: 800,
           fontSize: '1.35rem',
           lineHeight: 1.3,
-          color: '#f8fafc',
+          color: 'var(--mb-text-main)',
           marginBottom: 12
         }}>
           {slide.title}
@@ -214,7 +214,7 @@ export default function Onboarding({ onFinish }) {
             width: 48,
             height: 48,
             borderRadius: 16,
-            background: '#172133',
+            background: 'var(--mb-card)',
             border: '1px solid rgba(255,255,255,0.08)',
             color: current === 0 ? '#475569' : '#f8fafc',
             fontSize: '1.2rem',

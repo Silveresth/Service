@@ -10,7 +10,7 @@ export default function RegisterMobile() {
   const { login } = useAuth();
   const initialRole = searchParams.get('role') || 'client';
 
-  const [step, setStep] = useState(1); // Commence bien Ã  l'Ã©tape 1 !
+  const [step, setStep] = useState(1); // Commence bien à l'étape 1 !
   const [typeCompte, setTypeCompte] = useState(initialRole); // 'client' | 'prestataire'
   const [form, setForm] = useState({
     prenom: '',
@@ -31,7 +31,7 @@ export default function RegisterMobile() {
   const [categories, setCategories] = useState([]);
   const [usernameTouched, setUsernameTouched] = useState(false);
 
-  // --- VÃ©rification des champs en temps rÃ©el (username / email / tÃ©lÃ©phone) ---
+  // --- Vérification des champs en temps réel (username / email / téléphone) ---
   // { checking: bool, valid: bool|null, error: string }
   const [fieldStatus, setFieldStatus] = useState({
     username: { checking: false, valid: null, error: '' },
@@ -55,15 +55,15 @@ export default function RegisterMobile() {
           [field]: { checking: false, valid: !!res.data.valid, error: res.data.valid ? '' : (res.data.error || '') }
         }));
       } catch (err) {
-        // En cas d'erreur rÃ©seau, on ne bloque pas l'utilisateur : la vÃ©rification
-        // finale se fera de toute faÃ§on cÃ´tÃ© serveur Ã  la soumission.
+        // En cas d'erreur réseau, on ne bloque pas l'utilisateur : la vérification
+        // finale se fera de toute façon côté serveur à la soumission.
         setFieldStatus(prev => ({ ...prev, [field]: { checking: false, valid: null, error: '' } }));
       }
     }, 500);
   };
 
-  // SuggÃ¨re automatiquement un nom d'utilisateur Ã  partir du prÃ©nom/nom tant que
-  // l'utilisateur n'a pas lui-mÃªme modifiÃ© le champ.
+  // Suggère automatiquement un nom d'utilisateur à partir du prénom/nom tant que
+  // l'utilisateur n'a pas lui-même modifié le champ.
   useEffect(() => {
     if (usernameTouched) return;
     const base = `${form.prenom}${form.nom}`.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -78,7 +78,7 @@ export default function RegisterMobile() {
     const s = fieldStatus[field];
     if (!s || (!s.checking && s.valid === null)) return null;
     if (s.checking) {
-      return <span style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 6, display: 'block' }}>VÃ©rification...</span>;
+      return <span style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', marginTop: 6, display: 'block' }}>Vérification...</span>;
     }
     if (s.valid) {
       return (
@@ -100,7 +100,7 @@ export default function RegisterMobile() {
         setCategories(Array.isArray(res.data) ? res.data : []);
       })
       .catch(err => {
-        console.error("Erreur chargement catÃ©gories:", err);
+        console.error("Erreur chargement catégories:", err);
       });
   }, []);
 
@@ -113,15 +113,15 @@ export default function RegisterMobile() {
 
   const steps = [
     { id: 1, label: 'Profil type' },
-    { id: 2, label: 'IdentitÃ©' },
+    { id: 2, label: 'Identité' },
     { id: 3, label: 'Contact' },
-    { id: 4, label: 'SÃ©curitÃ©' }
+    { id: 4, label: 'Sécurité' }
   ];
 
   const handleNext = () => {
     setError('');
 
-    // --- Ã‰TAPE 1 : CHOIX DU TYPE DE COMPTE ---
+    // --- ÉTAPE 1 : CHOIX DU TYPE DE COMPTE ---
     if (step === 1) {
       if (!typeCompte) {
         setError('Veuillez choisir un type de compte pour continuer.');
@@ -131,10 +131,10 @@ export default function RegisterMobile() {
       return;
     }
 
-    // --- Ã‰TAPE 2 : IDENTITÃ‰ ---
+    // --- ÉTAPE 2 : IDENTITÉ ---
     if (step === 2) {
       if (!form.prenom.trim()) {
-        setError('Le prÃ©nom est obligatoire.');
+        setError('Le prénom est obligatoire.');
         return;
       }
       if (!form.nom.trim()) {
@@ -146,18 +146,18 @@ export default function RegisterMobile() {
         return;
       }
       if (fieldStatus.username.valid === false) {
-        setError(fieldStatus.username.error || "Ce nom d'utilisateur est dÃ©jÃ  pris.");
+        setError(fieldStatus.username.error || "Ce nom d'utilisateur est déjà pris.");
         return;
       }
       setStep(3);
       return;
     }
 
-    // --- Ã‰TAPE 3 : CONTACT ---
+    // --- ÉTAPE 3 : CONTACT ---
     if (step === 3) {
-      // Email ET tÃ©lÃ©phone sont TOUS LES DEUX obligatoires cÃ´tÃ© serveur :
+      // Email ET téléphone sont TOUS LES DEUX obligatoires côté serveur :
       // ne pas les rendre optionnels ici sous peine de voir l'inscription
-      // rejetÃ©e par l'API (ex: "email: ce champ est obligatoire").
+      // rejetée par l'API (ex: "email: ce champ est obligatoire").
       if (!form.email.trim()) {
         setError('L\'adresse email est obligatoire.');
         return;
@@ -167,19 +167,19 @@ export default function RegisterMobile() {
         return;
       }
       if (fieldStatus.email.valid === false) {
-        setError(fieldStatus.email.error || 'Un compte existe dÃ©jÃ  avec cet email.');
+        setError(fieldStatus.email.error || 'Un compte existe déjà avec cet email.');
         return;
       }
       if (!form.telephone.trim()) {
-        setError('Le numÃ©ro de tÃ©lÃ©phone est obligatoire.');
+        setError('Le numéro de téléphone est obligatoire.');
         return;
       }
       if (form.telephone.replace(/\D/g, '').length < 8) {
-        setError('Le numÃ©ro de tÃ©lÃ©phone doit contenir au moins 8 chiffres.');
+        setError('Le numéro de téléphone doit contenir au moins 8 chiffres.');
         return;
       }
       if (fieldStatus.telephone.valid === false) {
-        setError(fieldStatus.telephone.error || 'Ce numÃ©ro de tÃ©lÃ©phone est dÃ©jÃ  utilisÃ©.');
+        setError(fieldStatus.telephone.error || 'Ce numéro de téléphone est déjà utilisé.');
         return;
       }
       if (!form.adresse.trim()) {
@@ -187,17 +187,17 @@ export default function RegisterMobile() {
         return;
       }
       if (typeCompte === 'prestataire' && !form.specialite) {
-        setError('Veuillez sÃ©lectionner une spÃ©cialitÃ©.');
+        setError('Veuillez sélectionner une spécialité.');
         return;
       }
       setStep(4);
       return;
     }
 
-    // --- Ã‰TAPE 4 : SÃ‰CURITÃ‰ ---
+    // --- ÉTAPE 4 : SÉCURITÉ ---
     if (step === 4) {
       if (form.password.length < 4) {
-        setError('Le mot de passe doit contenir au moins 4 caractÃ¨res.');
+        setError('Le mot de passe doit contenir au moins 4 caractères.');
         return;
       }
       if (form.password !== form.confirm_password) {
@@ -245,8 +245,8 @@ export default function RegisterMobile() {
     } catch (err) {
       console.error('Erreur inscription:', err.response?.data || err);
 
-      // Si ce n'est PAS une erreur de validation (status 400), le compte a pu Ãªtre crÃ©Ã©
-      // malgrÃ© une erreur de passerelle (ex: 502, 504), un timeout, ou un problÃ¨me rÃ©seau.
+      // Si ce n'est PAS une erreur de validation (status 400), le compte a pu être créé
+      // malgré une erreur de passerelle (ex: 502, 504), un timeout, ou un problème réseau.
       // Dans ce cas, on tente une connexion directe.
       const isValidationError = err.response?.status === 400;
       if (!isValidationError) {
@@ -254,11 +254,11 @@ export default function RegisterMobile() {
           await finishAfterRegister(username);
           return;
         } catch (retryErr) {
-          // Si l'auto-connexion Ã©choue aussi, le flux continue vers l'affichage de l'erreur rÃ©seau.
+          // Si l'auto-connexion échoue aussi, le flux continue vers l'affichage de l'erreur réseau.
         }
       }
 
-      // Parser les erreurs DRF qui peuvent Ãªtre sous forme d'objet de champs
+      // Parser les erreurs DRF qui peuvent être sous forme d'objet de champs
       const data = err.response?.data;
       if (data && typeof data === 'object') {
         // Chercher le premier message d'erreur disponible
@@ -271,18 +271,18 @@ export default function RegisterMobile() {
           data.telephone?.[0] ||
           data.password?.[0] ||
           Object.values(data).flat()[0] ||
-          'Erreur lors de l\'inscription. Veuillez rÃ©essayer.';
+          'Erreur lors de l\'inscription. Veuillez réessayer.';
         setError(String(msg));
       } else {
-        setError('Erreur lors de l\'inscription. VÃ©rifiez votre connexion et rÃ©essayez.');
+        setError('Erreur lors de l\'inscription. Vérifiez votre connexion et réessayez.');
       }
     } finally {
       setLoading(false);
     }
   };
 
-  // Connexion automatique juste aprÃ¨s l'inscription (ou aprÃ¨s un timeout oÃ¹ le
-  // compte a probablement dÃ©jÃ  Ã©tÃ© crÃ©Ã© cÃ´tÃ© serveur) pour enchaÃ®ner
+  // Connexion automatique juste après l'inscription (ou après un timeout où le
+  // compte a probablement déjà été créé côté serveur) pour enchaîner
   // directement sur la suite du parcours.
   const finishAfterRegister = async (username) => {
     try {
@@ -294,8 +294,8 @@ export default function RegisterMobile() {
         navigate('/', { state: { registered: true } });
       }
     } catch (loginErr) {
-      // Si l'auto-connexion Ã©choue pour une raison quelconque, on retombe
-      // sur l'Ã©cran de connexion classique sans bloquer l'inscription.
+      // Si l'auto-connexion échoue pour une raison quelconque, on retombe
+      // sur l'écran de connexion classique sans bloquer l'inscription.
       navigate('/login', { state: { registered: true } });
     }
   };
@@ -303,8 +303,8 @@ export default function RegisterMobile() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#0d1527',
-      color: '#f8fafc',
+      background: 'var(--mb-bg)',
+      color: 'var(--mb-text-main)',
       padding: '24px 20px',
       display: 'flex',
       flexDirection: 'column'
@@ -316,7 +316,7 @@ export default function RegisterMobile() {
           style={{
             background: 'none',
             border: 'none',
-            color: '#f8fafc',
+            color: 'var(--mb-text-main)',
             fontSize: '1.4rem',
             cursor: 'pointer',
             padding: 0
@@ -328,11 +328,11 @@ export default function RegisterMobile() {
 
       {/* Service Market Logo */}
       <div style={{ textAlign: 'center', marginBottom: 16 }}>
-        <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.7rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 4px' }}>
-          CrÃ©er un compte
+        <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.7rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 4px' }}>
+          Créer un compte
         </h1>
-        <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: 0, padding: '0 10px', lineHeight: 1.4 }}>
-          Rejoignez Service Market pour rÃ©server des prestations ou proposer vos services.
+        <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', margin: 0, padding: '0 10px', lineHeight: 1.4 }}>
+          Rejoignez Service Market pour réserver des prestations ou proposer vos services.
         </p>
       </div>
 
@@ -349,7 +349,7 @@ export default function RegisterMobile() {
             <div key={s.id} style={{ zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               <div style={{
                 width: 32, height: 32, borderRadius: '50%',
-                background: isDone || isActive ? 'linear-gradient(135deg, #0284c7, #4f46e5)' : '#172133',
+                background: isDone || isActive ? 'linear-gradient(135deg, #0284c7, #4f46e5)' : 'var(--mb-card)',
                 border: isDone || isActive ? 'none' : '1.5px solid #1e293b',
                 color: isDone || isActive ? '#ffffff' : '#475569',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -382,10 +382,10 @@ export default function RegisterMobile() {
       )}
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-        {/* --- STEP 1: TYPE DE COMPTE (Ã©cran plein dÃ©diÃ©, comme sur la maquette) --- */}
+        {/* --- STEP 1: TYPE DE COMPTE (écran plein dédié, comme sur la maquette) --- */}
         {step === 1 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 4px', textAlign: 'center' }}>
+            <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', margin: '0 0 4px', textAlign: 'center' }}>
               Comment souhaitez-vous utiliser Service Market ?
             </p>
 
@@ -393,7 +393,7 @@ export default function RegisterMobile() {
             <div
               onClick={() => setTypeCompte('client')}
               style={{
-                background: typeCompte === 'client' ? 'linear-gradient(135deg, rgba(2,132,199,0.18), rgba(79,70,229,0.18))' : '#172133',
+                background: typeCompte === 'client' ? 'linear-gradient(135deg, rgba(2,132,199,0.18), rgba(79,70,229,0.18))' : 'var(--mb-card)',
                 border: typeCompte === 'client' ? '2px solid #38bdf8' : '2px solid rgba(255,255,255,0.06)',
                 borderRadius: 20,
                 padding: '20px 18px',
@@ -412,9 +412,9 @@ export default function RegisterMobile() {
                 <i className="bi bi-person-fill" />
               </div>
               <div style={{ flex: 1 }}>
-                <h3 style={{ margin: '0 0 3px', fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>Client / Particulier</h3>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.35 }}>
-                  Je cherche un artisan ou une prestation Ã  domicile.
+                <h3 style={{ margin: '0 0 3px', fontSize: '1rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Client / Particulier</h3>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--mb-text-muted)', lineHeight: 1.35 }}>
+                  Je cherche un artisan ou une prestation à domicile.
                 </p>
               </div>
               {typeCompte === 'client' && <i className="bi bi-check-circle-fill" style={{ color: '#38bdf8', fontSize: '1.3rem' }} />}
@@ -424,7 +424,7 @@ export default function RegisterMobile() {
             <div
               onClick={() => setTypeCompte('prestataire')}
               style={{
-                background: typeCompte === 'prestataire' ? 'linear-gradient(135deg, rgba(2,132,199,0.18), rgba(79,70,229,0.18))' : '#172133',
+                background: typeCompte === 'prestataire' ? 'linear-gradient(135deg, rgba(2,132,199,0.18), rgba(79,70,229,0.18))' : 'var(--mb-card)',
                 border: typeCompte === 'prestataire' ? '2px solid #38bdf8' : '2px solid rgba(255,255,255,0.06)',
                 borderRadius: 20,
                 padding: '20px 18px',
@@ -443,8 +443,8 @@ export default function RegisterMobile() {
                 <i className="bi bi-tools" />
               </div>
               <div style={{ flex: 1 }}>
-                <h3 style={{ margin: '0 0 3px', fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>Prestataire Pro</h3>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.35 }}>
+                <h3 style={{ margin: '0 0 3px', fontSize: '1rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Prestataire Pro</h3>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--mb-text-muted)', lineHeight: 1.35 }}>
                   Je propose mes services et je veux trouver des clients.
                 </p>
               </div>
@@ -453,12 +453,12 @@ export default function RegisterMobile() {
           </div>
         )}
 
-        {/* --- STEP 2: IDENTITÃ‰ --- */}
+        {/* --- STEP 2: IDENTITÉ --- */}
         {step === 2 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-                PrÃ©nom
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                Prénom
               </label>
               <input
                 type="text"
@@ -466,13 +466,13 @@ export default function RegisterMobile() {
                 value={form.prenom}
                 onChange={(e) => setForm({ ...form, prenom: e.target.value })}
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  width: '100%', padding: '14px 16px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                 }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                 Nom de famille
               </label>
               <input
@@ -481,13 +481,13 @@ export default function RegisterMobile() {
                 value={form.nom}
                 onChange={(e) => setForm({ ...form, nom: e.target.value })}
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  width: '100%', padding: '14px 16px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                 }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                 Nom d'utilisateur <span style={{ color: '#38bdf8' }}>*</span>
               </label>
               <input
@@ -503,9 +503,9 @@ export default function RegisterMobile() {
                 autoCapitalize="none"
                 autoCorrect="off"
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329',
+                  width: '100%', padding: '14px 16px', background: 'var(--mb-bg)',
                   border: `1.5px solid ${fieldStatus.username.valid === false ? '#ef4444' : fieldStatus.username.valid === true ? '#34d399' : '#1e293b'}`,
-                  borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                 }}
               />
               {renderFieldStatus('username')}
@@ -517,7 +517,7 @@ export default function RegisterMobile() {
         {step === 3 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                 Adresse email <span style={{ color: '#38bdf8' }}>*</span>
               </label>
               <input
@@ -532,17 +532,17 @@ export default function RegisterMobile() {
                 autoCapitalize="none"
                 autoCorrect="off"
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329',
+                  width: '100%', padding: '14px 16px', background: 'var(--mb-bg)',
                   border: `1.5px solid ${fieldStatus.email.valid === false ? '#ef4444' : fieldStatus.email.valid === true ? '#34d399' : '#1e293b'}`,
-                  borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                 }}
               />
               {renderFieldStatus('email')}
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-                NumÃ©ro de tÃ©lÃ©phone (+228) <span style={{ color: '#38bdf8' }}>*</span>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                Numéro de téléphone (+228) <span style={{ color: '#38bdf8' }}>*</span>
               </label>
               <input
                 type="tel"
@@ -554,44 +554,44 @@ export default function RegisterMobile() {
                   checkFieldRealtime('telephone', value);
                 }}
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329',
+                  width: '100%', padding: '14px 16px', background: 'var(--mb-bg)',
                   border: `1.5px solid ${fieldStatus.telephone.valid === false ? '#ef4444' : fieldStatus.telephone.valid === true ? '#34d399' : '#1e293b'}`,
-                  borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                 }}
               />
               {renderFieldStatus('telephone')}
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                 Adresse / Quartier
               </label>
               <input
                 type="text"
-                placeholder="Ex: HÃ©dzranawoÃ©, LomÃ©"
+                placeholder="Ex: Hédzranawoé, Lomé"
                 value={form.adresse}
                 onChange={(e) => setForm({ ...form, adresse: e.target.value })}
                 style={{
-                  width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                  width: '100%', padding: '14px 16px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                 }}
               />
             </div>
 
             {typeCompte === 'prestataire' && (
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-                  SpÃ©cialitÃ© / MÃ©tier
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                  Spécialité / Métier
                 </label>
                 <select
                   value={form.specialite}
                   onChange={(e) => setForm({ ...form, specialite: e.target.value })}
                   style={{
-                    width: '100%', padding: '14px 16px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none', appearance: 'none'
+                    width: '100%', padding: '14px 16px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none', appearance: 'none'
                   }}
                 >
-                  <option value="" style={{ background: '#0d1527' }}>Choisir une spÃ©cialitÃ©...</option>
+                  <option value="" style={{ background: 'var(--mb-bg)' }}>Choisir une spécialité...</option>
                   {categories.map((cat) => (
-                    <option key={cat.id || cat.nom} value={cat.nom} style={{ background: '#0d1527' }}>
+                    <option key={cat.id || cat.nom} value={cat.nom} style={{ background: 'var(--mb-bg)' }}>
                       {cat.nom}
                     </option>
                   ))}
@@ -601,22 +601,22 @@ export default function RegisterMobile() {
           </div>
         )}
 
-        {/* --- STEP 4: SÃ‰CURITÃ‰ --- */}
+        {/* --- STEP 4: SÉCURITÉ --- */}
         {step === 4 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                 Mot de passe
               </label>
               <div style={{ position: 'relative' }}>
                 <i className="bi bi-lock" style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: '#475569', fontSize: '1.1rem' }} />
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Minimum 4 caractÃ¨res"
+                  placeholder="Minimum 4 caractères"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   style={{
-                    width: '100%', padding: '14px 44px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                    width: '100%', padding: '14px 44px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                   }}
                 />
                 <button
@@ -630,7 +630,7 @@ export default function RegisterMobile() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                 Confirmer le mot de passe
               </label>
               <div style={{ position: 'relative' }}>
@@ -641,7 +641,7 @@ export default function RegisterMobile() {
                   value={form.confirm_password}
                   onChange={(e) => setForm({ ...form, confirm_password: e.target.value })}
                   style={{
-                    width: '100%', padding: '14px 44px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.95rem', outline: 'none'
+                    width: '100%', padding: '14px 44px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.95rem', outline: 'none'
                   }}
                 />
                 <button
@@ -658,8 +658,8 @@ export default function RegisterMobile() {
             <div
               onClick={() => setForm({ ...form, acceptTerms: !form.acceptTerms })}
               style={{
-                background: '#172133',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--mb-card)',
+                border: '1px solid var(--mb-border)',
                 borderRadius: 16,
                 padding: '14px 16px',
                 display: 'flex',
@@ -678,8 +678,8 @@ export default function RegisterMobile() {
               }}>
                 {form.acceptTerms && <i className="bi bi-check-lg" />}
               </div>
-              <span style={{ fontSize: '0.82rem', color: '#cbd5e1', lineHeight: 1.4 }}>
-                J'accepte les <span style={{ color: '#38bdf8', fontWeight: 700 }}>Conditions gÃ©nÃ©rales</span> et la <span style={{ color: '#38bdf8', fontWeight: 700 }}>Politique de confidentialitÃ©</span>
+              <span style={{ fontSize: '0.82rem', color: 'var(--mb-text-muted)', lineHeight: 1.4 }}>
+                J'accepte les <span style={{ color: '#38bdf8', fontWeight: 700 }}>Conditions générales</span> et la <span style={{ color: '#38bdf8', fontWeight: 700 }}>Politique de confidentialité</span>
               </span>
             </div>
           </div>
@@ -694,7 +694,7 @@ export default function RegisterMobile() {
           className="mb-btn mb-btn-secondary"
           style={{ padding: '14px', borderRadius: 14 }}
         >
-          <i className="bi bi-arrow-left" /> PrÃ©cÃ©dent
+          <i className="bi bi-arrow-left" /> Précédent
         </button>
         <button
           type="button"
@@ -717,8 +717,8 @@ export default function RegisterMobile() {
         </button>
       </div>
 
-      <div style={{ textAlign: 'center', marginTop: 20, fontSize: '0.88rem', color: '#94a3b8' }}>
-        Vous avez dÃ©jÃ  un compte ?{' '}
+      <div style={{ textAlign: 'center', marginTop: 20, fontSize: '0.88rem', color: 'var(--mb-text-muted)' }}>
+        Vous avez déjà un compte ?{' '}
         <Link to="/login" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
           Se connecter
         </Link>

@@ -381,6 +381,15 @@ class Reservation(models.Model):
     evaluation = models.ForeignKey(Evaluation, on_delete=models.SET_NULL, null=True, blank=True, related_name='reservation')
     moyen_paiement = models.CharField(max_length=50, blank=True, default='Mobile Money')
 
+    # Fichiers médias joints à la réservation
+    photo_1 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_2 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_3 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_4 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_5 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    video = models.FileField(upload_to='reservations/videos/', blank=True, null=True)
+    audio = models.FileField(upload_to='reservations/audios/', blank=True, null=True)
+
 
     class Meta:
         ordering = ['-date_res']

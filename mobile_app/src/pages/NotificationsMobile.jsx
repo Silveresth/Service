@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -102,7 +102,7 @@ export default function NotificationsMobile() {
     } else if (type.includes('message')) {
       return { icon: 'bi-chat-dots-fill', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)' };
     }
-    return { icon: 'bi-bell-fill', color: '#64748b', bg: 'rgba(100,116,139,0.12)' };
+    return { icon: 'bi-bell-fill', color: 'var(--mb-text-sub)', bg: 'rgba(100,116,139,0.12)' };
   };
 
   const formatTime = (dateStr) => {
@@ -169,10 +169,10 @@ export default function NotificationsMobile() {
               {unreadCount}
             </div>
             <div>
-              <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.92rem' }}>
+              <div style={{ fontWeight: 700, color: 'var(--mb-text-main)', fontSize: '0.92rem' }}>
                 {unreadCount} notification{unreadCount > 1 ? 's' : ''} non lue{unreadCount > 1 ? 's' : ''}
               </div>
-              <div style={{ color: '#94a3b8', fontSize: '0.77rem' }}>
+              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.77rem' }}>
                 Appuyez pour marquer comme lu
               </div>
             </div>
@@ -182,16 +182,16 @@ export default function NotificationsMobile() {
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[1, 2, 3].map(i => (
-              <div key={i} style={{ background: '#172133', borderRadius: 18, height: 80, opacity: 0.5 }} />
+              <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 18, height: 80, opacity: 0.5 }} />
             ))}
           </div>
         ) : notifs.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 20px' }}>
             <div style={{ fontSize: '3rem', marginBottom: 12 }}>🔔</div>
-            <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 700, color: '#f8fafc', marginBottom: 8 }}>
+            <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 700, color: 'var(--mb-text-main)', marginBottom: 8 }}>
               Aucune notification
             </div>
-            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>
+            <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.85rem' }}>
               Vous êtes à jour ! Les nouvelles alertes apparaîtront ici.
             </div>
           </div>
@@ -209,7 +209,7 @@ export default function NotificationsMobile() {
                   key={n.id}
                   onClick={() => handleNotifClick(n)}
                   style={{
-                    background: isUnread ? 'rgba(16,185,129,0.06)' : '#172133',
+                    background: isUnread ? 'rgba(16,185,129,0.06)' : 'var(--mb-card)',
                     border: `1px solid ${isUnread ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.06)'}`,
                     borderRadius: 18,
                     padding: '14px 16px',
@@ -240,7 +240,7 @@ export default function NotificationsMobile() {
                   {/* Content */}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                      <div style={{ fontWeight: isUnread ? 800 : 600, fontSize: '0.9rem', color: '#f8fafc', flex: 1, marginRight: 8 }}>
+                      <div style={{ fontWeight: isUnread ? 800 : 600, fontSize: '0.9rem', color: 'var(--mb-text-main)', flex: 1, marginRight: 8 }}>
                         {titre}
                       </div>
                       {isUnread && (
@@ -248,7 +248,7 @@ export default function NotificationsMobile() {
                       )}
                     </div>
                     {description && (
-                      <div style={{ color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.45, marginBottom: 6 }}>
+                      <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', lineHeight: 1.45, marginBottom: 6 }}>
                         {description.length > 120 ? description.slice(0, 120) + '...' : description}
                       </div>
                     )}
@@ -283,3 +283,4 @@ export default function NotificationsMobile() {
     </>
   );
 }
+

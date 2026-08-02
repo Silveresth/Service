@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Geolocation } from '@capacitor/geolocation';
 
 const DEFAULT_CENTER = { lat: 6.125580, lng: 1.232456 };
@@ -317,7 +317,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
       padding: 16,
     }}>
       <div style={{
-        background: '#172133',
+        background: 'var(--mb-card)',
         borderRadius: 20,
         width: 'min(96vw, 720px)',
         maxHeight: '90vh',
@@ -330,7 +330,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
         {/* ── Header ── */}
         <div style={{
-          background: 'linear-gradient(135deg, #0d1527 0%, #0284c7 100%)',
+          background: 'linear-gradient(135deg, var(--mb-bg) 0%, #0284c7 100%)',
           padding: '16px 20px',
           color: 'white',
           display: 'flex',
@@ -406,7 +406,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                   <i className={item.icon} style={{ fontSize: '1.1rem', color: item.color }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', lineHeight: 1.1 }}>{item.val}</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', lineHeight: 1.1 }}>{item.val}</div>
                   <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginTop: 2 }}>{item.label}</div>
                 </div>
               </div>
@@ -419,7 +419,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           {!mapReady && (
             <div style={{
               position: 'absolute', inset: 0,
-              background: '#0d1527',
+              background: 'var(--mb-bg)',
               display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center',
               gap: 12, zIndex: 1,
@@ -438,7 +438,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
         </div>
 
         {/* ── Bas : erreur + actions ── */}
-        <div style={{ padding: '14px 16px', borderTop: '1px solid rgba(255,255,255,0.08)', background: '#0d1527' }}>
+        <div style={{ padding: '14px 16px', borderTop: '1px solid rgba(255,255,255,0.08)', background: 'var(--mb-bg)' }}>
           {leafletErr && (
             <div style={{
               marginBottom: 10, padding: '9px 12px',
@@ -471,7 +471,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               <button onClick={stopNavigation} style={{
                 flex: 1, padding: '11px 16px',
                 background: '#1e293b',
-                color: '#f8fafc', border: '1.5px solid rgba(255,255,255,0.08)',
+                color: 'var(--mb-text-main)', border: '1.5px solid var(--mb-border)',
                 borderRadius: 12, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}

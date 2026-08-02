@@ -80,8 +80,8 @@ export default function LoginMobile() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#0d1527',
-      color: '#f8fafc',
+      background: 'var(--mb-bg)',
+      color: 'var(--mb-text-main)',
       padding: '30px 24px',
       display: 'flex',
       flexDirection: 'column',
@@ -105,10 +105,10 @@ export default function LoginMobile() {
         }}>
           <i className="bi bi-briefcase-fill" />
         </div>
-        <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.9rem', fontWeight: 800, color: '#ffffff', marginBottom: 6 }}>
+        <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.9rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 6 }}>
           Service Market
         </h1>
-        <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>
+        <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.9rem' }}>
           Connectez-vous pour accéder à vos services et devis
         </p>
       </div>
@@ -152,7 +152,7 @@ export default function LoginMobile() {
       {/* Form */}
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div>
-          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
             Nom d'utilisateur / Email / Téléphone
           </label>
           <div style={{ position: 'relative' }}>
@@ -173,10 +173,10 @@ export default function LoginMobile() {
               style={{
                 width: '100%',
                 padding: '15px 16px 15px 44px',
-                background: '#0b1329',
-                border: '1.5px solid #1e293b',
+                background: 'var(--mb-bg)',
+                border: '1.5px solid var(--mb-input-border)',
                 borderRadius: 16,
-                color: '#f8fafc',
+                color: 'var(--mb-text-main)',
                 fontSize: '0.95rem',
                 outline: 'none',
                 transition: 'all 0.2s'
@@ -186,7 +186,7 @@ export default function LoginMobile() {
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
             Mot de passe
           </label>
           <div style={{ position: 'relative' }}>
@@ -207,10 +207,10 @@ export default function LoginMobile() {
               style={{
                 width: '100%',
                 padding: '15px 44px 15px 44px',
-                background: '#0b1329',
-                border: '1.5px solid #1e293b',
+                background: 'var(--mb-bg)',
+                border: '1.5px solid var(--mb-input-border)',
                 borderRadius: 16,
-                color: '#f8fafc',
+                color: 'var(--mb-text-main)',
                 fontSize: '0.95rem',
                 outline: 'none',
                 transition: 'all 0.2s'
@@ -303,7 +303,7 @@ export default function LoginMobile() {
 
       {/* Skip/Back link */}
       <div style={{ textAlign: 'center', marginTop: 24 }}>
-        <Link to="/" style={{ color: '#64748b', fontSize: '0.88rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <Link to="/" style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <i className="bi bi-arrow-left" /> Continuer sans connexion
         </Link>
       </div>
@@ -322,7 +322,7 @@ export default function LoginMobile() {
             onClick={e => e.stopPropagation()}
             style={{
               background: '#0f1e33',
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid var(--mb-border)',
               borderRadius: '24px 24px 0 0',
               padding: '28px 24px 40px',
               width: '100%', maxWidth: 480
@@ -334,11 +334,11 @@ export default function LoginMobile() {
             {forgotSent ? (
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '3rem', marginBottom: 16 }}>📧</div>
-                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 10px' }}>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 10px' }}>
                   Email envoyé !
                 </h3>
-                <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: 24 }}>
-                  Si <strong style={{ color: '#f8fafc' }}>{forgotEmail}</strong> est associé à un compte,
+                <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: 24 }}>
+                  Si <strong style={{ color: 'var(--mb-text-main)' }}>{forgotEmail}</strong> est associé à un compte,
                   vous recevrez un lien de réinitialisation dans quelques minutes.
                 </p>
                 <button
@@ -361,17 +361,17 @@ export default function LoginMobile() {
                     <i className="bi bi-key-fill" />
                   </div>
                   <div>
-                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
                       Mot de passe oublié
                     </h3>
-                    <p style={{ color: '#64748b', fontSize: '0.8rem', margin: '2px 0 0' }}>
+                    <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.8rem', margin: '2px 0 0' }}>
                       Entrez votre email pour recevoir un lien de réinitialisation
                     </p>
                   </div>
                 </div>
 
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                     Adresse email
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -385,9 +385,9 @@ export default function LoginMobile() {
                       onKeyDown={e => e.key === 'Enter' && handleForgotPassword()}
                       style={{
                         width: '100%', padding: '14px 16px 14px 44px',
-                        background: '#0b1329',
+                        background: 'var(--mb-bg)',
                         border: `1.5px solid ${forgotError ? 'rgba(239,68,68,0.4)' : '#1e293b'}`,
-                        borderRadius: 14, color: '#f8fafc',
+                        borderRadius: 14, color: 'var(--mb-text-main)',
                         fontSize: '0.95rem', outline: 'none',
                         boxSizing: 'border-box'
                       }}
@@ -434,3 +434,4 @@ export default function LoginMobile() {
     </div>
   );
 }
+

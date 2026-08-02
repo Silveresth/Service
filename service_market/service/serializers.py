@@ -601,13 +601,25 @@ class ReservationSerializer(serializers.ModelSerializer):
     prestataire_latitude = serializers.SerializerMethodField()
     prestataire_longitude = serializers.SerializerMethodField()
     prestataire_adresse = serializers.SerializerMethodField()
+    photo_1_url = serializers.SerializerMethodField()
+    photo_2_url = serializers.SerializerMethodField()
+    photo_3_url = serializers.SerializerMethodField()
+    photo_4_url = serializers.SerializerMethodField()
+    photo_5_url = serializers.SerializerMethodField()
+    video_url   = serializers.SerializerMethodField()
+    audio_url   = serializers.SerializerMethodField()
+
+    paiement_details = PaiementSerializer(source='paiement', read_only=True)
 
     class Meta:
         model = Reservation
         fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
-                  'service', 'service_id', 'client', 'paiement_id', 'evaluation_id',
+                  'moyen_paiement',
+                  'service', 'service_id', 'client', 'paiement_id', 'paiement_details', 'evaluation_id',
                   'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
-                  'prestataire_latitude', 'prestataire_longitude', 'prestataire_adresse']
+                  'prestataire_latitude', 'prestataire_longitude', 'prestataire_adresse',
+                  'photo_1_url', 'photo_2_url', 'photo_3_url', 'photo_4_url', 'photo_5_url',
+                  'video_url', 'audio_url']
         read_only_fields = ['id', 'date_res', 'confirmation']
 
     def get_paiement_id(self, obj):
@@ -642,6 +654,25 @@ class ReservationSerializer(serializers.ModelSerializer):
             return obj.service.prestataire.adresse or "Atelier du prestataire"
         except Exception:
             return "Atelier du prestataire"
+
+    def _build_url(self, field):
+        if not field:
+            return None
+        url = field.url
+        if url.startswith('http'):
+            return url
+        request = self.context.get('request')
+        if request:
+            return request.build_absolute_uri(url)
+        return url
+
+    def get_photo_1_url(self, obj): return self._build_url(obj.photo_1)
+    def get_photo_2_url(self, obj): return self._build_url(obj.photo_2)
+    def get_photo_3_url(self, obj): return self._build_url(obj.photo_3)
+    def get_photo_4_url(self, obj): return self._build_url(obj.photo_4)
+    def get_photo_5_url(self, obj): return self._build_url(obj.photo_5)
+    def get_video_url(self, obj):   return self._build_url(obj.video)
+    def get_audio_url(self, obj):   return self._build_url(obj.audio)
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)

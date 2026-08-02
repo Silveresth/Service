@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import MobileHeader from '../components/MobileHeader';
@@ -7,8 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
 const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const MOYENS_TRANSPORT = ['Moto', 'Voiture', 'À pied', 'Transport commun'];
-const VILLES_TOGO = ['Lomé', 'Kara', 'Kpalimé', 'Atakpamé', 'Sokodé', 'Tsévié', 'Dapaong'];
+const MOYENS_TRANSPORT = ['Moto', 'Voiture', '� pied', 'Transport commun'];
+const VILLES_TOGO = ['Lom�', 'Kara', 'Kpalim�', 'Atakpam�', 'Sokod�', 'Ts�vi�', 'Dapaong'];
 
 function ensureScript(src, id) {
   return new Promise((resolve, reject) => {
@@ -52,7 +52,7 @@ export default function MonAtelierMobile() {
   const [typeLieu, setTypeLieu] = useState('Atelier');
   const [nomAtelier, setNomAtelier] = useState('');
   const [adresseAtelier, setAdresseAtelier] = useState('');
-  const [ville, setVille] = useState('Lomé');
+  const [ville, setVille] = useState('Lom�');
   const [selectedJours, setSelectedJours] = useState(['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']);
   const [moyenTransport, setMoyenTransport] = useState('Moto');
   const [experienceYears, setExperienceYears] = useState('');
@@ -129,7 +129,7 @@ export default function MonAtelierMobile() {
         
         if (cancelled) return;
         if (!window.maplibregl) {
-          setMapErr('Bibliothèque MapLibre GL introuvable.');
+          setMapErr('Biblioth�que MapLibre GL introuvable.');
           return;
         }
         if (!mapContainerRef.current) return;
@@ -223,11 +223,11 @@ export default function MonAtelierMobile() {
             setLongitude(lng);
             syncMapLocation(lat, lng);
           },
-          err => setMapErr(`Localisation échouée : ${err.message}`),
+          err => setMapErr(`Localisation �chou�e : ${err.message}`),
           { enableHighAccuracy: true, timeout: 10000 }
         );
       } else {
-        setMapErr('Géolocalisation non supportée par votre appareil.');
+        setMapErr('G�olocalisation non support�e par votre appareil.');
       }
     }
   };
@@ -259,11 +259,11 @@ export default function MonAtelierMobile() {
       if (typeLieu !== 'Independant') {
         const atelierForm = {
           nom: nomAtelier || `Atelier de ${user?.username || 'Partner'}`,
-          adresse: adresseAtelier || `Lomé, Togo`,
+          adresse: adresseAtelier || `Lom�, Togo`,
           latitude: latitude,
           longitude: longitude,
           telephone: telephoneAtelier || user?.username || '99000000',
-          description: `${typeLieu} - ${experienceYears || 0} ans d'expérience`,
+          description: `${typeLieu} - ${experienceYears || 0} ans d'exp�rience`,
           est_actif: true
         };
 
@@ -277,12 +277,12 @@ export default function MonAtelierMobile() {
         await api.patch(`/ateliers/${atelierId}/`, { est_actif: false });
       }
 
-      showToast('success', 'Informations de votre atelier enregistrées avec succès !');
+      showToast('success', 'Informations de votre atelier enregistr�es avec succ�s !');
       setTimeout(() => navigate('/prestataire/dashboard'), 1800);
     } catch (err) {
       console.error('Erreur sauvegarde atelier:', err);
       const backendErr = err.response?.data ? JSON.stringify(err.response.data) : '';
-      showToast('error', `Erreur lors de l'enregistrement: ${backendErr || 'Vérifiez votre connexion.'}`);
+      showToast('error', `Erreur lors de l'enregistrement: ${backendErr || 'V�rifiez votre connexion.'}`);
     } finally {
       setSaving(false);
     }
@@ -326,36 +326,36 @@ export default function MonAtelierMobile() {
           }}>
             <i className="bi bi-stars" style={{ color: '#34d399', fontSize: '1.2rem', marginTop: 2 }} />
             <div>
-              <p style={{ margin: 0, color: '#f8fafc', fontWeight: 700, fontSize: '0.88rem' }}>
+              <p style={{ margin: 0, color: 'var(--mb-text-main)', fontWeight: 700, fontSize: '0.88rem' }}>
                 Bienvenue chez Service Market !
               </p>
-              <p style={{ margin: '4px 0 0', color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.4 }}>
-                Encore une étape : complétez votre profil professionnel pour être visible par les clients.
+              <p style={{ margin: '4px 0 0', color: 'var(--mb-text-muted)', fontSize: '0.8rem', lineHeight: 1.4 }}>
+                Encore une �tape : compl�tez votre profil professionnel pour �tre visible par les clients.
               </p>
             </div>
           </div>
         )}
         <div style={{ marginBottom: 16 }}>
-          <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 4px' }}>
+          <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.35rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 4px' }}>
             Informations sur votre atelier
           </h1>
-          <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: 0, lineHeight: 1.4 }}>
-            Renseignez votre lieu de travail et vos informations professionnelles pour être visible par les clients.
+          <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', margin: 0, lineHeight: 1.4 }}>
+            Renseignez votre lieu de travail et vos informations professionnelles pour �tre visible par les clients.
           </p>
         </div>
 
         {loadingProfile ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 200, gap: 12 }}>
             <div style={{ width: 36, height: 36, borderRadius: '50%', border: '3px solid rgba(255,255,255,0.08)', borderTopColor: '#10b981', animation: 'spin 0.8s linear infinite' }} />
-            <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Chargement de vos informations...</span>
+            <span style={{ fontSize: '0.85rem', color: 'var(--mb-text-sub)' }}>Chargement de vos informations...</span>
             <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
             {/* 1. Type de lieu */}
-            <div className="mb-card" style={{ background: '#172133', padding: 18 }}>
-              <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
+              <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 <i className="bi bi-shop text-emerald-400" /> Type de lieu de travail
               </label>
               <select
@@ -364,49 +364,49 @@ export default function MonAtelierMobile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#1e2b40',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--mb-surface)',
+                  border: '1px solid var(--mb-border)',
                   borderRadius: 14,
-                  color: '#f8fafc',
+                  color: 'var(--mb-text-main)',
                   fontSize: '0.92rem',
                   outline: 'none'
                 }}
               >
                 <option value="Atelier">Atelier / Garage</option>
-                <option value="Salon">Salon de coiffure / esthétique</option>
+                <option value="Salon">Salon de coiffure / esth�tique</option>
                 <option value="Boutique">Boutique / Magasin</option>
-                <option value="Independant">Prestataire mobile sans local (Indépendant)</option>
+                <option value="Independant">Prestataire mobile sans local (Ind�pendant)</option>
               </select>
             </div>
 
             {/* 2. Nom de l'atelier */}
-            <div className="mb-card" style={{ background: '#172133', padding: 18 }}>
-              <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
+              <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 <i className="bi bi-card-text text-emerald-400" /> Nom de l'atelier ou du commerce
               </label>
               <input
                 type="text"
                 value={nomAtelier}
                 onChange={(e) => setNomAtelier(e.target.value)}
-                placeholder="Ex: Lomé Auto-Mécanique"
+                placeholder="Ex: Lom� Auto-M�canique"
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#1e2b40',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--mb-surface)',
+                  border: '1px solid var(--mb-border)',
                   borderRadius: 14,
-                  color: '#f8fafc',
+                  color: 'var(--mb-text-main)',
                   fontSize: '0.92rem',
                   outline: 'none'
                 }}
               />
             </div>
 
-            {/* 3. Téléphone de l'atelier (requis pour le modèle Atelier) */}
+            {/* 3. T�l�phone de l'atelier (requis pour le mod�le Atelier) */}
             {typeLieu !== 'Independant' && (
-              <div className="mb-card" style={{ background: '#172133', padding: 18 }}>
-                <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <i className="bi bi-telephone text-emerald-400" /> Téléphone de l'atelier
+              <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
+                <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                  <i className="bi bi-telephone text-emerald-400" /> T�l�phone de l'atelier
                 </label>
                 <input
                   type="text"
@@ -416,10 +416,10 @@ export default function MonAtelierMobile() {
                   style={{
                     width: '100%',
                     padding: '12px 14px',
-                    background: '#1e2b40',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    background: 'var(--mb-surface)',
+                    border: '1px solid var(--mb-border)',
                     borderRadius: 14,
-                    color: '#f8fafc',
+                    color: 'var(--mb-text-main)',
                     fontSize: '0.92rem',
                     outline: 'none'
                   }}
@@ -427,10 +427,10 @@ export default function MonAtelierMobile() {
               </div>
             )}
 
-            {/* 4. Années d'expérience */}
-            <div className="mb-card" style={{ background: '#172133', padding: 18 }}>
-              <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                <i className="bi bi-award text-emerald-400" /> Années d'expérience professionnelle
+            {/* 4. Ann�es d'exp�rience */}
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
+              <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                <i className="bi bi-award text-emerald-400" /> Ann�es d'exp�rience professionnelle
               </label>
               <input
                 type="number"
@@ -441,10 +441,10 @@ export default function MonAtelierMobile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#1e2b40',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--mb-surface)',
+                  border: '1px solid var(--mb-border)',
                   borderRadius: 14,
-                  color: '#f8fafc',
+                  color: 'var(--mb-text-main)',
                   fontSize: '0.92rem',
                   outline: 'none'
                 }}
@@ -452,8 +452,8 @@ export default function MonAtelierMobile() {
             </div>
 
             {/* 5. Jours de travail (Chips) */}
-            <div className="mb-card" style={{ background: '#172133', padding: 18 }}>
-              <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
+              <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 <i className="bi bi-calendar-week text-emerald-400" /> Jours de travail
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
@@ -468,7 +468,7 @@ export default function MonAtelierMobile() {
                         padding: '8px 14px',
                         borderRadius: 50,
                         border: active ? 'none' : '1px solid rgba(255,255,255,0.12)',
-                        background: active ? '#10b981' : '#1e2b40',
+                        background: active ? '#10b981' : 'var(--mb-surface)',
                         color: active ? '#ffffff' : '#cbd5e1',
                         fontSize: '0.82rem',
                         fontWeight: 600,
@@ -483,8 +483,8 @@ export default function MonAtelierMobile() {
             </div>
 
             {/* 6. Moyen de transport */}
-            <div className="mb-card" style={{ background: '#172133', padding: 18 }}>
-              <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
+              <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
                 <i className="bi bi-bicycle text-emerald-400" /> Moyen de transport
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
@@ -497,7 +497,7 @@ export default function MonAtelierMobile() {
                       padding: '10px 14px',
                       borderRadius: 14,
                       border: moyenTransport === t ? 'none' : '1px solid rgba(255,255,255,0.08)',
-                      background: moyenTransport === t ? '#10b981' : '#1e2b40',
+                      background: moyenTransport === t ? '#10b981' : 'var(--mb-surface)',
                       color: moyenTransport === t ? '#ffffff' : '#cbd5e1',
                       fontSize: '0.85rem',
                       fontWeight: 700,
@@ -511,22 +511,22 @@ export default function MonAtelierMobile() {
             </div>
 
             {/* 7. Adresse & Carte MapLibre */}
-            <div className="mb-card" style={{ background: '#172133', padding: 18 }}>
-              <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
+              <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 <i className="bi bi-geo-alt-fill text-emerald-400" /> Adresse textuelle
               </label>
               <input
                 type="text"
                 value={adresseAtelier}
                 onChange={(e) => setAdresseAtelier(e.target.value)}
-                placeholder="Ex: Rue de l'Ocam, Lomé"
+                placeholder="Ex: Rue de l'Ocam, Lom�"
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#1e2b40',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--mb-surface)',
+                  border: '1px solid var(--mb-border)',
                   borderRadius: 14,
-                  color: '#f8fafc',
+                  color: 'var(--mb-text-main)',
                   fontSize: '0.92rem',
                   outline: 'none',
                   marginBottom: 12
@@ -536,8 +536,8 @@ export default function MonAtelierMobile() {
               {typeLieu !== 'Independant' && (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <i className="bi bi-map-fill text-emerald-400" /> Localisation GPS réelle
+                    <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i className="bi bi-map-fill text-emerald-400" /> Localisation GPS r�elle
                     </label>
                     <button
                       type="button"
@@ -567,24 +567,24 @@ export default function MonAtelierMobile() {
                   )}
 
                   {/* Real Map Container */}
-                  <div style={{ position: 'relative', height: 180, borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 8 }}>
+                  <div style={{ position: 'relative', height: 180, borderRadius: 16, overflow: 'hidden', border: '1px solid var(--mb-border)', marginBottom: 8 }}>
                     {!mapReady && (
-                      <div style={{ position: 'absolute', inset: 0, background: '#1e2b40', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Chargement de la carte...</span>
+                      <div style={{ position: 'absolute', inset: 0, background: 'var(--mb-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--mb-text-sub)' }}>Chargement de la carte...</span>
                       </div>
                     )}
                     <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: '0.7rem', color: '#64748b', marginBottom: 12 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: '0.7rem', color: 'var(--mb-text-sub)', marginBottom: 12 }}>
                     <div>Lat: {latitude}</div>
                     <div>Lng: {longitude}</div>
                   </div>
                 </>
               )}
 
-              <label style={{ color: '#94a3b8', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, marginTop: 12 }}>
-                <i className="bi bi-building text-emerald-400" /> Ville de résidence
+              <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, marginTop: 12 }}>
+                <i className="bi bi-building text-emerald-400" /> Ville de r�sidence
               </label>
               <select
                 value={ville}
@@ -592,10 +592,10 @@ export default function MonAtelierMobile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#1e2b40',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--mb-surface)',
+                  border: '1px solid var(--mb-border)',
                   borderRadius: 14,
-                  color: '#f8fafc',
+                  color: 'var(--mb-text-main)',
                   fontSize: '0.92rem',
                   outline: 'none'
                 }}
@@ -625,3 +625,4 @@ export default function MonAtelierMobile() {
     </>
   );
 }
+

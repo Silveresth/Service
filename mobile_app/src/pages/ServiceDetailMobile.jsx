@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -108,9 +108,9 @@ export default function ServiceDetailMobile() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, background: '#0d1527', color: '#f8fafc' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, background: 'var(--mb-bg)', color: 'var(--mb-text-main)' }}>
         <div style={{ width: 40, height: 40, borderRadius: '50%', border: '4px solid #1e293b', borderTopColor: '#38bdf8', animation: 'mbSpin .8s linear infinite' }} />
-        <span style={{ fontSize: '0.9rem', color: '#94a3b8' }}>Chargement du service...</span>
+        <span style={{ fontSize: '0.9rem', color: 'var(--mb-text-muted)' }}>Chargement du service...</span>
         <style>{`
           @keyframes mbSpin { to { transform: rotate(360deg); } }
         `}</style>
@@ -124,7 +124,7 @@ export default function ServiceDetailMobile() {
         <MobileHeader title="Détail" showBack={true} />
         <main className="mb-page" style={{ textAlign: 'center', padding: '40px 20px' }}>
           <div style={{ fontSize: '3rem', marginBottom: 12 }}>⚠️</div>
-          <h3 style={{ color: '#f8fafc', marginBottom: 8 }}>Service introuvable</h3>
+          <h3 style={{ color: 'var(--mb-text-main)', marginBottom: 8 }}>Service introuvable</h3>
           <button onClick={() => navigate('/services')} className="mb-btn mb-btn-primary">Retour aux services</button>
         </main>
       </>
@@ -161,8 +161,8 @@ export default function ServiceDetailMobile() {
       <main className="mb-page" style={{ paddingBottom: 120 }}>
         {/* Service Hero Card */}
         <div style={{
-          background: 'linear-gradient(135deg, #0c2340 0%, #0d1527 100%)',
-          border: '1px solid rgba(2, 132, 199, 0.15)',
+          background: 'var(--mb-surface)',
+          border: '1px solid var(--mb-border)',
           borderRadius: 24,
           height: 180,
           display: 'flex',
@@ -213,12 +213,21 @@ export default function ServiceDetailMobile() {
           <div style={{ color: '#38bdf8', fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>
             {service.categorie?.nom || 'Général'}
           </div>
-          <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 8px', lineHeight: 1.25 }}>
+          <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.35rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 8px', lineHeight: 1.25 }}>
             {service.nom}
           </h1>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ color: '#94a3b8', fontSize: '0.82rem' }}>
-              Par <span style={{ color: '#f8fafc', fontWeight: 700 }}>{service.prestataire_nom || service.prestataire?.user?.first_name || 'Artisan certifié'}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {service.prestataire?.photo_url ? (
+                <img src={service.prestataire.photo_url} alt="" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(56,189,248,0.3)' }} />
+              ) : (
+                <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'rgba(56,189,248,0.15)', color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.75rem' }}>
+                  {(service.prestataire_nom || 'P')[0].toUpperCase()}
+                </div>
+              )}
+              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem' }}>
+                Par <span style={{ color: 'var(--mb-text-main)', fontWeight: 700 }}>{service.prestataire_nom || service.prestataire?.user?.first_name || 'Artisan certifié'}</span>
+              </div>
             </div>
             <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: '#38bdf8' }}>
               {service.tarif ? `${parseFloat(service.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
@@ -232,7 +241,7 @@ export default function ServiceDetailMobile() {
           borderBottom: '1px solid rgba(255,255,255,0.06)',
           marginBottom: 16
         }}>
-          {['description', 'prestataire', 'avis'].map(tab => (
+          {['description', 'prestataire', 'portfolio', 'avis'].map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -256,7 +265,7 @@ export default function ServiceDetailMobile() {
 
         {/* Tab Content */}
         {activeTab === 'description' && (
-          <div className="mb-card" style={{ background: '#172133', lineHeight: 1.6, fontSize: '0.9rem', color: '#cbd5e1' }}>
+          <div className="mb-card" style={{ background: 'var(--mb-card)', lineHeight: 1.6, fontSize: '0.9rem', color: 'var(--mb-text-muted)' }}>
             <p style={{ margin: 0 }}>
               {service.description || 'Aucune description détaillée n’est renseignée pour ce service.'}
             </p>
@@ -264,7 +273,7 @@ export default function ServiceDetailMobile() {
         )}
 
         {activeTab === 'prestataire' && (
-          <div className="mb-card" style={{ background: '#172133', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="mb-card" style={{ background: 'var(--mb-card)', display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{
                 width: 46, height: 46, borderRadius: 14,
@@ -276,12 +285,59 @@ export default function ServiceDetailMobile() {
                 {(service.prestataire_nom || 'P')[0].toUpperCase()}
               </div>
               <div>
-                <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>
+                <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
                   {service.prestataire_nom || 'Prestataire certifié'}
                 </h4>
-                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
+                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--mb-text-muted)' }}>
                   Membre vérifié Service Market Togo
                 </p>
+              </div>
+            </div>
+            {/* Moyens de paiement acceptés */}
+            <div style={{
+              marginTop: 2,
+              background: 'rgba(56,189,248,0.06)',
+              border: '1px solid rgba(56,189,248,0.15)',
+              borderRadius: 14,
+              padding: '12px 14px',
+            }}>
+              <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+                <i className="bi bi-credit-card-fill" style={{ marginRight: 5, color: '#38bdf8' }} />Modes de paiement acceptés
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {service.prestataire?.numero_flooz ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: 'rgba(251,191,36,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <i className="bi bi-phone-fill" style={{ color: '#fbbf24', fontSize: '0.9rem' }} />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, color: '#fbbf24', fontSize: '0.82rem' }}>Flooz (*155#)</div>
+                      <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.75rem' }}>{service.prestataire.numero_flooz}</div>
+                    </div>
+                  </div>
+                ) : null}
+                {service.prestataire?.numero_mix ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: 'rgba(56,189,248,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <i className="bi bi-phone-fill" style={{ color: '#38bdf8', fontSize: '0.9rem' }} />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, color: '#38bdf8', fontSize: '0.82rem' }}>Mix by Yas (*145#)</div>
+                      <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.75rem' }}>{service.prestataire.numero_mix}</div>
+                    </div>
+                  </div>
+                ) : null}
+                {!service.prestataire?.numero_flooz && !service.prestataire?.numero_mix && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <i className="bi bi-cash-stack" style={{ color: '#10b981', fontSize: '0.9rem' }} />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, color: '#10b981', fontSize: '0.82rem' }}>Espèces / Mobile Money</div>
+                      <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.75rem' }}>Modalité à convenir avec le prestataire</div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
             {service.prestataire?.type_abonnement && (
@@ -302,39 +358,88 @@ export default function ServiceDetailMobile() {
             {/* Atelier Info & GPS Button */}
             {atelier && (
               <div style={{
-                marginTop: 10,
-                borderTop: '1px solid rgba(255,255,255,0.06)',
-                paddingTop: 12,
+                marginTop: 16,
+                background: 'linear-gradient(135deg, rgba(16,185,129,0.06) 0%, rgba(2,132,199,0.04) 100%)',
+                border: '1px solid rgba(16,185,129,0.2)',
+                borderRadius: 18,
+                padding: 16,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 8
+                gap: 12
               }}>
-                <h5 style={{ margin: 0, fontSize: '0.85rem', fontWeight: 800, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <i className="bi bi-shop text-emerald-400" /> Atelier : {atelier.nom}
-                </h5>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.4 }}>
-                  {atelier.adresse}
-                </p>
+                {/* Atelier Header */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div style={{
+                    width: 44, height: 44, borderRadius: 14,
+                    background: 'rgba(16,185,129,0.15)',
+                    color: '#10b981',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '1.3rem', flexShrink: 0
+                  }}>
+                    <i className="bi bi-shop-window" />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--mb-text-main)' }}>
+                      {atelier.nom}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700, marginTop: 1 }}>
+                      Atelier certifié
+                    </div>
+                  </div>
+                  {atelier.est_actif && (
+                    <div style={{
+                      marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4,
+                      background: 'rgba(16,185,129,0.12)', borderRadius: 20, padding: '3px 8px'
+                    }}>
+                      <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
+                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#10b981' }}>Ouvert</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Atelier Address */}
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <i className="bi bi-geo-alt-fill" style={{ color: '#10b981', marginTop: 2, flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-sub)', marginBottom: 2 }}>Adresse</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--mb-text-muted)', lineHeight: 1.4 }}>{atelier.adresse}</div>
+                  </div>
+                </div>
+
+                {/* Atelier Description */}
                 {atelier.description && (
-                  <p style={{ margin: 0, fontSize: '0.78rem', color: '#cbd5e1', fontStyle: 'italic' }}>
-                    « {atelier.description} »
-                  </p>
+                  <div style={{
+                    background: 'var(--mb-bg)', borderRadius: 12, padding: '10px 12px',
+                    border: '1px solid var(--mb-border)'
+                  }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--mb-text-sub)', fontWeight: 700, marginBottom: 4 }}>Description</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--mb-text-muted)', lineHeight: 1.45, fontStyle: 'italic' }}>« {atelier.description} »</div>
+                  </div>
                 )}
 
-                {/* GPS and call buttons */}
-                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                {/* Action Buttons */}
+                <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     onClick={() => setGpsAtelier(atelier)}
-                    className="mb-btn mb-btn-primary"
-                    style={{ flex: 1, padding: '8px 12px', fontSize: '0.75rem', borderRadius: 10, background: 'linear-gradient(135deg,#0284c7,#0369a1)', border: 'none' }}
+                    style={{
+                      flex: 1, padding: '10px 14px', borderRadius: 12,
+                      background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                      color: '#fff', border: 'none', fontWeight: 700, fontSize: '0.8rem',
+                      cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
+                    }}
                   >
-                    <i className="bi bi-compass-fill" /> GPS (Y aller)
+                    <i className="bi bi-compass-fill" /> GPS
                   </button>
                   {atelier.telephone && (
                     <a
                       href={`tel:${atelier.telephone}`}
-                      className="mb-btn mb-btn-secondary"
-                      style={{ padding: '8px 12px', fontSize: '0.75rem', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      style={{
+                        flex: 1, padding: '10px 14px', borderRadius: 12,
+                        background: 'var(--mb-surface)', color: 'var(--mb-text-main)',
+                        border: '1px solid var(--mb-border)', fontWeight: 700, fontSize: '0.8rem',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        textDecoration: 'none'
+                      }}
                     >
                       <i className="bi bi-telephone-fill" /> Appeler
                     </a>
@@ -342,21 +447,13 @@ export default function ServiceDetailMobile() {
                   {atelier.telephone && (
                     <a
                       href={`https://wa.me/228${atelier.telephone}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      target="_blank" rel="noreferrer"
                       style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 10,
-                        background: '#25D366',
-                        color: 'white',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '0.9rem',
-                        textDecoration: 'none'
+                        width: 44, height: 44, borderRadius: 12,
+                        background: '#25D366', color: '#fff',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '1.1rem', textDecoration: 'none', flexShrink: 0
                       }}
-                      title="WhatsApp"
                     >
                       <i className="bi bi-whatsapp" />
                     </a>
@@ -396,22 +493,47 @@ export default function ServiceDetailMobile() {
           </div>
         )}
 
+        {activeTab === 'portfolio' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {!service.prestataire?.portfolio || service.prestataire.portfolio.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '30px 10px', color: 'var(--mb-text-sub)', fontSize: '0.85rem' }}>
+                Aucune réalisation n'a été ajoutée par ce prestataire pour le moment.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
+                {service.prestataire.portfolio.map(item => (
+                  <div key={item.id} style={{ background: 'var(--mb-card)', borderRadius: 16, overflow: 'hidden', border: '1px solid var(--mb-border)' }}>
+                    <div style={{ aspectRatio: '4/3', width: '100%', overflow: 'hidden' }}>
+                      <img src={item.image_url} alt={item.description || ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </div>
+                    {item.description && (
+                      <div style={{ padding: '8px 10px', fontSize: '0.78rem', color: 'var(--mb-text-muted)', lineHeight: 1.3 }}>
+                        {item.description}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {activeTab === 'avis' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {evaluations.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '30px 10px', color: '#64748b', fontSize: '0.85rem' }}>
+              <div style={{ textAlign: 'center', padding: '30px 10px', color: 'var(--mb-text-sub)', fontSize: '0.85rem' }}>
                 Aucun avis n'a été publié pour le moment.
               </div>
             ) : (
               evaluations.map(e => (
-                <div key={e.id} className="mb-card" style={{ background: '#172133', padding: 14 }}>
+                <div key={e.id} className="mb-card" style={{ background: 'var(--mb-card)', padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.85rem', color: '#f8fafc' }}>{e.client || 'Client anonyme'}</span>
+                    <span style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--mb-text-main)' }}>{e.client || 'Client anonyme'}</span>
                     <span style={{ color: '#f59e0b', fontSize: '0.8rem', fontWeight: 700 }}>
                       {'★'.repeat(e.note)}{'☆'.repeat(5 - e.note)}
                     </span>
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.4 }}>
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--mb-text-muted)', lineHeight: 1.4 }}>
                     {e.commentaire || 'Aucun commentaire.'}
                   </p>
                 </div>
@@ -439,7 +561,7 @@ export default function ServiceDetailMobile() {
             flex: 1,
             padding: '14px',
             borderRadius: 14,
-            background: '#172133',
+            background: 'var(--mb-card)',
             border: '1.5px solid rgba(2, 132, 199, 0.25)',
             color: '#38bdf8',
             fontWeight: 700,
@@ -485,8 +607,8 @@ export default function ServiceDetailMobile() {
           <div
             onClick={e => e.stopPropagation()}
             style={{
-              background: '#0f1e33',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--mb-sheet-bg)',
+              border: '1px solid var(--mb-border)',
               borderRadius: '24px 24px 0 0',
               padding: '28px 24px 40px',
               width: '100%', maxWidth: 480,
@@ -494,15 +616,15 @@ export default function ServiceDetailMobile() {
             }}
           >
             {/* Drag handle */}
-            <div style={{ width: 40, height: 4, borderRadius: 2, background: '#1e293b', margin: '0 auto 20px' }} />
+            <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--mb-border)', margin: '0 auto 20px' }} />
 
             {reportSuccess ? (
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '3rem', marginBottom: 16 }}>✅</div>
-                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 10px' }}>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 10px' }}>
                   Signalement envoyé
                 </h3>
-                <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5 }}>
+                <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.88rem', lineHeight: 1.5 }}>
                   Merci de nous aider à maintenir la qualité sur Service Market Togo. Nous analyserons ce prestataire sous 24h.
                 </p>
               </div>
@@ -518,17 +640,17 @@ export default function ServiceDetailMobile() {
                     <i className="bi bi-flag-fill" />
                   </div>
                   <div>
-                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+                    <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
                       Signaler ce prestataire
                     </h3>
-                    <p style={{ color: '#64748b', fontSize: '0.8rem', margin: '2px 0 0' }}>
+                    <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.8rem', margin: '2px 0 0' }}>
                       Signaler un comportement suspect ou une fraude
                     </p>
                   </div>
                 </div>
 
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                     Motif du signalement
                   </label>
                   <select
@@ -536,8 +658,8 @@ export default function ServiceDetailMobile() {
                     onChange={e => setReportMotif(e.target.value)}
                     style={{
                       width: '100%', padding: '14px 16px',
-                      background: '#0b1329', border: '1.5px solid #1e293b',
-                      borderRadius: 14, color: '#f8fafc',
+                      background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)',
+                      borderRadius: 14, color: 'var(--mb-text-main)',
                       fontSize: '0.95rem', outline: 'none'
                     }}
                   >
@@ -551,7 +673,7 @@ export default function ServiceDetailMobile() {
                 </div>
 
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
                     Justification détaillée
                   </label>
                   <textarea
@@ -561,8 +683,8 @@ export default function ServiceDetailMobile() {
                     onChange={e => setReportJustification(e.target.value)}
                     style={{
                       width: '100%', padding: '14px',
-                      background: '#0b1329', border: '1.5px solid #1e293b',
-                      borderRadius: 14, color: '#f8fafc',
+                      background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)',
+                      borderRadius: 14, color: 'var(--mb-text-main)',
                       fontSize: '0.9rem', outline: 'none', resize: 'none',
                       lineHeight: 1.5, boxSizing: 'border-box'
                     }}
@@ -608,3 +730,4 @@ export default function ServiceDetailMobile() {
     </>
   );
 }
+

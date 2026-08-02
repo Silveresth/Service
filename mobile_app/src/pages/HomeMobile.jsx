@@ -40,7 +40,7 @@ export default function HomeMobile() {
       subtitle: "Plomberie, Électricité, Maçonnerie & plus",
       btnText: "Découvrir nos services",
       onClick: () => navigate('/services'),
-      gradient: "linear-gradient(135deg, #0b1329 0%, #1e2b40 100%)",
+      gradient: "linear-gradient(135deg, var(--mb-input-bg) 0%, var(--mb-card) 100%)",
       icon: "🛠️"
     },
     {
@@ -48,7 +48,7 @@ export default function HomeMobile() {
       subtitle: "Trouvez un prestataire disponible immédiatement à Lomé",
       btnText: "Lancer Smart Match",
       onClick: () => navigate('/smart-match'),
-      gradient: "linear-gradient(135deg, #0284c7 0%, #0c2340 100%)",
+      gradient: "linear-gradient(135deg, var(--mb-primary) 0%, var(--mb-input-bg) 100%)",
       icon: "⚡"
     },
     {
@@ -56,7 +56,7 @@ export default function HomeMobile() {
       subtitle: "Évaluez vos prestations et aidez les autres clients",
       btnText: "Mes Réservations",
       onClick: () => navigate('/reservations'),
-      gradient: "linear-gradient(135deg, #7c3aed 0%, #1e1b4b 100%)",
+      gradient: "linear-gradient(135deg, #7c3aed 0%, var(--mb-input-bg) 100%)",
       icon: "⭐️"
     }
   ];
@@ -107,7 +107,7 @@ export default function HomeMobile() {
     <>
       <MobileHeader onRefresh={() => fetchHomeData(true)} />
 
-      <main className="mb-page" style={{ paddingBottom: 90 }}>
+      <main className="mb-page">
 
 
         {/* Dynamic Image Slider Banner */}
@@ -141,10 +141,10 @@ export default function HomeMobile() {
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                 <span style={{ fontSize: '2rem' }}>{slide.icon}</span>
                 <div style={{ minWidth: 0 }}>
-                  <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: '#ffffff', margin: '0 0 3px', lineHeight: 1.25 }}>
+                  <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 3px', lineHeight: 1.25 }}>
                     {slide.title}
                   </h3>
-                  <p style={{ color: '#94a3b8', fontSize: '0.78rem', margin: 0, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem', margin: 0, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {slide.subtitle}
                   </p>
                 </div>
@@ -155,7 +155,7 @@ export default function HomeMobile() {
                   background: 'rgba(255,255,255,0.12)',
                   border: '1px solid rgba(255,255,255,0.15)',
                   borderRadius: 10,
-                  color: '#ffffff',
+                  color: '#fff',
                   fontWeight: 700,
                   fontSize: '0.75rem',
                   padding: '6px 12px',
@@ -195,8 +195,8 @@ export default function HomeMobile() {
           onClick={() => navigate('/smart-match')}
           className="mb-card mb-card-green-glow"
           style={{
-            background: 'linear-gradient(135deg, #0c2340 0%, #030712 100%)',
-            border: '1px solid rgba(2, 132, 199, 0.2)',
+            background: 'linear-gradient(135deg, var(--mb-input-bg) 0%, var(--mb-card) 100%)',
+            border: '1px solid var(--mb-border)',
             cursor: 'pointer',
             position: 'relative',
             overflow: 'hidden'
@@ -216,10 +216,10 @@ export default function HomeMobile() {
               }}>
                 Match Intelligent NLP
               </span>
-              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: '#ffffff', margin: '8px 0 4px' }}>
+              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '8px 0 4px' }}>
                 Recherche Vocale & Express
               </h3>
-              <p style={{ color: '#94a3b8', fontSize: '0.82rem', margin: 0, lineHeight: 1.35 }}>
+              <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem', margin: 0, lineHeight: 1.35 }}>
                 Décrivez votre problème en 1 phrase, notre IA localise l'artisan idéal.
               </p>
             </div>
@@ -246,8 +246,8 @@ export default function HomeMobile() {
           onClick={() => navigate('/ateliers')}
           className="mb-card"
           style={{
-            background: 'linear-gradient(135deg, #1e1b4b 0%, #0c0a0f 100%)',
-            border: '1px solid rgba(168, 85, 247, 0.2)',
+            background: 'linear-gradient(135deg, var(--mb-input-bg) 0%, var(--mb-card) 100%)',
+            border: '1px solid var(--mb-border)',
             cursor: 'pointer',
             position: 'relative',
             overflow: 'hidden',
@@ -268,10 +268,10 @@ export default function HomeMobile() {
               }}>
                 Géolocalisation d'artisans
               </span>
-              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: '#ffffff', margin: '8px 0 4px' }}>
+              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '8px 0 4px' }}>
                 Carte des Ateliers
               </h3>
-              <p style={{ color: '#94a3b8', fontSize: '0.82rem', margin: 0, lineHeight: 1.35 }}>
+              <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem', margin: 0, lineHeight: 1.35 }}>
                 Localisez visuellement les ateliers et salons des artisans à Lomé et à proximité.
               </p>
             </div>
@@ -295,7 +295,7 @@ export default function HomeMobile() {
 
         {/* Secteurs / Categories Section */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0 12px' }}>
-          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
+          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
             Secteurs de services
           </h2>
           <button
@@ -310,7 +310,7 @@ export default function HomeMobile() {
         {loading ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 20 }}>
             {[1,2,3,4,5,6].map(i => (
-              <div key={i} style={{ background: '#172133', borderRadius: 16, height: 76, opacity: 0.5 }} />
+              <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 16, height: 76, opacity: 0.5 }} />
             ))}
           </div>
         ) : (() => {
@@ -326,7 +326,7 @@ export default function HomeMobile() {
                       key={cat.id}
                       onClick={() => navigate(`/services?cat=${cat.id}`)}
                       style={{
-                        background: '#172133',
+                        background: 'var(--mb-card)',
                         border: `1px solid ${color}22`,
                         borderRadius: 16,
                         padding: '12px 8px',
@@ -352,7 +352,7 @@ export default function HomeMobile() {
                       }}>
                         <i className={`bi ${cat.icone || 'bi-briefcase'}`} />
                       </div>
-                      <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.72rem', color: '#f8fafc', lineHeight: 1.2 }}>
+                      <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '0.72rem', color: 'var(--mb-text-main)', lineHeight: 1.2 }}>
                         {cat.nom}
                       </span>
                     </div>
@@ -386,7 +386,7 @@ export default function HomeMobile() {
 
         {/* Recommended Services Section */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0 12px' }}>
-          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
+          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
             Sélection de prestataires
           </h2>
           <button
@@ -401,7 +401,7 @@ export default function HomeMobile() {
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[1, 2].map(i => (
-              <div key={i} style={{ background: '#172133', borderRadius: 16, height: 100, opacity: 0.5 }} />
+              <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 16, height: 100, opacity: 0.5 }} />
             ))}
           </div>
         ) : (
@@ -415,8 +415,8 @@ export default function HomeMobile() {
                   key={svc.id}
                   onClick={() => navigate(`/services/${svc.id}`)}
                   style={{
-                    background: isPremium ? 'linear-gradient(145deg, #1e293b, #172133)' : '#172133',
-                    border: isPres ? '1px solid #fbbf24' : (isPro ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.06)'),
+                    background: isPremium ? 'linear-gradient(145deg, var(--mb-input-bg), var(--mb-card))' : 'var(--mb-card)',
+                    border: isPres ? '1px solid #fbbf24' : (isPro ? '1px solid #22c55e' : '1px solid var(--mb-border)'),
                     boxShadow: isPres ? '0 4px 15px rgba(251, 191, 36, 0.15)' : (isPro ? '0 4px 15px rgba(34, 197, 94, 0.1)' : 'none'),
                     borderRadius: 18,
                     padding: 14,
@@ -442,10 +442,10 @@ export default function HomeMobile() {
                     <i className={`bi ${svc.categorie?.icone || 'bi-briefcase'}`} />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <h4 style={{ margin: '0 0 4px', fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <h4 style={{ margin: '0 0 4px', fontSize: '0.92rem', fontWeight: 800, color: 'var(--mb-text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {svc.nom}
                     </h4>
-                    <div style={{ color: '#94a3b8', fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span>{svc.prestataire_nom || svc.prestataire?.user?.first_name || 'Artisan certifié'}</span>
                       {isPres && (
                         <span style={{ background: 'rgba(251,191,36,0.15)', color: '#fbbf24', padding: '1px 5px', borderRadius: 4, fontSize: '0.6rem', fontWeight: 800 }}>
@@ -483,3 +483,4 @@ export default function HomeMobile() {
     </>
   );
 }
+

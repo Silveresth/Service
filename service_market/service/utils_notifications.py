@@ -86,49 +86,53 @@ def create_notification(user, message, notif_type='systeme'):
     # 1. Dispatch WS notification for active connections
     send_notification_ws(user.id, message, notif_type)
 
-    # 2. Send native FCM push notification
-    try:
-        send_fcm_push(
-            user=user,
-            title="ServiceMarket",
-            body=message,
-            data={'type': notif_type}
-        )
-    except Exception as e:
-        logger.error(f"FCM push notification failed: {e}")
+    import threading
 
-    # 3. Email alert as fallback for offline users
-    if user.email:
+    def send_external_notifications():
+        # 2. Send native FCM push notification
         try:
-            from django.core.mail import send_mail
-            from django.conf import settings
-            subject = f"ServiceMarket - [{notif_type.upper()}] Nouvelle notification"
-            body = (
-                f"Bonjour {user.first_name or user.username},\n\n"
-                f"Vous avez reçu une nouvelle notification sur Service Market :\n"
-                f"👉 {message}\n\n"
-                f"Pour répondre ou en savoir plus, connectez-vous à la plateforme.\n\n"
-                f"L'équipe Service Market"
+            send_fcm_push(
+                user=user,
+                title="ServiceMarket",
+                body=message,
+                data={'type': notif_type}
             )
-            send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
-            logger.info(f"Notification email dispatched to {user.email}")
         except Exception as e:
-            logger.error(f"Failed to dispatch notification email to {user.email}: {e}")
+            logger.error(f"FCM push notification failed: {e}")
 
-    # 3. SMS via Twilio (principal) → Semoa (fallback réseau Togo) → log simulé
-    telephone = getattr(user, 'telephone', None)
-    if telephone:
-        sms_sent = _send_sms_twilio(telephone, message)
-        if not sms_sent:
-            sms_sent = _send_sms_semoa(telephone, message)
-        if not sms_sent:
-            logger.info(
-                f"📲 [SMS SIMULÉ – aucun provider configuré] "
-                f"Destinataire : {telephone} | Message : \"{message}\"\n"
-                f"  → Configurer TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM "
-                f"ou SEMOA_API_KEY dans .env pour activer l'envoi réel."
-            )
+        # 3. Email alert as fallback for offline users
+        if user.email:
+            try:
+                from django.core.mail import send_mail
+                from django.conf import settings
+                subject = f"ServiceMarket - [{notif_type.upper()}] Nouvelle notification"
+                body = (
+                    f"Bonjour {user.first_name or user.username},\n\n"
+                    f"Vous avez reçu une nouvelle notification sur Service Market :\n"
+                    f"👉 {message}\n\n"
+                    f"Pour répondre ou en savoir plus, connectez-vous à la plateforme.\n\n"
+                    f"L'équipe Service Market"
+                )
+                send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
+                logger.info(f"Notification email dispatched to {user.email}")
+            except Exception as e:
+                logger.error(f"Failed to dispatch notification email to {user.email}: {e}")
 
+        # 4. SMS via Twilio (principal) → Semoa (fallback réseau Togo) → log simulé
+        telephone = getattr(user, 'telephone', None)
+        if telephone:
+            sms_sent = _send_sms_twilio(telephone, message)
+            if not sms_sent:
+                sms_sent = _send_sms_semoa(telephone, message)
+            if not sms_sent:
+                logger.info(
+                    f"📲 [SMS SIMULÉ – aucun provider configuré] "
+                    f"Destinataire : {telephone} | Message : \"{message}\"\n"
+                    f"  → Configurer TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM "
+                    f"ou SEMOA_API_KEY dans .env pour activer l'envoi réel."
+                )
+
+    threading.Thread(target=send_external_notifications, daemon=True).start()
     return notif
 
 

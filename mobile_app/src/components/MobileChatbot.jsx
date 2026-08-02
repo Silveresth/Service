@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
@@ -282,7 +282,7 @@ export default function MobileChatbot() {
           <span style={{
             position: 'absolute', top: 0, right: 0,
             width: 12, height: 12, borderRadius: '50%',
-            background: '#10b981', border: '2px solid #0d1527'
+            background: '#10b981', border: '2px solid var(--mb-bg)'
           }} />
         </button>
       )}
@@ -292,50 +292,58 @@ export default function MobileChatbot() {
         <div style={{
           position: 'fixed',
           top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(13, 21, 39, 0.98)',
-          backdropFilter: 'blur(20px)',
+          background: 'var(--mb-bg)',
           display: 'flex',
           flexDirection: 'column',
           zIndex: 1000,
           animation: 'cbFadeIn 0.3s cubic-bezier(0.22, 1, 0.36, 1)'
         }}>
-          {/* Header */}
+          {/* Header Premium */}
           <div style={{
-            padding: '16px 20px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+            padding: '14px 20px',
+            background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+            borderBottom: '1px solid rgba(56,189,248,0.12)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: '#172133'
+            boxShadow: '0 4px 20px rgba(0,0,0,0.3)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{
-                width: 40, height: 40, borderRadius: 12,
-                background: 'linear-gradient(135deg, #0284c7, #4f46e5)',
-                color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.2rem'
-              }}>
-                <i className="bi bi-robot" />
+              <div style={{ position: 'relative' }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: 14,
+                  background: 'linear-gradient(135deg, #0284c7 0%, #4f46e5 100%)',
+                  color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1.3rem', boxShadow: '0 4px 14px rgba(2,132,199,0.4)'
+                }}>
+                  <i className="bi bi-robot" />
+                </div>
+                <span style={{
+                  position: 'absolute', bottom: -2, right: -2,
+                  width: 12, height: 12, borderRadius: '50%',
+                  background: '#10b981', border: '2.5px solid var(--mb-bg)',
+                  animation: 'cbPulse 2s infinite'
+                }} />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#f8fafc' }}>Assistant IA</h3>
-                <div style={{ fontSize: '0.72rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
-                  Disponible 24h/24
+                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--mb-text-main)', fontFamily: 'Outfit, sans-serif' }}>Assistant IA</h3>
+                <div style={{ fontSize: '0.68rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                  <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
+                  En ligne — Disponible 24h/24
                 </div>
               </div>
             </div>
             <button
               onClick={() => setIsOpen(false)}
               style={{
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                color: '#f8fafc',
-                width: 36, height: 36,
-                borderRadius: 10,
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                color: '#94a3b8',
+                width: 38, height: 38,
+                borderRadius: 12,
                 cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1rem'
+                fontSize: '1.1rem', transition: 'all 0.2s'
               }}
             >
               ✕
@@ -349,7 +357,8 @@ export default function MobileChatbot() {
             padding: '20px 16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 14
+            gap: 14,
+            background: 'transparent'
           }}>
             {messages.map((m, idx) => {
               const isMe = m.role === 'user';
@@ -359,22 +368,41 @@ export default function MobileChatbot() {
                   style={{
                     alignSelf: isMe ? 'flex-end' : 'flex-start',
                     maxWidth: '82%',
-                    background: isMe ? 'linear-gradient(135deg, #0284c7, #4f46e5)' : '#172133',
-                    color: '#ffffff',
-                    border: isMe ? 'none' : '1px solid rgba(255,255,255,0.06)',
-                    borderRadius: isMe ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-                    padding: '12px 16px',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: isMe ? 'flex-end' : 'flex-start',
+                    gap: 4
                   }}
                 >
-                  <p style={{ margin: 0, fontSize: '0.88rem', lineHeight: 1.45, whiteSpace: 'pre-line' }}>
-                    {renderFormatting(m.content)}
-                  </p>
+                  {!isMe && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                      <div style={{ width: 20, height: 20, borderRadius: 6, background: 'linear-gradient(135deg, #0284c7, #4f46e5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.6rem', color: '#fff' }}>
+                        <i className="bi bi-robot" />
+                      </div>
+                      <span style={{ fontSize: '0.62rem', color: '#64748b', fontWeight: 600 }}>Assistant IA</span>
+                    </div>
+                  )}
                   <div style={{
-                    fontSize: '0.65rem',
-                    color: isMe ? 'rgba(255,255,255,0.7)' : '#64748b',
-                    textAlign: 'right',
-                    marginTop: 6
+                    background: isMe
+                      ? 'linear-gradient(135deg, #0284c7 0%, #4f46e5 100%)'
+                      : 'rgba(23,33,51,0.95)',
+                    color: '#ffffff',
+                    border: isMe ? 'none' : '1px solid rgba(56,189,248,0.1)',
+                    borderRadius: isMe ? '18px 18px 4px 18px' : '4px 18px 18px 18px',
+                    padding: '12px 16px',
+                    boxShadow: isMe
+                      ? '0 4px 16px rgba(2,132,199,0.3)'
+                      : '0 2px 8px rgba(0,0,0,0.2)'
+                  }}>
+                    <p style={{ margin: 0, fontSize: '0.88rem', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
+                      {renderFormatting(m.content)}
+                    </p>
+                  </div>
+                  <div style={{
+                    fontSize: '0.6rem',
+                    color: '#475569',
+                    textAlign: isMe ? 'right' : 'left',
+                    padding: '0 4px'
                   }}>
                     {m.time}
                   </div>
@@ -382,7 +410,7 @@ export default function MobileChatbot() {
               );
             })}
             {loading && (
-              <div style={{ alignSelf: 'flex-start', background: '#172133', padding: '12px 20px', borderRadius: 16, border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div style={{ alignSelf: 'flex-start', background: 'var(--mb-card)', padding: '12px 20px', borderRadius: 16, border: '1px solid rgba(255,255,255,0.06)' }}>
                 <span className="cb-spinner" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#38bdf8', animation: 'cbBounce 1.4s infinite ease-in-out both' }} />
                 <span className="cb-spinner" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#38bdf8', animation: 'cbBounce 1.4s infinite ease-in-out both', animationDelay: '0.2s', margin: '0 4px' }} />
                 <span className="cb-spinner" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#38bdf8', animation: 'cbBounce 1.4s infinite ease-in-out both', animationDelay: '0.4s' }} />
@@ -393,11 +421,12 @@ export default function MobileChatbot() {
 
           {/* Quick Actions Bar */}
           <div style={{
-            padding: '10px 16px',
+            padding: '8px 16px',
             overflowX: 'auto',
             display: 'flex',
             gap: 8,
-            borderTop: '1px solid rgba(255, 255, 255, 0.04)',
+            borderTop: '1px solid rgba(255,255,255,0.04)',
+            background: 'rgba(15,23,42,0.8)',
             whiteSpace: 'nowrap',
             scrollbarWidth: 'none'
           }}>
@@ -406,15 +435,17 @@ export default function MobileChatbot() {
                 key={qa.label}
                 onClick={(e) => handleSendMessage(e, qa.query)}
                 style={{
-                  background: '#172133',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  color: '#cbd5e1',
-                  padding: '8px 14px',
+                  background: 'rgba(2,132,199,0.08)',
+                  border: '1px solid rgba(56,189,248,0.15)',
+                  color: '#38bdf8',
+                  padding: '7px 14px',
                   borderRadius: 50,
-                  fontSize: '0.8rem',
+                  fontSize: '0.78rem',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: 6
+                  display: 'flex', alignItems: 'center', gap: 6,
+                  flexShrink: 0,
+                  transition: 'all 0.15s'
                 }}
               >
                 <span>{qa.icon}</span> {qa.label}
@@ -426,12 +457,13 @@ export default function MobileChatbot() {
           <form
             onSubmit={handleSendMessage}
             style={{
-              padding: '12px 16px calc(12px + env(safe-area-inset-bottom, 0px))',
-              background: '#172133',
-              borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+              padding: '14px 16px calc(14px + env(safe-area-inset-bottom, 0px))',
+              background: 'rgba(10,22,40,0.95)',
+              borderTop: '1px solid rgba(56,189,248,0.1)',
               display: 'flex',
               gap: 10,
-              alignItems: 'center'
+              alignItems: 'center',
+              backdropFilter: 'blur(10px)'
             }}
           >
             {/* Bouton Note Vocale */}
@@ -439,16 +471,19 @@ export default function MobileChatbot() {
               type="button"
               onClick={toggleListening}
               style={{
-                width: 48, height: 48,
-                borderRadius: 16,
-                background: isListening ? '#ef4444' : '#1e2b40',
-                border: '1.5px solid rgba(255, 255, 255, 0.08)',
+                width: 46, height: 46,
+                borderRadius: 14,
+                background: isListening
+                  ? 'linear-gradient(135deg, #ef4444, #b91c1c)'
+                  : 'rgba(30,43,64,0.9)',
+                border: `1.5px solid ${isListening ? 'rgba(239,68,68,0.5)' : 'rgba(56,189,248,0.15)'}`,
                 color: '#fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.25rem',
+                fontSize: '1.2rem',
                 cursor: 'pointer',
-                boxShadow: isListening ? '0 0 12px rgba(239, 68, 68, 0.5)' : 'none',
-                transition: 'all 0.25s'
+                boxShadow: isListening ? '0 0 14px rgba(239,68,68,0.4)' : 'none',
+                transition: 'all 0.25s',
+                flexShrink: 0
               }}
               title="Dicter ma demande"
             >
@@ -462,28 +497,34 @@ export default function MobileChatbot() {
               onChange={(e) => setMessage(e.target.value)}
               style={{
                 flex: 1,
-                padding: '14px 16px',
-                background: '#0b1329',
-                border: '1.5px solid #1e293b',
+                padding: '13px 16px',
+                background: 'rgba(23,33,51,0.9)',
+                border: '1.5px solid rgba(56,189,248,0.12)',
                 borderRadius: 16,
-                color: '#f8fafc',
-                fontSize: '0.92rem',
-                outline: 'none'
+                color: 'var(--mb-text-main)',
+                fontSize: '0.9rem',
+                outline: 'none',
+                transition: 'border-color 0.2s'
               }}
             />
             <button
               type="submit"
               disabled={loading || !message.trim()}
               style={{
-                width: 48, height: 48,
-                borderRadius: 16,
-                background: 'linear-gradient(135deg, #0284c7, #4f46e5)',
+                width: 46, height: 46,
+                borderRadius: 14,
+                background: message.trim()
+                  ? 'linear-gradient(135deg, #0284c7, #4f46e5)'
+                  : 'rgba(30,43,64,0.9)',
                 border: 'none',
                 color: '#fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.2rem',
+                fontSize: '1.1rem',
                 cursor: 'pointer',
-                opacity: message.trim() ? 1 : 0.6
+                opacity: message.trim() ? 1 : 0.5,
+                boxShadow: message.trim() ? '0 4px 14px rgba(2,132,199,0.35)' : 'none',
+                transition: 'all 0.2s',
+                flexShrink: 0
               }}
             >
               <i className="bi bi-send-fill" />
@@ -496,6 +537,7 @@ export default function MobileChatbot() {
       <style>{`
         @keyframes cbFadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes cbBounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1.0); } }
+        @keyframes cbPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.15); } }
       `}</style>
     </>
   );

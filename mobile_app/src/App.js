@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { ThemeProvider } from './context/ThemeContext';
+import { useAuth } from './context/AuthContext';
 
 // Pages
 import HomeMobile from './pages/HomeMobile';
@@ -33,21 +32,26 @@ import MobileChatbot from './components/MobileChatbot';
 // ─── Home Route (redirige selon le rôle) ────────────────────────────────────
 function HomeRoute() {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ minHeight: '100vh', background: '#0b1329' }} />;
+  if (loading) return <div style={{ minHeight: '100vh', background: 'var(--mb-bg)' }} />;
   if (user && user.type_compte === 'prestataire') return <Navigate to="/prestataire/dashboard" replace />;
   return <HomeMobile />;
 }
 
 // ─── Splash Screen ───────────────────────────────────────────────────────────
-function SplashScreen({ onDone }) {
+function SplashScreen({ onDone, loading }) {
   const [phase, setPhase] = useState('in'); // in | hold | out
 
   useEffect(() => {
     const t1 = setTimeout(() => setPhase('hold'), 400);
-    const t2 = setTimeout(() => setPhase('out'), 2000);
-    const t3 = setTimeout(() => onDone(), 2600);
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
-  }, [onDone]);
+    return () => clearTimeout(t1);
+  }, []);
+
+  useEffect(() => {
+    if (loading) return; // Keep holding while auth details are being fetched
+    const t2 = setTimeout(() => setPhase('out'), 600);
+    const t3 = setTimeout(() => onDone(), 1150);
+    return () => { clearTimeout(t2); clearTimeout(t3); };
+  }, [loading, onDone]);
 
   return (
     <div style={{
@@ -106,18 +110,29 @@ function SplashScreen({ onDone }) {
         </p>
       </div>
 
-      {/* Loading dots */}
+      {/* Loading dots / spinner */}
       <div style={{
         display: 'flex', gap: 6, marginTop: 8,
         opacity: phase === 'in' ? 0 : 1,
         transition: 'opacity 0.4s ease 0.3s'
       }}>
-        {[0, 1, 2].map(i => (
-          <div key={i} style={{
-            width: 6, height: 6, borderRadius: '50%', background: '#10b981',
-            animation: `splashDot 1.2s ease-in-out ${i * 0.2}s infinite`
+        {loading ? (
+          <div className="mb-spinner" style={{
+            width: 24,
+            height: 24,
+            border: '2.5px solid rgba(16, 185, 129, 0.1)',
+            borderTop: '2.5px solid #10b981',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite'
           }} />
-        ))}
+        ) : (
+          [0, 1, 2].map(i => (
+            <div key={i} style={{
+              width: 6, height: 6, borderRadius: '50%', background: '#10b981',
+              animation: `splashDot 1.2s ease-in-out ${i * 0.2}s infinite`
+            }} />
+          ))
+        )}
       </div>
 
       <style>{`
@@ -128,6 +143,10 @@ function SplashScreen({ onDone }) {
         @keyframes splashDot {
           0%, 100% { transform: translateY(0); opacity: 0.4; }
           50% { transform: translateY(-6px); opacity: 1; }
+        }
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
         }
       `}</style>
     </div>
@@ -195,6 +214,7 @@ function OfflineWatcher() {
 
 // ─── App ─────────────────────────────────────────────────────────────────────
 export default function App() {
+  const { loading } = useAuth();
   const isNative = Capacitor.isNativePlatform();
   const skipSplash = 
     (!isNative && sessionStorage.getItem('sm_splash_shown') === 'true') || 
@@ -218,13 +238,11 @@ export default function App() {
     window.location.replace('/login');
   };
 
-  if (showSplash) return <SplashScreen onDone={handleSplashDone} />;
+  if (showSplash) return <SplashScreen onDone={handleSplashDone} loading={loading} />;
   if (showOnboarding) return <Onboarding onFinish={handleFinishOnboarding} />;
 
   return (
-    <ThemeProvider>
-      <AuthProvider>
-      <BrowserRouter>
+    <BrowserRouter>
         <Routes>
           {/* Public */}
           <Route path="/" element={<HomeRoute />} />
@@ -268,7 +286,5 @@ export default function App() {
         <MobileChatbot />
         <OfflineWatcher />
       </BrowserRouter>
-    </AuthProvider>
-    </ThemeProvider>
   );
 }

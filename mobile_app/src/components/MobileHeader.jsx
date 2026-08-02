@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 export default function MobileHeader({ title, showBack = false, rightAction = null, onRefresh = null }) {
@@ -25,7 +25,7 @@ export default function MobileHeader({ title, showBack = false, rightAction = nu
           }}>
             Service
           </span>
-          <span style={{ fontWeight: 800, color: '#f8fafc', fontSize: '1.1rem', fontFamily: 'Outfit, sans-serif' }}>
+          <span style={{ fontWeight: 800, color: 'var(--mb-text-main)', fontSize: '1.1rem', fontFamily: 'Outfit, sans-serif' }}>
             Market<span style={{ color: '#10b981' }}>.</span>
           </span>
         </div>
@@ -37,7 +37,7 @@ export default function MobileHeader({ title, showBack = false, rightAction = nu
           fontFamily: 'Outfit, sans-serif',
           fontWeight: 700,
           fontSize: '1rem',
-          color: '#f8fafc',
+          color: 'var(--mb-text-main)',
           flex: 1,
           textAlign: 'center',
           whiteSpace: 'nowrap',
@@ -56,9 +56,9 @@ export default function MobileHeader({ title, showBack = false, rightAction = nu
             {/* Refresh Button */}
             <button
               style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                color: '#cbd5e1',
+                background: 'var(--mb-card)',
+                border: '1px solid var(--mb-border)',
+                color: 'var(--mb-text-main)',
                 width: 38,
                 height: 38,
                 borderRadius: 11,
@@ -86,9 +86,9 @@ export default function MobileHeader({ title, showBack = false, rightAction = nu
             {/* Notification Button */}
             <button
               style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                color: '#f8fafc',
+                background: 'var(--mb-card)',
+                border: '1px solid var(--mb-border)',
+                color: 'var(--mb-text-main)',
                 width: 38,
                 height: 38,
                 borderRadius: 11,
@@ -114,7 +114,7 @@ export default function MobileHeader({ title, showBack = false, rightAction = nu
                 height: 6,
                 borderRadius: '50%',
                 background: '#ef4444',
-                border: '1.5px solid #0d1527'
+                border: '1.5px solid var(--mb-bg)'
               }} />
             </button>
           </div>

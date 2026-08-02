@@ -29,13 +29,13 @@ export default function PrestataireAjouterServiceMobile() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [step, setStep] = useState(1); // Wizard: 1=infos, 2=mÃ©dias, 3=visibilitÃ©
+  const [step, setStep] = useState(1); // Wizard: 1=infos, 2=médias, 3=visibilité
 
   // Load categories
   useEffect(() => {
     api.get('/categories/')
       .then(r => setCategories(r.data))
-      .catch(() => setError('Erreur chargement catÃ©gories.'));
+      .catch(() => setError('Erreur chargement catégories.'));
   }, []);
 
   // Load existing service for edit mode
@@ -53,7 +53,7 @@ export default function PrestataireAjouterServiceMobile() {
         if (s.image_url) setImagePreview(s.image_url);
         if (s.images) setExistingGallery(s.images);
       })
-      .catch(() => setError('Erreur lors du chargement du service Ã  modifier.'));
+      .catch(() => setError('Erreur lors du chargement du service à modifier.'));
   }, [editId]);
 
   const handleImage = e => {
@@ -81,7 +81,7 @@ export default function PrestataireAjouterServiceMobile() {
 
   const handleSubmit = async () => {
     if (!form.nom.trim() || !form.categorie) {
-      setError('Le nom et la catÃ©gorie sont obligatoires.');
+      setError('Le nom et la catégorie sont obligatoires.');
       setStep(1);
       return;
     }
@@ -124,7 +124,7 @@ export default function PrestataireAjouterServiceMobile() {
       } else {
         await api.post('/services/', data, { headers: { 'Content-Type': 'multipart/form-data' } });
       }
-      setSuccess(editId ? 'Service modifiÃ© avec succÃ¨s !' : 'Service publiÃ© avec succÃ¨s !');
+      setSuccess(editId ? 'Service modifié avec succès !' : 'Service publié avec succès !');
       setTimeout(() => navigate('/prestataire/mes-services'), 1400);
     } catch (err) {
       setError(err.response?.data?.detail || JSON.stringify(err.response?.data) || 'Erreur lors de la publication.');
@@ -136,10 +136,10 @@ export default function PrestataireAjouterServiceMobile() {
   const inputStyle = {
     width: '100%',
     padding: '13px 16px',
-    background: '#1e2b40',
-    border: '1.5px solid rgba(255,255,255,0.08)',
+    background: 'var(--mb-surface)',
+    border: '1.5px solid var(--mb-border)',
     borderRadius: 14,
-    color: '#f8fafc',
+    color: 'var(--mb-text-main)',
     fontSize: '0.92rem',
     outline: 'none',
     fontFamily: 'Plus Jakarta Sans, sans-serif',
@@ -147,7 +147,7 @@ export default function PrestataireAjouterServiceMobile() {
   };
 
   const labelStyle = {
-    color: '#94a3b8',
+    color: 'var(--mb-text-muted)',
     fontSize: '0.78rem',
     fontWeight: 700,
     display: 'flex',
@@ -159,7 +159,7 @@ export default function PrestataireAjouterServiceMobile() {
   };
 
   const cardStyle = {
-    background: '#172133',
+    background: 'var(--mb-card)',
     borderRadius: 20,
     border: '1px solid rgba(255,255,255,0.07)',
     padding: 20,
@@ -168,7 +168,7 @@ export default function PrestataireAjouterServiceMobile() {
 
   const STEPS = [
     { num: 1, label: 'Infos', icon: 'bi-card-text' },
-    { num: 2, label: 'MÃ©dias', icon: 'bi-images' },
+    { num: 2, label: 'Médias', icon: 'bi-images' },
     { num: 3, label: 'Publier', icon: 'bi-send-check' },
   ];
 
@@ -198,7 +198,7 @@ export default function PrestataireAjouterServiceMobile() {
                 {editId ? 'Modifier le service' : 'Proposer un service'}
               </h1>
               <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '0.82rem', margin: 0 }}>
-                Mode Prestataire Â· Service Market Partner
+                Mode Prestataire · Service Market Partner
               </p>
             </div>
           </div>
@@ -215,7 +215,7 @@ export default function PrestataireAjouterServiceMobile() {
                 padding: '10px 4px',
                 borderRadius: 14,
                 border: 'none',
-                background: step === s.num ? '#10b981' : step > s.num ? 'rgba(16,185,129,0.2)' : '#172133',
+                background: step === s.num ? '#10b981' : step > s.num ? 'rgba(16,185,129,0.2)' : 'var(--mb-card)',
                 color: step === s.num ? '#fff' : step > s.num ? '#10b981' : '#64748b',
                 fontWeight: 700,
                 fontSize: '0.78rem',
@@ -247,13 +247,13 @@ export default function PrestataireAjouterServiceMobile() {
           </div>
         )}
 
-        {/* â”€â”€â”€ STEP 1 : Informations â”€â”€â”€ */}
+        {/* --- STEP 1 : Informations --- */}
         {step === 1 && (
           <>
             <div style={cardStyle}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
                 <div style={{ width: 28, height: 28, borderRadius: 10, background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.82rem', fontWeight: 800, color: '#fff' }}>1</div>
-                <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: '#f8fafc' }}>Informations du service</span>
+                <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: 'var(--mb-text-main)' }}>Informations du service</span>
               </div>
 
               {/* Nom */}
@@ -263,32 +263,32 @@ export default function PrestataireAjouterServiceMobile() {
                   type="text"
                   value={form.nom}
                   onChange={e => setForm(p => ({ ...p, nom: e.target.value }))}
-                  placeholder="Ex: RÃ©paration climatisation, Coiffure Ã  domicileâ€¦"
+                  placeholder="Ex: Réparation climatisation, Coiffure à domicile…"
                   style={inputStyle}
                 />
               </div>
 
-              {/* CatÃ©gorie */}
+              {/* Catégorie */}
               <div style={{ marginBottom: 16 }}>
-                <label style={labelStyle}><i className="bi bi-grid-fill" />CatÃ©gorie <span style={{ color: '#ef4444' }}>*</span></label>
+                <label style={labelStyle}><i className="bi bi-grid-fill" />Catégorie <span style={{ color: '#ef4444' }}>*</span></label>
                 <select
                   value={form.categorie}
                   onChange={e => setForm(p => ({ ...p, categorie: e.target.value }))}
                   style={{ ...inputStyle, cursor: 'pointer' }}
                 >
-                  <option value="">SÃ©lectionner une catÃ©gorieâ€¦</option>
+                  <option value="">Sélectionner une catégorie…</option>
                   {categories.map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
                 </select>
               </div>
 
               {/* Description */}
               <div>
-                <label style={labelStyle}><i className="bi bi-file-text-fill" />Description <span style={{ color: '#64748b', fontWeight: 500, textTransform: 'none' }}>(recommandÃ©)</span></label>
+                <label style={labelStyle}><i className="bi bi-file-text-fill" />Description <span style={{ color: 'var(--mb-text-sub)', fontWeight: 500, textTransform: 'none' }}>(recommandé)</span></label>
                 <textarea
                   rows={4}
                   value={form.description}
                   onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
-                  placeholder="DÃ©crivez votre service en dÃ©tail : ce qui est inclus, votre expÃ©rience, conditions spÃ©cialesâ€¦"
+                  placeholder="Décrivez votre service en détail : ce qui est inclus, votre expérience, conditions spéciales…"
                   style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5 }}
                 />
               </div>
@@ -297,7 +297,7 @@ export default function PrestataireAjouterServiceMobile() {
             <button
               onClick={() => {
                 if (!form.nom.trim()) { setError('Le nom du service est obligatoire.'); return; }
-                if (!form.categorie) { setError('Veuillez sÃ©lectionner une catÃ©gorie.'); return; }
+                if (!form.categorie) { setError('Veuillez sélectionner une catégorie.'); return; }
                 setError('');
                 setStep(2);
               }}
@@ -309,13 +309,13 @@ export default function PrestataireAjouterServiceMobile() {
           </>
         )}
 
-        {/* â”€â”€â”€ STEP 2 : MÃ©dias â”€â”€â”€ */}
+        {/* --- STEP 2 : Médias --- */}
         {step === 2 && (
           <>
             <div style={cardStyle}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
                 <div style={{ width: 28, height: 28, borderRadius: 10, background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.82rem', fontWeight: 800, color: '#fff' }}>2</div>
-                <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: '#f8fafc' }}>Photos & MÃ©dias</span>
+                <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: 'var(--mb-text-main)' }}>Photos & Médias</span>
                 <span style={{ marginLeft: 'auto', background: 'rgba(16,185,129,0.1)', color: '#10b981', padding: '2px 8px', borderRadius: 8, fontSize: '0.72rem', fontWeight: 700 }}>Optionnel</span>
               </div>
 
@@ -337,12 +337,12 @@ export default function PrestataireAjouterServiceMobile() {
                   }}
                 >
                   {imagePreview ? (
-                    <img src={imagePreview} alt="AperÃ§u" style={{ width: '100%', height: 180, objectFit: 'cover', borderRadius: 12 }} />
+                    <img src={imagePreview} alt="Aperçu" style={{ width: '100%', height: 180, objectFit: 'cover', borderRadius: 12 }} />
                   ) : (
                     <>
                       <i className="bi bi-cloud-arrow-up-fill" style={{ fontSize: '2.2rem', color: '#10b981', opacity: 0.8 }} />
-                      <div style={{ color: '#94a3b8', fontWeight: 700, fontSize: '0.88rem', marginTop: 8 }}>Ajouter une photo</div>
-                      <div style={{ color: '#64748b', fontSize: '0.75rem' }}>JPG, PNG, WEBP Â· Max 10 MB</div>
+                      <div style={{ color: 'var(--mb-text-muted)', fontWeight: 700, fontSize: '0.88rem', marginTop: 8 }}>Ajouter une photo</div>
+                      <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.75rem' }}>JPG, PNG, WEBP · Max 10 MB</div>
                     </>
                   )}
                 </div>
@@ -360,12 +360,12 @@ export default function PrestataireAjouterServiceMobile() {
               {/* Galerie */}
               <div>
                 <label style={labelStyle}><i className="bi bi-images" />Galerie de photos</label>
-                <p style={{ color: '#64748b', fontSize: '0.78rem', marginBottom: 12 }}>Ajoutez d'autres photos sous diffÃ©rents angles.</p>
+                <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.78rem', marginBottom: 12 }}>Ajoutez d'autres photos sous différents angles.</p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                   <input type="file" id="mob-svc-gallery" hidden multiple accept="image/*" onChange={handleMultipleImages} />
                   <div
                     onClick={() => document.getElementById('mob-svc-gallery').click()}
-                    style={{ width: 72, height: 72, border: '2px dashed rgba(255,255,255,0.15)', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b' }}
+                    style={{ width: 72, height: 72, border: '2px dashed rgba(255,255,255,0.15)', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--mb-text-sub)' }}
                   >
                     <i className="bi bi-plus-lg" style={{ fontSize: '1.3rem' }} />
                     <span style={{ fontSize: '0.6rem', fontWeight: 700 }}>Ajouter</span>
@@ -392,7 +392,7 @@ export default function PrestataireAjouterServiceMobile() {
               {/* Tip */}
               <div style={{ marginTop: 16, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: 12, padding: '10px 14px', fontSize: '0.78rem', color: '#6ee7b7', display: 'flex', gap: 8 }}>
                 <i className="bi bi-info-circle-fill" style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>Les services avec une photo reÃ§oivent <strong>+60% de clics</strong>. Choisissez une image claire et reprÃ©sentative.</span>
+                <span>Les services avec une photo reçoivent <strong>+60% de clics</strong>. Choisissez une image claire et représentative.</span>
               </div>
             </div>
 
@@ -407,43 +407,43 @@ export default function PrestataireAjouterServiceMobile() {
           </>
         )}
 
-        {/* â”€â”€â”€ STEP 3 : VisibilitÃ© + Publier â”€â”€â”€ */}
+        {/* --- STEP 3 : Visibilité + Publier --- */}
         {step === 3 && (
           <>
             <div style={cardStyle}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
                 <div style={{ width: 28, height: 28, borderRadius: 10, background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.82rem', fontWeight: 800, color: '#fff' }}>3</div>
-                <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: '#f8fafc' }}>VisibilitÃ© & Publication</span>
+                <span style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: 'var(--mb-text-main)' }}>Visibilité & Publication</span>
               </div>
 
-              {/* RÃ©cap */}
-              <div style={{ background: '#1e2b40', borderRadius: 14, padding: 14, marginBottom: 16 }}>
-                <div style={{ color: '#94a3b8', fontSize: '0.78rem', fontWeight: 700, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>RÃ©capitulatif</div>
+              {/* Récap */}
+              <div style={{ background: 'var(--mb-surface)', borderRadius: 14, padding: 14, marginBottom: 16 }}>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem', fontWeight: 700, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Récapitulatif</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Nom</span>
-                    <span style={{ color: '#f8fafc', fontSize: '0.85rem', fontWeight: 600, maxWidth: '60%', textAlign: 'right' }}>{form.nom || 'â€”'}</span>
+                    <span style={{ color: 'var(--mb-text-sub)', fontSize: '0.85rem' }}>Nom</span>
+                    <span style={{ color: 'var(--mb-text-main)', fontSize: '0.85rem', fontWeight: 600, maxWidth: '60%', textAlign: 'right' }}>{form.nom || '—'}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b', fontSize: '0.85rem' }}>CatÃ©gorie</span>
-                    <span style={{ color: '#f8fafc', fontSize: '0.85rem', fontWeight: 600 }}>{categories.find(c => String(c.id) === String(form.categorie))?.nom || 'â€”'}</span>
+                    <span style={{ color: 'var(--mb-text-sub)', fontSize: '0.85rem' }}>Catégorie</span>
+                    <span style={{ color: 'var(--mb-text-main)', fontSize: '0.85rem', fontWeight: 600 }}>{categories.find(c => String(c.id) === String(form.categorie))?.nom || '—'}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Photo</span>
-                    <span style={{ color: imagePreview ? '#10b981' : '#64748b', fontSize: '0.85rem', fontWeight: 600 }}>{imagePreview ? 'âœ“ AjoutÃ©e' : 'Aucune'}</span>
+                    <span style={{ color: 'var(--mb-text-sub)', fontSize: '0.85rem' }}>Photo</span>
+                    <span style={{ color: imagePreview ? '#10b981' : '#64748b', fontSize: '0.85rem', fontWeight: 600 }}>{imagePreview ? '? Ajoutée' : 'Aucune'}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Toggle disponibilitÃ© */}
-              <div style={{ background: '#1e2b40', borderRadius: 14, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              {/* Toggle disponibilité */}
+              <div style={{ background: 'var(--mb-surface)', borderRadius: 14, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--mb-text-main)', display: 'flex', alignItems: 'center', gap: 8 }}>
                     <i className="bi bi-eye-fill" style={{ color: '#10b981' }} />
                     Visible en ligne
                   </div>
-                  <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: 2 }}>
-                    {form.disponibilite ? 'Votre service sera visible et rÃ©servable par les clients.' : 'Votre service sera masquÃ© pour le moment.'}
+                  <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.75rem', marginTop: 2 }}>
+                    {form.disponibilite ? 'Votre service sera visible et réservable par les clients.' : 'Votre service sera masqué pour le moment.'}
                   </div>
                 </div>
                 <label style={{ position: 'relative', width: 48, height: 28, flexShrink: 0, cursor: 'pointer' }}>
@@ -485,7 +485,7 @@ export default function PrestataireAjouterServiceMobile() {
                 style={{ borderRadius: 14, opacity: loading ? 0.7 : 1 }}
               >
                 {loading ? (
-                  <><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.7s linear infinite', display: 'inline-block' }} /> Publicationâ€¦</>
+                  <><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.7s linear infinite', display: 'inline-block' }} /> Publication…</>
                 ) : (
                   <><i className="bi bi-check-circle-fill" /> {editId ? 'Modifier' : 'Publier'}</>
                 )}
@@ -500,3 +500,4 @@ export default function PrestataireAjouterServiceMobile() {
     </>
   );
 }
+

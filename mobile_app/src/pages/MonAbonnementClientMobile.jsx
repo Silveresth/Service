@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -32,8 +32,8 @@ export default function MonAbonnementClientMobile() {
       updateUser(res.data);
       showToast(
         planKey === 'gratuit'
-          ? "Retour au plan Gratuit effectué."
-          : "Félicitations ! Votre Pack Drive est maintenant activé pour 30 jours."
+          ? "Retour au plan Gratuit effectu�."
+          : "F�licitations ! Votre Pack Drive est maintenant activ� pour 30 jours."
       );
       setTimeout(() => {
         navigate('/compte');
@@ -49,7 +49,7 @@ export default function MonAbonnementClientMobile() {
   const handlePayMobileMoney = () => {
     if (selectedPlan === 'DRIVE') {
       if (!payPhone) {
-        setPayError('Veuillez entrer votre numéro de téléphone.');
+        setPayError('Veuillez entrer votre num�ro de t�l�phone.');
         return;
       }
       handleSubscribe('drive');
@@ -77,15 +77,15 @@ export default function MonAbonnementClientMobile() {
       <main className="mb-page" style={{ paddingBottom: 100 }}>
         {/* Status Banner */}
         <div style={{
-          background: '#172133', borderRadius: 20, padding: 18,
+          background: 'var(--mb-card)', borderRadius: 20, padding: 18,
           border: `1.5px solid ${isDriveActive ? '#0284c7' : '#94a3b8'}30`, marginBottom: 20
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ color: '#94a3b8', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Formule Actuelle
               </div>
-              <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: 'var(--mb-text-main)', display: 'flex', alignItems: 'center', gap: 8 }}>
                 {isDriveActive ? 'Pack Drive' : 'Plan Gratuit'}
                 <span style={{
                   background: isDriveActive ? 'rgba(2, 132, 199, 0.15)' : 'rgba(148, 163, 184, 0.15)',
@@ -96,13 +96,13 @@ export default function MonAbonnementClientMobile() {
                 </span>
               </div>
               {isDriveActive && clientAbonnement.date_expiration_abonnement && (
-                <div style={{ color: '#94a3b8', fontSize: '0.78rem', marginTop: 4 }}>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem', marginTop: 4 }}>
                   Expire le {new Date(clientAbonnement.date_expiration_abonnement).toLocaleDateString('fr-FR')}
                 </div>
               )}
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ color: '#94a3b8', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase' }}>Réservations</div>
+              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase' }}>R�servations</div>
               <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1.15rem', color: isDriveActive ? '#38bdf8' : '#f59e0b' }}>
                 {isDriveActive ? '10 / jour' : '2 / jour'}
               </div>
@@ -116,13 +116,13 @@ export default function MonAbonnementClientMobile() {
             padding: '4px 12px', borderRadius: 50, fontSize: '0.78rem',
             fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em'
           }}>
-            Vitesse Supérieure Client
+            Vitesse Sup�rieure Client
           </span>
-          <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.5rem', fontWeight: 800, color: '#f8fafc', margin: '8px 0 4px' }}>
+          <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.5rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '8px 0 4px' }}>
             Activez votre Pack Drive
           </h1>
-          <p style={{ color: '#94a3b8', fontSize: '0.88rem', margin: 0 }}>
-            Trouvez les meilleurs prestataires et réservez sans limites.
+          <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.88rem', margin: 0 }}>
+            Trouvez les meilleurs prestataires et r�servez sans limites.
           </p>
         </div>
 
@@ -133,7 +133,7 @@ export default function MonAbonnementClientMobile() {
           <div
             onClick={() => setSelectedPlan('DRIVE')}
             style={{
-              background: selectedPlan === 'DRIVE' ? 'linear-gradient(135deg, #17253b 0%, #0c2340 100%)' : '#172133',
+              background: selectedPlan === 'DRIVE' ? 'linear-gradient(135deg, #17253b 0%, #0c2340 100%)' : 'var(--mb-card)',
               border: `2px solid ${selectedPlan === 'DRIVE' ? '#38bdf8' : 'rgba(255,255,255,0.08)'}`,
               borderRadius: 22, padding: 20, cursor: 'pointer', position: 'relative'
             }}
@@ -145,11 +145,11 @@ export default function MonAbonnementClientMobile() {
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div>
-                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
                   Pack DRIVE
                 </h3>
                 <div style={{ color: '#38bdf8', fontWeight: 800, fontSize: '1.2rem', marginTop: 4 }}>
-                  1 500 FCFA <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 400 }}>/ mois</span>
+                  1 500 FCFA <span style={{ fontSize: '0.8rem', color: 'var(--mb-text-muted)', fontWeight: 400 }}>/ mois</span>
                 </div>
               </div>
               <div style={{
@@ -161,11 +161,11 @@ export default function MonAbonnementClientMobile() {
                 {selectedPlan === 'DRIVE' && <i className="bi bi-check-lg" />}
               </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: '#cbd5e1', marginTop: 12 }}>
-              <div>✓ Jusqu'à 10 réservations de services par jour</div>
-              <div>✓ Support client prioritaire 24/7</div>
-              <div>✓ Alertes de disponibilité des artisans favoris</div>
-              <div>✓ Sans engagement, résiliation en 1 clic</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: 'var(--mb-text-muted)', marginTop: 12 }}>
+              <div>? Jusqu'� 10 r�servations de services par jour</div>
+              <div>? Support client prioritaire 24/7</div>
+              <div>? Alertes de disponibilit� des artisans favoris</div>
+              <div>? Sans engagement, r�siliation en 1 clic</div>
             </div>
           </div>
 
@@ -173,17 +173,17 @@ export default function MonAbonnementClientMobile() {
           <div
             onClick={() => setSelectedPlan('FREE')}
             style={{
-              background: '#172133',
+              background: 'var(--mb-card)',
               border: `2px solid ${selectedPlan === 'FREE' ? '#38bdf8' : 'rgba(255,255,255,0.08)'}`,
               borderRadius: 22, padding: 20, cursor: 'pointer'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div>
-                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
                   Plan Gratuit
                 </h3>
-                <div style={{ color: '#94a3b8', fontWeight: 700, fontSize: '1rem', marginTop: 4 }}>
+                <div style={{ color: 'var(--mb-text-muted)', fontWeight: 700, fontSize: '1rem', marginTop: 4 }}>
                   Gratuit
                 </div>
               </div>
@@ -196,8 +196,8 @@ export default function MonAbonnementClientMobile() {
                 {selectedPlan === 'FREE' && <i className="bi bi-check-lg" />}
               </div>
             </div>
-            <div style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
-              Limite stricte de 2 réservations de services par jour.
+            <div style={{ fontSize: '0.85rem', color: 'var(--mb-text-muted)' }}>
+              Limite stricte de 2 r�servations de services par jour.
             </div>
           </div>
         </div>
@@ -210,19 +210,19 @@ export default function MonAbonnementClientMobile() {
             disabled={submitting || !isDriveActive}
             style={{
               width: '100%', padding: 14, borderRadius: 14, border: 'none',
-              background: !isDriveActive ? '#1e2b40' : '#f1f5f9',
+              background: !isDriveActive ? 'var(--mb-surface)' : 'var(--mb-card-hover)',
               color: !isDriveActive ? '#64748b' : '#0c2340',
               fontWeight: 800, fontSize: '0.92rem', cursor: isDriveActive ? 'pointer' : 'not-allowed',
               marginBottom: 16
             }}
           >
-            {!isDriveActive ? '✓ Plan actuel' : 'Repasser en Gratuit'}
+            {!isDriveActive ? '? Plan actuel' : 'Repasser en Gratuit'}
           </button>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ background: '#172133', borderRadius: 20, padding: 18, border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div style={{ background: 'var(--mb-card)', borderRadius: 20, padding: 18, border: '1px solid var(--mb-border)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <h4 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+                <h4 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1rem', fontWeight: 700, color: 'var(--mb-text-main)', margin: 0 }}>
                   Payer via Mobile Money
                 </h4>
                 <span style={{ fontWeight: 800, color: '#38bdf8' }}>
@@ -235,11 +235,11 @@ export default function MonAbonnementClientMobile() {
                 type="tel"
                 value={payPhone}
                 onChange={(e) => setPayPhone(e.target.value)}
-                placeholder="Numéro Mobile Money (ex: 90123456)"
+                placeholder="Num�ro Mobile Money (ex: 90123456)"
                 style={{
-                  width: '100%', padding: '12px 14px', background: '#0b1329',
-                  border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14,
-                  color: '#f8fafc', fontSize: '0.92rem', outline: 'none', marginBottom: 12,
+                  width: '100%', padding: '12px 14px', background: 'var(--mb-bg)',
+                  border: '1px solid var(--mb-border)', borderRadius: 14,
+                  color: 'var(--mb-text-main)', fontSize: '0.92rem', outline: 'none', marginBottom: 12,
                   boxSizing: 'border-box'
                 }}
               />
@@ -251,7 +251,7 @@ export default function MonAbonnementClientMobile() {
                   onClick={() => setPayNetwork('tmoney')}
                   style={{
                     padding: '10px', borderRadius: 12, border: payNetwork === 'tmoney' ? '2px solid #facc15' : '1px solid rgba(255,255,255,0.08)',
-                    background: payNetwork === 'tmoney' ? 'rgba(250,204,21,0.15)' : '#1e2b40',
+                    background: payNetwork === 'tmoney' ? 'rgba(250,204,21,0.15)' : 'var(--mb-surface)',
                     color: payNetwork === 'tmoney' ? '#facc15' : '#94a3b8',
                     fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer'
                   }}
@@ -263,7 +263,7 @@ export default function MonAbonnementClientMobile() {
                   onClick={() => setPayNetwork('flooz')}
                   style={{
                     padding: '10px', borderRadius: 12, border: payNetwork === 'flooz' ? '2px solid #0284c7' : '1px solid rgba(255,255,255,0.08)',
-                    background: payNetwork === 'flooz' ? 'rgba(2,132,199,0.15)' : '#1e2b40',
+                    background: payNetwork === 'flooz' ? 'rgba(2,132,199,0.15)' : 'var(--mb-surface)',
                     color: payNetwork === 'flooz' ? '#38bdf8' : '#94a3b8',
                     fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer'
                   }}
@@ -284,7 +284,7 @@ export default function MonAbonnementClientMobile() {
                 disabled={submitting || !payPhone}
                 style={{
                   width: '100%', padding: 14, borderRadius: 14, border: 'none',
-                  background: !payPhone ? '#1e2b40' : 'linear-gradient(135deg, #0284c7, #0369a1)',
+                  background: !payPhone ? 'var(--mb-surface)' : 'linear-gradient(135deg, #0284c7, #0369a1)',
                   color: !payPhone ? '#64748b' : '#fff',
                   fontWeight: 800, fontSize: '0.92rem', cursor: payPhone ? 'pointer' : 'not-allowed',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
@@ -302,3 +302,4 @@ export default function MonAbonnementClientMobile() {
     </>
   );
 }
+

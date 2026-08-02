@@ -4,6 +4,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
 import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
 import LeafletGPSInterne from '../components/LeafletGPSInterne';
 
 function ensureScript(src, id) {
@@ -43,9 +44,13 @@ function ensureStyle(href, id) {
 
 export default function AteliersMobile() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [ateliers, setAteliers] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Drive subscription check
+  const isDriveSubscriber = user?.client_abonnement?.type_abonnement === 'drive';
 
   // Filters
   const [search, setSearch] = useState('');
@@ -217,6 +222,86 @@ export default function AteliersMobile() {
     }
   };
 
+  // Paywall: redirect non-Drive users
+  if (!isDriveSubscriber) {
+    return (
+      <>
+        <MobileHeader title="Carte des Ateliers" />
+        <main className="mb-page animate-fadeIn" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 0 }}>
+          <div style={{
+            width: '100%', maxWidth: 340, margin: '0 auto',
+            background: 'var(--mb-card)', borderRadius: 24,
+            padding: '32px 24px', border: '1px solid var(--mb-border)',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+          }}>
+            {/* Lock icon with gradient background */}
+            <div style={{
+              width: 80, height: 80, borderRadius: 24, margin: '0 auto 20px',
+              background: 'linear-gradient(135deg, rgba(16,185,129,0.15) 0%, rgba(2,132,199,0.15) 100%)',
+              border: '2px solid rgba(16,185,129,0.3)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.2rem'
+            }}>
+              🔒
+            </div>
+
+            <div style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              background: 'linear-gradient(135deg, rgba(16,185,129,0.15), rgba(2,132,199,0.15))',
+              border: '1px solid rgba(16,185,129,0.3)', borderRadius: 20,
+              padding: '4px 14px', marginBottom: 16, fontSize: '0.72rem', fontWeight: 800,
+              color: 'var(--mb-primary)', textTransform: 'uppercase', letterSpacing: '0.05em'
+            }}>
+              <i className="bi bi-stars" /> Fonctionnalité Pack Drive
+            </div>
+
+            <h2 style={{ fontFamily: 'Outfit', fontSize: '1.35rem', fontWeight: 900, color: 'var(--mb-text-main)', margin: '0 0 10px' }}>
+              Carte des Ateliers
+            </h2>
+            <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', lineHeight: 1.6, margin: '0 0 22px' }}>
+              Accédez à la carte interactive de tous les ateliers avec localisation GPS en temps réel, réservée aux abonnés Pack Drive.
+            </p>
+
+            {/* Benefits */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24, textAlign: 'left' }}>
+              {[
+                { icon: 'bi-map-fill', text: 'Carte interactive de tous les ateliers du Togo', color: '#10b981' },
+                { icon: 'bi-geo-alt-fill', text: 'Géolocalisation GPS de votre position en temps réel', color: '#38bdf8' },
+                { icon: 'bi-lightning-charge-fill', text: 'Réservations illimitées (vs 2/jour en gratuit)', color: '#f59e0b' },
+                { icon: 'bi-shield-check-fill', text: 'Artisans certifiés prioritaires', color: '#a855f7' },
+              ].map((item, i) => (
+                <div key={i} style={{
+                  display: 'flex', alignItems: 'center', gap: 12,
+                  background: 'var(--mb-bg)', borderRadius: 12, padding: '10px 12px',
+                  border: '1px solid var(--mb-border)'
+                }}>
+                  <i className={`bi ${item.icon}`} style={{ color: item.color, fontSize: '1.1rem', flexShrink: 0 }} />
+                  <span style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 600 }}>{item.text}</span>
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={() => navigate('/client/abonnement')}
+              className="mb-btn mb-btn-primary"
+              style={{ width: '100%', borderRadius: 14, marginBottom: 10, fontSize: '0.92rem', padding: '14px' }}
+            >
+              <i className="bi bi-stars" style={{ marginRight: 6 }} />
+              Voir les offres Pack Drive
+            </button>
+            <button
+              onClick={() => navigate(-1)}
+              className="mb-btn mb-btn-secondary"
+              style={{ width: '100%', borderRadius: 14, fontSize: '0.88rem' }}
+            >
+              Retour
+            </button>
+          </div>
+        </main>
+        <MobileBottomNav />
+      </>
+    );
+  }
+
   return (
     <>
       <MobileHeader title="Carte des Ateliers" />
@@ -327,7 +412,7 @@ export default function AteliersMobile() {
         {/* Bottom results list */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem', color: '#f8fafc' }}>
+            <span style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem', color: 'var(--mb-text-main)' }}>
               Ateliers trouvés ({ateliersFiltres.length})
             </span>
             {(search || catFiltre !== 'all' || filtreVille !== 'all') && (
@@ -368,7 +453,7 @@ export default function AteliersMobile() {
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                       <div>
-                        <h4 style={{ margin: 0, fontFamily: 'Outfit', fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
+                        <h4 style={{ margin: 0, fontFamily: 'Outfit', fontSize: '1rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
                           {a.nom}
                         </h4>
                         <span style={{ fontSize: '0.75rem', color: 'var(--mb-primary)', fontWeight: 700 }}>

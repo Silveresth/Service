@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -391,7 +391,7 @@ export default function MonCompteMobile() {
         )}
 
         {/* User Card */}
-        <div className="mb-card mb-card-green-glow" style={{ background: '#172133', padding: 20, marginBottom: 16 }}>
+        <div className="mb-card mb-card-green-glow" style={{ background: 'var(--mb-card)', padding: 20, marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             {/* Avatar with photo upload */}
             <div style={{ position: 'relative', flexShrink: 0 }}>
@@ -424,7 +424,7 @@ export default function MonCompteMobile() {
                 style={{
                   position: 'absolute', bottom: -6, right: -6,
                   width: 26, height: 26, borderRadius: '50%',
-                  background: '#10b981', border: '2px solid #0b1329',
+                  background: '#10b981', border: '2px solid var(--mb-bg)',
                   color: '#fff', display: 'flex', alignItems: 'center',
                   justifyContent: 'center', cursor: 'pointer', padding: 0
                 }}
@@ -444,10 +444,10 @@ export default function MonCompteMobile() {
             </div>
 
             <div style={{ flex: 1 }}>
-              <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 2px' }}>
+              <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 2px' }}>
                 {user.first_name || user.username}
               </h2>
-              <div style={{ color: '#94a3b8', fontSize: '0.82rem' }}>
+              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem' }}>
                 {user.email || 'Pas d\'adresse email'}
               </div>
               <span style={{
@@ -466,16 +466,16 @@ export default function MonCompteMobile() {
           <div style={{
             marginTop: 18,
             paddingTop: 16,
-            borderTop: '1px solid rgba(255,255,255,0.08)',
+            borderTop: '1px solid var(--mb-border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
           }}>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#f8fafc' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--mb-text-main)' }}>
                 Mode {isPrestataire ? 'Client' : 'Prestataire'}
               </div>
-              <div style={{ color: '#64748b', fontSize: '0.78rem' }}>
+              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>
                 Basculez votre type de compte
               </div>
             </div>
@@ -502,7 +502,7 @@ export default function MonCompteMobile() {
         {/* ── Widget Fidélité (clients uniquement) ── */}
         {!isPrestataire && fidelitePoints !== null && (
           <div className="mb-card" style={{
-            background: 'linear-gradient(135deg, #0c2340 0%, #172133 100%)',
+            background: 'linear-gradient(135deg, var(--mb-input-bg) 0%, var(--mb-card) 100%)',
             padding: 18,
             marginBottom: 16,
             border: '1px solid rgba(245,158,11,0.2)',
@@ -526,8 +526,8 @@ export default function MonCompteMobile() {
                   <i className="bi bi-trophy-fill" style={{ color: '#f59e0b', fontSize: '1.1rem' }} />
                 </div>
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#f8fafc', fontFamily: 'Outfit' }}>Points Fidélité</div>
-                  <div style={{ color: '#94a3b8', fontSize: '0.72rem' }}>Cumulez des points à chaque réservation</div>
+                  <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--mb-text-main)', fontFamily: 'Outfit' }}>Points Fidélité</div>
+                  <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem' }}>Cumulez des points à chaque réservation</div>
                 </div>
               </div>
               <div style={{
@@ -549,7 +549,7 @@ export default function MonCompteMobile() {
                 fontFamily: 'Outfit, sans-serif', fontSize: '2.4rem',
                 fontWeight: 900, color: '#f59e0b', lineHeight: 1
               }}>{fidelitePoints.points}</span>
-              <span style={{ color: '#94a3b8', fontSize: '0.82rem', marginBottom: 4 }}>points</span>
+              <span style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem', marginBottom: 4 }}>points</span>
             </div>
 
             {/* Progress bar to next level */}
@@ -565,11 +565,11 @@ export default function MonCompteMobile() {
               const pct = Math.min(100, Math.round(((pts - prevLevel) / (nextLevel - prevLevel)) * 100));
               return (
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#64748b', marginBottom: 5 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--mb-text-sub)', marginBottom: 5 }}>
                     <span>Prochain niveau</span>
                     <span>{pts}/{nextLevel} pts</span>
                   </div>
-                  <div style={{ height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
+                  <div style={{ height: 5, borderRadius: 3, background: 'var(--mb-border)', overflow: 'hidden' }}>
                     <div style={{
                       height: '100%', width: `${pct}%`,
                       background: 'linear-gradient(90deg, #f59e0b, #fcd34d)',
@@ -584,9 +584,9 @@ export default function MonCompteMobile() {
 
         {/* Profile details or form */}
         {!editMode ? (
-          <div className="mb-card" style={{ background: '#172133', padding: 20, marginBottom: 16 }}>
+          <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20, marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
                 Informations Personnelles
               </h3>
               <button
@@ -604,43 +604,43 @@ export default function MonCompteMobile() {
                 { label: 'Téléphone', value: user.telephone || '—' },
                 { label: 'Adresse', value: user.adresse || '—' }
               ].map((item, idx) => (
-                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 8 }}>
-                  <span style={{ color: '#64748b', fontSize: '0.82rem' }}>{item.label}</span>
-                  <span style={{ color: '#f8fafc', fontSize: '0.85rem', fontWeight: 600 }}>{item.value}</span>
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--mb-border)', paddingBottom: 8 }}>
+                  <span style={{ color: 'var(--mb-text-sub)', fontSize: '0.82rem' }}>{item.label}</span>
+                  <span style={{ color: 'var(--mb-text-main)', fontSize: '0.85rem', fontWeight: 600 }}>{item.value}</span>
                 </div>
               ))}
             </div>
           </div>
         ) : (
-          <form onSubmit={handleUpdateProfile} className="mb-card" style={{ background: '#172133', padding: 20, marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+          <form onSubmit={handleUpdateProfile} className="mb-card" style={{ background: 'var(--mb-card)', padding: 20, marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
               Modifier le Profil
             </h3>
             
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
-                <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Prénom</label>
-                <input type="text" value={form.first_name} onChange={e => setForm({...form, first_name: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+                <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Prénom</label>
+                <input type="text" value={form.first_name} onChange={e => setForm({...form, first_name: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
               </div>
               <div>
-                <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Nom</label>
-                <input type="text" value={form.last_name} onChange={e => setForm({...form, last_name: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+                <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Nom</label>
+                <input type="text" value={form.last_name} onChange={e => setForm({...form, last_name: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
               </div>
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Email</label>
-              <input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+              <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Email</label>
+              <input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Téléphone</label>
-              <input type="text" value={form.telephone} onChange={e => setForm({...form, telephone: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+              <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Téléphone</label>
+              <input type="text" value={form.telephone} onChange={e => setForm({...form, telephone: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
             </div>
 
             <div>
-              <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Adresse</label>
-              <input type="text" value={form.adresse} onChange={e => setForm({...form, adresse: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+              <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Adresse</label>
+              <input type="text" value={form.adresse} onChange={e => setForm({...form, adresse: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 6 }}>
@@ -655,9 +655,9 @@ export default function MonCompteMobile() {
         )}
 
         {/* Change Password Panel */}
-        <div className="mb-card" style={{ background: '#172133', padding: 20, marginBottom: 16 }}>
+        <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20, marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: showPwd ? 14 : 0 }}>
-            <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+            <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
               Sécurité & Mot de passe
             </h3>
             <button
@@ -671,16 +671,16 @@ export default function MonCompteMobile() {
           {showPwd && (
             <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Mot de passe actuel</label>
-                <input type="password" required value={pwdForm.current_password} onChange={e => setPwdForm({...pwdForm, current_password: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+                <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Mot de passe actuel</label>
+                <input type="password" required value={pwdForm.current_password} onChange={e => setPwdForm({...pwdForm, current_password: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
               </div>
               <div>
-                <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Nouveau mot de passe</label>
-                <input type="password" required value={pwdForm.new_password} onChange={e => setPwdForm({...pwdForm, new_password: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+                <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Nouveau mot de passe</label>
+                <input type="password" required value={pwdForm.new_password} onChange={e => setPwdForm({...pwdForm, new_password: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
               </div>
               <div>
-                <label style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 4 }}>Confirmer le mot de passe</label>
-                <input type="password" required value={pwdForm.confirm_password} onChange={e => setPwdForm({...pwdForm, confirm_password: e.target.value})} style={{ width: '100%', padding: 10, background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.85rem' }} />
+                <label style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 4 }}>Confirmer le mot de passe</label>
+                <input type="password" required value={pwdForm.confirm_password} onChange={e => setPwdForm({...pwdForm, confirm_password: e.target.value})} style={{ width: '100%', padding: 10, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.85rem' }} />
               </div>
               <button type="submit" disabled={loading} className="mb-btn mb-btn-primary" style={{ padding: 11, borderRadius: 12, marginTop: 6 }}>
                 Enregistrer le mot de passe
@@ -689,22 +689,22 @@ export default function MonCompteMobile() {
           )}
         </div>
 
-        {/* --- NEW SECTION: APP SETTINGS & AUTHORIZATIONS --- */}
-        <div className="mb-card" style={{ background: '#172133', padding: 20, marginBottom: 16 }}>
-          <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', marginBottom: 16 }}>
+        {/* --- APP SETTINGS & AUTHORIZATIONS --- */}
+        <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20, marginBottom: 16 }}>
+          <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 16 }}>
             Autorisations & Paramètres App
           </h3>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* GPS Auth */}
-            <div onClick={handleToggleGPS} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+            <div onClick={handleToggleGPS} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--mb-border)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
               onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
               onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>
                   <i className="bi bi-geo-alt" style={{ marginRight: 6, color: '#10b981' }} /> Accès GPS / Localisation
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Nécessaire pour situer les artisans les plus proches.</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2 }}>Nécessaire pour situer les artisans les plus proches.</div>
               </div>
               <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
                 <div style={{ width: 48, height: 26, borderRadius: 13, background: gpsAuthorized ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
@@ -714,14 +714,14 @@ export default function MonCompteMobile() {
             </div>
 
             {/* Microphone Auth */}
-            <div onClick={handleToggleMic} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+            <div onClick={handleToggleMic} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--mb-border)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
               onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
               onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>
                   <i className="bi bi-mic" style={{ marginRight: 6, color: '#10b981' }} /> Microphone (Dictée Vocale)
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Permet de décrire verbalement votre recherche.</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2 }}>Permet de décrire verbalement votre recherche.</div>
               </div>
               <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
                 <div style={{ width: 48, height: 26, borderRadius: 13, background: micAuthorized ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
@@ -731,14 +731,14 @@ export default function MonCompteMobile() {
             </div>
 
             {/* Camera Auth */}
-            <div onClick={handleToggleCamera} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+            <div onClick={handleToggleCamera} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--mb-border)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
               onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
               onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>
                   <i className="bi bi-camera-video" style={{ marginRight: 6, color: '#10b981' }} /> Caméra (Photos & Portfolio)
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Pour les photos de profil et les photos de chantier.</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2 }}>Pour les photos de profil et les photos de chantier.</div>
               </div>
               <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
                 <div style={{ width: 48, height: 26, borderRadius: 13, background: cameraAuthorized ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
@@ -748,14 +748,14 @@ export default function MonCompteMobile() {
             </div>
 
             {/* Push Notifications Switch */}
-            <div onClick={handleTogglePush} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+            <div onClick={handleTogglePush} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--mb-border)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
               onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
               onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>
                   <i className="bi bi-bell" style={{ marginRight: 6, color: '#10b981' }} /> Notifications Push
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Alertes instantanées de devis, messages et rappels.</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2 }}>Alertes instantanées de devis, messages et rappels.</div>
               </div>
               <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
                 <div style={{ width: 48, height: 26, borderRadius: 13, background: pushEnabled ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
@@ -765,19 +765,19 @@ export default function MonCompteMobile() {
             </div>
 
             {/* Language Dropdown Selector */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--mb-border)', paddingBottom: 10 }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>
                   <i className="bi bi-translate text-emerald-400" style={{ marginRight: 6 }} /> Langue
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Traductions locales du Togo (Éwé, Kabyè...).</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2 }}>Traductions locales du Togo (Éwé, Kabyè...).</div>
               </div>
               <select
                 value={appLanguage}
                 onChange={(e) => handleChangeLang(e.target.value)}
                 style={{
-                  background: '#0b1329', color: '#fff',
-                  border: '1px solid #1e293b', padding: '6px 12px',
+                  background: 'var(--mb-input-bg)', color: 'var(--mb-text-main)',
+                  border: '1px solid var(--mb-input-border)', padding: '6px 12px',
                   borderRadius: 8, fontSize: '0.82rem', fontWeight: 700, outline: 'none'
                 }}
               >
@@ -789,14 +789,14 @@ export default function MonCompteMobile() {
             </div>
 
             {/* Sound & Haptic Switch */}
-            <div onClick={handleToggleSound} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
+            <div onClick={handleToggleSound} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--mb-border)', paddingBottom: 10, cursor: 'pointer', borderRadius: 12, padding: '10px 8px 10px', margin: '0 -8px', transition: 'background 0.15s' }}
               onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
               onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>
                   <i className="bi bi-volume-up" style={{ marginRight: 6, color: '#10b981' }} /> Effets sonores & Retours
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Alertes audio lors de l'envoi ou réception.</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2 }}>Alertes audio lors de l'envoi ou réception.</div>
               </div>
               <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, pointerEvents: 'none' }}>
                 <div style={{ width: 48, height: 26, borderRadius: 13, background: soundEffects ? '#10b981' : '#334155', position: 'relative', transition: 'background 0.25s' }}>
@@ -806,20 +806,20 @@ export default function MonCompteMobile() {
             </div>
 
             {/* Theme Display */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--mb-border)', paddingBottom: 10 }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>
                   <i className="bi bi-palette text-emerald-400" style={{ marginRight: 6 }} /> Thème d'affichage
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: 2 }}>Sélectionnez l'ambiance visuelle.</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2 }}>Sélectionnez l'ambiance visuelle.</div>
               </div>
               <select
                 value={themeId}
                 onChange={(e) => setTheme(e.target.value)}
                 style={{
-                  background: '#0b1329',
-                  color: '#fff',
-                  border: '1px solid #1e293b',
+                  background: 'var(--mb-input-bg)',
+                  color: 'var(--mb-text-main)',
+                  border: '1px solid var(--mb-input-border)',
                   padding: '6px 12px',
                   borderRadius: 8,
                   fontSize: '0.82rem',
@@ -838,8 +838,8 @@ export default function MonCompteMobile() {
             {/* App version display & clear cache action */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#94a3b8' }}>Version de l'application</div>
-                <div style={{ color: '#64748b', fontSize: '0.72rem' }}>Service Market Togo Build SM (v2.1.0)</div>
+                <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--mb-text-muted)' }}>Version de l'application</div>
+                <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem' }}>Service Market Togo Build SM (v2.1.0)</div>
               </div>
               <button
                 type="button"
@@ -853,121 +853,227 @@ export default function MonCompteMobile() {
           </div>
         </div>
 
-        {/* Menu Sections (Atelier, Abonnement, Support, Logout) */}
+        {/* Menu Sections (Atelier, Abonnement, Support, Chat, SmartMatch, Chatbot, Portfolio, etc.) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* --- COMMON SERVICES (AI & COMMUNICATION) --- */}
+          <div
+            onClick={() => window.dispatchEvent(new CustomEvent('open_chatbot'))}
+            className="mb-card"
+            style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(2,132,199,0.15)', color: '#0ea5e9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <i className="bi bi-robot" style={{ fontSize: '1.2rem' }} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Assistant Chatbot IA</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Discuter avec notre assistant virtuel intelligent</div>
+              </div>
+            </div>
+            <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+          </div>
+
+          <div
+            onClick={() => navigate('/chat')}
+            className="mb-card"
+            style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(79,70,229,0.15)', color: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <i className="bi bi-chat-left-text-fill" style={{ fontSize: '1.15rem' }} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Mes Discussions / Chat</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Retrouver l'historique de vos messages</div>
+              </div>
+            </div>
+            <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+          </div>
+
+          <div
+            onClick={() => navigate('/smart-match')}
+            className="mb-card"
+            style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(16,185,129,0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <i className="bi bi-lightning-charge-fill" style={{ fontSize: '1.2rem' }} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Recherche SmartMatch</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Mise en relation intelligente par IA</div>
+              </div>
+            </div>
+            <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+          </div>
+
+          {/* --- PRESTATAIRE ONLY OPTIONS --- */}
           {isPrestataire && (
             <>
               <div
                 onClick={() => navigate('/prestataire/atelier')}
                 className="mb-card"
-                style={{ background: '#172133', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(16,185,129,0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <i className="bi bi-shop" style={{ fontSize: '1.2rem' }} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f8fafc' }}>Mon Atelier & Horaires</div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Jours de travail, transport, GPS</div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Mon Atelier & Horaires</div>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Jours de travail, transport, GPS</div>
                   </div>
                 </div>
-                <i className="bi bi-chevron-right" style={{ color: '#64748b' }} />
+                <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+              </div>
+
+              <div
+                onClick={() => navigate('/prestataire/ajouter-service')}
+                className="mb-card"
+                style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(249,115,22,0.15)', color: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <i className="bi bi-plus-circle-fill" style={{ fontSize: '1.15rem' }} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Ajouter un Service</div>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Publier une nouvelle offre de prestation</div>
+                  </div>
+                </div>
+                <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+              </div>
+
+              <div
+                onClick={() => navigate('/prestataire/dashboard?action=portfolio')}
+                className="mb-card"
+                style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(168,85,247,0.15)', color: '#a855f7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <i className="bi bi-images" style={{ fontSize: '1.15rem' }} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Mon Portfolio</div>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Gérer vos photos de réalisations</div>
+                  </div>
+                </div>
+                <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+              </div>
+
+              <div
+                onClick={() => navigate('/prestataire/dashboard')}
+                className="mb-card"
+                style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(14,165,233,0.15)', color: '#0ea5e9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <i className="bi bi-calendar-check-fill" style={{ fontSize: '1.15rem' }} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Mes Réservations Prestataire</div>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Gérer vos demandes et devis</div>
+                  </div>
+                </div>
+                <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
               </div>
 
               <div
                 onClick={() => navigate('/prestataire/abonnement')}
                 className="mb-card"
-                style={{ background: '#172133', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(245,158,11,0.15)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <i className="bi bi-star-fill" style={{ fontSize: '1.2rem' }} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f8fafc' }}>Mon Abonnement Partner</div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Pass Pro, visibilité prioritaire</div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Mon Abonnement Partner</div>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Pass Pro, visibilité prioritaire</div>
                   </div>
                 </div>
-                <i className="bi bi-chevron-right" style={{ color: '#64748b' }} />
+                <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
               </div>
             </>
           )}
 
+          {/* --- CLIENT ONLY OPTIONS --- */}
           {!isPrestataire && (
             <>
               <div
                 onClick={() => navigate('/client/abonnement')}
                 className="mb-card"
-                style={{ background: '#172133', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(59,130,246,0.15)', color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <i className="bi bi-speedometer2" style={{ fontSize: '1.2rem' }} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f8fafc' }}>Mon Pack Drive Client</div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>10 réservations/jour au lieu de 2</div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Mon Pack Drive Client</div>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>10 réservations/jour au lieu de 2</div>
                   </div>
                 </div>
-                <i className="bi bi-chevron-right" style={{ color: '#64748b' }} />
+                <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
               </div>
 
               <div
                 onClick={() => setShowFavorites(true)}
                 className="mb-card"
-                style={{ background: '#172133', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', marginTop: 12 }}
+                style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(239,68,68,0.12)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <i className="bi bi-heart-fill" style={{ fontSize: '1.1rem' }} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f8fafc' }}>Mes Artisans Favoris</div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Retrouver et contacter vos favoris</div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Mes Artisans Favoris</div>
+                    <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Retrouver et contacter vos favoris</div>
                   </div>
                 </div>
-                <i className="bi bi-chevron-right" style={{ color: '#64748b' }} />
+                <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
               </div>
             </>
           )}
 
-          {/* Evaluations / Reviews section (for both client and prestataire) */}
+          {/* --- EVALUATIONS --- */}
           <div
             onClick={() => setShowReviews(true)}
             className="mb-card"
-            style={{ background: '#172133', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', marginTop: isPrestataire ? 0 : 12 }}
+            style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(245,158,11,0.12)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <i className="bi bi-star-fill" style={{ fontSize: '1.1rem' }} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f8fafc' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>
                   {isPrestataire ? 'Mes Évaluations reçues' : 'Mes Évaluations laissées'}
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>
                   {isPrestataire ? 'Voir les avis des clients' : 'Historique de vos avis et notes'}
                 </div>
               </div>
             </div>
-            <i className="bi bi-chevron-right" style={{ color: '#64748b' }} />
+            <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
           </div>
 
+          {/* --- HELP & SUPPORT --- */}
           <div
             onClick={() => showPopup('Aide & Support', 'Assistance Client Service Market Togo: +228 90 00 00 00 / info@servicemarket.tg', 'info')}
             className="mb-card"
-            style={{ background: '#172133', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+            style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(168,85,247,0.15)', color: '#a855f7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <i className="bi bi-headset" style={{ fontSize: '1.2rem' }} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f8fafc' }}>Aide & Support 24/7</div>
-                <div style={{ color: '#94a3b8', fontSize: '0.78rem' }}>Contacter le service client Togo</div>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Aide & Support 24/7</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>Contacter le service client Togo</div>
               </div>
             </div>
-            <i className="bi bi-chevron-right" style={{ color: '#64748b' }} />
+            <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
           </div>
 
           {/* Logout Button */}
@@ -1005,7 +1111,7 @@ export default function MonCompteMobile() {
             onClick={e => e.stopPropagation()}
             style={{
               background: '#0f1e33',
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid var(--mb-border)',
               borderRadius: '24px 24px 0 0',
               padding: '28px 24px 40px',
               width: '100%', maxWidth: 480,
@@ -1025,10 +1131,10 @@ export default function MonCompteMobile() {
                 <i className="bi bi-heart-fill" />
               </div>
               <div>
-                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
                   Mes Artisans Favoris
                 </h3>
-                <p style={{ color: '#64748b', fontSize: '0.8rem', margin: '2px 0 0' }}>
+                <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.8rem', margin: '2px 0 0' }}>
                   Liste des prestataires enregistrés
                 </p>
               </div>
@@ -1039,7 +1145,7 @@ export default function MonCompteMobile() {
                 <div className="mb-spinner" style={{ margin: '0 auto' }} />
               </div>
             ) : favoritesList.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '30px 0', color: '#64748b', fontSize: '0.9rem' }}>
+              <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--mb-text-sub)', fontSize: '0.9rem' }}>
                 Aucun artisan enregistré dans vos favoris.
               </div>
             ) : (
@@ -1050,19 +1156,19 @@ export default function MonCompteMobile() {
                     <div
                       key={fav.id}
                       style={{
-                        background: '#172133', borderRadius: 16, padding: 14,
+                        background: 'var(--mb-card)', borderRadius: 16, padding: 14,
                         border: '1px solid rgba(255,255,255,0.04)',
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#f8fafc' }}>
+                        <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--mb-text-main)' }}>
                           {p.user?.first_name} {p.user?.last_name || p.user?.username}
                         </div>
                         <div style={{ color: '#38bdf8', fontSize: '0.75rem', marginTop: 2 }}>
                           {p.categorie?.nom || 'Artisan'}
                         </div>
-                        <div style={{ color: '#64748b', fontSize: '0.72rem', marginTop: 2 }}>
+                        <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', marginTop: 2 }}>
                           {p.user?.adresse || 'Lomé, Togo'}
                         </div>
                       </div>
@@ -1116,7 +1222,7 @@ export default function MonCompteMobile() {
             onClick={e => e.stopPropagation()}
             style={{
               background: '#0f1e33',
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid var(--mb-border)',
               borderRadius: '24px 24px 0 0',
               padding: '28px 24px 40px',
               width: '100%', maxWidth: 480,
@@ -1136,10 +1242,10 @@ export default function MonCompteMobile() {
                 <i className="bi bi-star-fill" />
               </div>
               <div>
-                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
                   {isPrestataire ? 'Évaluations reçues' : 'Mes Évaluations laissées'}
                 </h3>
-                <p style={{ color: '#64748b', fontSize: '0.8rem', margin: '2px 0 0' }}>
+                <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.8rem', margin: '2px 0 0' }}>
                   {isPrestataire ? 'Avis de vos clients' : 'Historique de vos avis publiés'}
                 </p>
               </div>
@@ -1150,7 +1256,7 @@ export default function MonCompteMobile() {
                 <div className="mb-spinner" style={{ margin: '0 auto' }} />
               </div>
             ) : reviewsList.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '30px 0', color: '#64748b', fontSize: '0.9rem' }}>
+              <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--mb-text-sub)', fontSize: '0.9rem' }}>
                 Aucune évaluation enregistrée pour le moment.
               </div>
             ) : (
@@ -1159,16 +1265,16 @@ export default function MonCompteMobile() {
                   <div
                     key={rev.id}
                     style={{
-                      background: '#172133', borderRadius: 16, padding: 14,
+                      background: 'var(--mb-card)', borderRadius: 16, padding: 14,
                       border: '1px solid rgba(255,255,255,0.04)'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                       <div>
-                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#f8fafc' }}>
+                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--mb-text-main)' }}>
                           {isPrestataire ? `Client : ${rev.client || 'Anonyme'}` : `Artisan : ${rev.prestataire || 'Artisan'}`}
                         </div>
-                        <div style={{ color: '#64748b', fontSize: '0.7rem', marginTop: 2 }}>
+                        <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', marginTop: 2 }}>
                           Service : {rev.service_nom || 'Prestation'}
                         </div>
                       </div>
@@ -1177,7 +1283,7 @@ export default function MonCompteMobile() {
                       </span>
                     </div>
                     {rev.commentaire && (
-                      <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: '#94a3b8', lineHeight: 1.4, fontStyle: 'italic' }}>
+                      <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: 'var(--mb-text-muted)', lineHeight: 1.4, fontStyle: 'italic' }}>
                         « {rev.commentaire} »
                       </p>
                     )}
@@ -1205,8 +1311,8 @@ export default function MonCompteMobile() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="mb-sheet-overlay" onClick={() => setPopup(p => ({ ...p, show: false }))} style={{ position: 'absolute', inset: 0 }} />
           <div style={{
-            position: 'relative', background: '#172133', width: '100%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
-            boxShadow: '0 20px 50px rgba(0,0,0,0.5)', border: '1.5px solid rgba(255,255,255,0.08)', textAlign: 'center',
+            position: 'relative', background: 'var(--mb-card)', width: '100%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
+            boxShadow: '0 20px 50px rgba(0,0,0,0.5)', border: '1.5px solid var(--mb-border)', textAlign: 'center',
             animation: 'mbScaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }}>
             <div style={{
@@ -1218,10 +1324,10 @@ export default function MonCompteMobile() {
               <i className={`bi ${popup.type === 'success' ? 'bi-check-lg' : popup.type === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill'}`} />
             </div>
 
-            <h4 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', fontFamily: 'Outfit' }}>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', fontFamily: 'Outfit' }}>
               {popup.title}
             </h4>
-            <p style={{ margin: '0 0 20px', fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.4 }}>
+            <p style={{ margin: '0 0 20px', fontSize: '0.85rem', color: 'var(--mb-text-muted)', lineHeight: 1.4 }}>
               {popup.message}
             </p>
 
@@ -1245,3 +1351,4 @@ export default function MonCompteMobile() {
     </>
   );
 }
+

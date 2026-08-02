@@ -310,8 +310,25 @@ export default function BookingWizardMobile() {
       showPopup('Demande Envoyée ! 🎉', 'Votre demande a été enregistrée. Le prestataire va la consulter et vous confirmer dans les plus brefs délais.', 'success', () => navigate('/reservations'));
     } catch (err) {
       console.error(err);
-      setErrorMsg(err.response?.data?.error || 'Erreur lors de l\'envoi. Vérifiez votre connexion.');
-    } finally { setSubmitting(false); }
+      const msg = err.response?.data?.error || err.response?.data?.detail || err.response?.data?.non_field_errors?.[0] || 'Erreur lors de l\'envoi. Vérifiez votre connexion.';
+      if (err.response?.status === 403 && (msg.toLowerCase().includes('limit') || msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('abonnement') || msg.toLowerCase().includes('pack') || msg.toLowerCase().includes('abonner'))) {
+        setShowPaymentSheet(false);
+        showPopup('Limite atteinte 🔒', msg + '\n\nPassez au Pack Drive Client pour des réservations illimitées.', 'warning', () => navigate('/client/abonnement'));
+        return;
+      }
+      if (err.response?.status === 400) {
+        const errData = err.response.data;
+        const errMsg = typeof errData === 'object' ? (errData.error || errData.detail || JSON.stringify(errData)) : String(errData);
+        if (errMsg.toLowerCase().includes('abonner') || errMsg.toLowerCase().includes('limit') || errMsg.toLowerCase().includes('quota')) {
+          setShowPaymentSheet(false);
+          showPopup('Limite atteinte 🔒', errMsg + '\n\nPassez au Pack Drive Client pour des réservations illimitées.', 'warning', () => navigate('/client/abonnement'));
+          return;
+        }
+      }
+      setErrorMsg(msg);
+    } finally { 
+      setSubmitting(false); 
+    }
   };
 
   const toggleProblem = (prob) => {
@@ -321,7 +338,7 @@ export default function BookingWizardMobile() {
   const problems = getProblemsForService(service);
 
   if (loadingService) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0d1527', flexDirection: 'column', gap: 16 }}>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--mb-bg)', flexDirection: 'column', gap: 16 }}>
       <div className="spinner" style={{ width: 40, height: 40, borderRadius: '50%', border: '4px solid rgba(16,185,129,0.2)', borderTopColor: '#10b981', animation: 'spin 0.8s linear infinite' }} />
       <span style={{ color: '#94a3b8', fontSize: '0.9rem' }}>Chargement...</span>
     </div>
@@ -333,7 +350,7 @@ export default function BookingWizardMobile() {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0d1527', color: '#f8fafc', paddingBottom: 120 }}>
+    <div style={{ minHeight: '100vh', background: 'var(--mb-bg)', color: 'var(--mb-text-main)', paddingBottom: 120 }}>
       <MobileHeader title={service ? `Réservation — ${service.nom}` : 'Nouvelle Demande'} showBack={true} />
 
       <div style={{ padding: '16px 20px' }}>
@@ -347,14 +364,14 @@ export default function BookingWizardMobile() {
             return (
               <div key={s.num} className={`mb-step-item ${isActive ? 'active' : ''} ${isDone ? 'completed' : ''}`}>
                 <div className="mb-step-circle" style={{
-                  background: isDone || isActive ? '#10b981' : '#172133',
+                  background: isDone || isActive ? '#10b981' : 'var(--mb-card)',
                   borderColor: isDone || isActive ? '#10b981' : 'rgba(255,255,255,0.08)',
                   color: isDone || isActive ? '#fff' : '#94a3b8',
                   boxShadow: isActive ? '0 0 18px rgba(16,185,129,0.45)' : 'none'
                 }}>
                   {isDone ? <i className="bi bi-check-lg" /> : s.num}
                 </div>
-                <span className="mb-step-label" style={{ color: isActive ? '#10b981' : '#64748b' }}>{s.label}</span>
+                <span className="mb-step-label" style={{ color: isActive ? '#10b981' : 'var(--mb-text-sub)' }}>{s.label}</span>
               </div>
             );
           })}
@@ -368,16 +385,16 @@ export default function BookingWizardMobile() {
 
         {/* ── STEP 1: TYPE ── */}
         {step === 1 && (
-          <div className="mb-card animate-slideUp" style={{ background: '#172133', padding: 20 }}>
-            <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', color: '#f8fafc', marginBottom: 6, fontWeight: 800 }}>Type de demande</h3>
-            <p style={{ color: '#94a3b8', fontSize: '0.8rem', marginBottom: 18 }}>Votre besoin est-il urgent ou pouvez-vous planifier ?</p>
+          <div className="mb-card animate-slideUp" style={{ background: 'var(--mb-card)', padding: 20 }}>
+            <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', color: 'var(--mb-text-main)', marginBottom: 6, fontWeight: 800 }}>Type de demande</h3>
+            <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', marginBottom: 18 }}>Votre besoin est-il urgent ou pouvez-vous planifier ?</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
                 { key: 'urgente', label: 'Urgente', sub: 'Intervention dès que possible', icon: 'bi-lightning-charge-fill', color: '#ef4444' },
                 { key: 'planifiee', label: 'Planifiée', sub: 'Choisissez un créneau dans les prochains jours', icon: 'bi-calendar-event-fill', color: '#3b82f6' }
               ].map(opt => (
                 <div key={opt.key} onClick={() => setTypeDemande(opt.key)} style={{
-                  background: '#0d1527', border: `2px solid ${typeDemande === opt.key ? '#10b981' : 'rgba(255,255,255,0.06)'}`,
+                  background: 'var(--mb-bg)', border: `2px solid ${typeDemande === opt.key ? '#10b981' : 'var(--mb-border)'}`,
                   borderRadius: 16, padding: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14, transition: 'all 0.2s',
                   boxShadow: typeDemande === opt.key ? '0 4px 16px rgba(16,185,129,0.15)' : 'none'
                 }}>
@@ -385,10 +402,10 @@ export default function BookingWizardMobile() {
                     <i className={`bi ${opt.icon}`} />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#f8fafc' }}>{opt.label}</div>
-                    <div style={{ color: '#64748b', fontSize: '0.78rem', marginTop: 2 }}>{opt.sub}</div>
+                    <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>{opt.label}</div>
+                    <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.78rem', marginTop: 2 }}>{opt.sub}</div>
                   </div>
-                  <div style={{ width: 20, height: 20, borderRadius: '50%', border: '2px solid', borderColor: typeDemande === opt.key ? '#10b981' : '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', border: '2px solid', borderColor: typeDemande === opt.key ? '#10b981' : 'var(--mb-text-sub)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {typeDemande === opt.key && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#10b981' }} />}
                   </div>
                 </div>
@@ -399,12 +416,12 @@ export default function BookingWizardMobile() {
                 <div>
                   <label style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>Date</label>
                   <input type="date" value={selDate} min={new Date().toISOString().split('T')[0]} onChange={e => setSelDate(e.target.value)}
-                    style={{ width: '100%', padding: '12px 14px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.9rem' }} />
+                    style={{ width: '100%', padding: '12px 14px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.9rem' }} />
                 </div>
                 <div>
                   <label style={{ fontSize: '0.8rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>Créneau horaire</label>
                   <select value={selHeure} onChange={e => setSelHeure(e.target.value)}
-                    style={{ width: '100%', padding: '12px 14px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.9rem' }}>
+                    style={{ width: '100%', padding: '12px 14px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.9rem' }}>
                     {['08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'].map(h => <option key={h} value={h}>{h}</option>)}
                   </select>
                 </div>
@@ -415,8 +432,8 @@ export default function BookingWizardMobile() {
 
         {/* ── STEP 2: PROBLÈME DYNAMIQUE ── */}
         {step === 2 && (
-          <div className="mb-card animate-slideUp" style={{ background: '#172133', padding: 20 }}>
-            <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', color: '#f8fafc', marginBottom: 4, fontWeight: 800 }}>
+          <div className="mb-card animate-slideUp" style={{ background: 'var(--mb-card)', padding: 20 }}>
+            <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', color: 'var(--mb-text-main)', marginBottom: 4, fontWeight: 800 }}>
               Quel est le problème ?
             </h3>
             {service && <p style={{ color: '#10b981', fontSize: '0.78rem', fontWeight: 700, marginBottom: 4 }}>Service : {service.nom} · {service.categorie?.nom}</p>}
@@ -428,7 +445,7 @@ export default function BookingWizardMobile() {
                 return (
                   <button key={prob} type="button" onClick={() => toggleProblem(prob)} style={{
                     padding: '10px 16px', borderRadius: 50, border: isSelected ? 'none' : '1px solid rgba(255,255,255,0.08)',
-                    background: isSelected ? '#10b981' : '#0d1527', color: isSelected ? '#fff' : '#94a3b8',
+                    background: isSelected ? '#10b981' : 'var(--mb-bg)', color: isSelected ? '#fff' : 'var(--mb-text-muted)',
                     fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer',
                     boxShadow: isSelected ? '0 4px 10px rgba(16,185,129,0.25)' : 'none',
                     transition: 'all 0.15s', transform: isSelected ? 'scale(1.04)' : 'scale(1)'
@@ -440,12 +457,12 @@ export default function BookingWizardMobile() {
             </div>
 
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 16 }}>
-              <label style={{ fontSize: '0.82rem', color: '#cbd5e1', fontWeight: 700, display: 'block', marginBottom: 8 }}>
+              <label style={{ fontSize: '0.82rem', color: 'var(--mb-text-muted)', fontWeight: 700, display: 'block', marginBottom: 8 }}>
                 Détails supplémentaires (optionnel)
               </label>
               <textarea rows={4} value={description} onChange={e => setDescription(e.target.value)}
                 placeholder="Décrivez votre problème en détail pour aider l'artisan à mieux se préparer..."
-                style={{ width: '100%', padding: '14px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 14, color: '#f8fafc', fontSize: '0.88rem', outline: 'none', resize: 'none', fontFamily: 'inherit' }} />
+                style={{ width: '100%', padding: '14px', background: 'var(--mb-input-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 14, color: 'var(--mb-text-main)', fontSize: '0.88rem', outline: 'none', resize: 'none', fontFamily: 'inherit' }} />
             </div>
           </div>
         )}
@@ -453,13 +470,13 @@ export default function BookingWizardMobile() {
         {/* ── STEP 3: LOCALISATION (vraie carte MapLibre) ── */}
         {step === 3 && (
           <div className="animate-slideUp" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
-              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', color: '#f8fafc', marginBottom: 6, fontWeight: 800 }}>Localisation</h3>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20 }}>
+              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', color: 'var(--mb-text-main)', marginBottom: 6, fontWeight: 800 }}>Localisation</h3>
               <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: 14 }}>Indiquez l'adresse d'intervention ou sélectionnez-la sur la carte.</p>
 
               {/* Checkbox se déplacer */}
               <div onClick={() => setSeDeplacer(!seDeplacer)} style={{
-                background: seDeplacer ? 'rgba(16,185,129,0.06)' : '#0d1527',
+                background: seDeplacer ? 'rgba(16,185,129,0.06)' : 'var(--mb-bg)',
                 border: `1.5px solid ${seDeplacer ? '#10b981' : 'rgba(255,255,255,0.06)'}`,
                 borderRadius: 14, padding: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, transition: 'all 0.2s'
               }}>
@@ -467,10 +484,10 @@ export default function BookingWizardMobile() {
                   <i className="bi bi-shop" />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#f8fafc' }}>Je me déplacerai chez le prestataire</div>
-                  <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: 2 }}>En atelier ou salon. L'artisan partagera son adresse.</div>
+                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--mb-text-main)' }}>Je me déplacerai chez le prestataire</div>
+                  <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.75rem', marginTop: 2 }}>En atelier ou salon. L'artisan partagera son adresse.</div>
                 </div>
-                <div style={{ width: 20, height: 20, borderRadius: 4, border: '2px solid', borderColor: seDeplacer ? '#10b981' : '#64748b', background: seDeplacer ? '#10b981' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '0.75rem' }}>
+                <div style={{ width: 20, height: 20, borderRadius: 4, border: '2px solid', borderColor: seDeplacer ? '#10b981' : 'var(--mb-text-sub)', background: seDeplacer ? '#10b981' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '0.75rem' }}>
                   {seDeplacer && <i className="bi bi-check-lg" />}
                 </div>
               </div>
@@ -480,15 +497,15 @@ export default function BookingWizardMobile() {
                   {/* Nominatim search */}
                   <div style={{ position: 'relative', marginBottom: 12 }}>
                     <input type="text" placeholder="Adresse (ex: Hedzranawoé, Lomé, Togo)" value={lieu} onChange={e => setLieu(e.target.value)}
-                      style={{ width: '100%', padding: '12px 14px 12px 38px', background: '#0b1329', border: '1.5px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.88rem', outline: 'none' }} />
-                    <i className="bi bi-geo-alt" style={{ position: 'absolute', left: 13, top: 13, color: '#64748b' }} />
+                      style={{ width: '100%', padding: '12px 14px 12px 38px', background: 'var(--mb-input-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.88rem', outline: 'none' }} />
+                    <i className="bi bi-geo-alt" style={{ position: 'absolute', left: 13, top: 13, color: 'var(--mb-text-sub)' }} />
                   </div>
 
                   {/* Real MapLibre map */}
                   <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', marginBottom: 12 }}>
-                    <div ref={mapContainerRef} style={{ height: 200, width: '100%', background: '#0b1329' }} />
+                    <div ref={mapContainerRef} style={{ height: 200, width: '100%', background: 'var(--mb-input-bg)' }} />
                     {!mapReady && (
-                      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0b1329', color: '#64748b', fontSize: '0.85rem' }}>
+                      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--mb-input-bg)', color: 'var(--mb-text-sub)', fontSize: '0.85rem' }}>
                         <div style={{ textAlign: 'center' }}>
                           <div style={{ fontSize: '1.6rem', marginBottom: 6 }}>🗺️</div>
                           <div>Chargement de la carte…</div>
@@ -503,7 +520,7 @@ export default function BookingWizardMobile() {
                       {gpsLoading ? <div style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid #fff8', borderTopColor: '#fff', animation: 'spin 0.8s linear infinite' }} /> : <i className="bi bi-geo-fill" />}
                     </button>
                   </div>
-                  <div style={{ color: '#64748b', fontSize: '0.72rem', textAlign: 'center' }}>
+                  <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', textAlign: 'center' }}>
                     Pincez pour déplacer le marqueur vert sur la carte ou appuyez sur <i className="bi bi-geo-fill" style={{ color: '#10b981' }} /> pour votre position GPS
                   </div>
                 </div>
@@ -514,10 +531,10 @@ export default function BookingWizardMobile() {
                     Le prestataire vous communiquera son adresse après confirmation.
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.8rem', color: '#cbd5e1', fontWeight: 700, display: 'block', marginBottom: 6 }}>Précisions (optionnel)</label>
+                    <label style={{ fontSize: '0.8rem', color: 'var(--mb-text-muted)', fontWeight: 700, display: 'block', marginBottom: 6 }}>Précisions (optionnel)</label>
                     <textarea rows={3} value={precisionsLieu} onChange={e => setPrecisionsLieu(e.target.value)}
                       placeholder="Repère, quartier, instructions d'accès..."
-                      style={{ width: '100%', padding: '12px', background: '#0b1329', border: '1.5px solid #10b981', borderRadius: 12, color: '#fff', fontSize: '0.88rem', outline: 'none', resize: 'none', fontFamily: 'inherit' }} />
+                      style={{ width: '100%', padding: '12px', background: 'var(--mb-input-bg)', border: '1.5px solid #10b981', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.88rem', outline: 'none', resize: 'none', fontFamily: 'inherit' }} />
                   </div>
                 </div>
               )}
@@ -535,8 +552,8 @@ export default function BookingWizardMobile() {
             <input ref={cameraVideoInputRef} type="file" accept="video/*" capture="environment" style={{ display: 'none' }} onChange={handleVideoSelected} />
 
             {/* Photos */}
-            <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
-              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.05rem', color: '#f8fafc', marginBottom: 4, fontWeight: 800 }}>📷 Photos</h3>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20 }}>
+              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.05rem', color: 'var(--mb-text-main)', marginBottom: 4, fontWeight: 800 }}>📷 Photos</h3>
               <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: 14 }}>Jusqu'à 5 photos (galerie ou appareil photo)</p>
 
               {/* Preview thumbnails */}
@@ -553,12 +570,12 @@ export default function BookingWizardMobile() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <button type="button" onClick={() => galleryPhotoInputRef.current?.click()}
-                  style={{ background: '#0d1527', border: '1.5px dashed rgba(16,185,129,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  style={{ background: 'var(--mb-bg)', border: '1.5px dashed rgba(16,185,129,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                   <i className="bi bi-images" style={{ fontSize: '1.6rem', color: '#10b981' }} />
                   <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Galerie</span>
                 </button>
                 <button type="button" onClick={() => cameraPhotoInputRef.current?.click()}
-                  style={{ background: '#0d1527', border: '1.5px dashed rgba(16,185,129,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  style={{ background: 'var(--mb-bg)', border: '1.5px dashed rgba(16,185,129,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                   <i className="bi bi-camera-fill" style={{ fontSize: '1.6rem', color: '#10b981' }} />
                   <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Appareil</span>
                 </button>
@@ -569,14 +586,14 @@ export default function BookingWizardMobile() {
             </div>
 
             {/* Vidéo */}
-            <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
-              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.05rem', color: '#f8fafc', marginBottom: 4, fontWeight: 800 }}>🎥 Vidéo</h3>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20 }}>
+              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.05rem', color: 'var(--mb-text-main)', marginBottom: 4, fontWeight: 800 }}>🎥 Vidéo</h3>
               <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: 14 }}>Une vidéo de 30s max pour mieux expliquer le problème</p>
               {video ? (
                 <div style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: 12, padding: 12, display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                   <i className="bi bi-file-earmark-play-fill" style={{ color: '#10b981', fontSize: '1.4rem' }} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ color: '#f8fafc', fontSize: '0.82rem', fontWeight: 700 }}>{video.name}</div>
+                    <div style={{ color: 'var(--mb-text-main)', fontSize: '0.82rem', fontWeight: 700 }}>{video.name}</div>
                     <div style={{ color: '#94a3b8', fontSize: '0.72rem' }}>{(video.size / 1024 / 1024).toFixed(1)} Mo</div>
                   </div>
                   <button onClick={() => setVideo(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '1rem' }}>✕</button>
@@ -584,12 +601,12 @@ export default function BookingWizardMobile() {
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <button type="button" onClick={() => galleryVideoInputRef.current?.click()}
-                    style={{ background: '#0d1527', border: '1.5px dashed rgba(59,130,246,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                    style={{ background: 'var(--mb-bg)', border: '1.5px dashed rgba(59,130,246,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <i className="bi bi-collection-play-fill" style={{ fontSize: '1.6rem', color: '#3b82f6' }} />
                     <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Galerie</span>
                   </button>
                   <button type="button" onClick={() => cameraVideoInputRef.current?.click()}
-                    style={{ background: '#0d1527', border: '1.5px dashed rgba(59,130,246,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                    style={{ background: 'var(--mb-bg)', border: '1.5px dashed rgba(59,130,246,0.4)', borderRadius: 14, padding: 16, color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <i className="bi bi-camera-video-fill" style={{ fontSize: '1.6rem', color: '#3b82f6' }} />
                     <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Caméra</span>
                   </button>
@@ -598,8 +615,8 @@ export default function BookingWizardMobile() {
             </div>
 
             {/* Note vocale */}
-            <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
-              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.05rem', color: '#f8fafc', marginBottom: 4, fontWeight: 800 }}>🎙️ Note Vocale</h3>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20 }}>
+              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.05rem', color: 'var(--mb-text-main)', marginBottom: 4, fontWeight: 800 }}>🎙️ Note Vocale</h3>
               <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: 14 }}>Enregistrez ou importez un mémo vocal pour expliquer votre besoin</p>
               
               {/* Hidden file input for native audio recording */}
@@ -637,7 +654,7 @@ export default function BookingWizardMobile() {
                 <div style={{ marginTop: 10, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.2)', borderRadius: 12, padding: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
                   <i className="bi bi-waveform" style={{ color: '#a855f7', fontSize: '1.2rem' }} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ color: '#f8fafc', fontSize: '0.82rem', fontWeight: 700 }}>Note vocale enregistrée</div>
+                    <div style={{ color: 'var(--mb-text-main)', fontSize: '0.82rem', fontWeight: 700 }}>Note vocale enregistrée</div>
                     <div style={{ color: '#94a3b8', fontSize: '0.72rem' }}>{voiceDuration > 0 ? `${voiceDuration}s` : 'Fichier Audio'}</div>
                   </div>
                   <button onClick={() => { setVoiceBlob(null); setVoiceDuration(0); }} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>✕</button>
@@ -650,8 +667,8 @@ export default function BookingWizardMobile() {
         {/* ── STEP 5: RÉCAPITULATIF ── */}
         {step === 5 && (
           <div className="animate-slideUp" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="mb-card" style={{ background: '#172133', padding: 20 }}>
-              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.15rem', color: '#f8fafc', marginBottom: 16, fontWeight: 800 }}>
+            <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 20 }}>
+              <h3 style={{ fontFamily: 'Outfit', fontSize: '1.15rem', color: 'var(--mb-text-main)', marginBottom: 16, fontWeight: 800 }}>
                 📋 Récapitulatif de la demande
               </h3>
               {[
@@ -664,16 +681,16 @@ export default function BookingWizardMobile() {
                 <div key={idx} style={{ display: 'flex', gap: 12, borderBottom: '1px solid rgba(255,255,255,0.04)', paddingBottom: 10, marginBottom: 10 }}>
                   <i className={`bi ${row.icon}`} style={{ color: '#10b981', fontSize: '1rem', marginTop: 2 }} />
                   <div>
-                    <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 700 }}>{row.label}</div>
-                    <div style={{ color: '#f8fafc', fontSize: '0.85rem', fontWeight: 600, marginTop: 2 }}>{row.value}</div>
+                    <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', fontWeight: 700 }}>{row.label}</div>
+                    <div style={{ color: 'var(--mb-text-main)', fontSize: '0.85rem', fontWeight: 600, marginTop: 2 }}>{row.value}</div>
                   </div>
                 </div>
               ))}
 
               {description && (
-                <div style={{ background: '#0b1329', border: '1px solid rgba(255,255,255,0.04)', borderRadius: 12, padding: 12, marginBottom: 12 }}>
-                  <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 700, marginBottom: 4 }}>Description</div>
-                  <div style={{ color: '#cbd5e1', fontSize: '0.82rem', lineHeight: 1.5 }}>{description}</div>
+                <div style={{ background: 'var(--mb-input-bg)', border: '1px solid rgba(255,255,255,0.04)', borderRadius: 12, padding: 12, marginBottom: 12 }}>
+                  <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 4 }}>Description</div>
+                  <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem', lineHeight: 1.5 }}>{description}</div>
                 </div>
               )}
 
@@ -693,7 +710,7 @@ export default function BookingWizardMobile() {
             <div style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)', borderRadius: 16, padding: 14 }}>
               <i className="bi bi-info-circle-fill" style={{ color: '#10b981', marginRight: 8 }} />
               <span style={{ color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.5 }}>
-                Le prestataire recevra votre demande et vous <strong style={{ color: '#f8fafc' }}>confirmera sa disponibilité</strong> avant de valider l'intervention.
+                Le prestataire recevra votre demande et vous <strong style={{ color: 'var(--mb-text-main)' }}>confirmera sa disponibilité</strong> avant de valider l'intervention.
               </span>
             </div>
           </div>
@@ -716,7 +733,7 @@ export default function BookingWizardMobile() {
           <div className="mb-sheet-overlay" onClick={() => setShowPaymentSheet(false)} />
           <div className="mb-sheet-content animate-slideUp">
             <div className="mb-sheet-handle" />
-            <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.15rem', color: '#f8fafc', marginBottom: 6 }}>💳 Moyen de paiement</h3>
+            <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.15rem', color: 'var(--mb-text-main)', marginBottom: 6 }}>💳 Moyen de paiement</h3>
             <p style={{ color: '#94a3b8', fontSize: '0.82rem', marginBottom: 20 }}>Choisissez comment vous réglerez le prestataire après intervention.</p>
             {[
               { key: 'TMoney', label: 'TMoney (Togocel)', sub: 'Transfert mobile sécurisé', icon: '📱', color: '#f59e0b' },
@@ -724,14 +741,14 @@ export default function BookingWizardMobile() {
               { key: 'Cash', label: 'Espèces', sub: 'Paiement en main propre', icon: '💵', color: '#10b981' },
             ].map(opt => (
               <div key={opt.key} onClick={() => setMoyenPaiement(opt.key)} style={{
-                background: moyenPaiement === opt.key ? `${opt.color}18` : '#0d1527',
+                background: moyenPaiement === opt.key ? `${opt.color}18` : 'var(--mb-bg)',
                 border: `2px solid ${moyenPaiement === opt.key ? opt.color : 'rgba(255,255,255,0.06)'}`,
                 borderRadius: 16, padding: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10, transition: 'all 0.2s'
               }}>
                 <div style={{ fontSize: '1.6rem' }}>{opt.icon}</div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#f8fafc' }}>{opt.label}</div>
-                  <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: 1 }}>{opt.sub}</div>
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--mb-text-main)' }}>{opt.label}</div>
+                  <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.75rem', marginTop: 1 }}>{opt.sub}</div>
                 </div>
                 {moyenPaiement === opt.key && <i className="bi bi-check-circle-fill" style={{ color: opt.color, fontSize: '1.2rem' }} />}
               </div>
@@ -739,7 +756,7 @@ export default function BookingWizardMobile() {
             <div style={{ marginTop: 8 }}>
               <label style={{ fontSize: '0.78rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>Code promo (optionnel)</label>
               <input type="text" value={coupon} onChange={e => setCoupon(e.target.value)} placeholder="PROMO10"
-                style={{ width: '100%', padding: '10px 14px', background: '#0b1329', border: '1px solid #1e293b', borderRadius: 12, color: '#fff', fontSize: '0.88rem', outline: 'none' }} />
+                style={{ width: '100%', padding: '10px 14px', background: 'var(--mb-input-bg)', border: '1px solid var(--mb-input-border)', borderRadius: 12, color: 'var(--mb-text-main)', fontSize: '0.88rem', outline: 'none' }} />
             </div>
             <button onClick={handleSubmitBooking} disabled={submitting} className="mb-btn mb-btn-primary" style={{ marginTop: 20, borderRadius: 16 }}>
               {submitting ? 'Envoi en cours…' : <><i className="bi bi-send-fill" /> Confirmer et envoyer la demande</>}
@@ -754,7 +771,7 @@ export default function BookingWizardMobile() {
           <div className="mb-sheet-overlay" style={{ zIndex: 9999 }} />
           <div style={{
             position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-            background: '#172133', width: '85%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
+            background: 'var(--mb-card)', width: '85%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
             boxShadow: '0 20px 50px rgba(0,0,0,0.5)', border: '1.5px solid rgba(255,255,255,0.08)', textAlign: 'center',
             animation: 'mbScaleUpCenter 0.25s cubic-bezier(0.34,1.56,0.64,1)'
           }}>
@@ -766,8 +783,8 @@ export default function BookingWizardMobile() {
             }}>
               <i className={`bi ${popup.type === 'success' ? 'bi-check-lg' : popup.type === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill'}`} />
             </div>
-            <h4 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', fontFamily: 'Outfit' }}>{popup.title}</h4>
-            <p style={{ margin: '0 0 20px', fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.5 }}>{popup.message}</p>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', fontFamily: 'Outfit' }}>{popup.title}</h4>
+            <p style={{ margin: '0 0 20px', fontSize: '0.85rem', color: 'var(--mb-text-muted)', lineHeight: 1.5 }}>{popup.message}</p>
             <button onClick={() => { setPopup({ show: false }); if (popup.callback) popup.callback(); }}
               style={{ width: '100%', padding: 12, borderRadius: 14, border: 'none', background: '#10b981', color: '#fff', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}>
               OK

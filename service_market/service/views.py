@@ -1573,11 +1573,39 @@ class ReservationViewSet(viewsets.ModelViewSet):
       client_se_deplace_raw = request.data.get('client_se_deplace', 'false')
       client_se_deplace = client_se_deplace_raw in [True, 'true', 'True', 1, '1']
 
-      service = get_object_or_404(Service, id=service_id)
-
       client, created = Client.objects.get_or_create(user=request.user)
       if created:
           logger.info(f"Created missing Client profile for user {request.user.username}")
+
+      # Enforce client daily reservation limit
+      from django.utils import timezone
+      today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+      
+      client = expirer_abonnement_client_si_necessaire(client)
+      client_limit = 10 if client.type_abonnement == 'drive' else 2
+      client_today_count = Reservation.objects.filter(client=client, date_res__gte=today_start).count()
+      if client_today_count >= client_limit:
+          return Response(
+              {'error': 'Vous devez vous abonner pour pouvoir faire plus de réservations.'},
+              status=403
+          )
+      
+      # Enforce prestataire daily reservation limit
+      service = get_object_or_404(Service, id=service_id)
+      prestataire = service.prestataire
+      prestataire = expirer_abonnement_si_necessaire(prestataire)
+      if prestataire.type_abonnement == 'prestige':
+          prest_limit = 1000
+      elif prestataire.type_abonnement == 'pro':
+          prest_limit = 10
+      else:
+          prest_limit = 3
+      prest_today_count = Reservation.objects.filter(service__prestataire=prestataire, date_res__gte=today_start).count()
+      if prest_today_count >= prest_limit:
+          return Response(
+              {'error': f"Ce prestataire a atteint sa limite de réservations pour aujourd'hui ({prest_limit} réservations max). Essayez un autre artisan."},
+              status=403
+          )
 
       reservation = Reservation.objects.create(
           service=service,
@@ -1593,6 +1621,25 @@ class ReservationViewSet(viewsets.ModelViewSet):
           notes=notes,
           moyen_paiement=moyen_paiement,
       )
+
+      # Sauvegarder les fichiers médias joints
+      # Handle photo uploads - support both 'photos' (array) and 'photo_1'..'photo_5' (individual)
+      photos_list = request.FILES.getlist('photos')
+      if photos_list:
+          for i, photo in enumerate(photos_list[:5], 1):
+              setattr(reservation, f'photo_{i}', photo)
+      else:
+          for i in range(1, 6):
+              photo = request.FILES.get(f'photo_{i}')
+              if photo:
+                  setattr(reservation, f'photo_{i}', photo)
+      if request.FILES.get('video'):
+          reservation.video = request.FILES['video']
+      if request.FILES.get('note_vocale'):
+          reservation.audio = request.FILES['note_vocale']
+      elif request.FILES.get('audio'):
+          reservation.audio = request.FILES['audio']
+      reservation.save()
 
       return Response({
           'id': reservation.id,

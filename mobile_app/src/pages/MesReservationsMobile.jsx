@@ -155,6 +155,26 @@ export default function MesReservationsMobile() {
     return () => clearInterval(interval);
   }, [user]);
 
+  // ── Real-time updates via WebSocket event listener ────────────────────────
+  useEffect(() => {
+    const handleWsMessage = (e) => {
+      const data = e.detail;
+      if (data.type === 'reservation_status_update') {
+        api.get('/reservations/').then(res => {
+          const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+          setReservations(list);
+          if (selected && String(selected.id) === String(data.reservation_id)) {
+            const updated = list.find(r => String(r.id) === String(data.reservation_id));
+            if (updated) setSelected(updated);
+          }
+        }).catch(() => {});
+      }
+    };
+
+    window.addEventListener('ws_message', handleWsMessage);
+    return () => window.removeEventListener('ws_message', handleWsMessage);
+  }, [selected]);
+
   /* ── Popup helper ───────────────────────────────────────────────────── */
   const showPopup = (title, message, type = 'info', callback = null) =>
     setPopup({ show: true, title, message, type, callback });
@@ -211,28 +231,28 @@ export default function MesReservationsMobile() {
 
   /* ── État non connecté ──────────────────────────────────────────────── */
   // Pendant la vérification initiale, on n'affiche rien pour éviter le flash de la page "non connecté"
-  if (!authChecked) return <div style={{ minHeight: '100vh', background: '#0b1329' }} />;
+  if (!authChecked) return <div style={{ minHeight: '100vh', background: 'var(--mb-bg)' }} />;
   if (!user) return (
     <>
       <MobileHeader title="Mes Réservations" />
       <main className="mb-page animate-fadeIn" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', padding: '60px 20px' }}>
         <div style={{ fontSize: '3.5rem', marginBottom: 16 }}>🔒</div>
-        <h3 style={{ fontFamily: 'Outfit', color: '#f8fafc', marginBottom: 8 }}>Connexion requise</h3>
-        <p style={{ color: '#64748b', fontSize: '0.88rem', marginBottom: 20 }}>Vous devez être connecté pour accéder à vos réservations.</p>
+        <h3 style={{ fontFamily: 'Outfit', color: 'var(--mb-text-main)', marginBottom: 8 }}>Connexion requise</h3>
+        <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', marginBottom: 20 }}>Vous devez être connecté pour accéder à vos réservations.</p>
         <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>Se connecter</button>
       </main>
       <MobileBottomNav />
     </>
   );
 
-  /* ── Boutons d'action contextuels ───────────────────────────────────── */
+  /* ── Boutons d'action contextuels (CÔTÉ CLIENT) ─────────────────────── */
   const ActionButtons = ({ item, compact = false }) => {
     const btnStyle = compact
       ? { padding: '8px 12px', fontSize: '0.75rem', borderRadius: 10, flex: '1 0 auto' }
       : { flex: '1 1 calc(50% - 5px)', borderRadius: 14 };
     return (
       <>
-        {/* Message — toujours visible si confirmation */}
+        {/* Message — visible dès confirmation */}
         {(item.confirmation || ['en_attente_paiement','confirmee','en_cours','terminee'].includes(item.statut)) && (
           <button onClick={(e) => { e?.stopPropagation(); navigate(`/chat?reservation=${item.id}`); }}
             className="mb-btn mb-btn-secondary" style={btnStyle}>
@@ -240,44 +260,26 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Intervenir / Suivre (Géolocalisation en temps réel) */}
-        {item.confirmation && !['terminee', 'annulee', 'refusee'].includes(item.statut) && (
+        {/* S'y rendre — UNIQUEMENT si le client se déplace chez le prestataire */}
+        {item.client_se_deplace && !['terminee', 'annulee', 'refusee'].includes(item.statut) && (
           <button
             onClick={(e) => {
               e?.stopPropagation();
-              if (item.client_se_deplace) {
-                // Le client se déplace chez le prestataire
-                const lat = item.prestataire_latitude || 6.125580;
-                const lon = item.prestataire_longitude || 1.232456;
-                const tel = item.prestataire?.user?.telephone || item.service?.prestataire?.user?.telephone || '';
-                
-                setGpsReservation({
-                  latitude: lat,
-                  longitude: lon,
-                  nom: `Atelier : ${item.nom_atelier || item.prestataire?.nom_atelier || 'Prestataire'}`,
-                  adresse: item.prestataire_adresse || 'Adresse de l\'atelier',
-                  telephone: tel
-                });
-              } else {
-                // Le prestataire se déplace chez le client
-                if (item.latitude && item.longitude) {
-                  const tel = item.prestataire?.user?.telephone || item.service?.prestataire?.user?.telephone || '';
-                  setGpsReservation({
-                    latitude: item.latitude,
-                    longitude: item.longitude,
-                    nom: `Mon domicile`,
-                    adresse: item.lieu || "Lieu de l'intervention",
-                    telephone: tel
-                  });
-                } else {
-                  showPopup('GPS indisponible', "Les coordonnées GPS ne sont pas disponibles pour cette réservation.", 'warning');
-                }
-              }
+              const lat = item.prestataire_latitude || 6.125580;
+              const lon = item.prestataire_longitude || 1.232456;
+              const tel = item.prestataire?.user?.telephone || item.service?.prestataire?.user?.telephone || '';
+              setGpsReservation({
+                latitude: lat,
+                longitude: lon,
+                nom: `Atelier : ${item.nom_atelier || item.prestataire?.nom_atelier || 'Prestataire'}`,
+                adresse: item.prestataire_adresse || 'Adresse de l\'atelier',
+                telephone: tel
+              });
             }}
             className="mb-btn"
             style={{ ...btnStyle, background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: '#fff', border: 'none' }}
           >
-            <i className="bi bi-compass-fill" /> {item.client_se_deplace ? 'S\'y rendre' : 'Intervenir'}
+            <i className="bi bi-compass-fill" /> S'y rendre
           </button>
         )}
 
@@ -289,7 +291,7 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Annuler */}
+        {/* Annuler — seulement quand en attente */}
         {['en_attente', 'en_attente_paiement'].includes(item.statut) && (
           <button
             onClick={(e) => { e?.stopPropagation(); showPopup('Annuler', 'Confirmer l\'annulation ?', 'warning', () => handleCancel(item.id)); }}
@@ -301,7 +303,7 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Terminer */}
+        {/* Terminer — le client confirme la fin de l'intervention */}
         {['confirmee', 'en_cours'].includes(item.statut) && (
           <button
             onClick={(e) => { e?.stopPropagation(); showPopup('Terminer', 'Confirmer que l\'intervention est terminée ? Les fonds seront libérés au prestataire.', 'info', () => handleComplete(item.id)); }}
@@ -322,7 +324,7 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Évaluer */}
+        {/* Évaluer — après la fin du service */}
         {item.statut === 'terminee' && !item.evaluation && (
           <button onClick={(e) => { e?.stopPropagation(); handleRate(item.id); }}
             className="mb-btn mb-btn-primary" style={{ ...btnStyle, background: 'linear-gradient(135deg,#0284c7,#4f46e5)' }}>
@@ -341,10 +343,10 @@ export default function MesReservationsMobile() {
 
         {/* Header */}
         <div style={{ marginBottom: 16 }}>
-          <h1 style={{ fontFamily: 'Outfit', fontSize: '1.4rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 4px' }}>
+          <h1 style={{ fontFamily: 'Outfit', fontSize: '1.4rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 4px' }}>
             Suivi des demandes
           </h1>
-          <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: 0 }}>
+          <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', margin: 0 }}>
             {reservations.length > 0
               ? `${reservations.length} réservation${reservations.length > 1 ? 's' : ''} au total`
               : 'Aucune réservation pour l\'instant'}
@@ -372,18 +374,18 @@ export default function MesReservationsMobile() {
         {/* Skeleton */}
         {loading && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {[1, 2, 3].map(i => <div key={i} style={{ background: '#172133', borderRadius: 18, height: 150, opacity: 0.5 }} />)}
+            {[1, 2, 3].map(i => <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 18, height: 150, opacity: 0.5 }} />)}
           </div>
         )}
 
         {/* Empty state */}
         {!loading && filtered.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '50px 20px', background: '#172133', borderRadius: 20, border: '1px solid rgba(255,255,255,0.05)' }}>
+          <div style={{ textAlign: 'center', padding: '50px 20px', background: 'var(--mb-card)', borderRadius: 20, border: '1px solid var(--mb-border)' }}>
             <i className="bi bi-inbox" style={{ fontSize: '3rem', color: '#334155' }} />
-            <p style={{ color: '#94a3b8', marginTop: 12, fontWeight: 600, margin: '12px 0 4px' }}>
+            <p style={{ color: 'var(--mb-text-muted)', marginTop: 12, fontWeight: 600, margin: '12px 0 4px' }}>
               Aucune réservation {activeTab !== 'TOUT' ? `"${TABS.find(t => t.id === activeTab)?.label}"` : ''}
             </p>
-            <p style={{ color: '#64748b', fontSize: '0.82rem' }}>
+            <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.82rem' }}>
               {activeTab === 'TOUT' ? 'Commencez par trouver un prestataire !' : 'Modifiez le filtre pour voir d\'autres demandes.'}
             </p>
             {activeTab === 'TOUT' && (
@@ -399,19 +401,23 @@ export default function MesReservationsMobile() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {filtered.map((item, idx) => {
               const svcName = item.service?.nom || item.service_nom || 'Service général';
-              const pName   = item.prestataire?.user?.first_name || item.prestataire_nom || 'Artisan certifié';
-              const cfg     = STATUS_CONFIG[item.statut] || { label: item.statut, color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', icon: 'bi-circle' };
+              const pName   = item.prestataire?.user?.first_name
+                ? `${item.prestataire.user.first_name} ${item.prestataire.user.last_name || ''}`.trim()
+                : (item.prestataire_nom || item.service?.prestataire?.user?.first_name || 'Artisan certifié');
+              const cfg     = STATUS_CONFIG[item.statut] || { label: item.statut, color: 'var(--mb-text-muted)', bg: 'rgba(148,163,184,0.1)', icon: 'bi-circle' };
               const dateStr = fmtDate(item.date_rendezvous || item.date_debut);
               const mp      = item.moyen_paiement;
+              const cardPhotos = [item.photo_1_url, item.photo_2_url, item.photo_3_url, item.photo_4_url, item.photo_5_url].filter(Boolean);
+              const cardHasMedia = cardPhotos.length > 0 || item.video_url || item.audio_url;
 
               return (
                 <div key={item.id} className="mb-card animate-fadeIn" onClick={() => setSelected(item)}
-                  style={{ background: '#172133', padding: 18, cursor: 'pointer', animationDelay: `${idx * 0.05}s` }}>
+                  style={{ background: 'var(--mb-card)', padding: 18, cursor: 'pointer', animationDelay: `${idx * 0.05}s` }}>
 
                   {/* Header */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <h3 style={{ fontFamily: 'Outfit', fontSize: '1rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <h3 style={{ fontFamily: 'Outfit', fontSize: '1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {svcName}
                       </h3>
                       <div style={{ color: '#38bdf8', fontWeight: 700, fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -424,7 +430,7 @@ export default function MesReservationsMobile() {
                   </div>
 
                   {/* Détails */}
-                  <div style={{ background: '#0b1329', borderRadius: 12, padding: '10px 14px', marginBottom: 10, fontSize: '0.8rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div style={{ background: 'var(--mb-input-bg)', borderRadius: 12, padding: '10px 14px', marginBottom: 10, fontSize: '0.8rem', color: 'var(--mb-text-main)', display: 'flex', flexDirection: 'column', gap: 5, border: '1px solid var(--mb-border)' }}>
                     {dateStr && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <i className="bi bi-calendar-event" style={{ color: '#38bdf8' }} /> {dateStr}
@@ -443,13 +449,41 @@ export default function MesReservationsMobile() {
                         </div>
                       )}
                       {mp && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#94a3b8', fontSize: '0.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--mb-text-muted)', fontSize: '0.75rem' }}>
                           <i className={`bi ${isCash(mp) ? 'bi-cash' : 'bi-phone'}`} />
                           {isCash(mp) ? 'Espèces' : mp}
                         </div>
                       )}
                     </div>
                   </div>
+
+                  {/* Médias attachés — aperçu dans la carte */}
+                  {cardHasMedia && (
+                    <div style={{ marginTop: 10 }}>
+                      <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <i className="bi bi-paperclip" style={{ color: '#38bdf8' }} /> Pièces jointes
+                        {cardPhotos.length > 0 && <span style={{ color: '#a855f7', fontSize: '0.65rem' }}>{cardPhotos.length} photo{cardPhotos.length > 1 ? 's' : ''}</span>}
+                        {item.video_url && <span style={{ color: '#f59e0b', fontSize: '0.65rem' }}><i className="bi bi-camera-video-fill" /> vidéo</span>}
+                        {item.audio_url && <span style={{ color: '#10b981', fontSize: '0.65rem' }}><i className="bi bi-mic-fill" /> vocal</span>}
+                      </div>
+                      {cardPhotos.length > 0 && (
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                          {cardPhotos.slice(0, 3).map((url, pi) => (
+                            <a key={pi} href={url} target="_blank" rel="noreferrer"
+                              onClick={e => e.stopPropagation()}
+                              style={{ display: 'block', width: 48, height: 48, borderRadius: 8, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)', flexShrink: 0 }}>
+                              <img src={url} alt={`photo ${pi+1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </a>
+                          ))}
+                          {cardPhotos.length > 3 && (
+                            <div style={{ width: 48, height: 48, borderRadius: 8, background: 'rgba(168,85,247,0.15)', border: '1px solid rgba(168,85,247,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a855f7', fontSize: '0.72rem', fontWeight: 800, flexShrink: 0 }}>
+                              +{cardPhotos.length - 3}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Barre de progression */}
                   <ProgressBar statut={item.statut} />
@@ -481,18 +515,18 @@ export default function MesReservationsMobile() {
 
       {/* ── DETAIL BOTTOM SHEET ── */}
       {selected && (() => {
-        const cfg = STATUS_CONFIG[selected.statut] || { label: selected.statut, color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', icon: 'bi-circle', desc: '' };
+        const cfg = STATUS_CONFIG[selected.statut] || { label: selected.statut, color: 'var(--mb-text-muted)', bg: 'rgba(148,163,184,0.1)', icon: 'bi-circle', desc: '' };
         const mp  = selected.moyen_paiement;
         return (
           <>
             <div className="mb-sheet-overlay" onClick={() => setSelected(null)} />
-            <div className="mb-sheet-content" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="mb-sheet-content" style={{ maxHeight: '90vh', overflowY: 'auto', background: 'var(--mb-sheet-bg)', color: 'var(--mb-text-main)', borderTop: '1px solid var(--mb-border)' }}>
               <div className="mb-sheet-handle" />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-                <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.1rem', color: '#f8fafc', margin: 0 }}>
+                <h3 style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.1rem', color: 'var(--mb-text-main)', margin: 0 }}>
                   Détails de la réservation
                 </h3>
-                <button onClick={() => setSelected(null)} style={{ background: '#0b1329', border: '1px solid rgba(255,255,255,0.06)', color: '#94a3b8', width: 32, height: 32, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                <button onClick={() => setSelected(null)} style={{ background: 'var(--mb-input-bg)', border: '1px solid var(--mb-border)', color: 'var(--mb-text-muted)', width: 32, height: 32, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
                   <i className="bi bi-x-lg" />
                 </button>
               </div>
@@ -502,7 +536,7 @@ export default function MesReservationsMobile() {
                 <i className={`bi ${cfg.icon}`} style={{ color: cfg.color, fontSize: '1.6rem' }} />
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.95rem', color: cfg.color }}>{cfg.label}</div>
-                  <div style={{ color: '#94a3b8', fontSize: '0.78rem', marginTop: 2 }}>{cfg.desc}</div>
+                  <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem', marginTop: 2 }}>{cfg.desc}</div>
                 </div>
               </div>
 
@@ -514,27 +548,110 @@ export default function MesReservationsMobile() {
               {/* Infos */}
               {[
                 { icon: 'bi-briefcase',       label: 'Service',      value: selected.service?.nom || selected.service_nom || 'Général' },
-                { icon: 'bi-person-badge',    label: 'Prestataire',  value: selected.prestataire?.user?.first_name || selected.prestataire_nom || '—' },
+                { icon: 'bi-person-badge',    label: 'Prestataire',  value: selected.prestataire?.user?.first_name ? `${selected.prestataire.user.first_name} ${selected.prestataire.user.last_name || ''}`.trim() : (selected.prestataire_nom || selected.service?.prestataire?.user?.first_name || '—') },
                 { icon: 'bi-calendar-event',  label: 'Date',         value: fmtDate(selected.date_rendezvous || selected.date_debut) || '—' },
                 { icon: 'bi-geo-alt',         label: 'Lieu',         value: selected.lieu || selected.adresse || '—' },
-                { icon: 'bi-cash-stack',      label: 'Montant',      value: selected.montant > 0 ? `${Number(selected.montant).toLocaleString('fr-FR')} FCFA` : 'Sur devis' },
-                { icon: 'bi-credit-card',     label: 'Paiement',     value: isCash(mp) ? 'Espèces (en main propre)' : (mp || '—') },
+                { icon: 'bi-cash-stack',      label: 'Montant',      value: selected.montant > 0 ? `${Number(selected.montant).toLocaleString('fr-FR')} FCFA` : (selected.prix_fixe ? `${Number(selected.prix_fixe).toLocaleString('fr-FR')} FCFA` : 'Sur devis — à confirmer') },
+                { icon: 'bi-credit-card',     label: 'Paiement',     value: isCash(mp) ? 'Espèces (en main propre)' : (mp ? mp : 'Non spécifié') },
+                { icon: 'bi-hash',             label: 'Référence',    value: selected.id ? `RES-${String(selected.id).padStart(5,'0')}` : '—' },
               ].map((row, idx) => (
-                <div key={idx} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                <div key={idx} style={{ display: 'flex', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--mb-border)' }}>
                   <i className={`bi ${row.icon}`} style={{ color: '#10b981', marginTop: 2 }} />
                   <div>
-                    <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 700 }}>{row.label}</div>
-                    <div style={{ color: '#f8fafc', fontSize: '0.85rem', fontWeight: 600, marginTop: 1 }}>{row.value}</div>
+                    <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', fontWeight: 700 }}>{row.label}</div>
+                    <div style={{ color: 'var(--mb-text-main)', fontSize: '0.85rem', fontWeight: 600, marginTop: 1 }}>{row.value}</div>
                   </div>
                 </div>
               ))}
 
-              {selected.notes && (
-                <div style={{ marginTop: 12, background: '#0b1329', borderRadius: 12, padding: 12 }}>
-                  <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 700, marginBottom: 4 }}>Description</div>
-                  <div style={{ color: '#cbd5e1', fontSize: '0.82rem', lineHeight: 1.5 }}>{selected.notes}</div>
+              {selected.paiement_details && (
+                <div style={{ marginTop: 12, background: 'var(--mb-input-bg)', borderRadius: 12, padding: 12, border: '1px solid var(--mb-border)' }}>
+                  <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    💳 Détails de la transaction
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                      <span style={{ color: 'var(--mb-text-muted)' }}>Statut :</span>
+                      <span style={{ color: selected.paiement_details.statut === 'succes' || selected.paiement_details.statut === 'completed' || selected.paiement_details.statut === 'valide' ? '#10b981' : '#f59e0b', fontWeight: 700 }}>
+                        {selected.paiement_details.statut?.toUpperCase() || 'CONFIRMÉ'}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                      <span style={{ color: 'var(--mb-text-muted)' }}>Méthode :</span>
+                      <span style={{ color: 'var(--mb-text-main)', fontWeight: 600 }}>{selected.paiement_details.methode || 'Mobile Money'}</span>
+                    </div>
+                    {selected.paiement_details.transaction_ref && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                        <span style={{ color: 'var(--mb-text-muted)' }}>Référence :</span>
+                        <span style={{ color: 'var(--mb-text-main)', fontFamily: 'monospace', fontWeight: 600 }}>{selected.paiement_details.transaction_ref}</span>
+                      </div>
+                    )}
+                    {selected.paiement_details.numero_client && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                        <span style={{ color: 'var(--mb-text-muted)' }}>Numéro Payeur :</span>
+                        <span style={{ color: 'var(--mb-text-main)', fontWeight: 600 }}>{selected.paiement_details.numero_client}</span>
+                      </div>
+                    )}
+                    {selected.paiement_details.date_paiement && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                        <span style={{ color: 'var(--mb-text-muted)' }}>Date :</span>
+                        <span style={{ color: 'var(--mb-text-main)', fontWeight: 600 }}>{new Date(selected.paiement_details.date_paiement).toLocaleString('fr-FR')}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
+
+              {selected.notes && (
+                <div style={{ marginTop: 12, background: 'var(--mb-input-bg)', borderRadius: 12, padding: 12, border: '1px solid var(--mb-border)' }}>
+                  <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 4 }}>Description</div>
+                  <div style={{ color: 'var(--mb-text-main)', fontSize: '0.82rem', lineHeight: 1.5 }}>{selected.notes}</div>
+                </div>
+              )}
+
+              {/* ── Médias joints par le client ── */}
+              {(() => {
+                const photos = [selected.photo_1_url, selected.photo_2_url, selected.photo_3_url, selected.photo_4_url, selected.photo_5_url].filter(Boolean);
+                const hasMedia = photos.length > 0 || selected.video_url || selected.audio_url;
+                if (!hasMedia) return null;
+                return (
+                  <div style={{ marginTop: 16, background: 'var(--mb-input-bg)', borderRadius: 14, padding: 14, border: '1px solid var(--mb-border)' }}>
+                    <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i className="bi bi-paperclip" style={{ color: '#38bdf8' }} /> Fichiers joints à la demande
+                    </div>
+                    {photos.length > 0 && (
+                      <div style={{ marginBottom: 12 }}>
+                        <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
+                          <i className="bi bi-images" style={{ marginRight: 5, color: '#a855f7' }} />Photos ({photos.length})
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                          {photos.map((url, idx) => (
+                            <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ display: 'block', aspectRatio: '1', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--mb-border)' }}>
+                              <img src={url} alt={`Photo ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {selected.video_url && (
+                      <div style={{ marginBottom: 12 }}>
+                        <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
+                          <i className="bi bi-camera-video-fill" style={{ marginRight: 5, color: '#f59e0b' }} />Vidéo
+                        </div>
+                        <video controls src={selected.video_url} style={{ width: '100%', borderRadius: 12, maxHeight: 200, background: '#000', border: '1px solid var(--mb-border)' }} />
+                      </div>
+                    )}
+                    {selected.audio_url && (
+                      <div>
+                        <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
+                          <i className="bi bi-mic-fill" style={{ marginRight: 5, color: '#10b981' }} />Note vocale
+                        </div>
+                        <audio controls src={selected.audio_url} style={{ width: '100%', borderRadius: 12 }} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Info espèces */}
               {isCash(mp) && selected.statut === 'confirmee' && (
@@ -564,8 +681,8 @@ export default function MesReservationsMobile() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="mb-sheet-overlay" onClick={() => !popup.callback && setPopup(p => ({ ...p, show: false }))} style={{ position: 'absolute', inset: 0 }} />
           <div style={{
-            position: 'relative', background: '#172133', width: '100%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
-            boxShadow: '0 20px 50px rgba(0,0,0,0.5)', border: '1.5px solid rgba(255,255,255,0.08)', textAlign: 'center',
+            position: 'relative', background: 'var(--mb-card)', width: '100%', maxWidth: 340, borderRadius: 24, padding: 22, zIndex: 10000,
+            boxShadow: '0 20px 50px var(--mb-shadow)', border: '1.5px solid var(--mb-border)', textAlign: 'center',
             animation: 'mbScaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }}>
             <div style={{
@@ -576,14 +693,14 @@ export default function MesReservationsMobile() {
             }}>
               <i className={`bi ${popup.type === 'success' ? 'bi-check-lg' : popup.type === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill'}`} />
             </div>
-            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', fontFamily: 'Outfit' }}>{popup.title}</h4>
-            <p style={{ margin: '0 0 20px', fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.5 }}>{popup.message}</p>
+            <h4 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 800, color: 'var(--mb-text-main)', fontFamily: 'Outfit' }}>{popup.title}</h4>
+            <p style={{ margin: '0 0 20px', fontSize: '0.82rem', color: 'var(--mb-text-muted)', lineHeight: 1.5 }}>{popup.message}</p>
             <div style={{ display: 'flex', gap: 10 }}>
               {popup.callback && (
                 <button
                   onClick={() => setPopup({ show: false })}
                   disabled={!!actionLoading}
-                  style={{ flex: 1, padding: 11, borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: '#94a3b8', fontWeight: 700, cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}>
+                  style={{ flex: 1, padding: 11, borderRadius: 12, border: '1px solid var(--mb-border)', background: 'transparent', color: 'var(--mb-text-muted)', fontWeight: 700, cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}>
                   Annuler
                 </button>
               )}
@@ -606,17 +723,17 @@ export default function MesReservationsMobile() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 10001, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="mb-sheet-overlay" onClick={() => setPayModal(null)} style={{ position: 'absolute', inset: 0 }} />
           <div style={{
-            position: 'relative', background: '#172133', width: '100%', maxWidth: 360, borderRadius: 24, padding: 24, zIndex: 10002,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.5)', border: '1.5px solid rgba(255,255,255,0.08)',
+            position: 'relative', background: 'var(--mb-card)', width: '100%', maxWidth: 360, borderRadius: 24, padding: 24, zIndex: 10002,
+            boxShadow: '0 20px 60px rgba(0,0,0,0.5)', border: '1.5px solid var(--mb-border)',
             animation: 'mbScaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }}>
             <h3 style={{ margin: '0 0 16px', fontSize: '1.15rem', fontFamily: 'Outfit', color: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
               <i className="bi bi-credit-card-fill" style={{ color: '#38bdf8' }} /> Paiement du service
             </h3>
 
-            <div style={{ background: '#0b1329', padding: '12px 16px', borderRadius: 12, marginBottom: 16 }}>
+            <div style={{ background: 'var(--mb-bg)', padding: '12px 16px', borderRadius: 12, marginBottom: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>{payModal.service?.nom || 'Service'}</span>
+                <span style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem' }}>{payModal.service?.nom || 'Service'}</span>
                 <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.95rem' }}>
                   {Number(payModal.montant).toLocaleString('fr-FR')} FCFA
                 </span>
@@ -624,11 +741,11 @@ export default function MesReservationsMobile() {
             </div>
 
             <div style={{ marginBottom: 16 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: 8, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Méthode :</label>
+              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--mb-text-muted)', marginBottom: 8, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Méthode :</label>
               <div style={{ display: 'flex', gap: 10 }}>
                 {[{ val: 'tmoney', label: '📱 TMoney' }, { val: 'flooz', label: '📲 Flooz' }].map(m => (
                   <button key={m.val} onClick={() => setPayMethode(m.val)}
-                    style={{ flex: 1, padding: 10, borderRadius: 10, border: `1.5px solid ${payMethode === m.val ? '#38bdf8' : 'rgba(255,255,255,0.1)'}`, background: payMethode === m.val ? 'rgba(56,189,248,0.1)' : '#0b1329', color: payMethode === m.val ? '#38bdf8' : '#94a3b8', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
+                    style={{ flex: 1, padding: 10, borderRadius: 10, border: `1.5px solid ${payMethode === m.val ? '#38bdf8' : 'rgba(255,255,255,0.1)'}`, background: payMethode === m.val ? 'rgba(56,189,248,0.1)' : 'var(--mb-bg)', color: payMethode === m.val ? '#38bdf8' : '#94a3b8', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
                     {m.label}
                   </button>
                 ))}
@@ -636,9 +753,9 @@ export default function MesReservationsMobile() {
             </div>
 
             <div style={{ marginBottom: 20 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: 6, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Numéro de téléphone :</label>
-              <div style={{ display: 'flex', alignItems: 'center', background: '#0b1329', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, overflow: 'hidden' }}>
-                <span style={{ padding: '0 12px', color: '#64748b', fontSize: '0.88rem', borderRight: '1px solid rgba(255,255,255,0.08)', lineHeight: '46px' }}>+228</span>
+              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--mb-text-muted)', marginBottom: 6, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Numéro de téléphone :</label>
+              <div style={{ display: 'flex', alignItems: 'center', background: 'var(--mb-bg)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, overflow: 'hidden' }}>
+                <span style={{ padding: '0 12px', color: 'var(--mb-text-sub)', fontSize: '0.88rem', borderRight: '1px solid rgba(255,255,255,0.08)', lineHeight: '46px' }}>+228</span>
                 <input type="tel" value={payPhone} onChange={e => setPayPhone(e.target.value)} placeholder="90 00 00 00"
                   style={{ flex: 1, padding: '12px', background: 'transparent', border: 'none', color: '#fff', fontSize: '0.9rem', outline: 'none' }} />
               </div>
@@ -647,7 +764,7 @@ export default function MesReservationsMobile() {
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setPayModal(null)}
-                style={{ flex: 1, padding: 12, borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: '#94a3b8', fontWeight: 700, cursor: 'pointer' }}>
+                style={{ flex: 1, padding: 12, borderRadius: 12, border: '1px solid var(--mb-border)', background: 'transparent', color: 'var(--mb-text-muted)', fontWeight: 700, cursor: 'pointer' }}>
                 Annuler
               </button>
               <button onClick={handlePay} disabled={paySubmitting}
@@ -664,7 +781,7 @@ export default function MesReservationsMobile() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 10001, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="mb-sheet-overlay" onClick={() => setLitigeModal(null)} style={{ position: 'absolute', inset: 0 }} />
           <div style={{
-            position: 'relative', background: '#172133', width: '100%', maxWidth: 360, borderRadius: 24, padding: 24, zIndex: 10002,
+            position: 'relative', background: 'var(--mb-card)', width: '100%', maxWidth: 360, borderRadius: 24, padding: 24, zIndex: 10002,
             boxShadow: '0 20px 60px rgba(0,0,0,0.5)', border: '1.5px solid rgba(239,68,68,0.2)',
             animation: 'mbScaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
           }}>
@@ -672,15 +789,15 @@ export default function MesReservationsMobile() {
               <i className="bi bi-exclamation-triangle-fill" /> Déclarer un litige
             </h3>
 
-            <p style={{ color: '#94a3b8', fontSize: '0.82rem', lineHeight: 1.4, marginBottom: 16 }}>
+            <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem', lineHeight: 1.4, marginBottom: 16 }}>
               Les fonds de cette réservation seront bloqués en séquestre. L'administration interviendra pour résoudre le conflit.
             </p>
 
             <div style={{ marginBottom: 16 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: 8, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Motif du litige :</label>
+              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--mb-text-muted)', marginBottom: 8, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Motif du litige :</label>
               <select value={litigeMotif} onChange={e => setLitigeMotif(e.target.value)}
                 style={{
-                  width: '100%', padding: '12px 14px', background: '#0b1329', border: '1px solid rgba(255,255,255,0.1)',
+                  width: '100%', padding: '12px 14px', background: 'var(--mb-bg)', border: '1px solid rgba(255,255,255,0.1)',
                   borderRadius: 10, color: '#fff', fontSize: '0.9rem', outline: 'none'
                 }}>
                 <option value="">-- Choisir un motif --</option>
@@ -693,10 +810,10 @@ export default function MesReservationsMobile() {
             </div>
 
             <div style={{ marginBottom: 20 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: 6, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Description du problème :</label>
+              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--mb-text-muted)', marginBottom: 6, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Description du problème :</label>
               <textarea value={litigeDesc} onChange={e => setLitigeDesc(e.target.value)} placeholder="Détaillez le problème rencontré avec le prestataire..."
                 style={{
-                  width: '100%', height: 100, padding: '12px', background: '#0b1329', border: '1px solid rgba(255,255,255,0.1)',
+                  width: '100%', height: 100, padding: '12px', background: 'var(--mb-bg)', border: '1px solid rgba(255,255,255,0.1)',
                   borderRadius: 10, color: '#fff', fontSize: '0.88rem', outline: 'none', resize: 'none', fontFamily: 'inherit', lineHeight: 1.4
                 }} />
               {litigeError && <div style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: 6 }}>{litigeError}</div>}
@@ -704,7 +821,7 @@ export default function MesReservationsMobile() {
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setLitigeModal(null)}
-                style={{ flex: 1, padding: 12, borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: '#94a3b8', fontWeight: 700, cursor: 'pointer' }}>
+                style={{ flex: 1, padding: 12, borderRadius: 12, border: '1px solid var(--mb-border)', background: 'transparent', color: 'var(--mb-text-muted)', fontWeight: 700, cursor: 'pointer' }}>
                 Annuler
               </button>
               <button onClick={handleDeclarerLitige} disabled={litigeSubmitting}
@@ -727,3 +844,4 @@ export default function MesReservationsMobile() {
     </>
   );
 }
+

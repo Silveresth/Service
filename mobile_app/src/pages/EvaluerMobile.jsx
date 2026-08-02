@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -69,10 +69,10 @@ export default function EvaluerMobile() {
           }}>
             🌟
           </div>
-          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.5rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 10px' }}>
+          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.5rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 10px' }}>
             Merci pour votre avis !
           </h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: 20, maxWidth: 280 }}>
+          <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: 20, maxWidth: 280 }}>
             Votre évaluation {rating}/5 aide la communauté Service Market Togo à trouver les meilleurs artisans.
           </p>
           {pointsGagnes !== null && (
@@ -104,7 +104,7 @@ export default function EvaluerMobile() {
         <MobileHeader title="Évaluer la prestation" showBack={true} />
         <main className="mb-page" style={{ textAlign: 'center', paddingTop: 60 }}>
           <div className="mb-spinner" />
-          <p style={{ color: '#64748b', marginTop: 16 }}>Chargement de la réservation...</p>
+          <p style={{ color: 'var(--mb-text-sub)', marginTop: 16 }}>Chargement de la réservation...</p>
         </main>
         <MobileBottomNav />
       </>
@@ -134,8 +134,8 @@ export default function EvaluerMobile() {
         <MobileHeader title="Évaluation" showBack={true} />
         <main className="mb-page" style={{ textAlign: 'center', paddingTop: 60 }}>
           <div style={{ fontSize: '3rem', marginBottom: 16 }}>✅</div>
-          <h3 style={{ fontFamily: 'Outfit, sans-serif', color: '#f8fafc', marginBottom: 8 }}>Déjà évaluée</h3>
-          <p style={{ color: '#94a3b8', marginBottom: 24 }}>Vous avez déjà soumis un avis pour cette réservation.</p>
+          <h3 style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--mb-text-main)', marginBottom: 8 }}>Déjà évaluée</h3>
+          <p style={{ color: 'var(--mb-text-muted)', marginBottom: 24 }}>Vous avez déjà soumis un avis pour cette réservation.</p>
           <button className="mb-btn mb-btn-secondary" onClick={() => navigate('/reservations')}>
             <i className="bi bi-arrow-left" /> Mes réservations
           </button>
@@ -153,8 +153,8 @@ export default function EvaluerMobile() {
         <MobileHeader title="Évaluation impossible" showBack={true} />
         <main className="mb-page" style={{ textAlign: 'center', paddingTop: 60 }}>
           <div style={{ fontSize: '3rem', marginBottom: 16 }}>🔒</div>
-          <h3 style={{ fontFamily: 'Outfit, sans-serif', color: '#f8fafc', marginBottom: 8 }}>Non disponible</h3>
-          <p style={{ color: '#94a3b8', marginBottom: 24 }}>
+          <h3 style={{ fontFamily: 'Outfit, sans-serif', color: 'var(--mb-text-main)', marginBottom: 8 }}>Non disponible</h3>
+          <p style={{ color: 'var(--mb-text-muted)', marginBottom: 24 }}>
             L'évaluation n'est disponible que pour les réservations confirmées ou terminées.
           </p>
           <button className="mb-btn mb-btn-secondary" onClick={() => navigate('/reservations')}>
@@ -176,7 +176,7 @@ export default function EvaluerMobile() {
       <main className="mb-page" style={{ paddingBottom: 90 }}>
 
         {/* Service info card */}
-        <div className="mb-card" style={{ background: '#172133', padding: '16px 18px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div className="mb-card" style={{ background: 'var(--mb-card)', padding: '16px 18px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 52, height: 52, borderRadius: 16,
             background: 'linear-gradient(135deg, rgba(245,158,11,0.2), rgba(251,191,36,0.1))',
@@ -186,10 +186,10 @@ export default function EvaluerMobile() {
             🛠️
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: '#f8fafc', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1rem', color: 'var(--mb-text-main)', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {reservation.service_nom || reservation.service?.titre || 'Service'}
             </div>
-            <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--mb-text-sub)' }}>
               Réservation #{reservation.id} ·{' '}
               {reservation.prestataire_nom || reservation.prestataire?.user?.first_name || 'Prestataire'}
             </div>
@@ -197,11 +197,11 @@ export default function EvaluerMobile() {
         </div>
 
         {/* Rating card */}
-        <div className="mb-card" style={{ background: '#172133', padding: 24, textAlign: 'center', marginBottom: 16 }}>
-          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 6px' }}>
+        <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 24, textAlign: 'center', marginBottom: 16 }}>
+          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 6px' }}>
             Quelle est votre note ?
           </h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 24px' }}>
+          <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', margin: '0 0 24px' }}>
             Évaluez la qualité de la prestation
           </p>
 
@@ -240,7 +240,7 @@ export default function EvaluerMobile() {
 
           {/* Comment */}
           <div style={{ textAlign: 'left', marginBottom: 20 }}>
-            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
               Votre commentaire <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(optionnel)</span>
             </label>
             <textarea
@@ -250,9 +250,9 @@ export default function EvaluerMobile() {
               onChange={(e) => setCommentaire(e.target.value)}
               style={{
                 width: '100%', padding: '14px',
-                background: '#0b1329',
-                border: '1.5px solid #1e293b',
-                borderRadius: 14, color: '#f8fafc',
+                background: 'var(--mb-bg)',
+                border: '1.5px solid var(--mb-input-border)',
+                borderRadius: 14, color: 'var(--mb-text-main)',
                 fontSize: '0.9rem', outline: 'none', resize: 'none',
                 transition: 'border-color 0.2s', lineHeight: 1.5,
                 boxSizing: 'border-box'
@@ -297,7 +297,7 @@ export default function EvaluerMobile() {
           borderRadius: 14, padding: '12px 16px'
         }}>
           <span style={{ fontSize: '1.3rem' }}>🎁</span>
-          <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0, lineHeight: 1.4 }}>
+          <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', margin: 0, lineHeight: 1.4 }}>
             Chaque évaluation soumise vous rapporte des <strong style={{ color: '#818cf8' }}>points fidélité</strong> utilisables pour des avantages exclusifs.
           </p>
         </div>
@@ -308,3 +308,4 @@ export default function EvaluerMobile() {
     </>
   );
 }
+
