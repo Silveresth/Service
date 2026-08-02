@@ -1300,7 +1300,17 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, 
             <i className="bi bi-compass-fill" /> Intervenir
           </button>
         )}
-        {/* NOTE: Terminer, Litige et Évaluer sont réservés au client — pas au prestataire */}
+        {/* Terminer la mission si paiement Espèces */}
+        {(r.moyen_paiement === 'Cash' || r.moyen_paiement === 'Espèces' || String(r.moyen_paiement).toLowerCase().includes('espece') || String(r.moyen_paiement).toLowerCase().includes('espèces')) && (isConfirmee || isEnCours) && (
+          <button
+            onClick={() => onTerminer(r.id)}
+            disabled={localLoading === 'terminer'}
+            style={{ flex: '1 1 45%', padding: '9px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer', opacity: localLoading === 'terminer' ? 0.7 : 1 }}
+          >
+            <i className="bi bi-check-circle-fill" /> Terminer
+          </button>
+        )}
+        {/* NOTE: Terminer, Litige et Évaluer sont réservés au client — pas au prestataire pour les autres moyens de paiement */}
       </div>
     </div>
   );

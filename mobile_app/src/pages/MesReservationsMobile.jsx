@@ -366,13 +366,16 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Terminer / Intervenu — UNIQUEMENT pour le client */}
-        {isClient && ['confirmee', 'en_cours'].includes(item.statut) && (
+        {/* Terminer / Intervenu — pour le client, ou pour le prestataire si paiement en espèces */}
+        {(isClient || isCash(item.moyen_paiement)) && ['confirmee', 'en_cours'].includes(item.statut) && (
           <button
             onClick={(e) => {
               e?.stopPropagation();
               const term = item.client_se_deplace ? 'Intervenu' : 'Terminé';
-              showPopup(term, `Confirmer que l'intervention est ${term.toLowerCase()} ? Les fonds seront libérés au prestataire.`, 'info', () => handleComplete(item.id));
+              const msg = isClient 
+                ? `Confirmer que l'intervention est ${term.toLowerCase()} ? Les fonds seront libérés au prestataire.`
+                : "Confirmer que l'intervention est terminée ? La commission de la plateforme sera déduite de votre solde.";
+              showPopup(term, msg, 'info', () => handleComplete(item.id));
             }}
             disabled={actionLoading === `complete-${item.id}`}
             className="mb-btn mb-btn-primary"

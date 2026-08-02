@@ -1547,6 +1547,16 @@ class ReservationViewSet(viewsets.ModelViewSet):
                         'reservation'
                     )
                     return Response(ReservationSerializer(instance).data)
+                elif new_statut == 'terminee' and instance.statut in ['confirmee', 'en_cours'] and str(instance.moyen_paiement).lower() in ['cash', 'espèces', 'espece', 'especes', 'espèces', 'especes']:
+                    instance.statut = 'terminee'
+                    instance.save()
+                    liberer_fonds_escrow(instance)
+                    create_notification(
+                        instance.client.user,
+                        f"Le prestataire a marqué l'intervention pour '{instance.service.nom}' comme terminée (Paiement en espèces).",
+                        'reservation'
+                    )
+                    return Response(ReservationSerializer(instance).data)
                 elif new_statut == 'annulee' and instance.statut in ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours']:
                     instance.statut = 'annulee'
                     instance.save()
