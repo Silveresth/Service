@@ -5,7 +5,7 @@ from .views import (
     PrestataireViewSet, AtelierViewSet, CategorieViewSet, AdminViewSet,
     EvaluationViewSet, NotificationViewSet, initier_paiement, initier_paiement_abonnement, initier_recharge_solde, paygate_callback, verifier_paiement, SmartMatchViewSet,
     mes_points_fidelite, prestataire_profil, rapport_pdf_admin, ajouter_points, chatbot_view, DemandeRetraitViewSet,
-    SignalementViewSet, FavoriViewSet, FCMViewSet
+    SignalementViewSet, FavoriViewSet, FCMViewSet, appliquer_code_promo
 )
 
 router = DefaultRouter()
@@ -33,6 +33,7 @@ urlpatterns = router.urls + [
     path('paiement/statut/',        verifier_paiement,    name='paiement-statut'),
     path('fidelite/mes-points/',    mes_points_fidelite,  name='fidelite-points'),
     path('fidelite/ajouter-points/', ajouter_points,      name='fidelite-ajouter-points'),
+    path('fidelite/appliquer-code/', appliquer_code_promo, name='fidelite-appliquer-code'),
     path('admin/rapport-pdf/',      rapport_pdf_admin,    name='admin-rapport-pdf'),
     path('prestataire/profil/',      prestataire_profil,   name='prestataire-profil'),
     path('chatbot/',                chatbot_view,         name='chatbot'),

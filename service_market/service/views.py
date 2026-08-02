@@ -1242,13 +1242,13 @@ def liberer_fonds_escrow(reservation):
     from .models import Prestataire, Paiement
     
     try:
-        # Determine prestataire commission rate based on subscription (Gratuit/standard: 15%, Pro: 3%, Prestige: 0%)
+        # Determine prestataire commission rate based on subscription (Standard/Gratuit: 10%, Pro: 3%, Prestige: 0%)
         prestataire = Prestataire.objects.get(id=reservation.service.prestataire_id)
         from .views import expirer_abonnement_si_necessaire
         prestataire = expirer_abonnement_si_necessaire(prestataire)
         plan = prestataire.type_abonnement
         
-        commission_rate = 0.15
+        commission_rate = 0.10  # standard/gratuit
         if plan == 'pro':
             commission_rate = 0.03
         elif plan == 'prestige':
@@ -1257,6 +1257,14 @@ def liberer_fonds_escrow(reservation):
         prix = float(reservation.montant)
         frais = round(prix * commission_rate, 2)
         montant_prestataire = round(prix - frais, 2)
+
+        # --- Code promo fidélité : si appliqué, l'admin compense 10% du prix total ---
+        # La réduction de 10% est prise du solde admin pour compléter ce que reçoit le prestataire
+        promo_discount = 0.0
+        if getattr(reservation, 'code_promo_applique', False):
+            promo_discount = round(prix * 0.10, 2)
+            # Le prestataire reçoit sa part normale + la ristourne de 10% financée par l'admin
+            montant_prestataire = round(montant_prestataire + promo_discount, 2)
 
         moyen = str(reservation.moyen_paiement).lower()
         is_cash = moyen in ['cash', 'espèces', 'espece', 'especes', 'espèces']
@@ -1279,14 +1287,20 @@ def liberer_fonds_escrow(reservation):
                     }
                 )
                 if created or not paiement.fonds_liberes:
-                    prestataire.solde = F('solde') - frais
+                    prestataire.solde = F('solde') - (frais - promo_discount)
                     prestataire.save()
+                    # Crédit admin avec les frais nets (après éventuelle ristourne promo)
+                    from .models import Administrateur
+                    admin_qs = Administrateur.objects.first()
+                    if admin_qs:
+                        net_admin = round(frais - promo_discount, 2)
+                        Administrateur.objects.filter(pk=admin_qs.pk).update(solde=F('solde') + net_admin)
                     paiement.fonds_liberes = True
                     paiement.statut = 'confirme'
                     paiement.save()
                     reservation.paiement = paiement
                     reservation.save()
-                    logger.info(f"Paiement Espèces complété: Commission de {frais} FCFA déduite du solde virtuel du prestataire {prestataire.user.username} pour résa #{reservation.id}")
+                    logger.info(f"Paiement Espèces complété: Commission {frais} FCFA (promo: {promo_discount}) pour résa #{reservation.id}")
         else:
             # Mobile Money Escrow logic
             paiement = reservation.paiement
@@ -1296,18 +1310,27 @@ def liberer_fonds_escrow(reservation):
                     if not paiement.fonds_liberes:
                         prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
                         # Re-calculate correct provider share dynamically in case of rate updates
-                        paiement.montant_frais = frais
+                        paiement.montant_frais = round(frais - promo_discount, 2)
                         paiement.montant_prestataire = montant_prestataire
-                        
-                        prestataire.solde = F('solde') + paiement.montant_prestataire
+
+                        prestataire.solde = F('solde') + montant_prestataire
                         prestataire.save()
-                        
+
+                        # Crédit admin avec les frais nets (après éventuelle ristourne promo)
+                        from .models import Administrateur
+                        admin_qs = Administrateur.objects.first()
+                        if admin_qs:
+                            net_admin = round(frais - promo_discount, 2)
+                            Administrateur.objects.filter(pk=admin_qs.pk).update(solde=F('solde') + net_admin)
+                        # Si code promo, débiter le solde admin de la ristourne versée au prestataire
+                        if promo_discount > 0 and admin_qs:
+                            Administrateur.objects.filter(pk=admin_qs.pk).update(solde=F('solde') - promo_discount)
+
                         paiement.fonds_liberes = True
                         paiement.save()
-                        logger.info(f"Séquestre Mobile libéré : {paiement.montant_prestataire} FCFA versés au prestataire {prestataire.user.username} pour résa #{reservation.id}")
+                        logger.info(f"Séquestre Mobile libéré : {montant_prestataire} FCFA versés au prestataire {prestataire.user.username} pour résa #{reservation.id}")
     except Exception as e:
         logger.error(f"Erreur lors de la libération des fonds pour la réservation {reservation.id} : {e}", exc_info=True)
-
 
 
 # ── Reservation ──────────────────────────────────────────────────
@@ -1454,7 +1477,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         # Status transitions
         if new_statut:
             if is_client_owner:
-                if instance.statut in ['en_attente', 'en_attente_paiement'] and new_statut == 'annulee':
+                if instance.statut in ['en_attente', 'en_attente_paiement', 'confirmee'] and new_statut == 'annulee':
                     instance.statut = 'annulee'
                     instance.save()
                     create_notification(
@@ -1524,7 +1547,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
                         'reservation'
                     )
                     return Response(ReservationSerializer(instance).data)
-                elif new_statut == 'annulee' and instance.statut in ['en_attente_paiement', 'confirmee']:
+                elif new_statut == 'annulee' and instance.statut in ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours']:
                     instance.statut = 'annulee'
                     instance.save()
                     create_notification(
@@ -3415,12 +3438,12 @@ def initier_paiement(request):
             service_obj = reservation.service
             prix   = float(reservation.montant)
             
-            # Dynamic commission based on provider subscription
+            # Dynamic commission based on provider subscription (Standard/Gratuit: 10%, Pro: 3%, Prestige: 0%)
             prestataire = service_obj.prestataire
             prestataire = expirer_abonnement_si_necessaire(prestataire)
             plan = prestataire.type_abonnement
 
-            commission_rate = 0.15
+            commission_rate = 0.10  # standard/gratuit
             if plan == 'pro':
                 commission_rate = 0.03
             elif plan == 'prestige':
@@ -4000,6 +4023,18 @@ def mes_points_fidelite(request):
     }
     niveau_info = NIVEAUX.get(niveau, NIVEAUX['bronze'])
 
+    # Code promo : disponible à partir de 50 points (niveau Or+), à usage unique
+    SEUIL_CODE_PROMO = 50
+    code_promo_disponible = (points >= SEUIL_CODE_PROMO) and not prest.code_promo_utilise
+    code_promo_utilise = prest.code_promo_utilise
+
+    # Générer un code promo déterministe (non secret, juste un identifiant lisible)
+    import hashlib
+    code_promo = None
+    if code_promo_disponible or code_promo_utilise:
+        raw = f"PROMO-{prest.id}-{prest.user.username}"
+        code_promo = "FIDELITE-" + hashlib.md5(raw.encode()).hexdigest()[:8].upper()
+
     return Response({
         'points': points,
         'niveau': niveau,
@@ -4009,7 +4044,62 @@ def mes_points_fidelite(request):
         'next_level_points': niveau_info['next'],
         'progress_pct': min(100, round((points / (niveau_info['next'] or points or 1)) * 100)) if niveau_info['next'] else 100,
         'historique': [],
+        'code_promo': code_promo,
+        'code_promo_disponible': code_promo_disponible,
+        'code_promo_utilise': code_promo_utilise,
+        'seuil_code_promo': SEUIL_CODE_PROMO,
     })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def appliquer_code_promo(request):
+    """Applique un code promo de fidélité sur une réservation. Usage unique."""
+    try:
+        prest = request.user.prestataire_profile
+    except Exception:
+        return Response({'error': 'Réservé aux prestataires'}, status=403)
+
+    if prest.code_promo_utilise:
+        return Response({'error': 'Votre code promo a déjà été utilisé.'}, status=400)
+
+    reservation_id = request.data.get('reservation_id')
+    code = request.data.get('code', '').strip().upper()
+
+    # Vérifier le code
+    import hashlib
+    raw = f"PROMO-{prest.id}-{prest.user.username}"
+    expected_code = "FIDELITE-" + hashlib.md5(raw.encode()).hexdigest()[:8].upper()
+
+    if code != expected_code:
+        return Response({'error': 'Code promo invalide.'}, status=400)
+
+    # Vérifier les points
+    total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
+    services_count = Service.objects.filter(prestataire=prest).count()
+    points = (total_reservations * 15) + (services_count * 5)
+    if points < 50:
+        return Response({'error': 'Vous n\'avez pas encore assez de points pour ce code promo (min. 50 points).'}, status=403)
+
+    if reservation_id:
+        try:
+            reservation = Reservation.objects.get(id=reservation_id, service__prestataire=prest)
+        except Reservation.DoesNotExist:
+            return Response({'error': 'Réservation introuvable.'}, status=404)
+        reservation.code_promo_applique = True
+        reservation.save(update_fields=['code_promo_applique'])
+
+    prest.code_promo_utilise = True
+    prest.save(update_fields=['code_promo_utilise'])
+
+    # Notifier le prestataire
+    create_notification(
+        prest.user,
+        "✅ Votre code promo fidélité a été appliqué ! Vous bénéficiez d'une réduction de 10% de frais de commission sur cette réservation.",
+        'system'
+    )
+
+    return Response({'ok': True, 'message': 'Code promo appliqué avec succès. Réduction de 10% sur les frais de commission.'})
 
 
 @api_view(['POST'])

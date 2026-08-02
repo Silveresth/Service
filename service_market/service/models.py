@@ -48,6 +48,7 @@ class Prestataire(models.Model):
     numero_mix = models.CharField(max_length=15, blank=True, default='', help_text="Numéro Mix by Yas (ex: 93354922)")
     photo = models.ImageField(upload_to='prestataires/', blank=True, null=True, help_text="Photo de profil du prestataire")
     solde = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="Solde disponible pour retrait (FCFA)")
+    code_promo_utilise = models.BooleanField(default=False, help_text="Indique si le code promo de fidélité à usage unique a été utilisé")
     STATUT_ACTIVITE_CHOICES = (
         ('disponible', 'Disponible'),
         ('occupe', 'Occupé / En intervention'),
@@ -205,6 +206,7 @@ class Administrateur(models.Model):
     user = models.OneToOneField(Compte, on_delete=models.CASCADE, related_name='admin_profile')
     
     niveau_acces = models.CharField(max_length=50, default="SuperAdmin")
+    solde = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="Frais de commission accumulés par l'admin")
 
     def __str__(self):
         return f"Admin: {self.user.username}"
@@ -369,6 +371,7 @@ class Reservation(models.Model):
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation = models.BooleanField(default=False)
     prix_fixe = models.BooleanField(default=False, help_text="Le prestataire a-t-il déjà fixé le prix final?")
+    code_promo_applique = models.BooleanField(default=False, help_text="Le code promo de fidélité a-t-il été appliqué sur cette réservation ?")
     
     litige_motif = models.CharField(max_length=255, blank=True, default='', help_text="Motif du litige")
     litige_description = models.TextField(blank=True, default='', help_text="Description du litige")

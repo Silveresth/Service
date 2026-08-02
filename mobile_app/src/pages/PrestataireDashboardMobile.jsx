@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import LeafletGPSInterne from '../components/LeafletGPSInterne';
 
-/* â”€â”€ Statuts de réservation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Statuts de réservation ────────────────────────────────────────────── */
 const STATUT_CFG = {
   en_attente:          { label: 'En attente',      color: '#f59e0b', bg: 'rgba(245,158,11,0.12)',  icon: 'bi-hourglass-split' },
   en_attente_paiement: { label: 'Paiement client', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)',  icon: 'bi-credit-card-fill' },
@@ -18,7 +18,7 @@ const STATUT_CFG = {
   en_litige:           { label: 'En litige',        color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: 'bi-exclamation-triangle-fill' },
 };
 
-/* â”€â”€ Badges fidélité â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Badges fidélité ────────────────────────────────────────────────────── */
 const BADGES = [
   { level: 'Platine', min: 10, color: '#6366f1', bg: 'rgba(99,102,241,0.15)', icon: 'bi-gem' },
   { level: 'Or',      min: 5,  color: '#d97706', bg: 'rgba(217,119,6,0.15)',  icon: 'bi-trophy-fill' },
@@ -27,12 +27,12 @@ const BADGES = [
 const getBadge = (n) => BADGES.find(b => (n || 0) >= b.min) || BADGES[2];
 const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
-/* â”€â”€ Composant principal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Composant principal ────────────────────────────────────────────────── */
 export default function PrestataireDashboardMobile() {
   const navigate  = useNavigate();
   const { user, authChecked }  = useAuth();
 
-  /* â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── State ─────────────────────────────────────────────────────────── */
   const [activeTab,      setActiveTab]      = useState('demandes');
   const [reservations,   setReservations]   = useState([]);
   const [lightboxMedia,  setLightboxMedia]  = useState(null); // { url, type: 'image' | 'video' }
@@ -44,7 +44,7 @@ export default function PrestataireDashboardMobile() {
   const [statutActivite, setStatutActivite] = useState('disponible');
   const [kycVerif,       setKycVerif]       = useState('non_verifie');
 
-  /* â”€â”€ Modals â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Modals ────────────────────────────────────────────────────────── */
   const [popup,           setPopup]           = useState({ show: false, type: 'info', title: '', message: '', callback: null });
   const [toast,           setToast]           = useState('');
 
@@ -76,16 +76,20 @@ export default function PrestataireDashboardMobile() {
 
   const portfolioInputRef = useRef(null);
 
-  /* â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-  const showPopup = (title, message, type = 'info', callback = null) =>
+  /* ── Helpers ───────────────────────────────────────────────────────── */
+  const showPopup = (title, message, type = 'info', callback = null) => {
     setPopup({ show: true, title, message, type, callback });
+    if (!callback) {
+      setTimeout(() => setPopup(p => p.title === title ? { ...p, show: false } : p), 3000);
+    }
+  };
 
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3000);
   };
 
-  /* â”€â”€ Chargement des donnÃ©es â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Chargement des données ────────────────────────────────────────── */
   const loadData = () => {
     if (!user) return;
     setLoading(true);
@@ -124,7 +128,7 @@ export default function PrestataireDashboardMobile() {
     }
   }, []);
 
-  // â”€â”€ Reset data on role switch to avoid cross-role data leakage â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Reset data on role switch to avoid cross-role data leakage ──────────────
   useEffect(() => {
     const handleRoleSwitch = () => {
       setReservations([]);
@@ -134,7 +138,7 @@ export default function PrestataireDashboardMobile() {
     return () => window.removeEventListener('role_switched', handleRoleSwitch);
   }, []);
 
-  // â”€â”€ Auto-polling (silent refresh every 20s) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Auto-polling (silent refresh every 20s) ──────────────────────────────
   useEffect(() => {
     const interval = setInterval(() => {
       // Silent poll: don't show loader, just refresh data in background
@@ -152,7 +156,7 @@ export default function PrestataireDashboardMobile() {
     return () => clearInterval(interval);
   }, []);
 
-  // â”€â”€ Real-time updates via WebSocket event listener â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Real-time updates via WebSocket event listener ────────────────────────
   useEffect(() => {
     const handleWsMessage = (e) => {
       const data = e.detail;
@@ -177,58 +181,58 @@ export default function PrestataireDashboardMobile() {
     return () => window.removeEventListener('ws_message', handleWsMessage);
   }, []);
 
-  /* â”€â”€ Statut d'activité â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Statut d'activité ─────────────────────────────────────────────── */
   const handleStatutActiviteChange = async (next) => {
     setStatutActivite(next);
     try {
       await api.post('/prestataires/modifier_statut/', { statut_activite: next });
-      showToast('Statut mis Ã  jour');
+      showToast('Statut mis à jour');
     } catch { /* silent */ }
   };
 
-  /* â”€â”€ Actions réservations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Actions réservations ─────────────────────────────────────────── */
 
-  // CONFIRMER (en_attente â†’ en_attente_paiement ou confirmee)
+  // CONFIRMER (en_attente → en_attente_paiement ou confirmee)
   const handleConfirmer = async (id) => {
     try {
       const res = await api.post(`/reservations/${id}/confirmer/`);
       setReservations(prev => prev.map(r => r.id === id ? res.data : r));
-      showToast('Réservation confirmÃ©e !');
+      showToast('Réservation confirmée !');
     } catch (e) {
       showPopup('Erreur', e.response?.data?.error || 'Impossible de confirmer.', 'warning');
     }
   };
 
-  // REFUSER (en_attente â†’ refusee)
+  // REFUSER (en_attente → refusee)
   const handleRefuser = async (id) => {
     try {
       await api.patch(`/reservations/${id}/`, { statut: 'refusee' });
       setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'refusee' } : r));
-      showToast('Demande refusÃ©e.');
+      showToast('Demande refusée.');
     } catch {
       setReservations(prev => prev.filter(r => r.id !== id));
     }
   };
 
-  // DÃ‰MARRER (confirmee â†’ en_cours)
+  // DÉMARRER (confirmee → en_cours)
   const handleDemarrer = async (id) => {
     try {
       await api.patch(`/reservations/${id}/`, { statut: 'en_cours' });
       setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'en_cours' } : r));
-      showToast('Mission dÃ©marrÃ©e !');
-    } catch { showPopup('Erreur', 'Impossible de dÃ©marrer la mission.', 'warning'); }
+      showToast('Mission démarrée !');
+    } catch { showPopup('Erreur', 'Impossible de démarrer la mission.', 'warning'); }
   };
 
-  // TERMINER (en_cours â†’ terminee)
+  // TERMINER (en_cours → terminee)
   const handleTerminer = async (id) => {
     try {
       await api.patch(`/reservations/${id}/`, { statut: 'terminee' });
       setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'terminee' } : r));
-      showToast('Mission terminÃ©e !');
+      showToast('Mission terminée !');
     } catch { showPopup('Erreur', 'Impossible de valider la fin de mission.', 'warning'); }
   };
 
-  // OUVRIR DEVIS (en_attente â†’ propose un tarif â†’ confirmee)
+  // OUVRIR DEVIS (en_attente → propose un tarif → confirmee)
   const openQuoteModal = (r) => {
     setSelectedDemande(r);
     setQuotePrice(r.montant ? String(r.montant) : '');
@@ -244,7 +248,7 @@ export default function PrestataireDashboardMobile() {
       });
       setReservations(prev => prev.map(r => r.id === selectedDemande.id ? res.data : r));
       setShowQuoteModal(false);
-      showToast('Devis envoyÃ© ! En attente du paiement client.');
+      showToast('Devis envoyé ! En attente du paiement client.');
     } catch (e) {
       showPopup('Erreur', e.response?.data?.error || 'Impossible d\'envoyer le devis.', 'warning');
     }
@@ -264,11 +268,11 @@ export default function PrestataireDashboardMobile() {
         telephone: r.client?.user?.telephone || ''
       });
     } else {
-      showToast("Cette réservation n'a pas de coordonnÃ©es GPS.");
+      showToast("Cette réservation n'a pas de coordonnées GPS.");
     }
   };
 
-  /* â”€â”€ Retrait â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Retrait ──────────────────────────────────────────────────────── */
   const handleRetrait = async (e) => {
     e.preventDefault();
     if (!retraitAmount || Number(retraitAmount) <= 0) { showToast('Montant invalide.'); return; }
@@ -280,7 +284,7 @@ export default function PrestataireDashboardMobile() {
         methode:         retraitMethode,
         numero_paiement: retraitNumero,
       });
-      showToast('Demande de retrait envoyÃ©e !');
+      showToast('Demande de retrait envoyée !');
       setShowRetrait(false);
       setRetraitAmount(''); setRetraitNumero('');
       const [s, rt] = await Promise.all([api.get('/prestataires/stats/'), api.get('/retraits/')]);
@@ -291,7 +295,7 @@ export default function PrestataireDashboardMobile() {
     } finally { setRetraitLoading(false); }
   };
 
-  /* â”€â”€ KYC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── KYC ──────────────────────────────────────────────────────────── */
   const handleKycSubmit = async () => {
     if (!kycDocIdentite && !kycDocCertif) {
       showPopup('Documents manquants', 'Ajoutez au moins votre pièce d\'identité.', 'warning');
@@ -309,13 +313,13 @@ export default function PrestataireDashboardMobile() {
       setShowKycModal(false);
       showToast('Dossier KYC soumis ! En attente de validation (24-48h).');
     } catch {
-      showPopup('Erreur', 'Impossible de soumettre le dossier. RÃ©essayez.', 'warning');
+      showPopup('Erreur', 'Impossible de soumettre le dossier. Réessayez.', 'warning');
     } finally { setKycUploading(false); }
   };
 
-  /* â”€â”€ Portfolio â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Portfolio ────────────────────────────────────────────────────── */
   const handlePortfolioAdd = async () => {
-    if (portfolioFiles.length === 0) { showToast('SÃ©lectionnez au moins une image.'); return; }
+    if (portfolioFiles.length === 0) { showToast('Sélectionnez au moins une image.'); return; }
     setPortfolioLoading(true);
     const data = new FormData();
     portfolioFiles.forEach(f => data.append('uploaded_portfolio', f));
@@ -328,7 +332,7 @@ export default function PrestataireDashboardMobile() {
       setPortfolioFiles([]);
       setPortfolioDesc('');
       if (portfolioInputRef.current) portfolioInputRef.current.value = '';
-      showToast('Images ajoutÃ©es au portfolio !');
+      showToast('Images ajoutées au portfolio !');
     } catch { showToast('Erreur lors de l\'ajout.'); }
     finally { setPortfolioLoading(false); }
   };
@@ -337,26 +341,26 @@ export default function PrestataireDashboardMobile() {
     try {
       await api.post('/prestataires/supprimer_portfolio/', { portfolio_id: id });
       setPortfolioItems(prev => prev.filter(i => i.id !== id));
-      showToast('Image supprimÃ©e.');
+      showToast('Image supprimée.');
     } catch { showToast('Erreur lors de la suppression.'); }
   };
 
-  /* â”€â”€ Filtres par onglet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Filtres par onglet ───────────────────────────────────────────── */
   const pendingReq    = reservations.filter(r => r.statut === 'en_attente');
   const waitPayReq    = reservations.filter(r => r.statut === 'en_attente_paiement');
   const activeMiss    = reservations.filter(r => ['confirmee', 'en_cours'].includes(r.statut));
   const finishedMiss  = reservations.filter(r => ['terminee', 'annulee', 'refusee', 'en_litige'].includes(r.statut));
 
-  /* â”€â”€ Ã‰tat non connectÃ© â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-  // Pendant la vÃ©rification initiale, on n'affiche rien pour Ã©viter le flash
+  /* ── État non connecté ─────────────────────────────────────────────── */
+  // Pendant la vérification initiale, on n'affiche rien pour éviter le flash
   if (!authChecked) return <div style={{ minHeight: '100vh', background: 'var(--mb-bg)' }} />;
   if (!user) return (
     <>
       <MobileHeader title="Espace Prestataire" />
       <main className="mb-page" style={{ textAlign: 'center', padding: '60px 20px' }}>
-        <div style={{ fontSize: '3rem', marginBottom: 12 }}>ðŸ”’</div>
+        <div style={{ fontSize: '3rem', marginBottom: 12 }}>🔒</div>
         <h3 style={{ color: 'var(--mb-text-main)', fontFamily: 'Outfit, sans-serif', marginBottom: 8 }}>Connexion requise</h3>
-        <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', marginBottom: 20 }}>AccÃ©dez Ã  votre espace professionnel.</p>
+        <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', marginBottom: 20 }}>Accédez à votre espace professionnel.</p>
         <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>
           Se connecter
         </button>
@@ -365,7 +369,7 @@ export default function PrestataireDashboardMobile() {
     </>
   );
 
-  /* â”€â”€ DonnÃ©es calculÃ©es â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Données calculées ─────────────────────────────────────────────── */
   const solde         = stats?.solde || 0;
   const avgNote       = stats?.avg_note || stats?.note_moyenne || null;
   const nbNotes       = stats?.nb_notes || 0;
@@ -376,14 +380,14 @@ export default function PrestataireDashboardMobile() {
   const badge         = getBadge(servicesCount);
   const points        = (totalRes * 10) + (servicesCount * 5);
 
-  /* â”€â”€ Rendu â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Rendu ─────────────────────────────────────────────────────────── */
   return (
     <>
       <MobileHeader />
 
       <main className="mb-page">
 
-        {/* â”€â”€ Greeting â”€â”€ */}
+        {/* ── Greeting ── */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <div>
             <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 2px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -411,14 +415,14 @@ export default function PrestataireDashboardMobile() {
                 fontWeight: 800, fontSize: '0.72rem', outline: 'none', cursor: 'pointer',
               }}
             >
-              <option value="disponible"  style={{ background: 'var(--mb-sheet-bg)', color: '#34d399' }}>â— Disponible</option>
-              <option value="occupe"      style={{ background: 'var(--mb-sheet-bg)', color: '#fbbf24' }}>â— OccupÃ©</option>
-              <option value="hors_ligne"  style={{ background: 'var(--mb-sheet-bg)', color: 'var(--mb-text-muted)' }}>â— Hors ligne</option>
+              <option value="disponible"  style={{ background: 'var(--mb-sheet-bg)', color: '#34d399' }}>● Disponible</option>
+              <option value="occupe"      style={{ background: 'var(--mb-sheet-bg)', color: '#fbbf24' }}>● Occupé</option>
+              <option value="hors_ligne"  style={{ background: 'var(--mb-sheet-bg)', color: 'var(--mb-text-muted)' }}>● Hors ligne</option>
             </select>
           </div>
         </div>
 
-        {/* â”€â”€ Portefeuille â”€â”€ */}
+        {/* ── Portefeuille ── */}
         <div style={{ background: 'linear-gradient(135deg, var(--mb-input-bg), var(--mb-card))', border: '1px solid var(--mb-border)', borderRadius: 20, padding: 18, marginBottom: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
@@ -450,7 +454,7 @@ export default function PrestataireDashboardMobile() {
           </div>
         </div>
 
-        {/* â”€â”€ KYC â”€â”€ */}
+        {/* ── KYC ── */}
         <div style={{
           background: kycVerif === 'verifie' ? 'rgba(16,185,129,0.05)' : kycVerif === 'en_cours' ? 'rgba(245,158,11,0.05)' : 'rgba(239,68,68,0.05)',
           border: `1px solid ${kycVerif === 'verifie' ? '#10b981' : kycVerif === 'en_cours' ? '#f59e0b' : '#ef4444'}`,
@@ -462,22 +466,22 @@ export default function PrestataireDashboardMobile() {
               style={{ fontSize: '1.3rem', color: kycVerif === 'verifie' ? '#10b981' : kycVerif === 'en_cours' ? '#f59e0b' : '#ef4444' }} />
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--mb-text-main)' }}>
-                {kycVerif === 'verifie'  ? 'Profil VÃ©rifiÃ© âœ“' :
-                 kycVerif === 'en_cours' ? 'VÃ©rification en coursâ€¦' :
-                 kycVerif === 'rejete'   ? 'Dossier rejetÃ©' : 'Identité non vÃ©rifiÃ©e'}
+                {kycVerif === 'verifie'  ? 'Profil Vérifié âœ“' :
+                 kycVerif === 'en_cours' ? 'Vérification en cours…' :
+                 kycVerif === 'rejete'   ? 'Dossier rejeté' : 'Identité non vérifiée'}
               </div>
-              <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', marginTop: 1 }}>+80% de réservations avec un profil vÃ©rifiÃ©</div>
+              <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', marginTop: 1 }}>+80% de réservations avec un profil vérifié</div>
             </div>
           </div>
           {(kycVerif === 'non_verifie' || kycVerif === 'rejete' || !kycVerif) && (
             <button onClick={() => setShowKycModal(true)}
               style={{ background: kycVerif === 'rejete' ? '#dc2626' : '#10b981', color: '#fff', border: 'none', padding: '7px 12px', borderRadius: 10, fontSize: '0.72rem', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              {kycVerif === 'rejete' ? 'Resoumettre' : 'VÃ©rifier'}
+              {kycVerif === 'rejete' ? 'Resoumettre' : 'Vérifier'}
             </button>
           )}
         </div>
 
-        {/* â”€â”€ Stats rapides â”€â”€ */}
+        {/* ── Stats rapides ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 16 }}>
           {[
             { val: avgNote ? `${parseFloat(avgNote).toFixed(1)} ★` : '—', label: `Avis clients (${nbNotes})`, color: '#f59e0b', icon: 'bi-star-fill' },
@@ -497,7 +501,7 @@ export default function PrestataireDashboardMobile() {
           ))}
         </div>
 
-        {/* â”€â”€ Actions rapides â”€â”€ */}
+        {/* ── Actions rapides ── */}
         <div style={{ marginBottom: 20 }}>
           <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>Actions rapides</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 8 }}>
@@ -536,7 +540,7 @@ export default function PrestataireDashboardMobile() {
           </div>
         </div>
 
-        {/* â”€â”€ Onglets â”€â”€ */}
+        {/* ── Onglets ── */}
         <div style={{ display: 'flex', background: 'var(--mb-card)', borderRadius: 14, padding: 4, marginBottom: 18, gap: 4, border: '1px solid var(--mb-border)' }}>
           {[
             { id: 'demandes',  label: `Demandes (${pendingReq.length + waitPayReq.length})` },
@@ -554,7 +558,7 @@ export default function PrestataireDashboardMobile() {
           ))}
         </div>
 
-        {/* â”€â”€ Contenu onglets â”€â”€ */}
+        {/* ── Contenu onglets ── */}
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[1, 2].map(i => <div key={i} style={{ background: 'var(--mb-card)', borderRadius: 20, height: 140, opacity: 0.4 }} />)}
@@ -562,7 +566,7 @@ export default function PrestataireDashboardMobile() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
 
-            {/* â”€â”€ DEMANDES (en_attente) + EN ATTENTE PAIEMENT â”€â”€ */}
+            {/* ── DEMANDES (en_attente) + EN ATTENTE PAIEMENT ── */}
             {activeTab === 'demandes' && (
               <>
                 {pendingReq.length === 0 && waitPayReq.length === 0 ? (
@@ -600,7 +604,7 @@ export default function PrestataireDashboardMobile() {
               </>
             )}
 
-            {/* â”€â”€ MISSIONS ACTIVES (confirmee + en_cours) â”€â”€ */}
+            {/* ── MISSIONS ACTIVES (confirmee + en_cours) ── */}
             {activeTab === 'active' && (
               activeMiss.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px 20px', background: 'var(--mb-card)', borderRadius: 20, border: '1px solid var(--mb-border)' }}>
@@ -612,7 +616,7 @@ export default function PrestataireDashboardMobile() {
               ))
             )}
 
-            {/* â”€â”€ HISTORIQUE â”€â”€ */}
+            {/* ── HISTORIQUE ── */}
             {activeTab === 'archive' && (
               finishedMiss.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px 20px', background: 'var(--mb-card)', borderRadius: 20, border: '1px solid var(--mb-border)' }}>
@@ -629,7 +633,7 @@ export default function PrestataireDashboardMobile() {
 
       {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• MODALS â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
 
-      {/* â”€â”€ Modal Proposer un devis â”€â”€ */}
+      {/* ── Modal Proposer un devis ── */}
       {showQuoteModal && selectedDemande && (
         <>
           <div className="mb-sheet-overlay" onClick={() => setShowQuoteModal(false)} />
@@ -643,14 +647,14 @@ export default function PrestataireDashboardMobile() {
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 }}>
               <div>
-                <label style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 6, fontWeight: 700 }}>Tarif estimÃ© (FCFA) *</label>
+                <label style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 6, fontWeight: 700 }}>Tarif estimé (FCFA) *</label>
                 <input type="number" value={quotePrice} onChange={e => setQuotePrice(e.target.value)} placeholder="Ex: 15000"
                   style={{ width: '100%', padding: '12px 14px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: '#fff', fontSize: '0.92rem', boxSizing: 'border-box' }} />
               </div>
               <div>
                 <label style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 6, fontWeight: 700 }}>Remarques (optionnel)</label>
                 <textarea rows={3} value={quoteDetails} onChange={e => setQuoteDetails(e.target.value)}
-                  placeholder="Main d'Å“uvre, matÃ©riaux inclusâ€¦"
+                  placeholder="Main d'œuvre, matériaux inclus…"
                   style={{ width: '100%', padding: '12px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: '#fff', fontSize: '0.85rem', outline: 'none', resize: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
               </div>
             </div>
@@ -666,7 +670,7 @@ export default function PrestataireDashboardMobile() {
         </>
       )}
 
-      {/* â”€â”€ Modal Retrait â”€â”€ */}
+      {/* ── Modal Retrait ── */}
       {showRetrait && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="mb-sheet-overlay" onClick={() => setShowRetrait(false)} style={{ position: 'absolute', inset: 0 }} />
@@ -685,7 +689,7 @@ export default function PrestataireDashboardMobile() {
                     style={{ width: '100%', padding: '12px 14px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: '#fff', fontSize: '0.92rem', boxSizing: 'border-box' }} />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--mb-text-muted)', fontWeight: 700, marginBottom: 6 }}>MÃ©thode</label>
+                  <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--mb-text-muted)', fontWeight: 700, marginBottom: 6 }}>Méthode</label>
                   <select value={retraitMethode} onChange={e => setRetraitMethode(e.target.value)}
                     style={{ width: '100%', padding: '12px 14px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: '#fff', fontSize: '0.88rem', boxSizing: 'border-box' }}>
                     <option value="flooz">Flooz</option>
@@ -693,7 +697,7 @@ export default function PrestataireDashboardMobile() {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--mb-text-muted)', fontWeight: 700, marginBottom: 6 }}>NumÃ©ro de paiement</label>
+                  <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--mb-text-muted)', fontWeight: 700, marginBottom: 6 }}>Numéro de paiement</label>
                   <input type="text" required value={retraitNumero} onChange={e => setRetraitNumero(e.target.value)} placeholder="Ex: 97430290"
                     style={{ width: '100%', padding: '12px 14px', background: 'var(--mb-bg)', border: '1.5px solid var(--mb-input-border)', borderRadius: 12, color: '#fff', fontSize: '0.92rem', boxSizing: 'border-box' }} />
                 </div>
@@ -705,7 +709,7 @@ export default function PrestataireDashboardMobile() {
                 </button>
                 <button type="submit" disabled={retraitLoading}
                   style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: '#3b82f6', color: '#fff', fontWeight: 800, cursor: retraitLoading ? 'not-allowed' : 'pointer', opacity: retraitLoading ? 0.7 : 1 }}>
-                  {retraitLoading ? 'Envoiâ€¦' : 'Confirmer le retrait'}
+                  {retraitLoading ? 'Envoi…' : 'Confirmer le retrait'}
                 </button>
               </div>
             </form>
@@ -713,7 +717,7 @@ export default function PrestataireDashboardMobile() {
         </div>
       )}
 
-      {/* â”€â”€ Modal Historique des retraits â”€â”€ */}
+      {/* ── Modal Historique des retraits ── */}
       {showRetraitHist && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'flex-end', padding: 0 }}>
           <div className="mb-sheet-overlay" onClick={() => setShowRetraitHist(false)} style={{ position: 'absolute', inset: 0 }} />
@@ -725,7 +729,7 @@ export default function PrestataireDashboardMobile() {
             {retraitHistory.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--mb-text-sub)' }}>
                 <i className="bi bi-wallet" style={{ fontSize: '2rem', display: 'block', marginBottom: 10 }} />
-                Aucun retrait effectuÃ©.
+                Aucun retrait effectué.
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -737,7 +741,7 @@ export default function PrestataireDashboardMobile() {
                       <div>
                         <div style={{ fontWeight: 800, color: 'var(--mb-text-main)', fontSize: '0.9rem' }}>{Number(r.montant).toLocaleString()} FCFA</div>
                         <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.73rem', marginTop: 2 }}>
-                          {r.methode?.toUpperCase()} Â· {r.numero_paiement} Â· {fmtDate(r.date_demande)}
+                          {r.methode?.toUpperCase()} · {r.numero_paiement} · {fmtDate(r.date_demande)}
                         </div>
                         {r.notes_admin && <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', marginTop: 2, fontStyle: 'italic' }}>{r.notes_admin}</div>}
                       </div>
@@ -747,7 +751,7 @@ export default function PrestataireDashboardMobile() {
                         padding: '4px 10px', borderRadius: 10, fontSize: '0.7rem', fontWeight: 800, whiteSpace: 'nowrap',
                       }}>
                         <i className={`bi bi-${ok ? 'check-circle-fill' : rej ? 'x-circle-fill' : 'clock-fill'}`} />
-                        {' '}{ok ? 'ValidÃ©e' : rej ? 'RejetÃ©e' : 'En attente'}
+                        {' '}{ok ? 'Validée' : rej ? 'Rejetée' : 'En attente'}
                       </span>
                     </div>
                   );
@@ -758,21 +762,21 @@ export default function PrestataireDashboardMobile() {
         </div>
       )}
 
-      {/* â”€â”€ Modal KYC â”€â”€ */}
+      {/* ── Modal KYC ── */}
       {showKycModal && (
         <>
           <div className="mb-sheet-overlay" onClick={() => setShowKycModal(false)} />
           <div className="mb-sheet-content">
             <div className="mb-sheet-handle" />
             <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 4 }}>
-              <i className="bi bi-patch-check-fill" style={{ color: '#10b981', marginRight: 8 }} />VÃ©rification d'identité (KYC)
+              <i className="bi bi-patch-check-fill" style={{ color: '#10b981', marginRight: 8 }} />Vérification d'identité (KYC)
             </h3>
             <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', marginBottom: 18, lineHeight: 1.5 }}>
-              Votre dossier sera examinÃ© dans les 24-48h. Vous recevrez une notification dÃ¨s la validation.
+              Votre dossier sera examiné dans les 24-48h. Vous recevrez une notification dès la validation.
             </p>
             <div style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 12, padding: 12, marginBottom: 16, fontSize: '0.78rem', color: '#60a5fa' }}>
               <i className="bi bi-info-circle-fill" style={{ marginRight: 6 }} />
-              Formats acceptÃ©s : JPG, PNG, PDF Â· Max 5 Mo par fichier
+              Formats acceptés : JPG, PNG, PDF · Max 5 Mo par fichier
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 }}>
               {/* Pièce d'identité */}
@@ -868,28 +872,28 @@ export default function PrestataireDashboardMobile() {
                 Annuler
               </button>
               <button onClick={handleKycSubmit} disabled={kycUploading} style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: '#10b981', color: '#fff', fontWeight: 800, cursor: kycUploading ? 'not-allowed' : 'pointer', opacity: kycUploading ? 0.7 : 1 }}>
-                {kycUploading ? 'Envoiâ€¦' : <><i className="bi bi-cloud-upload-fill" /> Soumettre le dossier</>}
+                {kycUploading ? 'Envoi…' : <><i className="bi bi-cloud-upload-fill" /> Soumettre le dossier</>}
               </button>
             </div>
           </div>
         </>
       )}
 
-      {/* â”€â”€ Modal Portfolio â”€â”€ */}
+      {/* ── Modal Portfolio ── */}
       {showPortfolio && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'flex-end' }}>
           <div className="mb-sheet-overlay" onClick={() => setShowPortfolio(false)} style={{ position: 'absolute', inset: 0 }} />
           <div style={{ position: 'relative', background: 'var(--mb-card)', width: '100%', borderRadius: '24px 24px 0 0', padding: 24, zIndex: 10000, maxHeight: '85vh', overflowY: 'auto' }}>
             <div className="mb-sheet-handle" />
             <h3 style={{ margin: '0 0 18px', fontFamily: 'Outfit', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
-              <i className="bi bi-images" style={{ color: '#a855f7', marginRight: 8 }} />Mon Portfolio de RÃ©alisations
+              <i className="bi bi-images" style={{ color: '#a855f7', marginRight: 8 }} />Mon Portfolio de Réalisations
             </h3>
 
-            {/* Ajout portfolio - style identique Ã  l'ajout de photos service */}
+            {/* Ajout portfolio - style identique à l'ajout de photos service */}
             <div style={{ background: 'var(--mb-bg)', borderRadius: 16, padding: 16, marginBottom: 18, border: '1px solid rgba(255,255,255,0.06)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', fontWeight: 700, marginBottom: 12 }}>Ajouter des rÃ©alisations</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', fontWeight: 700, marginBottom: 12 }}>Ajouter des réalisations</div>
 
-              {/* PrÃ©visualisation des fichiers sÃ©lectionnÃ©s */}
+              {/* Prévisualisation des fichiers sélectionnés */}
               {portfolioFiles.length > 0 && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
                   {portfolioFiles.map((f, idx) => (
@@ -898,13 +902,13 @@ export default function PrestataireDashboardMobile() {
                       <button
                         onClick={() => setPortfolioFiles(prev => prev.filter((_, i) => i !== idx))}
                         style={{ position: 'absolute', top: 1, right: 1, background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', width: 18, height: 18, borderRadius: '50%', fontSize: '0.65rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      >âœ•</button>
+                      >✕</button>
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Inputs cachÃ©s */}
+              {/* Inputs cachés */}
               <input
                 ref={portfolioInputRef}
                 type="file"
@@ -924,7 +928,7 @@ export default function PrestataireDashboardMobile() {
               />
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {/* Boutons galerie / camÃ©ra */}
+                {/* Boutons galerie / caméra */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <button type="button" onClick={() => portfolioInputRef.current?.click()}
                     style={{ background: 'var(--mb-card)', border: '1.5px dashed rgba(168,85,247,0.4)', borderRadius: 14, padding: 16, color: 'var(--mb-text-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
@@ -940,11 +944,11 @@ export default function PrestataireDashboardMobile() {
                 <input type="text" placeholder="Description (ex: Pose de carrelage salon)" value={portfolioDesc} onChange={e => setPortfolioDesc(e.target.value)}
                   style={{ width: '100%', padding: '10px 14px', background: 'var(--mb-card)', border: '1px solid var(--mb-border)', borderRadius: 12, color: '#fff', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }} />
                 <div style={{ color: portfolioFiles.length > 0 ? '#a855f7' : '#64748b', fontSize: '0.72rem', fontWeight: 700 }}>
-                  {portfolioFiles.length} image(s) sÃ©lectionnÃ©e(s)
+                  {portfolioFiles.length} image(s) sélectionnée(s)
                 </div>
                 <button onClick={handlePortfolioAdd} disabled={portfolioLoading || portfolioFiles.length === 0}
                   style={{ padding: '10px', borderRadius: 12, border: 'none', background: portfolioFiles.length === 0 ? '#334155' : 'linear-gradient(135deg,#7c3aed,#0284c7)', color: '#fff', fontWeight: 800, fontSize: '0.85rem', cursor: portfolioLoading || portfolioFiles.length === 0 ? 'not-allowed' : 'pointer', opacity: portfolioFiles.length === 0 ? 0.6 : 1 }}>
-                  {portfolioLoading ? 'Téléversementâ€¦' : <><i className="bi bi-cloud-arrow-up-fill" /> Ajouter au portfolio</>}
+                  {portfolioLoading ? 'Téléversement…' : <><i className="bi bi-cloud-arrow-up-fill" /> Ajouter au portfolio</>}
                 </button>
               </div>
             </div>
@@ -953,7 +957,7 @@ export default function PrestataireDashboardMobile() {
             {portfolioItems.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '30px', border: '2px dashed rgba(255,255,255,0.08)', borderRadius: 16 }}>
                 <i className="bi bi-camera" style={{ fontSize: '2rem', color: '#334155', display: 'block', marginBottom: 8 }} />
-                <span style={{ color: 'var(--mb-text-sub)', fontSize: '0.82rem' }}>Portfolio vide. Ajoutez vos premiÃ¨res rÃ©alisations !</span>
+                <span style={{ color: 'var(--mb-text-sub)', fontSize: '0.82rem' }}>Portfolio vide. Ajoutez vos premières réalisations !</span>
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
@@ -976,7 +980,7 @@ export default function PrestataireDashboardMobile() {
         </div>
       )}
 
-      {/* â”€â”€ Popup gÃ©nÃ©rique â”€â”€ */}
+      {/* ── Popup générique ── */}
       {popup.show && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div className="mb-sheet-overlay" onClick={() => !popup.callback && setPopup(p => ({ ...p, show: false }))} style={{ position: 'absolute', inset: 0 }} />
@@ -1001,7 +1005,7 @@ export default function PrestataireDashboardMobile() {
         </div>
       )}
 
-      {/* â”€â”€ Toast â”€â”€ */}
+      {/* ── Toast ── */}
       {toast && (
         <div style={{ position: 'fixed', bottom: 90, left: '50%', transform: 'translateX(-50%)', background: 'var(--mb-card)', border: '1px solid rgba(16,185,129,0.3)', color: '#10b981', padding: '10px 20px', borderRadius: 14, fontWeight: 700, fontSize: '0.85rem', zIndex: 99998, boxShadow: '0 8px 24px rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
           <i className="bi bi-check-circle-fill" /> {toast}
@@ -1050,9 +1054,9 @@ export default function PrestataireDashboardMobile() {
   );
 }
 
-/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+/* ============================================================================================================ 
    SOUS-COMPOSANTS CARTES
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+============================================================================================================ */
 
 function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }) {
   const [localLoading, setLocalLoading] = React.useState(null); // 'confirmer' | 'refuser'
@@ -1085,11 +1089,11 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }
       <div style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', marginBottom: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
         {r.lieu && <div><i className="bi bi-geo-alt-fill" style={{ color: '#10b981', marginRight: 4 }} />{r.lieu}</div>}
         {r.moyen_paiement && <div><i className="bi bi-credit-card" style={{ color: '#38bdf8', marginRight: 4 }} />{r.moyen_paiement}</div>}
-        {r.notes && <div style={{ fontStyle: 'italic', color: 'var(--mb-text-sub)' }}>Â« {r.notes} Â»</div>}
+        {r.notes && <div style={{ fontStyle: 'italic', color: 'var(--mb-text-sub)' }}>« {r.notes} »</div>}
         {r.montant > 0 && <div><i className="bi bi-cash-stack" style={{ color: '#10b981', marginRight: 4 }} />{Number(r.montant).toLocaleString()} FCFA</div>}
       </div>
 
-      {/* MÃ©dias joints par le client */}
+      {/* Médias joints par le client */}
       {hasMedia && (
         <div style={{ marginTop: 12, background: 'var(--mb-input-bg)', borderRadius: 12, padding: 12, border: '1px solid var(--mb-border)' }}>
           <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -1112,7 +1116,7 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }
           {r.video_url && (
             <div style={{ marginBottom: 10 }}>
               <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6 }}>
-                <i className="bi bi-camera-video-fill" style={{ marginRight: 4, color: '#f59e0b' }} />VidÃ©o
+                <i className="bi bi-camera-video-fill" style={{ marginRight: 4, color: '#f59e0b' }} />Vidéo
               </div>
               <video controls src={r.video_url} style={{ width: '100%', borderRadius: 10, maxHeight: 180, background: '#000', border: '1px solid var(--mb-border)' }} />
             </div>
@@ -1160,13 +1164,13 @@ function WaitPayCard({ r, onChat, onDevis }) {
           {r.service?.nom || 'Prestation'}
         </span>
         <span style={{ color: '#3b82f6', fontWeight: 800, fontSize: '0.78rem' }}>
-          {r.prix_fixe ? `${Number(r.montant || 0).toLocaleString()} FCFA` : 'Prix Ã  fixer'}
+          {r.prix_fixe ? `${Number(r.montant || 0).toLocaleString()} FCFA` : 'Prix à fixer'}
         </span>
       </div>
       <h3 style={{ fontFamily: 'Outfit', fontSize: '0.95rem', color: 'var(--mb-text-main)', margin: '0 0 4px', fontWeight: 800 }}>{clientName}</h3>
       <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.75rem', margin: '0 0 12px' }}>
         <i className="bi bi-clock-fill" style={{ marginRight: 4 }} />
-        {showFixPrice ? 'Réservation confirmÃ©e. Fixez le prix final pour le client.' : 'En attente du paiement clientâ€¦'}
+        {showFixPrice ? 'Réservation confirmée. Fixez le prix final pour le client.' : 'En attente du paiement client…'}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: showFixPrice ? '1fr 1fr' : '1fr', gap: 8 }}>
         <button onClick={() => onChat(r)} style={{ padding: '9px', borderRadius: 10, border: '1px solid rgba(56,189,248,0.3)', background: 'rgba(56,189,248,0.08)', color: '#38bdf8', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
@@ -1207,7 +1211,7 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, 
     <div style={{ background: 'var(--mb-card)', borderRadius: 18, padding: 16, border: '1px solid var(--mb-border)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
         <span style={{ background: isEnCours ? 'rgba(168,85,247,0.12)' : 'rgba(56,189,248,0.12)', color: isEnCours ? '#a855f7' : '#38bdf8', padding: '3px 8px', borderRadius: 8, fontSize: '0.68rem', fontWeight: 800 }}>
-          {isEnCours ? 'ðŸ”§ En cours' : 'âœ… Confirmée'}
+          {isEnCours ? '🛠 En cours' : '✅ Confirmée'}
         </span>
         <span style={{ color: '#10b981', fontWeight: 800, fontSize: '0.78rem' }}>
           {Number(r.montant || 0).toLocaleString()} FCFA
@@ -1217,15 +1221,15 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, 
       <div style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 2 }}>
         {r.service?.nom && <div>{r.service.nom}</div>}
         {r.lieu && <div><i className="bi bi-geo-alt" style={{ marginRight: 4 }} />{r.lieu}</div>}
-        {/* Indication si client se dÃ©place */}
+        {/* Indication si client se déplace */}
         {r.client_se_deplace && (
           <div style={{ color: '#f59e0b', fontSize: '0.72rem', fontWeight: 700 }}>
-            <i className="bi bi-person-walking" style={{ marginRight: 4 }} />Le client vient Ã  l'atelier
+            <i className="bi bi-person-walking" style={{ marginRight: 4 }} />Le client vient à l'atelier
           </div>
         )}
       </div>
 
-      {/* MÃ©dias joints par le client */}
+      {/* Médias joints par le client */}
       {hasMedia && (
         <div style={{ marginBottom: 12, background: 'var(--mb-input-bg)', borderRadius: 12, padding: 12, border: '1px solid var(--mb-border)' }}>
           <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -1248,7 +1252,7 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, 
           {r.video_url && (
             <div style={{ marginBottom: 10 }}>
               <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6 }}>
-                <i className="bi bi-camera-video-fill" style={{ marginRight: 4, color: '#f59e0b' }} />VidÃ©o
+                <i className="bi bi-camera-video-fill" style={{ marginRight: 4, color: '#f59e0b' }} />Vidéo
               </div>
               <video controls src={r.video_url} style={{ width: '100%', borderRadius: 10, maxHeight: 180, background: '#000', border: '1px solid var(--mb-border)' }} />
             </div>
@@ -1287,7 +1291,7 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, 
             <i className="bi bi-compass-fill" /> Intervenir
           </button>
         )}
-        {/* NOTE: Terminer, Litige et Ã‰valuer sont rÃ©servÃ©s au client — pas au prestataire */}
+        {/* NOTE: Terminer, Litige et Évaluer sont réservés au client — pas au prestataire */}
       </div>
     </div>
   );

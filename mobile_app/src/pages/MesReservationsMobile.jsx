@@ -144,7 +144,7 @@ export default function MesReservationsMobile() {
     return () => window.removeEventListener('role_switched', handleRoleSwitch);
   }, []);
 
-  // ── Auto-polling (silent refresh every 25s) ──────────────────────────────
+  // ── Auto-polling (silent refresh every 30s) ──────────────────────────────
   useEffect(() => {
     if (!user) return;
     const interval = setInterval(() => {
@@ -152,7 +152,7 @@ export default function MesReservationsMobile() {
         const data = Array.isArray(res.data) ? res.data : (res.data?.results || []);
         setReservations(data);
       }).catch(() => {});
-    }, 25000);
+    }, 30000);
     return () => clearInterval(interval);
   }, [user]);
 
@@ -160,15 +160,22 @@ export default function MesReservationsMobile() {
   useEffect(() => {
     const handleWsMessage = (e) => {
       const data = e.detail;
-      if (data.type === 'reservation_status_update') {
-        api.get('/reservations/').then(res => {
-          const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
-          setReservations(list);
+      if (data.type === 'reservation_status_update' && data.reservation_id) {
+        // Fetch only the updated reservation instead of the full list
+        api.get(`/reservations/${data.reservation_id}/`).then(updated => {
+          setReservations(prev => prev.map(r =>
+            String(r.id) === String(data.reservation_id) ? updated.data : r
+          ));
           if (selected && String(selected.id) === String(data.reservation_id)) {
-            const updated = list.find(r => String(r.id) === String(data.reservation_id));
-            if (updated) setSelected(updated);
+            setSelected(updated.data);
           }
-        }).catch(() => {});
+        }).catch(() => {
+          // Fallback: refetch all if single fetch fails
+          api.get('/reservations/').then(res => {
+            const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+            setReservations(list);
+          }).catch(() => {});
+        });
       }
     };
 
@@ -176,9 +183,13 @@ export default function MesReservationsMobile() {
     return () => window.removeEventListener('ws_message', handleWsMessage);
   }, [selected]);
 
-  /* ── Popup helper ───────────────────────────────────────────────────── */
-  const showPopup = (title, message, type = 'info', callback = null) =>
+  /* ── Popup helper (auto-dismiss après 3s si pas de callback) ───────── */
+  const showPopup = useCallback((title, message, type = 'info', callback = null) => {
     setPopup({ show: true, title, message, type, callback });
+    if (!callback) {
+      setTimeout(() => setPopup(p => p.title === title ? { ...p, show: false } : p), 3000);
+    }
+  }, []);
 
   /* ── Filter ─────────────────────────────────────────────────────────── */
   const filtered = reservations.filter(r =>
@@ -189,12 +200,36 @@ export default function MesReservationsMobile() {
   const handleCancel = async (id) => {
     setActionLoading('cancel-' + id);
     try {
-      await api.patch(`/reservations/${id}/annuler/`);
+      await api.patch(`/reservations/${id}/`, { statut: 'annulee' });
       setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'annulee' } : r));
       if (selected?.id === id) setSelected(prev => prev ? { ...prev, statut: 'annulee' } : null);
-      showPopup('Annulation', 'Votre réservation a été annulée.', 'info');
+      showPopup('Annulation', 'La réservation a été annulée.', 'info');
     } catch {
       showPopup('Erreur', 'Impossible d\'annuler cette réservation.', 'warning');
+    } finally { setActionLoading(null); }
+  };
+
+  const handleConfirmer = async (id) => {
+    setActionLoading('confirm-' + id);
+    try {
+      await api.patch(`/reservations/${id}/`, { statut: 'en_attente_paiement' });
+      setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'en_attente_paiement' } : r));
+      if (selected?.id === id) setSelected(prev => prev ? { ...prev, statut: 'en_attente_paiement' } : null);
+      showPopup('Confirmation', 'Demande de réservation confirmée. En attente du paiement.', 'success');
+    } catch {
+      showPopup('Erreur', 'Impossible de confirmer cette réservation.', 'warning');
+    } finally { setActionLoading(null); }
+  };
+
+  const handleRefuser = async (id) => {
+    setActionLoading('refuse-' + id);
+    try {
+      await api.patch(`/reservations/${id}/`, { statut: 'refusee' });
+      setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'refusee' } : r));
+      if (selected?.id === id) setSelected(prev => prev ? { ...prev, statut: 'refusee' } : null);
+      showPopup('Refus', 'La réservation a été refusée.', 'info');
+    } catch {
+      showPopup('Erreur', 'Impossible de refuser cette réservation.', 'warning');
     } finally { setActionLoading(null); }
   };
 
@@ -246,15 +281,20 @@ export default function MesReservationsMobile() {
     </>
   );
 
-  /* ── Boutons d'action contextuels (CÔTÉ CLIENT) ─────────────────────── */
   const ActionButtons = ({ item, compact = false }) => {
+    const isClient = user?.type_compte === 'client';
     const btnStyle = compact
       ? { padding: '8px 12px', fontSize: '0.75rem', borderRadius: 10, flex: '1 0 auto' }
       : { flex: '1 1 calc(50% - 5px)', borderRadius: 14 };
+
+    const canCancel = isClient 
+      ? ['en_attente', 'en_attente_paiement', 'confirmee'].includes(item.statut)
+      : ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours'].includes(item.statut);
+
     return (
       <>
-        {/* Message — visible dès confirmation */}
-        {(item.confirmation || ['en_attente_paiement','confirmee','en_cours','terminee'].includes(item.statut)) && (
+        {/* Message — visible dès confirmation, caché si terminé */}
+        {(item.confirmation || ['en_attente_paiement','confirmee','en_cours'].includes(item.statut)) && item.statut !== 'terminee' && (
           <button onClick={(e) => { e?.stopPropagation(); navigate(`/chat?reservation=${item.id}`); }}
             className="mb-btn mb-btn-secondary" style={btnStyle}>
             <i className="bi bi-chat-dots-fill" style={{ color: '#38bdf8' }} /> Message
@@ -284,16 +324,38 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Payer — seulement Mobile Money & prix_fixe === true */}
-        {item.statut === 'en_attente_paiement' && !isCash(item.moyen_paiement) && item.prix_fixe && (
+        {/* Payer — seulement Mobile Money & prix_fixe === true (côté client) */}
+        {isClient && item.statut === 'en_attente_paiement' && !isCash(item.moyen_paiement) && item.prix_fixe && (
           <button onClick={(e) => { e?.stopPropagation(); setPayModal(item); setPayPhone(''); setPayError(''); }}
             className="mb-btn" style={{ ...btnStyle, background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: '#fff', border: 'none' }}>
             <i className="bi bi-credit-card-fill" /> Payer
           </button>
         )}
 
-        {/* Annuler — seulement quand en attente */}
-        {['en_attente', 'en_attente_paiement'].includes(item.statut) && (
+        {/* Pour le prestataire : Confirmer / Refuser si en_attente */}
+        {!isClient && item.statut === 'en_attente' && (
+          <>
+            <button
+              onClick={(e) => { e?.stopPropagation(); handleConfirmer(item.id); }}
+              disabled={actionLoading === `confirm-${item.id}`}
+              className="mb-btn mb-btn-primary"
+              style={{ ...btnStyle, background: 'linear-gradient(135deg, #10b981, #059669)', opacity: actionLoading === `confirm-${item.id}` ? 0.7 : 1 }}
+            >
+              {actionLoading === `confirm-${item.id}` ? 'Confirmation...' : 'Confirmer'}
+            </button>
+            <button
+              onClick={(e) => { e?.stopPropagation(); handleRefuser(item.id); }}
+              disabled={actionLoading === `refuse-${item.id}`}
+              className="mb-btn"
+              style={{ ...btnStyle, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444', opacity: actionLoading === `refuse-${item.id}` ? 0.7 : 1 }}
+            >
+              {actionLoading === `refuse-${item.id}` ? 'Refus...' : 'Refuser'}
+            </button>
+          </>
+        )}
+
+        {/* Annuler — seulement selon canCancel */}
+        {canCancel && (
           <button
             onClick={(e) => { e?.stopPropagation(); showPopup('Annuler', 'Confirmer l\'annulation ?', 'warning', () => handleCancel(item.id)); }}
             disabled={actionLoading === `cancel-${item.id}`}
@@ -304,9 +366,8 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-
-        {/* Terminer / Intervenu — le client confirme la fin de l'intervention */}
-        {['confirmee', 'en_cours'].includes(item.statut) && (
+        {/* Terminer / Intervenu — UNIQUEMENT pour le client */}
+        {isClient && ['confirmee', 'en_cours'].includes(item.statut) && (
           <button
             onClick={(e) => {
               e?.stopPropagation();
@@ -322,16 +383,16 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Déclarer Litige */}
-        {['confirmee', 'en_cours'].includes(item.statut) && (
+        {/* Déclarer Litige — UNIQUEMENT pour le client */}
+        {isClient && ['confirmee', 'en_cours'].includes(item.statut) && (
           <button onClick={(e) => { e?.stopPropagation(); setLitigeModal(item); setLitigeMotif(''); setLitigeDesc(''); setLitigeError(''); }}
             style={{ ...btnStyle, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#fca5a5', fontWeight: 700, cursor: 'pointer' }}>
             <i className="bi bi-exclamation-triangle-fill" /> Litige
           </button>
         )}
 
-        {/* Évaluer — après la fin du service */}
-        {item.statut === 'terminee' && !item.evaluation && (
+        {/* Évaluer — après la fin du service (côté client) */}
+        {isClient && item.statut === 'terminee' && !item.evaluation && (
           <button onClick={(e) => { e?.stopPropagation(); handleRate(item.id); }}
             className="mb-btn mb-btn-primary" style={{ ...btnStyle, background: 'linear-gradient(135deg,#0284c7,#4f46e5)' }}>
             <i className="bi bi-star-fill" /> Évaluer
