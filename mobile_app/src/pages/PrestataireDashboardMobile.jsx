@@ -391,12 +391,12 @@ export default function PrestataireDashboardMobile() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <div>
             <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '0 0 2px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              Bonjour, {user?.first_name || user?.username} ðŸ‘‹
+              Bonjour, {user?.first_name || user?.username} 👋
               {typeAbo === 'pro' && (
                 <span style={{ fontSize: '0.65rem', background: '#22c55e', color: 'white', padding: '3px 8px', borderRadius: 20, fontWeight: 800 }}>PRO</span>
               )}
               {typeAbo === 'prestige' && (
-                <span style={{ fontSize: '0.65rem', background: 'linear-gradient(135deg,#fbbf24,#d97706)', color: 'white', padding: '3px 8px', borderRadius: 20, fontWeight: 800 }}>âœ¦ PRESTIGE</span>
+                <span style={{ fontSize: '0.65rem', background: 'linear-gradient(135deg,#fbbf24,#d97706)', color: 'white', padding: '3px 8px', borderRadius: 20, fontWeight: 800 }}>✦ PRESTIGE</span>
               )}
             </h1>
             <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', margin: 0 }}>Espace Prestataire Partner</p>
@@ -466,7 +466,7 @@ export default function PrestataireDashboardMobile() {
               style={{ fontSize: '1.3rem', color: kycVerif === 'verifie' ? '#10b981' : kycVerif === 'en_cours' ? '#f59e0b' : '#ef4444' }} />
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--mb-text-main)' }}>
-                {kycVerif === 'verifie'  ? 'Profil Vérifié âœ“' :
+                {kycVerif === 'verifie'  ? 'Profil V\u00e9rifi\u00e9 \u2713' :
                  kycVerif === 'en_cours' ? 'Vérification en cours…' :
                  kycVerif === 'rejete'   ? 'Dossier rejeté' : 'Identité non vérifiée'}
               </div>
@@ -631,7 +631,7 @@ export default function PrestataireDashboardMobile() {
         )}
       </main>
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• MODALS â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      {/* ════════════════════════════ MODALS ════════════════════════════ */}
 
       {/* ── Modal Proposer un devis ── */}
       {showQuoteModal && selectedDemande && (
@@ -791,7 +791,7 @@ export default function PrestataireDashboardMobile() {
                       <div style={{ color: 'var(--mb-text-main)', fontSize: '0.82rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kycDocIdentite.name}</div>
                       <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem' }}>{(kycDocIdentite.size / 1024).toFixed(0)} Ko</div>
                     </div>
-                    <button onClick={() => setKycDocIdentite(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '1rem' }}>âœ•</button>
+                    <button onClick={() => setKycDocIdentite(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '1rem' }}>×</button>
                   </div>
                 )}
                 <input
@@ -835,7 +835,7 @@ export default function PrestataireDashboardMobile() {
                       <div style={{ color: 'var(--mb-text-main)', fontSize: '0.82rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kycDocCertif.name}</div>
                       <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem' }}>{(kycDocCertif.size / 1024).toFixed(0)} Ko</div>
                     </div>
-                    <button onClick={() => setKycDocCertif(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '1rem' }}>âœ•</button>
+                    <button onClick={() => setKycDocCertif(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '1rem' }}>×</button>
                   </div>
                 )}
                 <input
