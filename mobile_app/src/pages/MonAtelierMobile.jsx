@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import MobileHeader from '../components/MobileHeader';
@@ -7,8 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
 const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const MOYENS_TRANSPORT = ['Moto', 'Voiture', '� pied', 'Transport commun'];
-const VILLES_TOGO = ['Lom�', 'Kara', 'Kpalim�', 'Atakpam�', 'Sokod�', 'Ts�vi�', 'Dapaong'];
+const MOYENS_TRANSPORT = ['Moto', 'Voiture', 'à pied', 'Transport commun'];
+const VILLES_TOGO = ['Lomé', 'Kara', 'Kpalimé', 'Atakpamé', 'Sokodé', 'Tsévié', 'Dapaong'];
 
 function ensureScript(src, id) {
   return new Promise((resolve, reject) => {
@@ -52,7 +52,7 @@ export default function MonAtelierMobile() {
   const [typeLieu, setTypeLieu] = useState('Atelier');
   const [nomAtelier, setNomAtelier] = useState('');
   const [adresseAtelier, setAdresseAtelier] = useState('');
-  const [ville, setVille] = useState('Lom�');
+  const [ville, setVille] = useState('Lomé');
   const [selectedJours, setSelectedJours] = useState(['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']);
   const [moyenTransport, setMoyenTransport] = useState('Moto');
   const [experienceYears, setExperienceYears] = useState('');
@@ -129,7 +129,7 @@ export default function MonAtelierMobile() {
         
         if (cancelled) return;
         if (!window.maplibregl) {
-          setMapErr('Biblioth�que MapLibre GL introuvable.');
+          setMapErr('Bibliothéque MapLibre GL introuvable.');
           return;
         }
         if (!mapContainerRef.current) return;
@@ -223,11 +223,11 @@ export default function MonAtelierMobile() {
             setLongitude(lng);
             syncMapLocation(lat, lng);
           },
-          err => setMapErr(`Localisation �chou�e : ${err.message}`),
+          err => setMapErr(`Localisation échouée : ${err.message}`),
           { enableHighAccuracy: true, timeout: 10000 }
         );
       } else {
-        setMapErr('G�olocalisation non support�e par votre appareil.');
+        setMapErr('Géolocalisation non supportée par votre appareil.');
       }
     }
   };
@@ -259,11 +259,11 @@ export default function MonAtelierMobile() {
       if (typeLieu !== 'Independant') {
         const atelierForm = {
           nom: nomAtelier || `Atelier de ${user?.username || 'Partner'}`,
-          adresse: adresseAtelier || `Lom�, Togo`,
+          adresse: adresseAtelier || `Lomé, Togo`,
           latitude: latitude,
           longitude: longitude,
           telephone: telephoneAtelier || user?.username || '99000000',
-          description: `${typeLieu} - ${experienceYears || 0} ans d'exp�rience`,
+          description: `${typeLieu} - ${experienceYears || 0} ans d'expérience`,
           est_actif: true
         };
 
@@ -277,12 +277,12 @@ export default function MonAtelierMobile() {
         await api.patch(`/ateliers/${atelierId}/`, { est_actif: false });
       }
 
-      showToast('success', 'Informations de votre atelier enregistr�es avec succ�s !');
+      showToast('success', 'Informations de votre atelier enregistrées avec succés !');
       setTimeout(() => navigate('/prestataire/dashboard'), 1800);
     } catch (err) {
       console.error('Erreur sauvegarde atelier:', err);
       const backendErr = err.response?.data ? JSON.stringify(err.response.data) : '';
-      showToast('error', `Erreur lors de l'enregistrement: ${backendErr || 'V�rifiez votre connexion.'}`);
+      showToast('error', `Erreur lors de l'enregistrement: ${backendErr || 'Vérifiez votre connexion.'}`);
     } finally {
       setSaving(false);
     }
@@ -330,7 +330,7 @@ export default function MonAtelierMobile() {
                 Bienvenue chez Service Market !
               </p>
               <p style={{ margin: '4px 0 0', color: 'var(--mb-text-muted)', fontSize: '0.8rem', lineHeight: 1.4 }}>
-                Encore une �tape : compl�tez votre profil professionnel pour �tre visible par les clients.
+                Encore une étape : complétez votre profil professionnel pour étre visible par les clients.
               </p>
             </div>
           </div>
@@ -340,7 +340,7 @@ export default function MonAtelierMobile() {
             Informations sur votre atelier
           </h1>
           <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.85rem', margin: 0, lineHeight: 1.4 }}>
-            Renseignez votre lieu de travail et vos informations professionnelles pour �tre visible par les clients.
+            Renseignez votre lieu de travail et vos informations professionnelles pour étre visible par les clients.
           </p>
         </div>
 
@@ -373,9 +373,9 @@ export default function MonAtelierMobile() {
                 }}
               >
                 <option value="Atelier">Atelier / Garage</option>
-                <option value="Salon">Salon de coiffure / esth�tique</option>
+                <option value="Salon">Salon de coiffure / esthétique</option>
                 <option value="Boutique">Boutique / Magasin</option>
-                <option value="Independant">Prestataire mobile sans local (Ind�pendant)</option>
+                <option value="Independant">Prestataire mobile sans local (Indépendant)</option>
               </select>
             </div>
 
@@ -388,7 +388,7 @@ export default function MonAtelierMobile() {
                 type="text"
                 value={nomAtelier}
                 onChange={(e) => setNomAtelier(e.target.value)}
-                placeholder="Ex: Lom� Auto-M�canique"
+                placeholder="Ex: Lomé Auto-Mécanique"
                 style={{
                   width: '100%',
                   padding: '12px 14px',
@@ -402,11 +402,11 @@ export default function MonAtelierMobile() {
               />
             </div>
 
-            {/* 3. T�l�phone de l'atelier (requis pour le mod�le Atelier) */}
+            {/* 3. Téléphone de l'atelier (requis pour le modéle Atelier) */}
             {typeLieu !== 'Independant' && (
               <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
                 <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <i className="bi bi-telephone text-emerald-400" /> T�l�phone de l'atelier
+                  <i className="bi bi-telephone text-emerald-400" /> Téléphone de l'atelier
                 </label>
                 <input
                   type="text"
@@ -427,10 +427,10 @@ export default function MonAtelierMobile() {
               </div>
             )}
 
-            {/* 4. Ann�es d'exp�rience */}
+            {/* 4. Années d'expérience */}
             <div className="mb-card" style={{ background: 'var(--mb-card)', padding: 18 }}>
               <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                <i className="bi bi-award text-emerald-400" /> Ann�es d'exp�rience professionnelle
+                <i className="bi bi-award text-emerald-400" /> Années d'expérience professionnelle
               </label>
               <input
                 type="number"
@@ -519,7 +519,7 @@ export default function MonAtelierMobile() {
                 type="text"
                 value={adresseAtelier}
                 onChange={(e) => setAdresseAtelier(e.target.value)}
-                placeholder="Ex: Rue de l'Ocam, Lom�"
+                placeholder="Ex: Rue de l'Ocam, Lomé"
                 style={{
                   width: '100%',
                   padding: '12px 14px',
@@ -537,7 +537,7 @@ export default function MonAtelierMobile() {
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <i className="bi bi-map-fill text-emerald-400" /> Localisation GPS r�elle
+                      <i className="bi bi-map-fill text-emerald-400" /> Localisation GPS réelle
                     </label>
                     <button
                       type="button"
@@ -584,7 +584,7 @@ export default function MonAtelierMobile() {
               )}
 
               <label style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, marginTop: 12 }}>
-                <i className="bi bi-building text-emerald-400" /> Ville de r�sidence
+                <i className="bi bi-building text-emerald-400" /> Ville de résidence
               </label>
               <select
                 value={ville}

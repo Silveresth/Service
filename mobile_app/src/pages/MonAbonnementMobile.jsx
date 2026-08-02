@@ -28,7 +28,7 @@ export default function MonAbonnementMobile() {
       return;
     }
     if (!rechargePhone) {
-      setRechargeError('Entrez votre num�ro.');
+      setRechargeError('Entrez votre numéro.');
       return;
     }
     setSubmitting(true);
@@ -43,10 +43,10 @@ export default function MonAbonnementMobile() {
         const refreshed = await api.get('/prestataires/stats/');
         setProfile(refreshed.data);
         setRechargeModal(false);
-        showToast(`Votre compte a �t� recharg� de ${parseInt(rechargeMontant).toLocaleString()} FCFA !`);
+        showToast(`Votre compte a été rechargé de ${parseInt(rechargeMontant).toLocaleString()} FCFA !`);
       } else {
         setRechargeModal(false);
-        showToast("Recharge initi�e. Veuillez valider le paiement.");
+        showToast("Recharge initiée. Veuillez valider le paiement.");
       }
     } catch (err) {
       setRechargeError(err.response?.data?.error || "Erreur.");
@@ -82,15 +82,15 @@ export default function MonAbonnementMobile() {
         setProfile(refreshed.data);
         showToast(
           key === 'gratuit'
-            ? "Repass� sur la formule Gratuite."
-            : `Abonnement ${key.toUpperCase()} r�activ� sans frais !`
+            ? "Repassé sur la formule Gratuite."
+            : `Abonnement ${key.toUpperCase()} réactivé sans frais !`
         );
       } else {
         // Pay via solde
         await api.post('/prestataires/souscrire_abonnement/', { plan: key });
         const refreshed = await api.get('/prestataires/stats/');
         setProfile(refreshed.data);
-        showToast(`Abonnement ${key.toUpperCase()} activ� avec succ�s !`);
+        showToast(`Abonnement ${key.toUpperCase()} activé avec succés !`);
       }
     } catch (err) {
       setPayError(err.response?.data?.error || "Erreur de communication avec le serveur.");
@@ -102,7 +102,7 @@ export default function MonAbonnementMobile() {
 
   const handlePayMobileMoney = async () => {
     const key = planKey[selectedPlan];
-    if (!payPhone) { setPayError('Entrez votre num�ro de t�l�phone.'); return; }
+    if (!payPhone) { setPayError('Entrez votre numéro de téléphone.'); return; }
     setSubmitting(true);
     setPayError('');
     try {
@@ -114,9 +114,9 @@ export default function MonAbonnementMobile() {
       if (res.data.already_paid || res.data.type_abonnement) {
         const refreshed = await api.get('/prestataires/stats/');
         setProfile(refreshed.data);
-        showToast(res.data.message || `Abonnement ${key.toUpperCase()} activ� !`);
+        showToast(res.data.message || `Abonnement ${key.toUpperCase()} activé !`);
       } else {
-        showToast("Paiement Mobile Money initi�. Validez la demande sur votre t�l�phone.");
+        showToast("Paiement Mobile Money initié. Validez la demande sur votre téléphone.");
       }
     } catch (err) {
       setPayError(err.response?.data?.error || "Erreur de paiement.");
@@ -220,13 +220,13 @@ export default function MonAbonnementMobile() {
             padding: '4px 12px', borderRadius: 50, fontSize: '0.78rem',
             fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em'
           }}>
-            Passez � la vitesse sup�rieure
+            Passez é la vitesse supérieure
           </span>
           <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.5rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '8px 0 4px' }}>
-            Boostez votre visibilit� Togo
+            Boostez votre visibilité Togo
           </h1>
           <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.88rem', margin: 0 }}>
-            Recevez 5x plus de demandes clients et un badge v�rifi�.
+            Recevez 5x plus de demandes clients et un badge vérifié.
           </p>
         </div>
 
@@ -266,16 +266,16 @@ export default function MonAbonnementMobile() {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: 'var(--mb-text-muted)', marginTop: 12 }}>
-              <div>? Jusqu'� 10 services actifs</div>
-              <div>? Commission r�duite � 3%</div>
-              <div>? 10 r�servations re�ues par jour</div>
-              <div>? Positionnement prioritaire en t�te de recherche</div>
-              <div>? Badge Pro vert v�rifi�</div>
-              <div>? Alertes Push instantan�es</div>
+              <div>? Jusqu'é 10 services actifs</div>
+              <div>? Commission réduite é 3%</div>
+              <div>? 10 réservations reéues par jour</div>
+              <div>? Positionnement prioritaire en téte de recherche</div>
+              <div>? Badge Pro vert vérifié</div>
+              <div>? Alertes Push instantanées</div>
             </div>
             {isReactivationGratuite('pro') && (
               <div style={{ marginTop: 10, background: 'rgba(16,185,129,0.12)', color: '#10b981', padding: '6px 12px', borderRadius: 10, fontSize: '0.78rem', fontWeight: 700 }}>
-                ? R�activation gratuite disponible
+                ? Réactivation gratuite disponible
               </div>
             )}
           </div>
@@ -315,15 +315,15 @@ export default function MonAbonnementMobile() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: 'var(--mb-text-muted)', marginTop: 12 }}>
               <div>? Tout le plan Pro inclus</div>
               <div>? 0% de commission (100% de gains)</div>
-              <div>? Services illimit�s</div>
-              <div>? R�servations illimit�es par jour</div>
-              <div>? Badge Prestige dor� exclusif</div>
+              <div>? Services illimités</div>
+              <div>? Réservations illimitées par jour</div>
+              <div>? Badge Prestige doré exclusif</div>
               <div>? Support VIP prioritaire 24/7</div>
-              <div>? Acc�s aux grandes entreprises et appels d'offres</div>
+              <div>? Accés aux grandes entreprises et appels d'offres</div>
             </div>
             {isReactivationGratuite('prestige') && (
               <div style={{ marginTop: 10, background: 'rgba(251,191,36,0.12)', color: '#fbbf24', padding: '6px 12px', borderRadius: 10, fontSize: '0.78rem', fontWeight: 700 }}>
-                ? R�activation gratuite disponible
+                ? Réactivation gratuite disponible
               </div>
             )}
           </div>
@@ -356,7 +356,7 @@ export default function MonAbonnementMobile() {
               </div>
             </div>
             <div style={{ fontSize: '0.85rem', color: 'var(--mb-text-muted)' }}>
-              Jusqu'� 3 services actifs, 3 r�servations re�ues par jour et 15% de commission.
+              Jusqu'é 3 services actifs, 3 réservations reéues par jour et 15% de commission.
             </div>
           </div>
         </div>
@@ -394,7 +394,7 @@ export default function MonAbonnementMobile() {
               >
                 {submitting ? <i className="bi bi-hourglass-split" /> : null}
                 {isReactivationGratuite(planKey[selectedPlan])
-                  ? ' ? R�activer sans frais'
+                  ? ' ? Réactiver sans frais'
                   : ` Activer via solde (${selectedPlan === 'PRESTIGE' ? '15 000' : '5 000'} FCFA)`
                 }
               </button>
@@ -416,7 +416,7 @@ export default function MonAbonnementMobile() {
                 type="tel"
                 value={payPhone}
                 onChange={(e) => setPayPhone(e.target.value)}
-                placeholder="Num�ro de t�l�phone (ex: 90123456)"
+                placeholder="Numéro de téléphone (ex: 90123456)"
                 style={{
                   width: '100%', padding: '12px 14px', background: 'var(--mb-surface)',
                   border: '1px solid var(--mb-border)', borderRadius: 14,
@@ -515,7 +515,7 @@ export default function MonAbonnementMobile() {
             />
 
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', marginBottom: 6, textTransform: 'uppercase' }}>
-              R�seau Mobile Money
+              Réseau Mobile Money
             </label>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
               <button
@@ -545,13 +545,13 @@ export default function MonAbonnementMobile() {
             </div>
 
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--mb-text-muted)', marginBottom: 6, textTransform: 'uppercase' }}>
-              Num�ro de t�l�phone
+              Numéro de téléphone
             </label>
             <input
               type="tel"
               value={rechargePhone}
               onChange={e => setRechargePhone(e.target.value)}
-              placeholder="Num�ro (ex: 90123456)"
+              placeholder="Numéro (ex: 90123456)"
               style={{
                 width: '100%', padding: '12px 14px', background: 'var(--mb-surface)',
                 border: '1px solid var(--mb-border)', borderRadius: 14,

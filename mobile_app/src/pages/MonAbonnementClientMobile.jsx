@@ -32,8 +32,8 @@ export default function MonAbonnementClientMobile() {
       updateUser(res.data);
       showToast(
         planKey === 'gratuit'
-          ? "Retour au plan Gratuit effectu�."
-          : "F�licitations ! Votre Pack Drive est maintenant activ� pour 30 jours."
+          ? "Retour au plan Gratuit effectué."
+          : "Félicitations ! Votre Pack Drive est maintenant activé pour 30 jours."
       );
       setTimeout(() => {
         navigate('/compte');
@@ -49,7 +49,7 @@ export default function MonAbonnementClientMobile() {
   const handlePayMobileMoney = () => {
     if (selectedPlan === 'DRIVE') {
       if (!payPhone) {
-        setPayError('Veuillez entrer votre num�ro de t�l�phone.');
+        setPayError('Veuillez entrer votre numéro de téléphone.');
         return;
       }
       handleSubscribe('drive');
@@ -102,7 +102,7 @@ export default function MonAbonnementClientMobile() {
               )}
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase' }}>R�servations</div>
+              <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase' }}>Réservations</div>
               <div style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1.15rem', color: isDriveActive ? '#38bdf8' : '#f59e0b' }}>
                 {isDriveActive ? '10 / jour' : '2 / jour'}
               </div>
@@ -116,13 +116,13 @@ export default function MonAbonnementClientMobile() {
             padding: '4px 12px', borderRadius: 50, fontSize: '0.78rem',
             fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em'
           }}>
-            Vitesse Sup�rieure Client
+            Vitesse Supérieure Client
           </span>
           <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.5rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '8px 0 4px' }}>
             Activez votre Pack Drive
           </h1>
           <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.88rem', margin: 0 }}>
-            Trouvez les meilleurs prestataires et r�servez sans limites.
+            Trouvez les meilleurs prestataires et réservez sans limites.
           </p>
         </div>
 
@@ -162,10 +162,10 @@ export default function MonAbonnementClientMobile() {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: 'var(--mb-text-muted)', marginTop: 12 }}>
-              <div>? Jusqu'� 10 r�servations de services par jour</div>
+              <div>? Jusqu'é 10 réservations de services par jour</div>
               <div>? Support client prioritaire 24/7</div>
-              <div>? Alertes de disponibilit� des artisans favoris</div>
-              <div>? Sans engagement, r�siliation en 1 clic</div>
+              <div>? Alertes de disponibilité des artisans favoris</div>
+              <div>? Sans engagement, résiliation en 1 clic</div>
             </div>
           </div>
 
@@ -197,7 +197,7 @@ export default function MonAbonnementClientMobile() {
               </div>
             </div>
             <div style={{ fontSize: '0.85rem', color: 'var(--mb-text-muted)' }}>
-              Limite stricte de 2 r�servations de services par jour.
+              Limite stricte de 2 réservations de services par jour.
             </div>
           </div>
         </div>
@@ -235,7 +235,7 @@ export default function MonAbonnementClientMobile() {
                 type="tel"
                 value={payPhone}
                 onChange={(e) => setPayPhone(e.target.value)}
-                placeholder="Num�ro Mobile Money (ex: 90123456)"
+                placeholder="Numéro Mobile Money (ex: 90123456)"
                 style={{
                   width: '100%', padding: '12px 14px', background: 'var(--mb-bg)',
                   border: '1px solid var(--mb-border)', borderRadius: 14,
