@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
@@ -28,6 +28,7 @@ export default function ChatMobile() {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [loadingRes, setLoadingRes] = useState(true);
+  const [lightboxMedia, setLightboxMedia] = useState(null); // { url, type: 'image' | 'video' }
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [chatError, setChatError] = useState('');
   const [sending, setSending] = useState(false);
@@ -628,7 +629,7 @@ export default function ChatMobile() {
                         src={imageSrc}
                         alt="media"
                         style={{ width: '100%', borderRadius: 10, marginTop: text ? 8 : 0, cursor: 'pointer' }}
-                        onClick={() => window.open(imageSrc, '_blank')}
+                        onClick={() => setLightboxMedia({ url: imageSrc, type: 'image' })}
                       />
                     )}
                     <div style={{ fontSize: '0.68rem', color: mine ? 'rgba(255,255,255,0.65)' : '#475569', textAlign: 'right', marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
@@ -908,6 +909,36 @@ export default function ChatMobile() {
           </div>
         )}
       </main>
+
+      {/* Lightbox intégrée */}
+      {lightboxMedia && (
+        <div 
+          onClick={() => setLightboxMedia(null)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 100000,
+            background: 'rgba(0,0,0,0.95)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 16
+          }}
+        >
+          <button 
+            onClick={() => setLightboxMedia(null)}
+            style={{
+              position: 'absolute', top: 'calc(20px + env(safe-area-inset-top, 0px))', right: 20,
+              background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none',
+              width: 44, height: 44, borderRadius: '50%', fontSize: '1.5rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+            }}
+          >
+            <i className="bi bi-x" />
+          </button>
+          {lightboxMedia.type === 'image' ? (
+            <img src={lightboxMedia.url} alt="Aperçu" style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain', borderRadius: 8 }} />
+          ) : (
+            <video src={lightboxMedia.url} controls autoPlay style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
+          )}
+        </div>
+      )}
 
       <MobileBottomNav />
     </>

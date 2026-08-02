@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -355,113 +355,6 @@ export default function ServiceDetailMobile() {
               </div>
             )}
 
-            {/* Atelier Info & GPS Button */}
-            {atelier && (
-              <div style={{
-                marginTop: 16,
-                background: 'linear-gradient(135deg, rgba(16,185,129,0.06) 0%, rgba(2,132,199,0.04) 100%)',
-                border: '1px solid rgba(16,185,129,0.2)',
-                borderRadius: 18,
-                padding: 16,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12
-              }}>
-                {/* Atelier Header */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{
-                    width: 44, height: 44, borderRadius: 14,
-                    background: 'rgba(16,185,129,0.15)',
-                    color: '#10b981',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: '1.3rem', flexShrink: 0
-                  }}>
-                    <i className="bi bi-shop-window" />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--mb-text-main)' }}>
-                      {atelier.nom}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700, marginTop: 1 }}>
-                      Atelier certifié
-                    </div>
-                  </div>
-                  {atelier.est_actif && (
-                    <div style={{
-                      marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4,
-                      background: 'rgba(16,185,129,0.12)', borderRadius: 20, padding: '3px 8px'
-                    }}>
-                      <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#10b981' }}>Ouvert</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Atelier Address */}
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                  <i className="bi bi-geo-alt-fill" style={{ color: '#10b981', marginTop: 2, flexShrink: 0 }} />
-                  <div>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--mb-text-sub)', marginBottom: 2 }}>Adresse</div>
-                    <div style={{ fontSize: '0.82rem', color: 'var(--mb-text-muted)', lineHeight: 1.4 }}>{atelier.adresse}</div>
-                  </div>
-                </div>
-
-                {/* Atelier Description */}
-                {atelier.description && (
-                  <div style={{
-                    background: 'var(--mb-bg)', borderRadius: 12, padding: '10px 12px',
-                    border: '1px solid var(--mb-border)'
-                  }}>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--mb-text-sub)', fontWeight: 700, marginBottom: 4 }}>Description</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--mb-text-muted)', lineHeight: 1.45, fontStyle: 'italic' }}>« {atelier.description} »</div>
-                  </div>
-                )}
-
-                {/* Action Buttons */}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    onClick={() => setGpsAtelier(atelier)}
-                    style={{
-                      flex: 1, padding: '10px 14px', borderRadius: 12,
-                      background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-                      color: '#fff', border: 'none', fontWeight: 700, fontSize: '0.8rem',
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
-                    }}
-                  >
-                    <i className="bi bi-compass-fill" /> GPS
-                  </button>
-                  {atelier.telephone && (
-                    <a
-                      href={`tel:${atelier.telephone}`}
-                      style={{
-                        flex: 1, padding: '10px 14px', borderRadius: 12,
-                        background: 'var(--mb-surface)', color: 'var(--mb-text-main)',
-                        border: '1px solid var(--mb-border)', fontWeight: 700, fontSize: '0.8rem',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                        textDecoration: 'none'
-                      }}
-                    >
-                      <i className="bi bi-telephone-fill" /> Appeler
-                    </a>
-                  )}
-                  {atelier.telephone && (
-                    <a
-                      href={`https://wa.me/228${atelier.telephone}`}
-                      target="_blank" rel="noreferrer"
-                      style={{
-                        width: 44, height: 44, borderRadius: 12,
-                        background: '#25D366', color: '#fff',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: '1.1rem', textDecoration: 'none', flexShrink: 0
-                      }}
-                    >
-                      <i className="bi bi-whatsapp" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
-            {/* Report provider button */}
             <div style={{ marginTop: 16, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 14 }}>
               <button
                 onClick={() => {
@@ -543,7 +436,7 @@ export default function ServiceDetailMobile() {
         )}
       </main>
 
-      {/* Booking and Contact Footer */}
+      {/* Booking Footer only (without Discuter button) */}
       <div style={{
         position: 'fixed',
         bottom: 0, left: 0, right: 0,
@@ -556,27 +449,10 @@ export default function ServiceDetailMobile() {
         zIndex: 990
       }}>
         <button
-          onClick={() => navigate(`/chat?recipient=${service.prestataire?.id}`)}
-          style={{
-            flex: 1,
-            padding: '14px',
-            borderRadius: 14,
-            background: 'var(--mb-card)',
-            border: '1.5px solid rgba(2, 132, 199, 0.25)',
-            color: '#38bdf8',
-            fontWeight: 700,
-            fontSize: '0.9rem',
-            cursor: 'pointer',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
-          }}
-        >
-          <i className="bi bi-chat-dots-fill" /> Discuter
-        </button>
-        <button
           onClick={() => navigate(`/booking-wizard?service=${service.id}`)}
           className="mb-btn mb-btn-primary"
           style={{
-            flex: 2,
+            flex: 1,
             padding: '14px',
             borderRadius: 14,
             background: 'linear-gradient(135deg, #0284c7 0%, #4f46e5 100%)',

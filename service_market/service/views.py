@@ -3981,10 +3981,10 @@ def mes_points_fidelite(request):
     except Exception:
         return Response({'error': 'Non prestataire'}, status=403)
 
-    # Calcul dynamique basé sur les réservations et services du prestataire
-    total_reservations = Reservation.objects.filter(service__prestataire=prest).count()
+    # Calcul dynamique basé uniquement sur les réservations terminées et les services créés
+    total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
     services_count = Service.objects.filter(prestataire=prest).count()
-    points = (total_reservations * 10) + (services_count * 5)
+    points = (total_reservations * 15) + (services_count * 5)
 
     if points < 50:
         niveau = 'bronze'

@@ -21,8 +21,8 @@ export default function MobileBottomNav() {
   const providerTabs = [
     { to: '/prestataire/dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
     { to: '/prestataire/mes-services', label: 'Services', icon: 'bi-grid-fill' },
+    { to: '/reservations', label: 'Réservations', icon: 'bi-receipt-cutoff' },
     { to: '/chat', label: 'Messages', icon: 'bi-chat-dots-fill' },
-    { to: '/prestataire/abonnement', label: 'Abonnement', icon: 'bi-star-fill' },
     { to: '/compte', label: 'Profil', icon: 'bi-person-fill' },
   ];
 

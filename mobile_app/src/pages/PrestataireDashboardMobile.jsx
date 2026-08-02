@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -6,26 +6,26 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import LeafletGPSInterne from '../components/LeafletGPSInterne';
 
-/* â”€â”€ Statuts de rÃ©servation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* â”€â”€ Statuts de réservation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const STATUT_CFG = {
   en_attente:          { label: 'En attente',      color: '#f59e0b', bg: 'rgba(245,158,11,0.12)',  icon: 'bi-hourglass-split' },
   en_attente_paiement: { label: 'Paiement client', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)',  icon: 'bi-credit-card-fill' },
-  confirmee:           { label: 'ConfirmÃ©e',        color: '#38bdf8', bg: 'rgba(56,189,248,0.12)',  icon: 'bi-check-circle-fill' },
+  confirmee:           { label: 'Confirmée',        color: '#38bdf8', bg: 'rgba(56,189,248,0.12)',  icon: 'bi-check-circle-fill' },
   en_cours:            { label: 'En cours',         color: '#a855f7', bg: 'rgba(168,85,247,0.12)', icon: 'bi-tools' },
-  terminee:            { label: 'TerminÃ©e',         color: '#10b981', bg: 'rgba(16,185,129,0.12)', icon: 'bi-patch-check-fill' },
-  annulee:             { label: 'AnnulÃ©e',          color: '#ef4444', bg: 'rgba(239,68,68,0.12)',  icon: 'bi-x-circle-fill' },
-  refusee:             { label: 'RefusÃ©e',          color: '#ef4444', bg: 'rgba(239,68,68,0.12)',  icon: 'bi-slash-circle-fill' },
+  terminee:            { label: 'Terminée',         color: '#10b981', bg: 'rgba(16,185,129,0.12)', icon: 'bi-patch-check-fill' },
+  annulee:             { label: 'Annulée',          color: '#ef4444', bg: 'rgba(239,68,68,0.12)',  icon: 'bi-x-circle-fill' },
+  refusee:             { label: 'Refusée',          color: '#ef4444', bg: 'rgba(239,68,68,0.12)',  icon: 'bi-slash-circle-fill' },
   en_litige:           { label: 'En litige',        color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: 'bi-exclamation-triangle-fill' },
 };
 
-/* â”€â”€ Badges fidÃ©litÃ© â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* â”€â”€ Badges fidélité â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const BADGES = [
   { level: 'Platine', min: 10, color: '#6366f1', bg: 'rgba(99,102,241,0.15)', icon: 'bi-gem' },
   { level: 'Or',      min: 5,  color: '#d97706', bg: 'rgba(217,119,6,0.15)',  icon: 'bi-trophy-fill' },
   { level: 'Bronze',  min: 0,  color: '#92400e', bg: 'rgba(146,64,14,0.15)', icon: 'bi-award-fill' },
 ];
 const getBadge = (n) => BADGES.find(b => (n || 0) >= b.min) || BADGES[2];
-const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'â€”';
+const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
 /* â”€â”€ Composant principal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 export default function PrestataireDashboardMobile() {
@@ -35,6 +35,7 @@ export default function PrestataireDashboardMobile() {
   /* â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const [activeTab,      setActiveTab]      = useState('demandes');
   const [reservations,   setReservations]   = useState([]);
+  const [lightboxMedia,  setLightboxMedia]  = useState(null); // { url, type: 'image' | 'video' }
   const [stats,          setStats]          = useState(null);
   const [retraitHistory, setRetraitHistory] = useState([]);
   const [portfolioItems, setPortfolioItems] = useState([]);
@@ -99,7 +100,7 @@ export default function PrestataireDashboardMobile() {
         setStats(statsRes.data);
         setPortfolioItems(statsRes.data.portfolio || []);
       }
-      // RÃ©servations
+      // Réservations
       const rawRes = resRes?.data || [];
       const list   = Array.isArray(rawRes) ? rawRes : (rawRes.results || []);
       setReservations(list);
@@ -176,7 +177,7 @@ export default function PrestataireDashboardMobile() {
     return () => window.removeEventListener('ws_message', handleWsMessage);
   }, []);
 
-  /* â”€â”€ Statut d'activitÃ© â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* â”€â”€ Statut d'activité â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const handleStatutActiviteChange = async (next) => {
     setStatutActivite(next);
     try {
@@ -185,14 +186,14 @@ export default function PrestataireDashboardMobile() {
     } catch { /* silent */ }
   };
 
-  /* â”€â”€ Actions rÃ©servations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* â”€â”€ Actions réservations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
   // CONFIRMER (en_attente â†’ en_attente_paiement ou confirmee)
   const handleConfirmer = async (id) => {
     try {
       const res = await api.post(`/reservations/${id}/confirmer/`);
       setReservations(prev => prev.map(r => r.id === id ? res.data : r));
-      showToast('RÃ©servation confirmÃ©e !');
+      showToast('Réservation confirmÃ©e !');
     } catch (e) {
       showPopup('Erreur', e.response?.data?.error || 'Impossible de confirmer.', 'warning');
     }
@@ -263,7 +264,7 @@ export default function PrestataireDashboardMobile() {
         telephone: r.client?.user?.telephone || ''
       });
     } else {
-      showToast("Cette rÃ©servation n'a pas de coordonnÃ©es GPS.");
+      showToast("Cette réservation n'a pas de coordonnÃ©es GPS.");
     }
   };
 
@@ -293,7 +294,7 @@ export default function PrestataireDashboardMobile() {
   /* â”€â”€ KYC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const handleKycSubmit = async () => {
     if (!kycDocIdentite && !kycDocCertif) {
-      showPopup('Documents manquants', 'Ajoutez au moins votre piÃ¨ce d\'identitÃ©.', 'warning');
+      showPopup('Documents manquants', 'Ajoutez au moins votre pièce d\'identité.', 'warning');
       return;
     }
     setKycUploading(true);
@@ -397,7 +398,7 @@ export default function PrestataireDashboardMobile() {
             <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', margin: 0 }}>Espace Prestataire Partner</p>
           </div>
 
-          {/* Statut d'activitÃ© */}
+          {/* Statut d'activité */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--mb-text-sub)', marginBottom: 4, fontWeight: 700 }}>STATUT</span>
             <select
@@ -441,9 +442,9 @@ export default function PrestataireDashboardMobile() {
               </button>
               <button
                 onClick={() => setShowRetraitHist(true)}
-                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--mb-border)', color: 'var(--mb-text-muted)', padding: '8px 10px', borderRadius: 12, fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}
+                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--mb-border)', color: 'var(--mb-text-muted)', padding: '8px 14px', borderRadius: 12, fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
               >
-                <i className="bi bi-clock-history" />
+                <i className="bi bi-clock-history" /> Historique
               </button>
             </div>
           </div>
@@ -463,9 +464,9 @@ export default function PrestataireDashboardMobile() {
               <div style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--mb-text-main)' }}>
                 {kycVerif === 'verifie'  ? 'Profil VÃ©rifiÃ© âœ“' :
                  kycVerif === 'en_cours' ? 'VÃ©rification en coursâ€¦' :
-                 kycVerif === 'rejete'   ? 'Dossier rejetÃ©' : 'IdentitÃ© non vÃ©rifiÃ©e'}
+                 kycVerif === 'rejete'   ? 'Dossier rejetÃ©' : 'Identité non vÃ©rifiÃ©e'}
               </div>
-              <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', marginTop: 1 }}>+80% de rÃ©servations avec un profil vÃ©rifiÃ©</div>
+              <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', marginTop: 1 }}>+80% de réservations avec un profil vÃ©rifiÃ©</div>
             </div>
           </div>
           {(kycVerif === 'non_verifie' || kycVerif === 'rejete' || !kycVerif) && (
@@ -479,7 +480,7 @@ export default function PrestataireDashboardMobile() {
         {/* â”€â”€ Stats rapides â”€â”€ */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 16 }}>
           {[
-            { val: avgNote ? `${parseFloat(avgNote).toFixed(1)} â˜…` : 'â€”', label: `Avis clients (${nbNotes})`, color: '#f59e0b', icon: 'bi-star-fill' },
+            { val: avgNote ? `${parseFloat(avgNote).toFixed(1)} ★` : '—', label: `Avis clients (${nbNotes})`, color: '#f59e0b', icon: 'bi-star-fill' },
             { val: `${acceptRate.toFixed(0)}%`,                            label: 'Taux d\'acceptation',        color: '#3b82f6', icon: 'bi-graph-up-arrow' },
             { val: servicesCount,                                           label: 'Services actifs',            color: '#10b981', icon: 'bi-grid-fill' },
             { val: `${points} pts`,                                         label: `Niveau ${badge.level}`,      color: badge.color, icon: badge.icon },
@@ -530,7 +531,7 @@ export default function PrestataireDashboardMobile() {
               alignItems: 'center', gap: 6, transition: 'all 0.2s',
             }}>
               <i className="bi bi-calendar-check-fill" style={{ fontSize: '1.2rem', color: '#f59e0b' }} />
-              <span style={{ color: 'var(--mb-text-muted)', fontSize: '0.63rem', fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Toutes mes rÃ©servations</span>
+              <span style={{ color: 'var(--mb-text-muted)', fontSize: '0.63rem', fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Toutes mes réservations</span>
             </button>
           </div>
         </div>
@@ -578,7 +579,7 @@ export default function PrestataireDashboardMobile() {
                           <i className="bi bi-hourglass-split" /> Nouvelles demandes ({pendingReq.length})
                         </div>
                         {pendingReq.map(d => (
-                          <DemandeCard key={d.id} r={d} onConfirmer={handleConfirmer} onRefuser={id => showPopup('Refuser', 'Refuser cette demande ?', 'warning', () => handleRefuser(id))} onDevis={openQuoteModal} onChat={handleChat} />
+                          <DemandeCard key={d.id} r={d} onConfirmer={handleConfirmer} onRefuser={id => showPopup('Refuser', 'Refuser cette demande ?', 'warning', () => handleRefuser(id))} onDevis={openQuoteModal} onChat={handleChat} onViewMedia={setLightboxMedia} />
                         ))}
                       </>
                     )}
@@ -607,7 +608,7 @@ export default function PrestataireDashboardMobile() {
                   <p style={{ color: 'var(--mb-text-muted)', marginTop: 12, fontSize: '0.85rem' }}>Aucune mission active en cours.</p>
                 </div>
               ) : activeMiss.map(d => (
-                <ActiveCard key={d.id} r={d} onDemarrer={handleDemarrer} onTerminer={id => showPopup('Terminer', 'Marquer la mission comme terminÃ©e ?', 'info', () => handleTerminer(id))} onChat={handleChat} onIntervenir={handleIntervenir} onDevis={openQuoteModal} />
+                <ActiveCard key={d.id} r={d} onDemarrer={handleDemarrer} onTerminer={id => showPopup('Terminer', 'Marquer la mission comme terminée ?', 'info', () => handleTerminer(id))} onChat={handleChat} onIntervenir={handleIntervenir} onDevis={openQuoteModal} onViewMedia={setLightboxMedia} />
               ))
             )}
 
@@ -638,7 +639,7 @@ export default function PrestataireDashboardMobile() {
               Proposer un devis
             </h3>
             <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', marginBottom: 18 }}>
-              Pour {selectedDemande.client?.first_name || selectedDemande.client?.username || 'le client'} â€” {selectedDemande.service?.nom || 'service'}
+              Pour {selectedDemande.client?.first_name || selectedDemande.client?.username || 'le client'} — {selectedDemande.service?.nom || 'service'}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 }}>
               <div>
@@ -764,7 +765,7 @@ export default function PrestataireDashboardMobile() {
           <div className="mb-sheet-content">
             <div className="mb-sheet-handle" />
             <h3 style={{ fontFamily: 'Outfit', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 4 }}>
-              <i className="bi bi-patch-check-fill" style={{ color: '#10b981', marginRight: 8 }} />VÃ©rification d'identitÃ© (KYC)
+              <i className="bi bi-patch-check-fill" style={{ color: '#10b981', marginRight: 8 }} />VÃ©rification d'identité (KYC)
             </h3>
             <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', marginBottom: 18, lineHeight: 1.5 }}>
               Votre dossier sera examinÃ© dans les 24-48h. Vous recevrez une notification dÃ¨s la validation.
@@ -774,10 +775,10 @@ export default function PrestataireDashboardMobile() {
               Formats acceptÃ©s : JPG, PNG, PDF Â· Max 5 Mo par fichier
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 }}>
-              {/* PiÃ¨ce d'identitÃ© */}
+              {/* Pièce d'identité */}
               <div>
                 <label style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 8, fontWeight: 700 }}>
-                  <i className="bi bi-card-text" style={{ color: '#3b82f6', marginRight: 6 }} />PiÃ¨ce d'identitÃ© (CNI, Passeport) *
+                  <i className="bi bi-card-text" style={{ color: '#3b82f6', marginRight: 6 }} />Pièce d'identité (CNI, Passeport) *
                 </label>
                 {kycDocIdentite && (
                   <div style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: 12, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -818,10 +819,10 @@ export default function PrestataireDashboardMobile() {
                 </div>
               </div>
 
-              {/* DiplÃ´me / Attestation */}
+              {/* Diplôme / Attestation */}
               <div>
                 <label style={{ fontSize: '0.78rem', color: 'var(--mb-text-muted)', display: 'block', marginBottom: 8, fontWeight: 700 }}>
-                  <i className="bi bi-award-fill" style={{ color: '#10b981', marginRight: 6 }} />DiplÃ´me / Attestation (optionnel)
+                  <i className="bi bi-award-fill" style={{ color: '#10b981', marginRight: 6 }} />Diplôme / Attestation (optionnel)
                 </label>
                 {kycDocCertif && (
                   <div style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: 12, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -943,7 +944,7 @@ export default function PrestataireDashboardMobile() {
                 </div>
                 <button onClick={handlePortfolioAdd} disabled={portfolioLoading || portfolioFiles.length === 0}
                   style={{ padding: '10px', borderRadius: 12, border: 'none', background: portfolioFiles.length === 0 ? '#334155' : 'linear-gradient(135deg,#7c3aed,#0284c7)', color: '#fff', fontWeight: 800, fontSize: '0.85rem', cursor: portfolioLoading || portfolioFiles.length === 0 ? 'not-allowed' : 'pointer', opacity: portfolioFiles.length === 0 ? 0.6 : 1 }}>
-                  {portfolioLoading ? 'TÃ©lÃ©versementâ€¦' : <><i className="bi bi-cloud-arrow-up-fill" /> Ajouter au portfolio</>}
+                  {portfolioLoading ? 'Téléversementâ€¦' : <><i className="bi bi-cloud-arrow-up-fill" /> Ajouter au portfolio</>}
                 </button>
               </div>
             </div>
@@ -1014,6 +1015,36 @@ export default function PrestataireDashboardMobile() {
         />
       )}
 
+      {/* Lightbox intégrée */}
+      {lightboxMedia && (
+        <div 
+          onClick={() => setLightboxMedia(null)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 100000,
+            background: 'rgba(0,0,0,0.95)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 16
+          }}
+        >
+          <button 
+            onClick={() => setLightboxMedia(null)}
+            style={{
+              position: 'absolute', top: 'calc(20px + env(safe-area-inset-top, 0px))', right: 20,
+              background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none',
+              width: 44, height: 44, borderRadius: '50%', fontSize: '1.5rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+            }}
+          >
+            <i className="bi bi-x" />
+          </button>
+          {lightboxMedia.type === 'image' ? (
+            <img src={lightboxMedia.url} alt="Aperçu" style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain', borderRadius: 8 }} />
+          ) : (
+            <video src={lightboxMedia.url} controls autoPlay style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
+          )}
+        </div>
+      )}
+
       <MobileBottomNav />
     </>
   );
@@ -1023,7 +1054,7 @@ export default function PrestataireDashboardMobile() {
    SOUS-COMPOSANTS CARTES
 â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
-function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat }) {
+function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }) {
   const [localLoading, setLocalLoading] = React.useState(null); // 'confirmer' | 'refuser'
   const clientName = `${r.client?.first_name || ''} ${r.client?.last_name || ''}`.trim() || r.client?.username || 'Client';
   const dateStr    = r.date_debut ? new Date(r.date_debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
@@ -1071,9 +1102,9 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat }) {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
                 {photos.map((url, idx) => (
-                  <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ display: 'block', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--mb-border)' }}>
+                  <div key={idx} onClick={() => onViewMedia && onViewMedia({ url, type: 'image' })} style={{ display: 'block', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--mb-border)', cursor: 'pointer' }}>
                     <img src={url} alt={`Photo ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  </a>
+                  </div>
                 ))}
               </div>
             </div>
@@ -1135,7 +1166,7 @@ function WaitPayCard({ r, onChat, onDevis }) {
       <h3 style={{ fontFamily: 'Outfit', fontSize: '0.95rem', color: 'var(--mb-text-main)', margin: '0 0 4px', fontWeight: 800 }}>{clientName}</h3>
       <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.75rem', margin: '0 0 12px' }}>
         <i className="bi bi-clock-fill" style={{ marginRight: 4 }} />
-        {showFixPrice ? 'RÃ©servation confirmÃ©e. Fixez le prix final pour le client.' : 'En attente du paiement clientâ€¦'}
+        {showFixPrice ? 'Réservation confirmÃ©e. Fixez le prix final pour le client.' : 'En attente du paiement clientâ€¦'}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: showFixPrice ? '1fr 1fr' : '1fr', gap: 8 }}>
         <button onClick={() => onChat(r)} style={{ padding: '9px', borderRadius: 10, border: '1px solid rgba(56,189,248,0.3)', background: 'rgba(56,189,248,0.08)', color: '#38bdf8', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
@@ -1151,7 +1182,7 @@ function WaitPayCard({ r, onChat, onDevis }) {
   );
 }
 
-function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis }) {
+function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, onViewMedia }) {
   const [localLoading, setLocalLoading] = React.useState(null); // 'demarrer' | 'terminer'
   const clientName = `${r.client?.first_name || ''} ${r.client?.last_name || ''}`.trim() || r.client?.username || 'Client';
   const isConfirmee = r.statut === 'confirmee';
@@ -1176,7 +1207,7 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis }
     <div style={{ background: 'var(--mb-card)', borderRadius: 18, padding: 16, border: '1px solid var(--mb-border)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
         <span style={{ background: isEnCours ? 'rgba(168,85,247,0.12)' : 'rgba(56,189,248,0.12)', color: isEnCours ? '#a855f7' : '#38bdf8', padding: '3px 8px', borderRadius: 8, fontSize: '0.68rem', fontWeight: 800 }}>
-          {isEnCours ? 'ðŸ”§ En cours' : 'âœ… ConfirmÃ©e'}
+          {isEnCours ? 'ðŸ”§ En cours' : 'âœ… Confirmée'}
         </span>
         <span style={{ color: '#10b981', fontWeight: 800, fontSize: '0.78rem' }}>
           {Number(r.montant || 0).toLocaleString()} FCFA
@@ -1207,9 +1238,9 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis }
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
                 {photos.map((url, idx) => (
-                  <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ display: 'block', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--mb-border)' }}>
+                  <div key={idx} onClick={() => onViewMedia && onViewMedia({ url, type: 'image' })} style={{ display: 'block', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--mb-border)', cursor: 'pointer' }}>
                     <img src={url} alt={`Photo ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  </a>
+                  </div>
                 ))}
               </div>
             </div>
@@ -1250,13 +1281,13 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis }
             <i className="bi bi-play-fill" /> Commencer la mission
           </button>
         )}
-        {/* Intervenir (GPS) â€” uniquement si le prestataire se dÃ©place chez le client */}
-        {isEnCours && hasGps && (
+        {/* Intervenir (GPS) — uniquement si le prestataire se déplace chez le client et a la localisation */}
+        {(isConfirmee || isEnCours) && hasGps && (
           <button onClick={() => onIntervenir(r)} style={{ flex: '1 1 45%', padding: '9px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer' }}>
             <i className="bi bi-compass-fill" /> Intervenir
           </button>
         )}
-        {/* NOTE: Terminer, Litige et Ã‰valuer sont rÃ©servÃ©s au client â€” pas au prestataire */}
+        {/* NOTE: Terminer, Litige et Ã‰valuer sont rÃ©servÃ©s au client — pas au prestataire */}
       </div>
     </div>
   );
@@ -1276,7 +1307,7 @@ function ArchiveCard({ r }) {
         </span>
       </div>
       <h3 style={{ fontFamily: 'Outfit', fontSize: '0.92rem', color: 'var(--mb-text-muted)', margin: '0 0 2px', fontWeight: 700 }}>{clientName}</h3>
-      <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.73rem' }}>{r.service?.nom || 'â€”'}</div>
+      <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.73rem' }}>{r.service?.nom || '—'}</div>
     </div>
   );
 }

@@ -82,6 +82,7 @@ export default function MesReservationsMobile() {
   const [actionLoading, setActionLoading] = useState(null); // id de l'action en cours ex: 'cancel-5', 'complete-5'
   const [popup, setPopup]               = useState({ show: false, type: 'info', title: '', message: '', callback: null });
   const [gpsReservation, setGpsReservation] = useState(null);
+  const [lightboxMedia, setLightboxMedia] = useState(null); // { url, type: 'image' | 'video' }
 
   /* Payment modal */
   const [payModal,      setPayModal]      = useState(null);
@@ -303,16 +304,21 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Terminer — le client confirme la fin de l'intervention */}
+
+        {/* Terminer / Intervenu — le client confirme la fin de l'intervention */}
         {['confirmee', 'en_cours'].includes(item.statut) && (
           <button
-            onClick={(e) => { e?.stopPropagation(); showPopup('Terminer', 'Confirmer que l\'intervention est terminée ? Les fonds seront libérés au prestataire.', 'info', () => handleComplete(item.id)); }}
+            onClick={(e) => {
+              e?.stopPropagation();
+              const term = item.client_se_deplace ? 'Intervenu' : 'Terminé';
+              showPopup(term, `Confirmer que l'intervention est ${term.toLowerCase()} ? Les fonds seront libérés au prestataire.`, 'info', () => handleComplete(item.id));
+            }}
             disabled={actionLoading === `complete-${item.id}`}
             className="mb-btn mb-btn-primary"
             style={{ ...btnStyle, background: 'linear-gradient(135deg, #10b981, #059669)', opacity: actionLoading === `complete-${item.id}` ? 0.7 : 1 }}>
             {actionLoading === `complete-${item.id}`
               ? <><span style={{ display: 'inline-block', width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginRight: 6 }} />Traitement...</>
-              : <><i className="bi bi-flag-fill" /> Terminer</>}
+              : <><i className="bi bi-flag-fill" /> {item.client_se_deplace ? 'Intervenu' : 'Terminer'}</>}
           </button>
         )}
 
@@ -626,9 +632,9 @@ export default function MesReservationsMobile() {
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                           {photos.map((url, idx) => (
-                            <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ display: 'block', aspectRatio: '1', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--mb-border)' }}>
+                            <div key={idx} onClick={() => setLightboxMedia({ url, type: 'image' })} style={{ display: 'block', aspectRatio: '1', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--mb-border)', cursor: 'pointer' }}>
                               <img src={url} alt={`Photo ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            </a>
+                            </div>
                           ))}
                         </div>
                       </div>
@@ -838,6 +844,36 @@ export default function MesReservationsMobile() {
           atelier={gpsReservation} 
           onClose={() => setGpsReservation(null)} 
         />
+      )}
+
+      {/* Lightbox intégrée */}
+      {lightboxMedia && (
+        <div 
+          onClick={() => setLightboxMedia(null)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 100000,
+            background: 'rgba(0,0,0,0.95)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 16
+          }}
+        >
+          <button 
+            onClick={() => setLightboxMedia(null)}
+            style={{
+              position: 'absolute', top: 'calc(20px + env(safe-area-inset-top, 0px))', right: 20,
+              background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none',
+              width: 44, height: 44, borderRadius: '50%', fontSize: '1.5rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+            }}
+          >
+            <i className="bi bi-x" />
+          </button>
+          {lightboxMedia.type === 'image' ? (
+            <img src={lightboxMedia.url} alt="Aperçu" style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain', borderRadius: 8 }} />
+          ) : (
+            <video src={lightboxMedia.url} controls autoPlay style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
+          )}
+        </div>
       )}
 
       <MobileBottomNav />
