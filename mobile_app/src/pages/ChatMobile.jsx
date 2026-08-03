@@ -38,6 +38,17 @@ export default function ChatMobile() {
   const videoInputRef = useRef(null);
   const audioInputRef = useRef(null);
   const isNative = Capacitor.isNativePlatform();
+  
+  // ── Caméra et Enregistreur Vidéo Web intégrés ─────────────────────────────
+  const [cameraMode, setCameraMode] = useState(null); // 'photo' | 'video' | null
+  const [cameraStream, setCameraStream] = useState(null);
+  const [facingMode, setFacingMode] = useState('environment'); // 'user' | 'environment'
+  const [isRecordingCameraVideo, setIsRecordingCameraVideo] = useState(false);
+  const [cameraVideoSeconds, setCameraVideoSeconds] = useState(0);
+  const cameraVideoRef = useRef(null);
+  const cameraMediaRecorderRef = useRef(null);
+  const cameraChunksRef = useRef([]);
+  const cameraTimerRef = useRef(null);
 
   // ── Dictée vocale (transcription) ─────────────────────────────────────────
   const [isListening, setIsListening] = useState(false);
@@ -266,6 +277,107 @@ export default function ChatMobile() {
   };
 
   const formatSeconds = (s) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
+
+  // ── Caméra Web In-App (Évite de quitter le navigateur/WebView) ─────────────
+  const startCamera = async (mode, face = facingMode) => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+    }
+    try {
+      const constraints = {
+        video: { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: mode === 'video'
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      setCameraStream(stream);
+      setCameraMode(mode);
+      // Wait for DOM to render the video element and set srcObject
+      setTimeout(() => {
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = stream;
+        }
+      }, 100);
+    } catch (err) {
+      console.error("Camera access error:", err);
+      setChatError("Impossible d'accéder à la caméra : " + (err.message || err.name));
+      setCameraMode(null);
+    }
+  };
+
+  const stopCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+      setCameraStream(null);
+    }
+    setCameraMode(null);
+    setIsRecordingCameraVideo(false);
+    if (cameraTimerRef.current) clearInterval(cameraTimerRef.current);
+  };
+
+  const switchCamera = () => {
+    const nextFace = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextFace);
+    if (cameraMode) {
+      startCamera(cameraMode, nextFace);
+    }
+  };
+
+  const capturePhoto = () => {
+    if (!cameraVideoRef.current) return;
+    const video = cameraVideoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (blob) {
+        sendMedia(blob, 'image', `photo_${Date.now()}.jpg`);
+      }
+      stopCamera();
+    }, 'image/jpeg', 0.85);
+  };
+
+  const startCameraVideoRecording = () => {
+    if (!cameraStream) return;
+    cameraChunksRef.current = [];
+    let options = { mimeType: 'video/webm;codecs=vp9' };
+    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+      options = { mimeType: 'video/webm;codecs=vp8' };
+      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        options = { mimeType: 'video/webm' };
+        if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+          options = { mimeType: '' };
+        }
+      }
+    }
+    try {
+      const mr = options.mimeType ? new MediaRecorder(cameraStream, options) : new MediaRecorder(cameraStream);
+      mr.ondataavailable = e => {
+        if (e.data && e.data.size > 0) cameraChunksRef.current.push(e.data);
+      };
+      mr.onstop = () => {
+        const blob = new Blob(cameraChunksRef.current, { type: mr.mimeType || 'video/webm' });
+        sendMedia(blob, 'image', `video_${Date.now()}.webm`);
+        stopCamera();
+      };
+      mr.start();
+      cameraMediaRecorderRef.current = mr;
+      setIsRecordingCameraVideo(true);
+      setCameraVideoSeconds(0);
+      cameraTimerRef.current = setInterval(() => setCameraVideoSeconds(s => s + 1), 1000);
+    } catch (e) {
+      console.error(e);
+      setChatError("Erreur lors de l'enregistrement de la vidéo : " + e.message);
+    }
+  };
+
+  const stopCameraVideoRecording = () => {
+    if (cameraMediaRecorderRef.current && isRecordingCameraVideo) {
+      cameraMediaRecorderRef.current.stop();
+      setIsRecordingCameraVideo(false);
+    }
+  };
 
   // ── Envoi de média (image, vidéo, audio) ──────────────────────────────────
   const sendMedia = async (blob, field, filename) => {
@@ -600,38 +712,57 @@ export default function ChatMobile() {
                 const mine = isMyMessage(m);
                 const text = m.contenu || m.message || m.texte || m.text || '';
                 const time = formatTime(m.date_envoi || m.created_at);
-                const audioSrc = m.audio_url || (m.audio ? (typeof m.audio === 'string' ? m.audio : null) : null);
-                const imageSrc = m.image_url || (m.image ? (typeof m.image === 'string' ? m.image : null) : null);
-                return (
-                  <div key={m.id} style={{
-                    alignSelf: mine ? 'flex-end' : 'flex-start',
-                    maxWidth: '82%',
-                    background: mine ? 'linear-gradient(135deg, #10b981, #059669)' : 'var(--mb-card)',
-                    color: mine ? '#fff' : 'var(--mb-text-main)',
-                    border: mine ? 'none' : '1px solid var(--mb-border)',
-                    borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                    padding: '11px 15px',
-                    opacity: m._pending ? 0.7 : 1,
-                    boxShadow: mine ? '0 4px 14px rgba(16,185,129,0.25)' : 'none',
-                    transition: 'opacity 0.2s'
-                  }}>
-                    {!mine && (
-                      <div style={{ fontSize: '0.68rem', color: '#38bdf8', fontWeight: 700, marginBottom: 3 }}>
-                        {m.sender?.first_name || m.sender?.username || partnerName}
-                      </div>
-                    )}
-                    {text ? <div style={{ fontSize: '0.9rem', lineHeight: 1.45 }}>{renderMessageText(text)}</div> : null}
-                    {audioSrc && (
-                      <audio controls src={audioSrc} style={{ width: '100%', marginTop: text ? 8 : 0, height: 36 }} />
-                    )}
-                    {imageSrc && (
-                      <img
-                        src={imageSrc}
-                        alt="media"
-                        style={{ width: '100%', borderRadius: 10, marginTop: text ? 8 : 0, cursor: 'pointer' }}
-                        onClick={() => setLightboxMedia({ url: imageSrc, type: 'image' })}
-                      />
-                    )}
+                 const audioSrc = m.audio_url || (m.audio ? (typeof m.audio === 'string' ? m.audio : null) : null);
+                 const imageSrc = m.image_url || (m.image ? (typeof m.image === 'string' ? m.image : null) : null);
+                 const isVideo = imageSrc && (
+                   imageSrc.endsWith('.mp4') || 
+                   imageSrc.endsWith('.webm') || 
+                   imageSrc.endsWith('.mov') || 
+                   imageSrc.endsWith('.ogg') ||
+                   imageSrc.toLowerCase().includes('video')
+                 );
+                 return (
+                   <div key={m.id} style={{
+                     alignSelf: mine ? 'flex-end' : 'flex-start',
+                     maxWidth: '82%',
+                     background: mine ? 'linear-gradient(135deg, #10b981, #059669)' : 'var(--mb-card)',
+                     color: mine ? '#fff' : 'var(--mb-text-main)',
+                     border: mine ? 'none' : '1px solid var(--mb-border)',
+                     borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                     padding: '11px 15px',
+                     opacity: m._pending ? 0.7 : 1,
+                     boxShadow: mine ? '0 4px 14px rgba(16,185,129,0.25)' : 'none',
+                     transition: 'opacity 0.2s'
+                   }}>
+                     {!mine && (
+                       <div style={{ fontSize: '0.68rem', color: '#38bdf8', fontWeight: 700, marginBottom: 3 }}>
+                         {m.sender?.first_name || m.sender?.username || partnerName}
+                       </div>
+                     )}
+                     {text ? <div style={{ fontSize: '0.9rem', lineHeight: 1.45 }}>{renderMessageText(text)}</div> : null}
+                     {audioSrc && (
+                       <div onClick={() => setLightboxMedia({ url: audioSrc, type: 'audio' })} style={{ display: 'flex', alignItems: 'center', gap: 8, background: mine ? 'rgba(255,255,255,0.15)' : 'var(--mb-input-bg)', padding: '8px 12px', borderRadius: 10, marginTop: text ? 8 : 0, cursor: 'pointer' }}>
+                         <i className="bi bi-play-circle-fill" style={{ fontSize: '1.2rem', color: mine ? '#fff' : '#10b981' }} />
+                         <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Message vocal</span>
+                       </div>
+                     )}
+                     {imageSrc && (
+                       isVideo ? (
+                         <div onClick={() => setLightboxMedia({ url: imageSrc, type: 'video' })} style={{ cursor: 'pointer', position: 'relative', marginTop: text ? 8 : 0 }}>
+                           <video src={imageSrc} style={{ width: '100%', borderRadius: 10, maxHeight: 180, background: '#000' }} />
+                           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                             <i className="bi bi-play-circle-fill" style={{ fontSize: '2.5rem', color: 'rgba(255,255,255,0.8)' }} />
+                           </div>
+                         </div>
+                       ) : (
+                         <img
+                           src={imageSrc}
+                           alt="media"
+                           style={{ width: '100%', borderRadius: 10, marginTop: text ? 8 : 0, cursor: 'pointer' }}
+                           onClick={() => setLightboxMedia({ url: imageSrc, type: 'image' })}
+                         />
+                       )
+                     )}
                     <div style={{ fontSize: '0.68rem', color: mine ? 'rgba(255,255,255,0.65)' : '#475569', textAlign: 'right', marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
                       {time}
                       {mine && <i className={`bi ${m._pending ? 'bi-clock' : 'bi-check2-all'}`} style={{ fontSize: '0.72rem' }} />}
@@ -644,43 +775,6 @@ export default function ChatMobile() {
           )}
         </main>
 
-        {/* Barre d'enregistrement vocal */}
-        {isRecording && (
-          <div style={{
-            position: 'fixed',
-            bottom: 'calc(var(--mb-nav-height) + var(--mb-safe-bottom) + 70px)',
-            left: 16, right: 16,
-            background: 'linear-gradient(135deg, #1e0a0a, #2d0a0a)',
-            border: '1px solid rgba(239,68,68,0.4)',
-            borderRadius: 20,
-            padding: '12px 18px',
-            display: 'flex', alignItems: 'center', gap: 12,
-            zIndex: 901,
-            boxShadow: '0 0 20px rgba(239,68,68,0.2)',
-          }}>
-            <div style={{
-              width: 12, height: 12, borderRadius: '50%', background: '#ef4444',
-              animation: 'pulse 1s infinite',
-              flexShrink: 0
-            }} />
-            <div style={{ flex: 1, color: 'var(--mb-text-main)', fontSize: '0.9rem', fontWeight: 600 }}>
-              Enregistrement... {formatSeconds(recordingSeconds)}
-            </div>
-            <button
-              onClick={cancelRecording}
-              style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', borderRadius: 10, padding: '6px 12px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700 }}
-            >
-              Annuler
-            </button>
-            <button
-              onClick={stopRecording}
-              style={{ background: '#ef4444', border: 'none', color: '#fff', borderRadius: 10, padding: '6px 14px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700 }}
-            >
-              <i className="bi bi-stop-fill" /> Envoyer
-            </button>
-          </div>
-        )}
-
         {/* Input */}
         {activeRes && chatAllowed && !chatError && (
           <div style={{
@@ -689,20 +783,20 @@ export default function ChatMobile() {
             left: 16, right: 16,
             zIndex: 900,
           }}>
-            {/* Boutons média au-dessus */}
+            {/* Boutons média au-dessus (sans le bouton vocal redondant) */}
             <div style={{ display: 'flex', gap: 8, marginBottom: 8, justifyContent: 'flex-end' }}>
               <button
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => startCamera('photo')}
                 style={{
                   background: 'var(--mb-card)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--mb-text-muted)',
                   borderRadius: 12, padding: '7px 14px', fontSize: '0.8rem', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600,
                 }}
               >
-                <i className="bi bi-image" /> Photo
+                <i className="bi bi-camera" /> Caméra
               </button>
               <button
-                onClick={() => videoInputRef.current?.click()}
+                onClick={() => startCamera('video')}
                 style={{
                   background: 'var(--mb-card)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--mb-text-muted)',
                   borderRadius: 12, padding: '7px 14px', fontSize: '0.8rem', cursor: 'pointer',
@@ -712,66 +806,120 @@ export default function ChatMobile() {
                 <i className="bi bi-camera-video" /> Vidéo
               </button>
               <button
-                onClick={handleVocalClick}
+                onClick={() => fileInputRef.current?.click()}
                 style={{
-                  background: isRecording ? '#ef4444' : 'var(--mb-card)',
-                  border: `1px solid ${isRecording ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.12)'}`,
-                  color: isRecording ? '#fff' : '#94a3b8',
+                  background: 'var(--mb-card)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--mb-text-muted)',
                   borderRadius: 12, padding: '7px 14px', fontSize: '0.8rem', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600,
                 }}
               >
-                <i className={`bi ${isRecording ? 'bi-stop-fill' : 'bi-mic-fill'}`} />
-                {isNative ? 'Vocal' : (isRecording ? `${formatSeconds(recordingSeconds)}` : 'Vocal')}
+                <i className="bi bi-image" /> Galerie
               </button>
             </div>
 
-            {/* Barre de texte */}
-            <div style={{
-              background: 'var(--mb-card)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 28,
-              padding: '8px 10px 8px 18px',
-              display: 'flex', alignItems: 'center', gap: 10,
-              boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
-            }}>
-              <input
-                type="text"
-                placeholder="Écrivez un message..."
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSend(e)}
-                style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--mb-text-main)', fontSize: '0.98rem', outline: 'none' }}
-              />
-              {recognition && (
+            {isRecording ? (
+              /* WhatsApp style recording bar */
+              <div style={{
+                background: 'var(--mb-card)',
+                border: '1.5px solid rgba(239,68,68,0.4)',
+                borderRadius: 28,
+                padding: '8px 10px 8px 10px',
+                display: 'flex', alignItems: 'center', gap: 10,
+                boxShadow: '0 10px 25px rgba(239,68,68,0.15)',
+              }}>
                 <button
                   type="button"
-                  onClick={toggleVoice}
+                  onClick={cancelRecording}
                   style={{
-                    background: 'transparent', border: 'none', color: isListening ? '#ef4444' : '#64748b',
-                    fontSize: '1.3rem', cursor: 'pointer', padding: '0 5px'
+                    width: 44, height: 44, borderRadius: '50%',
+                    background: 'rgba(239,68,68,0.12)', border: 'none', color: '#ef4444',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '1.2rem', cursor: 'pointer'
                   }}
                 >
-                  <i className={`bi ${isListening ? 'bi-mic-fill' : 'bi-mic'}`} />
+                  <i className="bi bi-trash-fill" />
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={handleSend}
-                disabled={!inputText.trim() || sending}
-                style={{
-                  width: 44, height: 44, borderRadius: 16,
-                  background: inputText.trim() && !sending ? '#10b981' : 'var(--mb-surface)',
-                  border: 'none', color: '#fff',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '1.2rem', cursor: 'pointer',
-                  transition: 'background 0.2s',
-                  boxShadow: inputText.trim() ? '0 4px 12px rgba(16,185,129,0.35)' : 'none'
-                }}
-              >
-                <i className={`bi ${sending ? 'bi-hourglass-split' : 'bi-send-fill'}`} />
-              </button>
-            </div>
+                <div style={{ flex: 1, color: 'var(--mb-text-main)', fontSize: '0.92rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444', display: 'inline-block', animation: 'pulse 1s infinite' }} />
+                  Enregistrement vocal... {formatSeconds(recordingSeconds)}
+                </div>
+                <button
+                  type="button"
+                  onClick={stopRecording}
+                  style={{
+                    width: 44, height: 44, borderRadius: '50%',
+                    background: '#10b981', border: 'none', color: '#fff',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '1.2rem', cursor: 'pointer',
+                    boxShadow: '0 4px 12px rgba(16,185,129,0.35)'
+                  }}
+                >
+                  <i className="bi bi-send-fill" />
+                </button>
+              </div>
+            ) : (
+              /* Standard Input bar (with WhatsApp style mic trigger) */
+              <div style={{
+                background: 'var(--mb-card)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 28,
+                padding: '8px 10px 8px 18px',
+                display: 'flex', alignItems: 'center', gap: 10,
+                boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
+              }}>
+                <input
+                  type="text"
+                  placeholder="Écrivez un message..."
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSend(e)}
+                  style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--mb-text-main)', fontSize: '0.98rem', outline: 'none' }}
+                />
+                {recognition && (
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    style={{
+                      background: 'transparent', border: 'none', color: isListening ? '#ef4444' : '#64748b',
+                      fontSize: '1.3rem', cursor: 'pointer', padding: '0 5px'
+                    }}
+                  >
+                    <i className={`bi ${isListening ? 'bi-mic-fill' : 'bi-mic'}`} />
+                  </button>
+                )}
+                {inputText.trim() ? (
+                  <button
+                    type="button"
+                    onClick={handleSend}
+                    disabled={sending}
+                    style={{
+                      width: 44, height: 44, borderRadius: 22,
+                      background: '#10b981', border: 'none', color: '#fff',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: '1.2rem', cursor: 'pointer',
+                      transition: 'background 0.2s',
+                      boxShadow: '0 4px 12px rgba(16,185,129,0.35)'
+                    }}
+                  >
+                    <i className={`bi ${sending ? 'bi-hourglass-split' : 'bi-send-fill'}`} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleVocalClick}
+                    style={{
+                      width: 44, height: 44, borderRadius: 22,
+                      background: '#334155', border: 'none', color: '#fff',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: '1.2rem', cursor: 'pointer',
+                      transition: 'background 0.2s'
+                    }}
+                  >
+                    <i className="bi bi-mic-fill" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -934,9 +1082,89 @@ export default function ChatMobile() {
           </button>
           {lightboxMedia.type === 'image' ? (
             <img src={lightboxMedia.url} alt="Aperçu" style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain', borderRadius: 8 }} />
+          ) : lightboxMedia.type === 'audio' ? (
+            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--mb-card)', padding: 24, borderRadius: 16, border: '1px solid var(--mb-border)', textAlign: 'center', width: '100%', maxWidth: 320 }}>
+              <div style={{ fontSize: '3rem', color: '#10b981', marginBottom: 12 }}><i className="bi bi-mic" /></div>
+              <audio src={lightboxMedia.url} controls autoPlay style={{ width: '100%' }} />
+            </div>
           ) : (
             <video src={lightboxMedia.url} controls autoPlay style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
           )}
+        </div>
+      )}
+
+      {/* Caméra In-App intégrée */}
+      {cameraMode && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 100002,
+          background: '#000', display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center'
+        }}>
+          {/* Header */}
+          <div style={{
+            position: 'absolute', top: 'calc(10px + env(safe-area-inset-top, 0px))',
+            left: 16, right: 16, display: 'flex', justifyContent: 'space-between',
+            zIndex: 10, color: '#fff'
+          }}>
+            <button onClick={stopCamera} style={{ background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', borderRadius: '50%', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', cursor: 'pointer' }}>
+              <i className="bi bi-x-lg" />
+            </button>
+            {isRecordingCameraVideo && (
+              <div style={{ background: 'rgba(239,68,68,0.7)', padding: '6px 12px', borderRadius: 20, fontSize: '0.9rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fff', display: 'inline-block', animation: 'pulse 1s infinite' }} />
+                {formatSeconds(cameraVideoSeconds)}
+              </div>
+            )}
+            <button onClick={switchCamera} style={{ background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', borderRadius: '50%', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', cursor: 'pointer' }}>
+              <i className="bi bi-camera-reverser" />
+            </button>
+          </div>
+
+          {/* Video Preview */}
+          <video
+            ref={cameraVideoRef}
+            autoPlay
+            playsInline
+            muted
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+
+          {/* Controls Footer */}
+          <div style={{
+            position: 'absolute', bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))',
+            left: 0, right: 0, display: 'flex', justifyContent: 'center', alignItems: 'center',
+            zIndex: 10
+          }}>
+            {cameraMode === 'photo' ? (
+              <button
+                onClick={capturePhoto}
+                style={{
+                  width: 72, height: 72, borderRadius: '50%', border: '4px solid #fff',
+                  background: 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center',
+                  justifyContent: 'center', cursor: 'pointer', transition: 'transform 0.1s'
+                }}
+                onMouseDown={e => e.currentTarget.style.transform = 'scale(0.9)'}
+                onMouseUp={e => e.currentTarget.style.transform = 'scale(1)'}
+              >
+                <div style={{ width: 54, height: 54, borderRadius: '50%', background: '#fff' }} />
+              </button>
+            ) : (
+              <button
+                onClick={isRecordingCameraVideo ? stopCameraVideoRecording : startCameraVideoRecording}
+                style={{
+                  width: 72, height: 72, borderRadius: '50%', border: '4px solid #fff',
+                  background: isRecordingCameraVideo ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.3)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                }}
+              >
+                {isRecordingCameraVideo ? (
+                  <div style={{ width: 28, height: 28, borderRadius: 6, background: '#ef4444' }} />
+                ) : (
+                  <div style={{ width: 54, height: 54, borderRadius: '50%', background: '#ef4444' }} />
+                )}
+              </button>
+            )}
+          </div>
         </div>
       )}
 

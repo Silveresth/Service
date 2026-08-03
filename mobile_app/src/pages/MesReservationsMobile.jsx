@@ -311,7 +311,7 @@ export default function MesReservationsMobile() {
 
     const canCancel = isClient 
       ? ['en_attente', 'en_attente_paiement', 'confirmee'].includes(item.statut)
-      : ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours'].includes(item.statut);
+      : ['en_attente_paiement', 'confirmee', 'en_cours'].includes(item.statut);
 
     return (
       <>
@@ -581,7 +581,7 @@ export default function MesReservationsMobile() {
                         {item.video_url && <span style={{ color: '#f59e0b', fontSize: '0.65rem' }}><i className="bi bi-camera-video-fill" /> vidéo</span>}
                         {item.audio_url && <span style={{ color: '#10b981', fontSize: '0.65rem' }}><i className="bi bi-mic-fill" /> vocal</span>}
                       </div>
-                      {cardPhotos.length > 0 && (
+                      {(cardPhotos.length > 0 || item.video_url || item.audio_url) && (
                         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                           {cardPhotos.slice(0, 3).map((url, pi) => (
                             <div key={pi}
@@ -593,6 +593,18 @@ export default function MesReservationsMobile() {
                           {cardPhotos.length > 3 && (
                             <div style={{ width: 48, height: 48, borderRadius: 8, background: 'rgba(168,85,247,0.15)', border: '1px solid rgba(168,85,247,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a855f7', fontSize: '0.72rem', fontWeight: 800, flexShrink: 0 }}>
                               +{cardPhotos.length - 3}
+                            </div>
+                          )}
+                          {item.video_url && (
+                            <div onClick={e => { e.stopPropagation(); setLightboxMedia({ url: item.video_url, type: 'video' }); }}
+                              style={{ display: 'flex', width: 48, height: 48, borderRadius: 8, background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', alignItems: 'center', justifyContent: 'center', color: '#f59e0b', fontSize: '1.2rem', cursor: 'pointer', flexShrink: 0 }}>
+                              <i className="bi bi-play-btn-fill" />
+                            </div>
+                          )}
+                          {item.audio_url && (
+                            <div onClick={e => { e.stopPropagation(); setLightboxMedia({ url: item.audio_url, type: 'audio' }); }}
+                              style={{ display: 'flex', width: 48, height: 48, borderRadius: 8, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)', alignItems: 'center', justifyContent: 'center', color: '#10b981', fontSize: '1.2rem', cursor: 'pointer', flexShrink: 0 }}>
+                              <i className="bi bi-mic-fill" />
                             </div>
                           )}
                         </div>
@@ -748,22 +760,37 @@ export default function MesReservationsMobile() {
                         </div>
                       </div>
                     )}
-                    {selected.video_url && (
-                      <div style={{ marginBottom: 12 }}>
-                        <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
-                          <i className="bi bi-camera-video-fill" style={{ marginRight: 5, color: '#f59e0b' }} />Vidéo
-                        </div>
-                        <video controls src={selected.video_url} style={{ width: '100%', borderRadius: 12, maxHeight: 200, background: '#000', border: '1px solid var(--mb-border)' }} />
-                      </div>
-                    )}
-                    {selected.audio_url && (
-                      <div>
-                        <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
-                          <i className="bi bi-mic-fill" style={{ marginRight: 5, color: '#10b981' }} />Note vocale
-                        </div>
-                        <audio controls src={selected.audio_url} style={{ width: '100%', borderRadius: 12 }} />
-                      </div>
-                    )}
+                     {selected.video_url && (
+                       <div style={{ marginBottom: 12 }}>
+                         <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
+                           <i className="bi bi-camera-video-fill" style={{ marginRight: 5, color: '#f59e0b' }} />Vidéo
+                         </div>
+                         <div 
+                           onClick={() => setLightboxMedia({ url: selected.video_url, type: 'video' })}
+                           style={{ width: '100%', height: 140, borderRadius: 12, background: '#000', border: '1px solid var(--mb-border)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', gap: 6 }}
+                         >
+                           <i className="bi bi-play-circle-fill" style={{ fontSize: '2.5rem', color: '#f59e0b' }} />
+                           <span style={{ fontSize: '0.75rem', color: 'var(--mb-text-muted)' }}>Ouvrir la vidéo</span>
+                         </div>
+                       </div>
+                     )}
+                     {selected.audio_url && (
+                       <div>
+                         <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
+                           <i className="bi bi-mic-fill" style={{ marginRight: 5, color: '#10b981' }} />Note vocale
+                         </div>
+                         <div
+                           onClick={() => setLightboxMedia({ url: selected.audio_url, type: 'audio' })}
+                           style={{ width: '100%', borderRadius: 12, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-border)', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                         >
+                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                             <i className="bi bi-play-fill" style={{ fontSize: '1.2rem', color: '#10b981' }} />
+                             <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Écouter le message vocal</span>
+                           </div>
+                           <i className="bi bi-mic-fill" style={{ color: 'var(--mb-text-muted)' }} />
+                         </div>
+                       </div>
+                     )}
                   </div>
                 );
               })()}
@@ -979,6 +1006,11 @@ export default function MesReservationsMobile() {
           </button>
           {lightboxMedia.type === 'image' ? (
             <img src={lightboxMedia.url} alt="Aperçu" style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain', borderRadius: 8 }} />
+          ) : lightboxMedia.type === 'audio' ? (
+            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--mb-card)', padding: 24, borderRadius: 16, border: '1px solid var(--mb-border)', textAlign: 'center', width: '100%', maxWidth: 320 }}>
+              <div style={{ fontSize: '3rem', color: '#10b981', marginBottom: 12 }}><i className="bi bi-mic" /></div>
+              <audio src={lightboxMedia.url} controls autoPlay style={{ width: '100%' }} />
+            </div>
           ) : (
             <video src={lightboxMedia.url} controls autoPlay style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
           )}
