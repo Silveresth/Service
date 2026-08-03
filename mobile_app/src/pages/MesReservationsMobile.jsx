@@ -797,8 +797,29 @@ export default function MesReservationsMobile() {
 
               {/* ── Médias joints par le client ── */}
               {(() => {
-                const photos = [selected.photo_1_url, selected.photo_2_url, selected.photo_3_url, selected.photo_4_url, selected.photo_5_url].filter(Boolean);
-                const hasMedia = photos.length > 0 || selected.video_url || selected.audio_url;
+                const getMediaUrl = (url) => {
+                  if (!url) return null;
+                  if (typeof url !== 'string') return null;
+                  if (url.startsWith('http')) return url;
+                  const base = api.defaults.baseURL || 'https://cloud-ensure-impure.ngrok-free.dev';
+                  const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+                  const cleanUrl = url.startsWith('/') ? url : '/' + url;
+                  return cleanBase + cleanUrl;
+                };
+
+                const rawPhotos = [
+                  selected.photo_1_url || selected.photo_1,
+                  selected.photo_2_url || selected.photo_2,
+                  selected.photo_3_url || selected.photo_3,
+                  selected.photo_4_url || selected.photo_4,
+                  selected.photo_5_url || selected.photo_5
+                ].filter(Boolean);
+
+                const photos = rawPhotos.map(getMediaUrl).filter(Boolean);
+                const video = getMediaUrl(selected.video_url || selected.video);
+                const audio = getMediaUrl(selected.audio_url || selected.audio);
+                const hasMedia = photos.length > 0 || video || audio;
+
                 if (!hasMedia) return null;
                 return (
                   <div style={{ marginTop: 16, background: 'var(--mb-input-bg)', borderRadius: 14, padding: 14, border: '1px solid var(--mb-border)' }}>
@@ -819,13 +840,13 @@ export default function MesReservationsMobile() {
                         </div>
                       </div>
                     )}
-                     {selected.video_url && (
+                     {video && (
                        <div style={{ marginBottom: 12 }}>
                          <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
                            <i className="bi bi-camera-video-fill" style={{ marginRight: 5, color: '#f59e0b' }} />Vidéo
                          </div>
                          <div 
-                           onClick={() => setLightboxMedia({ url: selected.video_url, type: 'video' })}
+                           onClick={() => setLightboxMedia({ url: video, type: 'video' })}
                            style={{ width: '100%', height: 140, borderRadius: 12, background: '#000', border: '1px solid var(--mb-border)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', gap: 6 }}
                          >
                            <i className="bi bi-play-circle-fill" style={{ fontSize: '2.5rem', color: '#f59e0b' }} />
@@ -833,13 +854,13 @@ export default function MesReservationsMobile() {
                          </div>
                        </div>
                      )}
-                     {selected.audio_url && (
+                     {audio && (
                        <div>
                          <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.72rem', fontWeight: 700, marginBottom: 8 }}>
                            <i className="bi bi-mic-fill" style={{ marginRight: 5, color: '#10b981' }} />Note vocale
                          </div>
                          <div
-                           onClick={() => setLightboxMedia({ url: selected.audio_url, type: 'audio' })}
+                           onClick={() => setLightboxMedia({ url: audio, type: 'audio' })}
                            style={{ width: '100%', borderRadius: 12, background: 'var(--mb-input-bg)', border: '1px solid var(--mb-border)', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
                          >
                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
