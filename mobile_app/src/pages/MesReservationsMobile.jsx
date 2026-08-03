@@ -95,6 +95,7 @@ export default function MesReservationsMobile() {
   const [popup, setPopup]               = useState({ show: false, type: 'info', title: '', message: '', callback: null });
   const [gpsReservation, setGpsReservation] = useState(null);
   const [lightboxMedia, setLightboxMedia] = useState(null); // { url, type: 'image' | 'video' }
+  const [error, setError] = useState(null);
 
   /* Payment modal */
   const [payModal,      setPayModal]      = useState(null);
@@ -139,6 +140,7 @@ export default function MesReservationsMobile() {
     if (reservations.length === 0) {
       setLoading(true);
     }
+    setError(null);
     const url = user.type_compte === 'prestataire' ? '/reservations/?role=prestataire' : '/reservations/';
     api.get(url)
       .then(res => {
@@ -146,7 +148,10 @@ export default function MesReservationsMobile() {
         setReservations(data);
         localStorage.setItem('sm_cached_reservations', JSON.stringify(data));
       })
-      .catch(err => console.error(err))
+      .catch(err => {
+        console.error(err);
+        setError("Erreur de connexion. Impossible de charger vos données.");
+      })
       .finally(() => setLoading(false));
   }, [user, reservations.length]);
 
@@ -526,6 +531,25 @@ export default function MesReservationsMobile() {
               : 'Aucune réservation pour l\'instant'}
           </p>
         </div>
+
+        {error && (
+          <div style={{
+            background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)',
+            borderRadius: 16, padding: '14px 18px', color: '#fca5a5', fontSize: '0.88rem',
+            marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <i className="bi bi-wifi-off" style={{ color: '#ef4444', fontSize: '1.2rem' }} />
+              <span>{error}</span>
+            </div>
+            <button onClick={fetchReservations} style={{
+              background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8,
+              padding: '6px 12px', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer'
+            }}>
+              Réessayer
+            </button>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="mb-chips-row" style={{ marginBottom: 18 }}>

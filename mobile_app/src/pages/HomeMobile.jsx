@@ -10,6 +10,7 @@ const CAT_COLORS = ['#10b981', '#0284c7', '#a855f7', '#f59e0b', '#ec4899', '#3b8
 export default function HomeMobile() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [error, setError] = useState(null);
   const [services, setServices] = useState(() => {
     const cached = localStorage.getItem('sm_cached_services');
     if (cached) {
@@ -85,6 +86,7 @@ export default function HomeMobile() {
     } else if (services.length === 0 || categories.length === 0) {
       setLoading(true);
     }
+    setError(null);
     return Promise.all([
       api.get('/services/'),
       api.get('/categories/')
@@ -97,7 +99,10 @@ export default function HomeMobile() {
         localStorage.setItem('sm_cached_services', JSON.stringify(sData));
         localStorage.setItem('sm_cached_categories', JSON.stringify(cData));
       })
-      .catch(err => console.error("Erreur de chargement home:", err))
+      .catch(err => {
+        console.error("Erreur de chargement home:", err);
+        setError("Erreur de connexion. Impossible de charger les données.");
+      })
       .finally(() => {
         setRefreshing(false);
         setLoading(false);
@@ -123,7 +128,24 @@ export default function HomeMobile() {
       <MobileHeader onRefresh={() => fetchHomeData(true)} />
 
       <main className="mb-page">
-
+        {error && (
+          <div style={{
+            background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)',
+            borderRadius: 16, padding: '14px 18px', color: '#fca5a5', fontSize: '0.88rem',
+            marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <i className="bi bi-wifi-off" style={{ color: '#ef4444', fontSize: '1.2rem' }} />
+              <span>{error}</span>
+            </div>
+            <button onClick={() => fetchHomeData(false)} style={{
+              background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8,
+              padding: '6px 12px', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer'
+            }}>
+              Réessayer
+            </button>
+          </div>
+        )}
 
         {/* Dynamic Image Slider Banner */}
         <div style={{
