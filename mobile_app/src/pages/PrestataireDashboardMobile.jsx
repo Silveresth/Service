@@ -595,7 +595,7 @@ export default function PrestataireDashboardMobile() {
                           <i className="bi bi-credit-card-fill" /> En attente de paiement client ({waitPayReq.length})
                         </div>
                         {waitPayReq.map(d => (
-                          <WaitPayCard key={d.id} r={d} onChat={handleChat} onDevis={openQuoteModal} onIntervenir={handleIntervenir} />
+                          <WaitPayCard key={d.id} r={d} onChat={handleChat} onDevis={openQuoteModal} onIntervenir={handleIntervenir} onTerminer={id => showPopup('Terminer', 'Marquer la mission comme terminée ?', 'info', () => handleTerminer(id))} />
                         ))}
                       </>
                     )}
@@ -1154,12 +1154,14 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }
   );
 }
 
-function WaitPayCard({ r, onChat, onDevis, onIntervenir }) {
+function WaitPayCard({ r, onChat, onDevis, onIntervenir, onTerminer }) {
   const clientName = `${r.client?.first_name || ''} ${r.client?.last_name || ''}`.trim() || r.client?.username || 'Client';
   const showFixPrice = !r.prix_fixe;
   // Intervenir disponible si prestataire se déplace chez le client et coordonnées GPS connues
   const prestataireSeDeplace = !r.client_se_deplace;
   const hasGps = r.latitude && r.longitude && prestataireSeDeplace;
+  const isCashPayment = r.moyen_paiement === 'Cash' || r.moyen_paiement === 'Espèces' || String(r.moyen_paiement).toLowerCase().includes('espece') || String(r.moyen_paiement).toLowerCase().includes('espèces');
+
   return (
     <div style={{ background: 'var(--mb-card)', borderRadius: 18, padding: 16, border: '1px solid var(--mb-border)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -1187,6 +1189,11 @@ function WaitPayCard({ r, onChat, onDevis, onIntervenir }) {
         {hasGps && onIntervenir && (
           <button onClick={() => onIntervenir(r)} style={{ flex: '1 1 90%', padding: '9px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
             <i className="bi bi-compass-fill" /> Intervenir (GPS)
+          </button>
+        )}
+        {r.prix_fixe && isCashPayment && onTerminer && (
+          <button onClick={() => onTerminer(r.id)} style={{ flex: '1 1 90%', padding: '9px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}>
+            <i className="bi bi-check-circle-fill" /> Terminer la mission
           </button>
         )}
       </div>

@@ -303,7 +303,7 @@ export default function LoginMobile() {
 
       {/* Skip/Back link */}
       <div style={{ textAlign: 'center', marginTop: 24 }}>
-        <Link to="/" style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <Link to="/" onClick={() => sessionStorage.setItem('sm_skipped_login', 'true')} style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <i className="bi bi-arrow-left" /> Continuer sans connexion
         </Link>
       </div>

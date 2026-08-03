@@ -33,6 +33,9 @@ import MobileChatbot from './components/MobileChatbot';
 function HomeRoute() {
   const { user, loading } = useAuth();
   if (loading) return <div style={{ minHeight: '100vh', background: 'var(--mb-bg)' }} />;
+  if (!user && sessionStorage.getItem('sm_skipped_login') !== 'true') {
+    return <Navigate to="/login" replace />;
+  }
   if (user && user.type_compte === 'prestataire') return <Navigate to="/prestataire/dashboard" replace />;
   return <HomeMobile />;
 }

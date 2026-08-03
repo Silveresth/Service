@@ -269,6 +269,41 @@ export default function MesReservationsMobile() {
 
   const handleRate = (id) => navigate(`/evaluer?reservation=${id}`);
 
+  const handleStartMission = async (id) => {
+    setActionLoading('start-' + id);
+    try {
+      await api.patch(`/reservations/${id}/`, { statut: 'en_cours' });
+      setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'en_cours' } : r));
+      if (selected?.id === id) setSelected(prev => prev ? { ...prev, statut: 'en_cours' } : null);
+      showPopup('Succès', 'Mission démarrée avec succès !', 'success');
+    } catch {
+      showPopup('Erreur', 'Impossible de démarrer la mission.', 'warning');
+    } finally { setActionLoading(null); }
+  };
+
+  const handleFixPricePrompt = (item) => {
+    const priceStr = prompt("Entrez le montant final de la prestation (FCFA) :");
+    if (priceStr === null) return;
+    const price = parseFloat(priceStr);
+    if (isNaN(price) || price <= 0) {
+      alert("Montant invalide.");
+      return;
+    }
+    submitProposal(item.id, price);
+  };
+
+  const submitProposal = async (id, price) => {
+    setActionLoading('fix-' + id);
+    try {
+      await api.post(`/reservations/${id}/fixer-prix/`, { montant: price });
+      setReservations(prev => prev.map(r => r.id === id ? { ...r, montant: price, prix_fixe: true, statut: 'en_attente_paiement' } : r));
+      if (selected?.id === id) setSelected(prev => prev ? { ...prev, montant: price, prix_fixe: true, statut: 'en_attente_paiement' } : null);
+      showPopup('Succès', 'Le prix a été fixé avec succès !', 'success');
+    } catch {
+      showPopup('Erreur', 'Impossible de fixer le prix.', 'warning');
+    } finally { setActionLoading(null); }
+  };
+
   const handlePay = async () => {
     if (!payPhone) { setPayError('Entrez votre numéro.'); return; }
     setPaySubmitting(true); setPayError('');
@@ -411,8 +446,32 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* Terminer / Intervenu — pour le client, ou pour le prestataire si paiement en espèces */}
-        {(isClient || isCash(item.moyen_paiement)) && ['confirmee', 'en_cours'].includes(item.statut) && (
+        {/* Démarrer la mission — pour le prestataire si confirmée */}
+        {!isClient && item.statut === 'confirmee' && (
+          <button
+            onClick={(e) => { e?.stopPropagation(); handleStartMission(item.id); }}
+            disabled={actionLoading === `start-${item.id}`}
+            className="mb-btn"
+            style={{ ...btnStyle, background: '#a855f7', color: '#fff', border: 'none' }}
+          >
+            {actionLoading === `start-${item.id}` ? 'Démarrage...' : 'Commencer la mission'}
+          </button>
+        )}
+
+        {/* Fixer le prix — pour le prestataire si prix non fixé */}
+        {!isClient && item.statut === 'en_attente_paiement' && !item.prix_fixe && (
+          <button
+            onClick={(e) => { e?.stopPropagation(); handleFixPricePrompt(item); }}
+            disabled={actionLoading === `fix-${item.id}`}
+            className="mb-btn mb-btn-primary"
+            style={{ ...btnStyle, background: '#10b981', border: 'none' }}
+          >
+            {actionLoading === `fix-${item.id}` ? 'Envoi...' : 'Fixer le prix'}
+          </button>
+        )}
+
+        {/* Terminer / Intervenu — pour le client, ou pour le prestataire si paiement en espèces et prix fixé */}
+        {(isClient ? ['confirmee', 'en_cours'].includes(item.statut) : (isCash(item.moyen_paiement) && (item.prix_fixe || item.montant > 0) && ['en_attente_paiement', 'confirmee', 'en_cours'].includes(item.statut))) && (
           <button
             onClick={(e) => {
               e?.stopPropagation();
