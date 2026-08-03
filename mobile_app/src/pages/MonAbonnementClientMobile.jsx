@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -162,10 +162,10 @@ export default function MonAbonnementClientMobile() {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: 'var(--mb-text-muted)', marginTop: 12 }}>
-              <div>? Jusqu'é 10 réservations de services par jour</div>
-              <div>? Support client prioritaire 24/7</div>
-              <div>? Alertes de disponibilité des artisans favoris</div>
-              <div>? Sans engagement, résiliation en 1 clic</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#38bdf8', marginRight: 6 }} /> Jusqu'à 10 réservations de services par jour</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#38bdf8', marginRight: 6 }} /> Support client prioritaire 24/7</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#38bdf8', marginRight: 6 }} /> Alertes de disponibilité des artisans favoris</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#38bdf8', marginRight: 6 }} /> Sans engagement, résiliation en 1 clic</div>
             </div>
           </div>
 

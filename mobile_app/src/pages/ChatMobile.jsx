@@ -483,7 +483,7 @@ export default function ChatMobile() {
           <div style={{ fontSize: '3rem', marginBottom: 12 }}>💬</div>
           <h3 style={{ color: 'var(--mb-text-main)', fontFamily: 'Outfit, sans-serif', marginBottom: 8 }}>Connexion requise</h3>
           <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', marginBottom: 20 }}>Connectez-vous pour accéder à vos messages.</p>
-          <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>
+          <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ display: 'block', maxWidth: 200, margin: '0 auto' }}>
             Se connecter
           </button>
         </main>

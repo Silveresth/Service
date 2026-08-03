@@ -10,9 +10,23 @@ const CAT_COLORS = ['#10b981', '#0284c7', '#a855f7', '#f59e0b', '#ec4899', '#3b8
 export default function HomeMobile() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [services, setServices] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [services, setServices] = useState(() => {
+    const cached = localStorage.getItem('sm_cached_services');
+    if (cached) {
+      try { return JSON.parse(cached); } catch (e) {}
+    }
+    return [];
+  });
+  const [categories, setCategories] = useState(() => {
+    const cached = localStorage.getItem('sm_cached_categories');
+    if (cached) {
+      try { return JSON.parse(cached); } catch (e) {}
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState(() => {
+    return !localStorage.getItem('sm_cached_services') || !localStorage.getItem('sm_cached_categories');
+  });
   // Rafraîchissement silencieux (bouton "Actualiser") : on ne touche PAS à
   // `loading` ici, pour ne jamais réafficher les skeletons/loader — l'utilisateur
   // ne doit rien voir de différent pendant que les données se mettent à jour.
@@ -68,7 +82,7 @@ export default function HomeMobile() {
   const fetchHomeData = React.useCallback((silent = false) => {
     if (silent) {
       setRefreshing(true);
-    } else {
+    } else if (services.length === 0 || categories.length === 0) {
       setLoading(true);
     }
     return Promise.all([
@@ -76,22 +90,23 @@ export default function HomeMobile() {
       api.get('/categories/')
     ])
       .then(([sRes, cRes]) => {
-        setServices(sRes.data || []);
-        setCategories(cRes.data || []);
+        const sData = sRes.data || [];
+        const cData = cRes.data || [];
+        setServices(sData);
+        setCategories(cData);
+        localStorage.setItem('sm_cached_services', JSON.stringify(sData));
+        localStorage.setItem('sm_cached_categories', JSON.stringify(cData));
       })
       .catch(err => console.error("Erreur de chargement home:", err))
       .finally(() => {
-        if (silent) {
-          setRefreshing(false);
-        } else {
-          setLoading(false);
-        }
+        setRefreshing(false);
+        setLoading(false);
       });
-  }, []);
+  }, [services.length, categories.length]);
 
   useEffect(() => {
     fetchHomeData(false);
-  }, []);
+  }, [fetchHomeData]);
 
 
 

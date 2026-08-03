@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -266,16 +266,16 @@ export default function MonAbonnementMobile() {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: 'var(--mb-text-muted)', marginTop: 12 }}>
-              <div>? Jusqu'é 10 services actifs</div>
-              <div>? Commission réduite é 3%</div>
-              <div>? 10 réservations reéues par jour</div>
-              <div>? Positionnement prioritaire en téte de recherche</div>
-              <div>? Badge Pro vert vérifié</div>
-              <div>? Alertes Push instantanées</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#10b981', marginRight: 6 }} /> Jusqu'à 10 services actifs</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#10b981', marginRight: 6 }} /> Commission réduite à 3%</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#10b981', marginRight: 6 }} /> 10 réservations reçues par jour</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#10b981', marginRight: 6 }} /> Positionnement prioritaire en tête de recherche</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#10b981', marginRight: 6 }} /> Badge Pro vert vérifié</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#10b981', marginRight: 6 }} /> Alertes Push instantanées</div>
             </div>
             {isReactivationGratuite('pro') && (
               <div style={{ marginTop: 10, background: 'rgba(16,185,129,0.12)', color: '#10b981', padding: '6px 12px', borderRadius: 10, fontSize: '0.78rem', fontWeight: 700 }}>
-                ? Réactivation gratuite disponible
+                ✓ Réactivation gratuite disponible
               </div>
             )}
           </div>
@@ -313,17 +313,17 @@ export default function MonAbonnementMobile() {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem', color: 'var(--mb-text-muted)', marginTop: 12 }}>
-              <div>? Tout le plan Pro inclus</div>
-              <div>? 0% de commission (100% de gains)</div>
-              <div>? Services illimités</div>
-              <div>? Réservations illimitées par jour</div>
-              <div>? Badge Prestige doré exclusif</div>
-              <div>? Support VIP prioritaire 24/7</div>
-              <div>? Accés aux grandes entreprises et appels d'offres</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#fbbf24', marginRight: 6 }} /> Tout le plan Pro inclus</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#fbbf24', marginRight: 6 }} /> 0% de commission (100% de gains)</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#fbbf24', marginRight: 6 }} /> Services illimités</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#fbbf24', marginRight: 6 }} /> Réservations illimitées par jour</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#fbbf24', marginRight: 6 }} /> Badge Prestige doré exclusif</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#fbbf24', marginRight: 6 }} /> Support VIP prioritaire 24/7</div>
+              <div><i className="bi bi-check2-circle" style={{ color: '#fbbf24', marginRight: 6 }} /> Accès aux grandes entreprises et appels d'offres</div>
             </div>
             {isReactivationGratuite('prestige') && (
               <div style={{ marginTop: 10, background: 'rgba(251,191,36,0.12)', color: '#fbbf24', padding: '6px 12px', borderRadius: 10, fontSize: '0.78rem', fontWeight: 700 }}>
-                ? Réactivation gratuite disponible
+                ✓ Réactivation gratuite disponible
               </div>
             )}
           </div>

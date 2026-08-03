@@ -34,7 +34,11 @@ const TABS = [
 
 /* ── Helpers ─────────────────────────────────────────────────────────── */
 const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : null;
-const isCash  = mp => mp === 'Cash' || mp === 'Espèces';
+const isCash = mp => {
+  if (!mp) return false;
+  const s = String(mp).toLowerCase();
+  return s === 'cash' || s.includes('espece') || s.includes('espèces') || s.includes('especes') || s.includes('espèce');
+};
 
 /* ── Barre de progression ────────────────────────────────────────────── */
 function ProgressBar({ statut }) {
@@ -76,8 +80,16 @@ export default function MesReservationsMobile() {
   const navigate       = useNavigate();
   const { user, authChecked } = useAuth();
   const [activeTab,    setActiveTab]    = useState('TOUT');
-  const [reservations, setReservations] = useState([]);
-  const [loading,      setLoading]      = useState(false);
+  const [reservations, setReservations] = useState(() => {
+    const cached = localStorage.getItem('sm_cached_reservations');
+    if (cached) {
+      try {
+        return JSON.parse(cached);
+      } catch (e) {}
+    }
+    return [];
+  });
+  const [loading,      setLoading]      = useState(() => !localStorage.getItem('sm_cached_reservations'));
   const [selected,     setSelected]     = useState(null);
   const [actionLoading, setActionLoading] = useState(null); // id de l'action en cours ex: 'cancel-5', 'complete-5'
   const [popup, setPopup]               = useState({ show: false, type: 'info', title: '', message: '', callback: null });
@@ -106,7 +118,9 @@ export default function MesReservationsMobile() {
         motif: litigeMotif,
         description: litigeDesc
       });
-      setReservations(prev => prev.map(r => r.id === litigeModal.id ? { ...r, statut: 'en_litige' } : r));
+      const updatedList = reservations.map(r => r.id === litigeModal.id ? { ...r, statut: 'en_litige' } : r);
+      setReservations(updatedList);
+      localStorage.setItem('sm_cached_reservations', JSON.stringify(updatedList));
       setLitigeModal(null);
       setLitigeMotif('');
       setLitigeDesc('');
@@ -122,15 +136,19 @@ export default function MesReservationsMobile() {
   /* ── Fetch ──────────────────────────────────────────────────────────── */
   const fetchReservations = useCallback(() => {
     if (!user) return;
-    setLoading(true);
-    api.get('/reservations/')
+    if (reservations.length === 0) {
+      setLoading(true);
+    }
+    const url = user.type_compte === 'prestataire' ? '/reservations/?role=prestataire' : '/reservations/';
+    api.get(url)
       .then(res => {
         const data = Array.isArray(res.data) ? res.data : (res.data?.results || []);
         setReservations(data);
+        localStorage.setItem('sm_cached_reservations', JSON.stringify(data));
       })
       .catch(err => console.error(err))
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [user, reservations.length]);
 
   useEffect(() => { fetchReservations(); }, [fetchReservations]);
 
@@ -148,9 +166,11 @@ export default function MesReservationsMobile() {
   useEffect(() => {
     if (!user) return;
     const interval = setInterval(() => {
-      api.get('/reservations/').then(res => {
+      const url = user.type_compte === 'prestataire' ? '/reservations/?role=prestataire' : '/reservations/';
+      api.get(url).then(res => {
         const data = Array.isArray(res.data) ? res.data : (res.data?.results || []);
         setReservations(data);
+        localStorage.setItem('sm_cached_reservations', JSON.stringify(data));
       }).catch(() => {});
     }, 30000);
     return () => clearInterval(interval);
@@ -171,9 +191,11 @@ export default function MesReservationsMobile() {
           }
         }).catch(() => {
           // Fallback: refetch all if single fetch fails
-          api.get('/reservations/').then(res => {
+          const url = user?.type_compte === 'prestataire' ? '/reservations/?role=prestataire' : '/reservations/';
+          api.get(url).then(res => {
             const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
             setReservations(list);
+            localStorage.setItem('sm_cached_reservations', JSON.stringify(list));
           }).catch(() => {});
         });
       }
@@ -301,8 +323,8 @@ export default function MesReservationsMobile() {
           </button>
         )}
 
-        {/* S'y rendre — UNIQUEMENT si le client se déplace chez le prestataire */}
-        {item.client_se_deplace && !['terminee', 'annulee', 'refusee'].includes(item.statut) && (
+        {/* S'y rendre — si le client se déplace chez le prestataire */}
+        {isClient && item.client_se_deplace && !['terminee', 'annulee', 'refusee'].includes(item.statut) && (
           <button
             onClick={(e) => {
               e?.stopPropagation();
@@ -321,6 +343,29 @@ export default function MesReservationsMobile() {
             style={{ ...btnStyle, background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: '#fff', border: 'none' }}
           >
             <i className="bi bi-compass-fill" /> S'y rendre
+          </button>
+        )}
+
+        {/* S'y rendre — si le prestataire se déplace chez le client qui a partagé sa position */}
+        {!isClient && !item.client_se_deplace && item.latitude && item.longitude && !['terminee', 'annulee', 'refusee'].includes(item.statut) && (
+          <button
+            onClick={(e) => {
+              e?.stopPropagation();
+              const lat = item.latitude;
+              const lon = item.longitude;
+              const tel = item.client?.user?.telephone || item.client?.telephone || '';
+              setGpsReservation({
+                latitude: lat,
+                longitude: lon,
+                nom: `Client : ${item.client?.first_name || ''} ${item.client?.last_name || ''}`.trim() || 'Client',
+                adresse: item.lieu || 'Adresse du client',
+                telephone: tel
+              });
+            }}
+            className="mb-btn"
+            style={{ ...btnStyle, background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: '#fff', border: 'none' }}
+          >
+            <i className="bi bi-compass-fill" /> S'y rendre (GPS)
           </button>
         )}
 
@@ -539,11 +584,11 @@ export default function MesReservationsMobile() {
                       {cardPhotos.length > 0 && (
                         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                           {cardPhotos.slice(0, 3).map((url, pi) => (
-                            <a key={pi} href={url} target="_blank" rel="noreferrer"
-                              onClick={e => e.stopPropagation()}
-                              style={{ display: 'block', width: 48, height: 48, borderRadius: 8, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)', flexShrink: 0 }}>
+                            <div key={pi}
+                              onClick={e => { e.stopPropagation(); setLightboxMedia({ url, type: 'image' }); }}
+                              style={{ display: 'block', width: 48, height: 48, borderRadius: 8, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)', flexShrink: 0, cursor: 'pointer' }}>
                               <img src={url} alt={`photo ${pi+1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            </a>
+                            </div>
                           ))}
                           {cardPhotos.length > 3 && (
                             <div style={{ width: 48, height: 48, borderRadius: 8, background: 'rgba(168,85,247,0.15)', border: '1px solid rgba(168,85,247,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a855f7', fontSize: '0.72rem', fontWeight: 800, flexShrink: 0 }}>
