@@ -748,15 +748,23 @@ export default function MonAbonnement() {
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
-                  <span><strong>3%</strong> de commission seulement</span>
+                  <span>Commission réduite à <strong>3%</strong></span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
-                  <span>Badge vert <strong>PRO</strong> vérifié</span>
+                  <span><strong>10 réservations</strong> reçues par jour</span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
-                  <span>Mise en avant sur la <strong>homepage</strong></span>
+                  <span>Positionnement <strong>prioritaire</strong> en tête de recherche</span>
+                </li>
+                <li className="sub-feature-item">
+                  <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
+                  <span>Badge Pro vert <strong>PRO</strong> vérifié</span>
+                </li>
+                <li className="sub-feature-item">
+                  <i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
+                  <span>Alertes Push instantanées</span>
                 </li>
               </ul>
 
@@ -791,19 +799,31 @@ export default function MonAbonnement() {
               <ul className="sub-features-list">
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
+                  <span>Tout le plan Pro inclus</span>
+                </li>
+                <li className="sub-feature-item">
+                  <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
+                  <span><strong>0% de commission</strong> (100% de gains)</span>
+                </li>
+                <li className="sub-feature-item">
+                  <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
                   <span>Services <strong>illimités</strong></span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
-                  <span><strong>0% de commission</strong> (100% pour vous)</span>
+                  <span>Réservations illimitées par jour</span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
-                  <span>Badge doré <strong>PRESTIGE</strong> premium</span>
+                  <span>Badge Prestige doré exclusif</span>
                 </li>
                 <li className="sub-feature-item">
                   <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
-                  <span>Mise en avant <strong>prioritaire</strong> max</span>
+                  <span>Support VIP prioritaire 24/7</span>
+                </li>
+                <li className="sub-feature-item">
+                  <i className="bi bi-check-circle-fill" style={{ color: '#fbbf24' }} />
+                  <span>Accès aux grandes entreprises et appels d'offres</span>
                 </li>
               </ul>
 
@@ -919,7 +939,7 @@ export default function MonAbonnement() {
                             Réseau
                           </label>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
-                            {[{ val: 'flooz', label: 'Flooz' }, { val: 'tmoney', label: 'Mix By Yas' }].map(m => (
+                            {[{ val: 'flooz', label: 'Flooz' }, { val: 'tmoney', label: 'T-Money' }].map(m => (
                               <button key={m.val} onClick={() => setPayNetwork(m.val)}
                                 style={{ padding: '10px', borderRadius: 10, border: `1.5px solid ${payNetwork === m.val ? '#0284c7' : '#e2e8f0'}`, background: payNetwork === m.val ? '#e0f2fe' : '#f8fafc', color: payNetwork === m.val ? '#0284c7' : '#475569', fontWeight: payNetwork === m.val ? 700 : 500, fontSize: '0.85rem', cursor: 'pointer' }}>
                                 {m.label}
