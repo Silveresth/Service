@@ -296,6 +296,7 @@ export default function BookingWizardMobile() {
       formData.append('type_demande', typeDemande);
       formData.append('date_debut', typeDemande === 'planifiee' ? `${selDate}T${selHeure}:00` : new Date().toISOString());
       formData.append('lieu', seDeplacer ? 'Déplacement chez le prestataire' : lieu);
+      formData.append('client_se_deplace', seDeplacer ? 'true' : 'false');
       formData.append('precisions_lieu', precisionsLieu);
       formData.append('notes', `${selectedProblems.join(', ')}${description ? '\n' + description : ''}`);
       formData.append('latitude', latitude || '');
