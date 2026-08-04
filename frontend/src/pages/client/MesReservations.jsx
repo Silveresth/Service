@@ -499,35 +499,32 @@ export default function MesReservations() {
 
                       {/* Proposer un créneau — uniquement après confirmation */}
                       {r.confirmation && ['en_attente_paiement', 'confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'prestataire' && (
-                        <button className="mr-btn" onClick={() => { setRescheduleModal(r); setNewDateTimeInput(''); setRescheduleError(''); }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#faf5ff', color:'#7c3aed', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                        <button className="mr-btn-action mr-btn-reschedule" onClick={() => { setRescheduleModal(r); setNewDateTimeInput(''); setRescheduleError(''); }}>
                           <i className="bi bi-calendar-event" /> Proposer un créneau
                         </button>
                       )}
 
                       {/* Chat */}
                       {r.confirmation && r.statut !== 'annulee' && r.statut !== 'refusee' && (
-                        <Link to={`/chat/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#e0f2fe', color:'#0284c7', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
+                        <Link to={`/chat/${r.id}`} className="mr-btn-action mr-btn-info">
                           <i className="bi bi-chat-dots-fill" /> Chat
                         </Link>
                       )}
 
                       {/* Fixer le prix */}
                       {r.confirmation && !r.prix_fixe && user?.type_compte === 'prestataire' && !['terminee', 'annulee', 'refusee'].includes(r.statut) && (
-                        <button className="mr-btn" onClick={() => {
+                        <button className="mr-btn-action mr-btn-warn" onClick={() => {
                           setPriceModal(r);
                           setFinalPriceInput(Number(r.montant).toString());
                           setPriceError('');
-                        }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fef3c7', color:'#d97706', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                        }}>
                           <i className="bi bi-tag-fill" /> Fixer le prix
                         </button>
                       )}
 
                       {/* Payer maintenant */}
                       {r.statut === 'en_attente_paiement' && r.prix_fixe && user?.type_compte === 'client' && r.moyen_paiement !== 'Cash' && r.moyen_paiement !== 'Espèces' && (
-                        <button className="mr-btn" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                        <button className="mr-btn-action mr-btn-dark-grad" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}>
                           <i className="bi bi-credit-card-fill" /> Payer maintenant
                         </button>
                       )}
@@ -535,8 +532,7 @@ export default function MesReservations() {
                       {/* Démarrer (pour les demandes planifiées) */}
                       {r.confirmation && r.type_demande !== 'urgente' && r.statut !== 'en_cours' && r.statut !== 'terminee' && r.statut !== 'annulee' && r.statut !== 'refusee' && (
                         ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire')) && (
-                          <button className="mr-btn" onClick={() => handleDemarrerPrestation(r.id)}
-                            style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#7c3aed,#6d28d9)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          <button className="mr-btn-action mr-btn-purple" onClick={() => handleDemarrerPrestation(r.id)}>
                             <i className="bi bi-play-fill" /> Démarrer
                           </button>
                         )
@@ -547,7 +543,7 @@ export default function MesReservations() {
                         (r.type_demande === 'urgente' || r.statut === 'en_cours') && (
                           ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire'))
                         ) && (
-                          <button className="mr-btn" onClick={() => {
+                          <button className="mr-btn-action mr-btn-primary-grad" onClick={() => {
                             if (r.client_se_deplace) {
                               if (r.prestataire_latitude && r.prestataire_longitude) {
                                 setGpsReservation({
@@ -573,8 +569,7 @@ export default function MesReservations() {
                                 showToast("Le client n'a pas enregistré de coordonnées GPS.", "error");
                               }
                             }
-                          }}
-                            style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'linear-gradient(135deg,#0284c7,#0369a1)', color:'#fff', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                          }}>
                             <i className="bi bi-compass-fill" /> Intervenir
                           </button>
                         )
@@ -582,23 +577,21 @@ export default function MesReservations() {
 
                       {/* Terminé — client seulement : c'est lui qui certifie et libère le séquestre */}
                       {['confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'client' && (
-                        <button className="mr-btn" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#d1fae5', color:'#065f46', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                        <button className="mr-btn-action mr-btn-success" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}>
                           <i className="bi bi-flag-fill" /> Terminé
                         </button>
                       )}
 
                       {/* Évaluer */}
                       {r.statut === 'terminee' && !r.evaluation_id && user?.type_compte === 'client' && (
-                        <Link to={`/evaluer/${r.id}`} style={{ padding:'9px 16px', borderRadius:10, background:'#fef3c7', color:'#d97706', fontWeight:700, fontSize:'.82rem', textDecoration:'none', display:'flex', alignItems:'center', gap:6 }}>
+                        <Link to={`/evaluer/${r.id}`} className="mr-btn-action mr-btn-warn">
                           <i className="bi bi-star-fill" /> Évaluer
                         </Link>
                       )}
 
                       {/* Déclarer un litige */}
                       {['confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'client' && (
-                        <button className="mr-btn" onClick={() => { setLitigeModal(r); setLitigeMotif(''); setLitigeDesc(''); }}
-                          style={{ padding:'9px 16px', borderRadius:10, border:'none', background:'#fef3c7', color:'#b45309', fontWeight:700, fontSize:'.82rem', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+                        <button className="mr-btn-action mr-btn-litige" onClick={() => { setLitigeModal(r); setLitigeMotif(''); setLitigeDesc(''); }}>
                           <i className="bi bi-exclamation-triangle" /> Déclarer un litige
                         </button>
                       )}
