@@ -27,6 +27,24 @@ const BADGES = [
 const getBadge = (n) => BADGES.find(b => (n || 0) >= b.min) || BADGES[2];
 const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
+const getMediaUrl = (url) => {
+  if (!url) return '';
+  if (typeof url !== 'string') return '';
+  if (url.startsWith('http')) {
+    if (url.includes('/api/media/')) {
+      return url.replace('/api/media/', '/media/');
+    }
+    return url;
+  }
+  let base = api.defaults.baseURL || 'https://apk-back.onrender.com/api/';
+  let cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+  if (cleanBase.endsWith('/api')) {
+    cleanBase = cleanBase.slice(0, -4);
+  }
+  const cleanUrl = url.startsWith('/') ? url : '/' + url;
+  return cleanBase + cleanUrl;
+};
+
 /* ── Composant principal ────────────────────────────────────────────────── */
 export default function PrestataireDashboardMobile() {
   const navigate  = useNavigate();
@@ -1072,8 +1090,10 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }
     try { await onRefuser(r.id); } finally { setLocalLoading(null); }
   };
 
-  const photos = [r.photo_1_url, r.photo_2_url, r.photo_3_url, r.photo_4_url, r.photo_5_url].filter(Boolean);
-  const hasMedia = photos.length > 0 || r.video_url || r.audio_url;
+  const photos = [r.photo_1_url, r.photo_2_url, r.photo_3_url, r.photo_4_url, r.photo_5_url].map(getMediaUrl).filter(Boolean);
+  const video = getMediaUrl(r.video_url);
+  const audio = getMediaUrl(r.audio_url);
+  const hasMedia = photos.length > 0 || video || audio;
 
   return (
     <div style={{ background: 'var(--mb-card)', borderRadius: 18, padding: 16, boxShadow: '0 4px 12px var(--mb-shadow)', border: '1px solid var(--mb-border)' }}>
@@ -1113,20 +1133,20 @@ function DemandeCard({ r, onConfirmer, onRefuser, onDevis, onChat, onViewMedia }
               </div>
             </div>
           )}
-          {r.video_url && (
+           {video && (
             <div style={{ marginBottom: 10 }}>
               <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6 }}>
                 <i className="bi bi-camera-video-fill" style={{ marginRight: 4, color: '#f59e0b' }} />Vidéo
               </div>
-              <video controls src={r.video_url} style={{ width: '100%', borderRadius: 10, maxHeight: 180, background: '#000', border: '1px solid var(--mb-border)' }} />
+              <video controls src={video} style={{ width: '100%', borderRadius: 10, maxHeight: 180, background: '#000', border: '1px solid var(--mb-border)' }} />
             </div>
           )}
-          {r.audio_url && (
+          {audio && (
             <div>
               <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6 }}>
                 <i className="bi bi-mic-fill" style={{ marginRight: 4, color: '#10b981' }} />Note vocale
               </div>
-              <audio controls src={r.audio_url} style={{ width: '100%', borderRadius: 10 }} />
+              <audio controls src={audio} style={{ width: '100%', borderRadius: 10 }} />
             </div>
           )}
         </div>
@@ -1211,8 +1231,10 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, 
   const prestataireSeDeplace = !r.client_se_deplace;
   const hasGps = r.latitude && r.longitude && prestataireSeDeplace;
 
-  const photos = [r.photo_1_url, r.photo_2_url, r.photo_3_url, r.photo_4_url, r.photo_5_url].filter(Boolean);
-  const hasMedia = photos.length > 0 || r.video_url || r.audio_url;
+  const photos = [r.photo_1_url, r.photo_2_url, r.photo_3_url, r.photo_4_url, r.photo_5_url].map(getMediaUrl).filter(Boolean);
+  const video = getMediaUrl(r.video_url);
+  const audio = getMediaUrl(r.audio_url);
+  const hasMedia = photos.length > 0 || video || audio;
 
   const handleDemarrer = async () => {
     setLocalLoading('demarrer');
@@ -1265,20 +1287,20 @@ function ActiveCard({ r, onDemarrer, onTerminer, onChat, onIntervenir, onDevis, 
               </div>
             </div>
           )}
-          {r.video_url && (
+           {video && (
             <div style={{ marginBottom: 10 }}>
               <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6 }}>
                 <i className="bi bi-camera-video-fill" style={{ marginRight: 4, color: '#f59e0b' }} />Vidéo
               </div>
-              <video controls src={r.video_url} style={{ width: '100%', borderRadius: 10, maxHeight: 180, background: '#000', border: '1px solid var(--mb-border)' }} />
+              <video controls src={video} style={{ width: '100%', borderRadius: 10, maxHeight: 180, background: '#000', border: '1px solid var(--mb-border)' }} />
             </div>
           )}
-          {r.audio_url && (
+          {audio && (
             <div>
               <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6 }}>
                 <i className="bi bi-mic-fill" style={{ marginRight: 4, color: '#10b981' }} />Note vocale
               </div>
-              <audio controls src={r.audio_url} style={{ width: '100%', borderRadius: 10 }} />
+              <audio controls src={audio} style={{ width: '100%', borderRadius: 10 }} />
             </div>
           )}
         </div>

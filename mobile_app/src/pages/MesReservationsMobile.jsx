@@ -40,6 +40,24 @@ const isCash = mp => {
   return s === 'cash' || s.includes('espece') || s.includes('espèces') || s.includes('especes') || s.includes('espèce');
 };
 
+const getMediaUrl = (url) => {
+  if (!url) return '';
+  if (typeof url !== 'string') return '';
+  if (url.startsWith('http')) {
+    if (url.includes('/api/media/')) {
+      return url.replace('/api/media/', '/media/');
+    }
+    return url;
+  }
+  let base = api.defaults.baseURL || 'https://apk-back.onrender.com/api/';
+  let cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+  if (cleanBase.endsWith('/api')) {
+    cleanBase = cleanBase.slice(0, -4);
+  }
+  const cleanUrl = url.startsWith('/') ? url : '/' + url;
+  return cleanBase + cleanUrl;
+};
+
 /* ── Barre de progression ────────────────────────────────────────────── */
 function ProgressBar({ statut }) {
   const isNeg = ['annulee', 'refusee'].includes(statut);
@@ -605,8 +623,10 @@ export default function MesReservationsMobile() {
               const cfg     = STATUS_CONFIG[item.statut] || { label: item.statut, color: 'var(--mb-text-muted)', bg: 'rgba(148,163,184,0.1)', icon: 'bi-circle' };
               const dateStr = fmtDate(item.date_rendezvous || item.date_debut);
               const mp      = item.moyen_paiement;
-              const cardPhotos = [item.photo_1_url, item.photo_2_url, item.photo_3_url, item.photo_4_url, item.photo_5_url].filter(Boolean);
-              const cardHasMedia = cardPhotos.length > 0 || item.video_url || item.audio_url;
+              const cardPhotos = [item.photo_1_url, item.photo_2_url, item.photo_3_url, item.photo_4_url, item.photo_5_url].map(getMediaUrl).filter(Boolean);
+              const cardVideo = getMediaUrl(item.video_url);
+              const cardAudio = getMediaUrl(item.audio_url);
+              const cardHasMedia = cardPhotos.length > 0 || cardVideo || cardAudio;
 
               return (
                 <div key={item.id} className="mb-card animate-fadeIn" onClick={() => setSelected(item)}
@@ -661,10 +681,10 @@ export default function MesReservationsMobile() {
                       <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.68rem', fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
                         <i className="bi bi-paperclip" style={{ color: '#38bdf8' }} /> Pièces jointes
                         {cardPhotos.length > 0 && <span style={{ color: '#a855f7', fontSize: '0.65rem' }}>{cardPhotos.length} photo{cardPhotos.length > 1 ? 's' : ''}</span>}
-                        {item.video_url && <span style={{ color: '#f59e0b', fontSize: '0.65rem' }}><i className="bi bi-camera-video-fill" /> vidéo</span>}
-                        {item.audio_url && <span style={{ color: '#10b981', fontSize: '0.65rem' }}><i className="bi bi-mic-fill" /> vocal</span>}
+                        {cardVideo && <span style={{ color: '#f59e0b', fontSize: '0.65rem' }}><i className="bi bi-camera-video-fill" /> vidéo</span>}
+                        {cardAudio && <span style={{ color: '#10b981', fontSize: '0.65rem' }}><i className="bi bi-mic-fill" /> vocal</span>}
                       </div>
-                      {(cardPhotos.length > 0 || item.video_url || item.audio_url) && (
+                      {(cardPhotos.length > 0 || cardVideo || cardAudio) && (
                         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                           {cardPhotos.slice(0, 3).map((url, pi) => (
                             <div key={pi}
@@ -678,14 +698,14 @@ export default function MesReservationsMobile() {
                               +{cardPhotos.length - 3}
                             </div>
                           )}
-                          {item.video_url && (
-                            <div onClick={e => { e.stopPropagation(); setLightboxMedia({ url: item.video_url, type: 'video' }); }}
+                          {cardVideo && (
+                            <div onClick={e => { e.stopPropagation(); setLightboxMedia({ url: cardVideo, type: 'video' }); }}
                               style={{ display: 'flex', width: 48, height: 48, borderRadius: 8, background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', alignItems: 'center', justifyContent: 'center', color: '#f59e0b', fontSize: '1.2rem', cursor: 'pointer', flexShrink: 0 }}>
                               <i className="bi bi-play-btn-fill" />
                             </div>
                           )}
-                          {item.audio_url && (
-                            <div onClick={e => { e.stopPropagation(); setLightboxMedia({ url: item.audio_url, type: 'audio' }); }}
+                          {cardAudio && (
+                            <div onClick={e => { e.stopPropagation(); setLightboxMedia({ url: cardAudio, type: 'audio' }); }}
                               style={{ display: 'flex', width: 48, height: 48, borderRadius: 8, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)', alignItems: 'center', justifyContent: 'center', color: '#10b981', fontSize: '1.2rem', cursor: 'pointer', flexShrink: 0 }}>
                               <i className="bi bi-mic-fill" />
                             </div>
@@ -821,15 +841,7 @@ export default function MesReservationsMobile() {
 
               {/* ── Médias joints par le client ── */}
               {(() => {
-                const getMediaUrl = (url) => {
-                  if (!url) return null;
-                  if (typeof url !== 'string') return null;
-                  if (url.startsWith('http')) return url;
-                  const base = api.defaults.baseURL || 'https://cloud-ensure-impure.ngrok-free.dev';
-                  const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
-                  const cleanUrl = url.startsWith('/') ? url : '/' + url;
-                  return cleanBase + cleanUrl;
-                };
+
 
                 const rawPhotos = [
                   selected.photo_1_url || selected.photo_1,

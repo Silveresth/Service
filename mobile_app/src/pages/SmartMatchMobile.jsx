@@ -253,6 +253,10 @@ export default function SmartMatchMobile() {
   };
 
   const handleNext = () => {
+    if (wizardStep === 1 && !selectedCat && !isNlpMode) {
+      showPopup('Sélection requise', 'Veuillez sélectionner une catégorie pour continuer.', 'warning');
+      return;
+    }
     if (wizardStep < 3) {
       setWizardStep(prev => prev + 1);
     } else {
@@ -388,7 +392,7 @@ export default function SmartMatchMobile() {
                         boxShadow: selectedCat !== '' ? '0 0 0 3px rgba(16,185,129,0.12)' : 'none'
                       }}
                     >
-                      <option value="">✨ Toutes les catégories</option>
+                      <option value="" disabled>Sélectionnez une catégorie...</option>
                       {categories.map((cat) => (
                         <option key={cat.id} value={String(cat.id)}>{cat.nom}</option>
                       ))}
