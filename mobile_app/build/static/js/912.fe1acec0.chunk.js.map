@@ -1,1 +1,0 @@
-{"version":3,"file":"static/js/912.31841ce8.chunk.js","mappings":"2GAGA,MAAMA,GAAaC,SAAAA,IAAiC,aAAc,CAChEC,IAAKA,IAAMC,EAAAC,EAAA,KAAAC,KAAAF,EAAAG,KAAAH,EAAA,MAAgBE,KAAME,GAAM,IAAIA,EAAEC","sources":["../../src/index.ts"],"names":["GoogleAuth","registerPlugin","web","__webpack_require__","e","then","bind","m","GoogleAuthWeb"],"sourceRoot":""}
