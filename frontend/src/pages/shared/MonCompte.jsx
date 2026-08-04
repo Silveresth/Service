@@ -438,23 +438,12 @@ export default function MonCompte() {
                       "La formule gratuite limite votre compte à 2 réservations de services par jour maximum. Passez au pack DRIVE pour effectuer jusqu'à 10 réservations par jour et trouver un artisan rapidement."
                     )}
                   </p>
-                  {isDrive ? (
-                    <button
-                      onClick={() => handleClientSubscribe('gratuit')}
-                      disabled={loading}
-                      className="mc-btn mc-btn-danger mc-btn-full"
-                    >
-                      Résilier le Pack Drive (Retour au plan gratuit)
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleClientSubscribe('drive')}
-                      disabled={loading}
-                      className="mc-btn mc-btn-primary mc-btn-full"
-                    >
-                      Activer le Pack Drive (Simulation de paiement)
-                    </button>
-                  )}
+                  <button
+                    onClick={() => navigate('/client/abonnement')}
+                    className={`mc-btn ${isDrive ? 'mc-btn-danger' : 'mc-btn-primary'} mc-btn-full`}
+                  >
+                    {isDrive ? 'Gérer ou résilier mon Pack Drive' : 'Activer le Pack Drive'}
+                  </button>
                 </div>
               </div>
             );

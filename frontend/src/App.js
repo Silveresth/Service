@@ -19,6 +19,7 @@ import MesReservations from './pages/client/MesReservations';
 import MesAteliers from './pages/prestataire/MesAteliers';
 import ModifierAtelier from './pages/prestataire/ModifierAtelier';
 import MonAbonnement from './pages/prestataire/MonAbonnement';
+import MonAbonnementClient from './pages/client/MonAbonnementClient';
 import Reserver from './pages/client/Reserver';
 import Evaluer from './pages/client/Evaluer';
 import ChatPage from './pages/shared/ChatPage';
@@ -144,6 +145,7 @@ function AppContent() {
           <Route path="/chat/:id" element={<ChatPage />} />
           <Route path="/ajouter-atelier" element={<PrivateRoute prestataireOnly><AjouterAtelier /></PrivateRoute>} />
           <Route path="/mon-abonnement" element={<PrivateRoute prestataireOnly><MonAbonnement /></PrivateRoute>} />
+          <Route path="/client/abonnement" element={<PrivateRoute><MonAbonnementClient /></PrivateRoute>} />
           <Route path="/register-prestataire" element={<RegisterPrestataire />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

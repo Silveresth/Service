@@ -379,7 +379,19 @@ export default function Reserver() {
       });
       setEtape('succes');
     } catch (err) {
-      setErrorMsg(err.response?.data?.error || 'Une erreur est survenue lors de l\'envoi.');
+      const msg = err.response?.data?.error || err.response?.data?.detail || '';
+      if (err.response?.status === 403 && (msg.toLowerCase().includes('limit') || msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('abonnement') || msg.toLowerCase().includes('pack') || msg.toLowerCase().includes('abonner'))) {
+        setErrorMsg(
+          <>
+            {msg}{' '}
+            <span style={{ cursor: 'pointer', textDecoration: 'underline', color: '#0284c7', fontWeight: 800 }} onClick={() => navigate('/client/abonnement')}>
+              Passer au Pack Drive Client pour obtenir des réservations illimitées.
+            </span>
+          </>
+        );
+      } else {
+        setErrorMsg(msg || 'Une erreur est survenue lors de l\'envoi.');
+      }
     } finally {
       setSubmitting(false);
     }
