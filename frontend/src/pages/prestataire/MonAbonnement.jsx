@@ -133,7 +133,6 @@ const STYLE = `
   display: flex;
   flex-direction: column;
   position: relative;
-  overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
   transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
