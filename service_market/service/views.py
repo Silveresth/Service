@@ -502,6 +502,22 @@ class CompteViewSet(viewsets.ModelViewSet):
         client.date_expiration_abonnement = expiration
         client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
 
+        # Create Paiement record for the client's pack drive subscription
+        from .models import Paiement
+        import uuid
+        Paiement.objects.create(
+            reservation=None,
+            prestataire=None,
+            type_abonnement_vise='drive',
+            montant_total=1500,
+            montant_prestataire=0,
+            montant_frais=1500,  # 100% is platform revenue
+            statut='confirme',
+            methode='flooz',
+            telephone=client.telephone or '',
+            transaction_ref=f"SUB-DRV-{uuid.uuid4().hex[:12].upper()}",
+        )
+
         try:
             create_notification(
                 request.user,
@@ -1286,6 +1302,14 @@ def liberer_fonds_escrow(reservation):
                         'fonds_liberes': True
                     }
                 )
+                if not created:
+                    paiement.methode = 'cash'
+                    paiement.montant_total = prix
+                    paiement.montant_prestataire = montant_prestataire
+                    paiement.montant_frais = frais
+                    paiement.statut = 'confirme'
+                    paiement.fonds_liberes = True
+                    paiement.save()
                 if created or not paiement.fonds_liberes:
                     prestataire.solde = F('solde') - (frais - promo_discount)
                     prestataire.save()

@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import '../../styles/admin.css';
 import DataTable from '../../components/DataTable';
+import { useNotification } from '../../context/NotificationContext';
 
 export default function AdminAllAteliers() {
   const [ateliers, setAteliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
+  const { showConfirm, showToast } = useNotification();
 
   useEffect(() => {
     api.get('/admin/all_ateliers/')
@@ -16,12 +18,16 @@ export default function AdminAllAteliers() {
       .finally(() => setLoading(false));
   }, []);
 
-  const deleteSelected = () => {
+  const deleteSelected = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Supprimer ${selectedIds.length} atelier(s)?`)) return;
+    const confirmed = await showConfirm(`Supprimer ${selectedIds.length} atelier(s)?`);
+    if (!confirmed) return;
     
     Promise.all(selectedIds.map(id => api.delete('/admin/delete-atelier/', { data: { id } })))
-      .then(() => setAteliers(ateliers.filter(a => !selectedIds.includes(a.id))))
+      .then(() => {
+        setAteliers(ateliers.filter(a => !selectedIds.includes(a.id)));
+        showToast('Ateliers supprimés avec succès', 'success');
+      })
       .finally(() => setSelectedIds([]));
   };
 
@@ -38,10 +44,14 @@ export default function AdminAllAteliers() {
     { key: 'actions', label: 'Actions', render: a => (
       <div className="table-actions">
 
-        <button onClick={() => {
-          if (window.confirm('Supprimer cet atelier?')) {
+        <button onClick={async () => {
+          const confirmed = await showConfirm('Supprimer cet atelier?');
+          if (confirmed) {
             api.delete('/admin/delete-atelier/', { data: { id: a.id } })
-              .then(() => setAteliers(ateliers.filter(item => item.id !== a.id)));
+              .then(() => {
+                setAteliers(ateliers.filter(item => item.id !== a.id));
+                showToast('Atelier supprimé', 'success');
+              });
           }
         }} className="table-action-btn delete" title="Supprimer">
           <i className="bi bi-trash"></i>

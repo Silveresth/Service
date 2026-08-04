@@ -42,12 +42,22 @@ export default function AdminAllPaiements() {
 
   const totalConfirme = paiements.filter(p => p.statut === 'confirme')
     .reduce((s, p) => s + parseFloat(p.montant_total || 0), 0);
-  // Si montant_frais n'est pas défini (ancien paiement), on le recalcule à partir du montant_total (3% par défaut)
-  const getFrais = (p) => (p.montant_frais !== undefined && p.montant_frais !== null && p.montant_frais !== '')
-    ? parseFloat(p.montant_frais)
-    : Math.round(parseFloat(p.montant_total || 0) * 0.03);
+  const getFrais = (p) => {
+    if (p.montant_frais !== undefined && p.montant_frais !== null && p.montant_frais !== '') {
+      const val = parseFloat(p.montant_frais);
+      if (val > 0) return val;
+    }
+    const isCash = p.methode?.toLowerCase() === 'cash' || p.methode?.toLowerCase() === 'espèces' || p.methode?.toLowerCase() === 'espece' || p.methode?.toLowerCase() === 'especes';
+    if (isCash) {
+      return Math.round(parseFloat(p.montant_total || 0) * 0.10);
+    }
+    return Math.round(parseFloat(p.montant_total || 0) * 0.03);
+  };
+
   const totalFrais = paiements.filter(p => p.statut === 'confirme')
     .reduce((s, p) => s + getFrais(p), 0);
+
+
 
   if (loading) return (
     <div className="admin-page"><div className="admin-container">

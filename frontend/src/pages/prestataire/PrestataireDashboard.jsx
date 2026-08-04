@@ -7,6 +7,7 @@ import {
 } from 'recharts';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 
 const COLORS = ['#0284c7','#10b981','#f59e0b','#ef4444','#8b5cf6'];
 
@@ -60,7 +61,6 @@ export default function PrestataireDashboard() {
   const [showKycModal, setShowKycModal] = useState(false);
   const [showPortfolioModal, setShowPortfolioModal] = useState(false);
   const [loading, setLoading]       = useState(true);
-  const [toast, setToast]           = useState('');
   const [now, setNow]               = useState(new Date());
 
   // Modale de confirmation avec prix
@@ -123,7 +123,7 @@ export default function PrestataireDashboard() {
     return () => window.removeEventListener('role_switched', handleRoleSwitch);
   }, []);
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
+  const { showConfirm, showToast } = useNotification();
 
   // Ouvre la modale pour fixer le prix avant de confirmer
   const confirmerRes = (res) => {
@@ -162,13 +162,14 @@ export default function PrestataireDashboard() {
   };
 
   const refuserRes = async (id) => {
-    if (!window.confirm('Voulez-vous vraiment refuser cette demande ?')) return;
+    const confirmed = await showConfirm('Voulez-vous vraiment refuser cette demande ?');
+    if (!confirmed) return;
     try {
       await api.patch(`/reservations/${id}/`, { statut: 'refusee' });
       setRes(prev => prev.map(r => r.id === id ? { ...r, statut: 'refusee' } : r));
       showToast('Demande refusée.');
     } catch (err) {
-      showToast(err.response?.data?.detail || 'Erreur lors du refus de la demande.');
+      showToast(err.response?.data?.detail || 'Erreur lors du refus de la demande.', 'error');
     }
   };
 
@@ -894,12 +895,7 @@ export default function PrestataireDashboard() {
         </div>
       )}
 
-      {/* Toast */}
-      {toast && (
-        <div className="pd-toast">
-          <i className="bi bi-check-circle-fill"></i> {toast}
-        </div>
-      )}
+      {/* Toast removed (using global toast) */}
 
       {/* Modal Historique des retraits */}
       {showRetraitHistory && (

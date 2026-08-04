@@ -32,6 +32,57 @@ export default function HomeMobile() {
   // `loading` ici, pour ne jamais réafficher les skeletons/loader — l'utilisateur
   // ne doit rien voir de différent pendant que les données se mettent à jour.
   const [refreshing, setRefreshing] = useState(false);
+  const [shakeModal, setShakeModal] = useState(false);
+  const [shakeMatching, setShakeMatching] = useState(false);
+  const [matchedService, setMatchedService] = useState(null);
+  const [slotIndex, setSlotIndex] = useState(0);
+
+  const triggerShakeMatch = React.useCallback(() => {
+    if (services.length === 0 || shakeMatching) return;
+    setShakeModal(true);
+    setShakeMatching(true);
+    setMatchedService(null);
+
+    let count = 0;
+    const interval = setInterval(() => {
+      setSlotIndex(Math.floor(Math.random() * services.length));
+      count++;
+      if (count > 15) {
+        clearInterval(interval);
+        const chosen = services[Math.floor(Math.random() * services.length)];
+        setMatchedService(chosen);
+        setShakeMatching(false);
+        if (navigator.vibrate) {
+          navigator.vibrate([100, 50, 100]);
+        }
+      }
+    }, 100);
+  }, [services, shakeMatching]);
+
+  useEffect(() => {
+    let lastX = null, lastY = null, lastZ = null;
+    const threshold = 15;
+
+    const handleMotionEvent = (event) => {
+      const acc = event.accelerationIncludingGravity;
+      if (!acc) return;
+      const { x, y, z } = acc;
+      if (lastX !== null) {
+        const deltaX = Math.abs(lastX - x);
+        const deltaY = Math.abs(lastY - y);
+        const deltaZ = Math.abs(lastZ - z);
+        if ((deltaX > threshold && deltaY > threshold) || (deltaX > threshold && deltaZ > threshold) || (deltaY > threshold && deltaZ > threshold)) {
+          triggerShakeMatch();
+        }
+      }
+      lastX = x;
+      lastY = y;
+      lastZ = z;
+    };
+
+    window.addEventListener('devicemotion', handleMotionEvent);
+    return () => window.removeEventListener('devicemotion', handleMotionEvent);
+  }, [triggerShakeMatch]);
 
   const isClient = user && !(user.type_compte === 'prestataire' || user.is_prestataire);
 
@@ -421,6 +472,66 @@ export default function HomeMobile() {
           );
         })()}
 
+        {/* 📳 Shake & Match Innovative Widget */}
+        <div style={{
+          background: 'linear-gradient(135deg, #1e1b4b 0%, #311042 100%)',
+          borderRadius: 20,
+          padding: '16px 20px',
+          marginBottom: 20,
+          border: '1.5px solid rgba(168, 85, 247, 0.25)',
+          boxShadow: '0 8px 32px rgba(168, 85, 247, 0.15)',
+          position: 'relative',
+          overflow: 'hidden'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{
+              width: 50,
+              height: 50,
+              borderRadius: 14,
+              background: 'rgba(168, 85, 247, 0.18)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.6rem',
+              animation: 'shakeWobble 2s infinite'
+            }}>
+              📳
+            </div>
+            <div style={{ flexGrow: 1, textAlign: 'left' }}>
+              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '0.95rem', color: '#f5f3ff', margin: '0 0 4px' }}>
+                Secouez pour matcher !
+              </h3>
+              <p style={{ color: '#c084fc', fontSize: '0.75rem', margin: 0, fontWeight: 500 }}>
+                Secouez votre mobile ou cliquez ci-dessous pour trouver l'artisan idéal au hasard !
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={triggerShakeMatch}
+            style={{
+              width: '100%',
+              marginTop: 14,
+              background: 'linear-gradient(90deg, #a855f7 0%, #ec4899 100%)',
+              color: 'white',
+              border: 'none',
+              borderRadius: 12,
+              padding: '10px 14px',
+              fontFamily: 'Outfit, sans-serif',
+              fontWeight: 800,
+              fontSize: '0.85rem',
+              cursor: 'pointer',
+              boxShadow: '0 4px 14px rgba(236, 72, 153, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              transition: 'transform 0.2s'
+            }}
+          >
+            Lancer le Shake Matcher 🎲
+          </button>
+        </div>
+
         {/* Recommended Services Section */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0 12px' }}>
           <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.15rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>
@@ -516,7 +627,160 @@ export default function HomeMobile() {
 
       <MobileBottomNav />
 
+      {/* ─── SHAKE & MATCH MODAL OVERLAY ─── */}
+      {shakeModal && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 100000,
+          background: 'rgba(9, 5, 20, 0.85)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: 24, animation: 'popupFadeIn 0.3s ease'
+        }}>
+          <div style={{
+            background: 'linear-gradient(145deg, #130b24 0%, #0c0817 100%)',
+            border: '2px solid rgba(168, 85, 247, 0.4)',
+            borderRadius: 28, width: '100%', maxWidth: 360,
+            padding: '28px 24px', textAlign: 'center',
+            boxShadow: '0 25px 60px rgba(168, 85, 247, 0.25)',
+            position: 'relative',
+            animation: 'popupZoomIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)'
+          }}>
+            <button 
+              onClick={() => setShakeModal(false)}
+              style={{
+                position: 'absolute', top: 16, right: 16, background: 'none',
+                border: 'none', color: '#94a3b8', fontSize: '1.6rem', cursor: 'pointer'
+              }}
+            >
+              ×
+            </button>
 
+            {shakeMatching ? (
+              <div>
+                <div style={{
+                  width: 80, height: 80, borderRadius: '50%',
+                  background: 'rgba(168, 85, 247, 0.15)',
+                  display: 'flex', alignItems: 'center',
+                  justifyContent: 'center', margin: '0 auto 20px',
+                  fontSize: '2.5rem', animation: 'spinSlot 0.15s infinite'
+                }}>
+                  🎲
+                </div>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1.2rem', color: '#f5f3ff', marginBottom: 8 }}>
+                  Recherche en cours...
+                </h3>
+                <p style={{ color: '#a855f7', fontSize: '0.8rem', fontWeight: 600, margin: '0 0 20px' }}>
+                  Sélection aléatoire d'un prestataire qualifié
+                </p>
+
+                <div style={{
+                  background: '#1a103c', borderRadius: 20, padding: 16,
+                  border: '1px solid rgba(168,85,247,0.2)', minHeight: 110,
+                  display: 'flex', flexDirection: 'column', justifyContent: 'center'
+                }}>
+                  <strong style={{ color: '#fff', fontSize: '1.05rem' }}>
+                    {services[slotIndex]?.nom}
+                  </strong>
+                  <span style={{ color: '#a855f7', fontSize: '0.8rem', marginTop: 4 }}>
+                    {services[slotIndex]?.categorie?.nom || 'Service local'}
+                  </span>
+                </div>
+              </div>
+            ) : matchedService && (
+              <div>
+                <div style={{
+                  width: 70, height: 70, borderRadius: '50%',
+                  background: '#d1fae5', color: '#10b981',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  margin: '0 auto 16px', fontSize: '2.2rem',
+                  boxShadow: '0 0 20px rgba(16, 185, 129, 0.3)'
+                }}>
+                  🎉
+                </div>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, fontSize: '1.35rem', color: '#f5f3ff', marginBottom: 4 }}>
+                  Match Trouvé !
+                </h3>
+                <p style={{ color: '#c084fc', fontSize: '0.82rem', marginBottom: 20 }}>
+                  Voici l'artisan sélectionné pour vous :
+                </p>
+
+                <div style={{
+                  background: '#1c1236', borderRadius: 20, padding: 20,
+                  border: '1.5px solid rgba(16,185,129,0.3)', marginBottom: 24,
+                  textAlign: 'left'
+                }}>
+                  <strong style={{ color: '#fff', fontSize: '1.15rem', display: 'block', marginBottom: 4 }}>
+                    {matchedService.nom}
+                  </strong>
+                  <span style={{ color: '#10b981', fontSize: '0.82rem', fontWeight: 700, background: 'rgba(16,185,129,0.1)', padding: '2px 8px', borderRadius: 8 }}>
+                    {matchedService.categorie?.nom || 'Prestataire'}
+                  </span>
+                  
+                  <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{
+                      width: 36, height: 36, borderRadius: '50%',
+                      background: '#10b981', color: 'white', fontWeight: 700,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem'
+                    }}>
+                      {matchedService.prestataire?.user?.username?.[0]?.toUpperCase() || 'P'}
+                    </div>
+                    <div>
+                      <div style={{ color: '#f8fafc', fontSize: '0.85rem', fontWeight: 600 }}>
+                        {matchedService.prestataire?.user?.username}
+                      </div>
+                      <div style={{ color: '#f59e0b', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: 3 }}>
+                        <i className="bi bi-star-fill"></i>
+                        {matchedService.prestataire?.note_moyenne || '4.8'} ( Lomé )
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <button
+                    onClick={triggerShakeMatch}
+                    style={{
+                      flex: 1, padding: '12px', borderRadius: 14, border: '1.5px solid rgba(168, 85, 247, 0.4)',
+                      background: 'transparent', color: '#c084fc', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer'
+                    }}
+                  >
+                    Re-secouer 🔄
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShakeModal(false);
+                      navigate(`/services/${matchedService.id}`);
+                    }}
+                    style={{
+                      flex: 1, padding: '12px', borderRadius: 14, border: 'none',
+                      background: 'linear-gradient(90deg, #10b981 0%, #059669 100%)', color: 'white',
+                      fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer',
+                      boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)'
+                    }}
+                  >
+                    Voir Détails 👉
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Add shake keyframe styles */}
+      <style>{`
+        @keyframes shakeWobble {
+          0%, 100% { transform: rotate(0deg); }
+          15%, 45%, 75% { transform: rotate(-10deg); }
+          30%, 60%, 90% { transform: rotate(10deg); }
+        }
+        @keyframes spinSlot {
+          0% { transform: scale(1) rotate(0deg); }
+          50% { transform: scale(1.15) rotate(180deg); }
+          100% { transform: scale(1) rotate(360deg); }
+        }
+      `}</style>
     </>
   );
 }

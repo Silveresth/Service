@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { AuthProvider, AuthGuard } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { NotificationProvider } from './context/NotificationContext';
 import './index.css';
 import App from './App';
 import 'bootstrap-icons/font/bootstrap-icons.css';
@@ -21,11 +22,14 @@ root.render(
   <React.StrictMode>
     <ThemeProvider>
       <AuthProvider>
-        {/* AuthGuard bloque le rendu jusqu'à ce que l'auth soit résolue (évite le flash Home/Login) */}
-        <AuthGuard>
-          <App />
-        </AuthGuard>
+        <NotificationProvider>
+          {/* AuthGuard bloque le rendu jusqu'à ce que l'auth soit résolue (évite le flash Home/Login) */}
+          <AuthGuard>
+            <App />
+          </AuthGuard>
+        </NotificationProvider>
       </AuthProvider>
     </ThemeProvider>
   </React.StrictMode>
-);
+);
+

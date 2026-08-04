@@ -2,12 +2,13 @@ import { useState, useEffect } from 'react';
 import DataTable from '../../components/DataTable';
 import SearchFilter from '../../components/SearchFilter';
 import crudService from '../../utils/crudService';
+import { useNotification } from '../../context/NotificationContext';
 
 export default function EvaluationsCRUD() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(null);
+  const { showConfirm, showToast } = useNotification();
 
   useEffect(() => {
     loadEvaluations();
@@ -40,14 +41,14 @@ export default function EvaluationsCRUD() {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm("Êtes-vous sûr de vouloir supprimer cette évaluation ?")) {
+    const confirmed = await showConfirm("Êtes-vous sûr de vouloir supprimer cette évaluation ?");
+    if (confirmed) {
       const result = await crudService.delete('evaluations', id);
       if (result.success) {
-        setSuccess('Évaluation supprimée avec succès');
+        showToast('Évaluation supprimée avec succès', 'success');
         loadEvaluations();
-        setTimeout(() => setSuccess(null), 3000);
       } else {
-        setError(result.error?.detail || 'Erreur lors de la suppression');
+        showToast(result.error?.detail || 'Erreur lors de la suppression', 'error');
       }
     }
   };
@@ -103,7 +104,6 @@ const columns = [
         </div>
 
         {error && <div className="alert alert-danger fade show"><i className="bi bi-exclamation-triangle me-2"></i>{error}</div>}
-        {success && <div className="alert alert-success fade show"><i className="bi bi-check-all me-2"></i>{success}</div>}
 
         <div className="mb-4">
           <SearchFilter onSearch={handleSearch} placeholder="Rechercher par commentaire..." />

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 
 export default function AdminAllKYC() {
   const [kycs, setKycs] = useState([]);
@@ -11,6 +12,7 @@ export default function AdminAllKYC() {
   const [rejectionModal, setRejectionModal] = useState(null); // Prestataire object
   const [rejectionReason, setRejectionReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const { showConfirm, showToast } = useNotification();
 
   useEffect(() => {
     loadKycs();
@@ -31,30 +33,31 @@ export default function AdminAllKYC() {
   };
 
   const handleApprove = async (id) => {
-    if (!window.confirm('Voulez-vous vraiment valider ce dossier de vérification ?')) return;
+    const confirmed = await showConfirm('Voulez-vous vraiment valider ce dossier de vérification ?');
+    if (!confirmed) return;
     try {
       await api.post(`/admin/${id}/valider-kyc/`);
-      alert('KYC validé avec succès !');
+      showToast('KYC validé avec succès !', 'success');
       loadKycs();
     } catch (err) {
-      alert(err.response?.data?.error || 'Erreur lors de la validation');
+      showToast(err.response?.data?.error || 'Erreur lors de la validation', 'error');
     }
   };
 
   const handleRejectSubmit = async () => {
     if (!rejectionReason.trim()) {
-      alert('Veuillez spécifier le motif du rejet.');
+      showToast('Veuillez spécifier le motif du rejet.', 'warning');
       return;
     }
     setSubmitting(true);
     try {
       await api.post(`/admin/${rejectionModal.id}/rejeter-kyc/`, { motif: rejectionReason });
-      alert('Dossier KYC rejeté.');
+      showToast('Dossier KYC rejeté.', 'success');
       setRejectionModal(null);
       setRejectionReason('');
       loadKycs();
     } catch (err) {
-      alert(err.response?.data?.error || 'Erreur lors du rejet');
+      showToast(err.response?.data?.error || 'Erreur lors du rejet', 'error');
     } finally {
       setSubmitting(false);
     }

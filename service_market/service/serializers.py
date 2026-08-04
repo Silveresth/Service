@@ -751,6 +751,11 @@ class PaiementAdminSerializer(serializers.ModelSerializer):
             if obj.reservation:
                 user = obj.reservation.client.user
                 return user.get_full_name() or user.username
+            if obj.type_abonnement_vise == 'drive' and obj.telephone:
+                from .models import Client
+                client = Client.objects.filter(telephone=obj.telephone).first()
+                if client:
+                    return client.user.get_full_name() or client.user.username
             return None
         except Exception:
             return None
