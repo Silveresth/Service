@@ -1834,17 +1834,70 @@ class ReservationViewSet(viewsets.ModelViewSet):
             image=image
         )
 
+        # Determine the recipient
+        if is_client:
+            recipient_user = reservation.service.prestataire.user
+        else:
+            recipient_user = reservation.client.user
+
+        # Create database notification record
+        try:
+            from .models import Notification
+            Notification.objects.create(
+                user=recipient_user,
+                type='chat',
+                message=f"Nouveau message de {request.user.username} pour '{reservation.service.nom}'"
+            )
+        except Exception as e:
+            logger.error(f"Failed to create DB notification for message #{msg.id}: {e}")
+
+        # Broadcast to WebSockets (both chat room and recipient's notification listener)
+        try:
+            from channels.layers import get_channel_layer
+            from asgiref.sync import async_to_sync
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                room_group_name = f"chat_{reservation.id}"
+                user_group_name = f"user_{recipient_user.id}"
+
+                image_url = request.build_absolute_uri(msg.image.url) if msg.image else None
+                audio_url = request.build_absolute_uri(msg.audio.url) if msg.audio else None
+
+                # 1. Chat room message event
+                async_to_sync(channel_layer.group_send)(
+                    room_group_name,
+                    {
+                        'type': 'chat_message',
+                        'id': msg.id,
+                        'message': msg.contenu,
+                        'sender': msg.sender.username,
+                        'sender_id': msg.sender.id,
+                        'timestamp': msg.date_envoi.isoformat(),
+                        'client_ref': None,
+                        'image_url': image_url,
+                        'audio_url': audio_url,
+                        'lu': msg.lu,
+                    }
+                )
+
+                # 2. Recipient notification event (triggers real-time reload on mobile app)
+                async_to_sync(channel_layer.group_send)(
+                    user_group_name,
+                    {
+                        'type': 'notification',
+                        'message': f"Nouveau message de {request.user.username} pour '{reservation.service.nom}'",
+                        'notif_type': 'chat',
+                        'level': 'info',
+                        'created_at': msg.date_envoi.isoformat(),
+                    }
+                )
+        except Exception as e:
+            logger.error(f"Error broadcasting message #{msg.id} to channels: {e}")
+
         # 🔔 Send FCM push to the OTHER party (like WhatsApp)
         try:
             sender = request.user
             sender_name = sender.get_full_name() or sender.username
-            if is_client:
-                # Sender is client → notify the prestataire
-                recipient_user = reservation.service.prestataire.user
-            else:
-                # Sender is prestataire → notify the client
-                recipient_user = reservation.client.user
-
             if contenu.strip():
                 preview = contenu[:60] + ('…' if len(contenu) > 60 else '')
             elif audio:
