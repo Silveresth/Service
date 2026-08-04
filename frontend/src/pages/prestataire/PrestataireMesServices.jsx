@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 
 const PMS_STYLES = `
   .pms-page { background: #f0f8ff; min-height: 100vh; padding-bottom: 60px; }
@@ -240,7 +241,7 @@ export default function PrestataireMesServices() {
   const [services, setServices] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [search, setSearch]     = useState('');
-  const [toast, setToast]       = useState(null);
+  const { showConfirm, showToast } = useNotification();
 
   useEffect(() => {
     api.get('/services/mes_services/')
@@ -249,24 +250,23 @@ export default function PrestataireMesServices() {
       .finally(() => setLoading(false));
   }, []);
 
-  const showToast = (msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3000);
-  };
-
   const toggleService = (id, cur) => {
     api.patch(`/services/${id}/`, { disponibilite: !cur })
       .then(() => {
         setServices(prev => prev.map(s => s.id === id ? { ...s, disponibilite: !cur } : s));
-        showToast(cur ? 'Service désactivé.' : 'Service activé !', cur ? 'warn' : 'success');
+        showToast(cur ? 'Service désactivé.' : 'Service activé !', cur ? 'warning' : 'success');
       })
       .catch(console.error);
   };
 
-  const deleteService = (id) => {
-    if (!window.confirm('Supprimer ce service définitivement ?')) return;
+  const deleteService = async (id) => {
+    const confirmed = await showConfirm('Supprimer ce service définitivement ?');
+    if (!confirmed) return;
     api.delete(`/services/${id}/`)
-      .then(() => { setServices(prev => prev.filter(s => s.id !== id)); showToast('Service supprimé.', 'warn'); })
+      .then(() => { 
+        setServices(prev => prev.filter(s => s.id !== id)); 
+        showToast('Service supprimé.', 'warning'); 
+      })
       .catch(console.error);
   };
 
@@ -391,13 +391,7 @@ export default function PrestataireMesServices() {
         </div>
       </div>
 
-      {/* Toast */}
-      {toast && (
-        <div className={`pms-toast ${toast.type}`}>
-          <i className={`bi ${toast.type === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'}`}></i>
-          {toast.msg}
-        </div>
-      )}
+      {/* Toast removed (using global toast) */}
     </>
   );
 }
