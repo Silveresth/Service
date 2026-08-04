@@ -27,11 +27,13 @@
 @media (max-width: 900px) {
   html {
     -webkit-overflow-scrolling: touch;
+    overflow-x: hidden;
   }
 
   body {
     -webkit-overflow-scrolling: touch;
-    overscroll-behavior-y: none;
+    overscroll-behavior-y: contain;
+    overflow-x: hidden;
   }
 
   /* Prevent text size adjustment on orientation change */

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Geolocation } from '@capacitor/geolocation';
-import { ensureScript, ensureStyle } from '../utils/domLoaders';
 
 const DEFAULT_CENTER = { lat: 6.125580, lng: 1.232456 };
 
@@ -9,7 +8,38 @@ function parseCoord(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+function ensureScript(src, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) {
+      const existing = document.getElementById(id);
+      if (existing && existing.dataset.loaded === 'true') return resolve();
+    }
+    const existingBySrc = src ? document.querySelector(`script[src="${src}"]`) : null;
+    if (existingBySrc && existingBySrc.dataset.loaded === 'true') return resolve();
+    const s = document.createElement('script');
+    if (id) s.id = id;
+    if (src) s.src = src;
+    s.async = true; s.defer = true;
+    s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
+    s.onerror = () => reject(new Error(`Failed to load script: ${src || id}`));
+    document.head.appendChild(s);
+  });
+}
 
+function ensureStyle(href, id) {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+    if (id) { const existing = document.getElementById(id); if (existing) return resolve(); }
+    const existingByHref = href ? document.querySelector(`link[href="${href}"]`) : null;
+    if (existingByHref) return resolve();
+    const l = document.createElement('link');
+    if (id) l.id = id; l.rel = 'stylesheet'; l.href = href;
+    l.onload = () => resolve();
+    l.onerror = () => reject(new Error(`Failed to load css: ${href || id}`));
+    document.head.appendChild(l);
+  });
+}
 
 export default function LeafletGPSInterne({ atelier, onClose }) {
   const [leafletErr, setLeafletErr] = useState('');
@@ -55,12 +85,12 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           // Marqueur destination stylé
           if (dest) {
             const destIcon = document.createElement('div');
-            destIcon.innerHTML = `<div style="background:var(--primary-color);width:36px;height:36px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center">
+            destIcon.innerHTML = `<div style="background:#0284c7;width:36px;height:36px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center">
               <svg width="16" height="16" fill="white" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
             </div>`;
             destMarkerRef.current = new window.maplibregl.Marker({ element: destIcon })
               .setLngLat([dest.lng, dest.lat])
-              .setPopup(new window.maplibregl.Popup({ offset: 25 }).setHTML(`<strong style="color: var(--text-dark)">${atelier?.nom || ''}</strong><br><small>${atelier?.adresse || ''}</small>`))
+              .setPopup(new window.maplibregl.Popup({ offset: 25 }).setHTML(`<strong style="color:#0c2340">${atelier?.nom || ''}</strong><br><small>${atelier?.adresse || ''}</small>`))
               .addTo(map);
           }
 
@@ -143,7 +173,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                       'line-cap': 'round'
                     },
                     paint: {
-                      'line-color': 'var(--primary-color)',
+                      'line-color': '#0284c7',
                       'line-width': 5,
                       'line-opacity': 0.8
                     }
@@ -212,7 +242,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                         'line-cap': 'round'
                       },
                       paint: {
-                        'line-color': 'var(--primary-color)',
+                        'line-color': '#0284c7',
                         'line-width': 5,
                         'line-opacity': 0.8
                       }
@@ -299,7 +329,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
         {/* ── Header ── */}
         <div style={{
-          background: 'linear-gradient(135deg, var(--text-dark) 0%, var(--primary-color) 100%)',
+          background: 'linear-gradient(135deg, #0c2340 0%, #0284c7 100%)',
           padding: '16px 20px',
           color: 'white',
           display: 'flex',
@@ -344,14 +374,14 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           <div style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
-            borderBottom: '1px solid var(--border-light)',
+            borderBottom: '1px solid #e2e8f0',
           }}>
             {[
               {
                 icon: 'bi-arrows-expand',
                 label: 'Distance',
                 val: routeSummary?.distanceKm != null ? `${routeSummary.distanceKm.toFixed(1)} km` : '…',
-                color: 'var(--primary-color)',
+                color: '#0284c7',
                 bg: '#f0f9ff',
               },
               {
@@ -365,7 +395,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               <div key={i} style={{
                 padding: '12px 16px',
                 background: item.bg,
-                borderRight: i === 0 ? '1px solid var(--border-light)' : 'none',
+                borderRight: i === 0 ? '1px solid #e2e8f0' : 'none',
                 display: 'flex', alignItems: 'center', gap: 12,
               }}>
                 <div style={{
@@ -377,7 +407,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                   <i className={item.icon} style={{ fontSize: '1.1rem', color: item.color }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-dark)', lineHeight: 1.1 }}>{item.val}</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0c2340', lineHeight: 1.1 }}>{item.val}</div>
                   <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginTop: 2 }}>{item.label}</div>
                 </div>
               </div>
@@ -390,15 +420,15 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           {!mapReady && (
             <div style={{
               position: 'absolute', inset: 0,
-              background: 'var(--bg-tertiary)',
+              background: '#f8fafc',
               display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center',
               gap: 12, zIndex: 1,
             }}>
               <div style={{
                 width: 44, height: 44, borderRadius: '50%',
-                border: '3px solid var(--border-light)',
-                borderTopColor: 'var(--primary-color)',
+                border: '3px solid #e2e8f0',
+                borderTopColor: '#0284c7',
                 animation: 'spin 0.8s linear infinite',
               }} />
               <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Chargement de la carte…</span>
@@ -409,7 +439,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
         </div>
 
         {/* ── Bas : erreur + actions ── */}
-        <div style={{ padding: '14px 16px', borderTop: '1px solid var(--border-light)', background: '#fafafa' }}>
+        <div style={{ padding: '14px 16px', borderTop: '1px solid #e2e8f0', background: '#fafafa' }}>
           {leafletErr && (
             <div style={{
               marginBottom: 10, padding: '9px 12px',
@@ -427,7 +457,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
             {!navStarted ? (
               <button onClick={startNavigation} style={{
                 flex: 1, padding: '11px 16px',
-                background: 'linear-gradient(135deg, var(--primary-color), var(--primary-dark))',
+                background: 'linear-gradient(135deg, #0284c7, #0369a1)',
                 color: 'white', border: 'none', borderRadius: 12,
                 fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -443,14 +473,14 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
             ) : (
               <button onClick={stopNavigation} style={{
                 flex: 1, padding: '11px 16px',
-                background: 'var(--bg-primary)',
-                color: 'var(--text-muted, #475569)', border: '1.5px solid var(--border-light)',
+                background: '#f1f5f9',
+                color: '#475569', border: '1.5px solid #e2e8f0',
                 borderRadius: 12, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 transition: 'background 0.15s',
               }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--border-light)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'var(--bg-primary)'}
+                onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
+                onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
               >
                 <i className="bi bi-stop-circle-fill" style={{ color: '#ef4444' }} />
                 Arrêter le GPS
@@ -474,13 +504,13 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
             {/* WhatsApp */}
             <a href={`https://wa.me/228${atelier?.telephone}`} target="_blank" rel="noreferrer" style={{
               width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-              background: 'var(--whatsapp-color)', border: 'none',
+              background: '#25D366', border: 'none',
               color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: '1.1rem', textDecoration: 'none', transition: 'background 0.15s',
             }}
               title="WhatsApp"
               onMouseEnter={e => e.currentTarget.style.background = '#1da851'}
-              onMouseLeave={e => e.currentTarget.style.background = 'var(--whatsapp-color)'}
+              onMouseLeave={e => e.currentTarget.style.background = '#25D366'}
             >
               <i className="bi bi-whatsapp" />
             </a>

@@ -34,15 +34,14 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
           throw new Error('geoloc_permission_denied');
         }
       }
-      const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 3500 });
+      const coordinates = await Geolocation.getCurrentPosition();
       return { lat: coordinates.coords.latitude, lon: coordinates.coords.longitude };
     } catch (e) {
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) { reject('Géolocalisation non supportée.'); return; }
         navigator.geolocation.getCurrentPosition(
           pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-          err => reject(err),
-          { enableHighAccuracy: false, timeout: 3500 }
+          err => reject(err)
         );
       });
     }
@@ -154,7 +153,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       display:none;
     }
     .sm-header {
-      background:linear-gradient(135deg, var(--text-dark), var(--primary-color));
+      background:linear-gradient(135deg, #0c2340, #0284c7);
       padding:14px 18px 16px;
       position:relative; overflow:hidden;
     }
@@ -206,83 +205,61 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     /* Wizard body */
     .sm-body { padding:16px; animation:sm-step-in 0.3s cubic-bezier(0.22,1,0.36,1) both; }
     .sm-field-label {
-      font-size:0.72rem; font-weight:800; color:var(--primary-color);
+      font-size:0.72rem; font-weight:800; color:#0284c7;
       text-transform:uppercase; letter-spacing:0.07em;
       margin:0 0 10px; display:flex; align-items:center; gap:6px;
     }
 
-    /* Category chips/select */
-    .sm-select-wrapper {
-      position: relative;
-      display: flex;
-      align-items: center;
-      background: #f8fafc;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 14px;
-      padding: 0 16px;
-      transition: all 0.25s ease;
-      margin-top: 8px;
+    /* Category chips */
+    .sm-cat-grid {
+      display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;
     }
-    .sm-select-wrapper:focus-within {
-      border-color: var(--primary-color);
-      box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.15);
-      background: white;
+    .sm-cat-chip {
+      padding:10px 12px; border-radius:12px;
+      border:2px solid #e2e8f0; background:#f8fafc;
+      cursor:pointer; text-align:left;
+      display:flex; align-items:center; gap:8px;
+      font-size:0.8rem; font-weight:600; color:#0c2340;
+      transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+      font-family:inherit; min-height:48px;
     }
-    .sm-select-icon {
-      color: #64748b;
-      font-size: 1.1rem;
-      margin-right: 12px;
+    .sm-cat-chip:hover { border-color:#bae6fd; background:#f0f9ff; }
+    .sm-cat-chip.selected {
+      border-color:#0284c7; background:linear-gradient(135deg,#e0f2fe,#f0f9ff);
+      box-shadow:0 4px 14px rgba(2,132,199,0.2);
     }
-    .sm-select-arrow {
-      color: #64748b;
-      font-size: 0.9rem;
-      pointer-events: none;
-      position: absolute;
-      right: 16px;
+    .sm-cat-chip.all {
+      grid-column:span 2; justify-content:center;
+      background:linear-gradient(135deg, #0c2340, #0284c7);
+      border-color:transparent; color:white; font-weight:700;
     }
-    .sm-select-field {
-      flex: 1;
-      padding: 14px 28px 14px 0;
-      border: none;
-      outline: none;
-      font-size: 0.95rem;
-      color: #0f172a;
-      background: transparent;
-      font-family: inherit;
-      cursor: pointer;
-      -webkit-appearance: none;
-      -moz-appearance: none;
-      appearance: none;
-    }
-    .sm-select-field option {
-      background: white;
-      color: #0f172a;
-    }
+    .sm-cat-chip.all:hover { opacity:0.9; }
+    .sm-cat-chip.all.selected { box-shadow:0 6px 20px rgba(2,132,199,0.4); }
 
     /* Distance slider */
     .sm-distance-display {
       display:flex; align-items:baseline; gap:4px; margin-bottom:12px;
     }
     .sm-distance-value {
-      font-size:2.5rem; font-weight:900; color: var(--text-dark); line-height:1;
+      font-size:2.5rem; font-weight:900; color:#0c2340; line-height:1;
     }
-    .sm-distance-unit { font-size:1rem; font-weight:700; color: var(--text-muted); }
+    .sm-distance-unit { font-size:1rem; font-weight:700; color:#64748b; }
     .sm-slider {
       width:100%; -webkit-appearance:none; appearance:none;
       height:6px; border-radius:6px; cursor:pointer;
-      background:linear-gradient(to right, var(--primary-color) var(--pct), var(--border-light) var(--pct));
+      background:linear-gradient(to right, #0284c7 var(--pct), #e2e8f0 var(--pct));
       outline:none;
     }
     .sm-slider::-webkit-slider-thumb {
       -webkit-appearance:none; width:22px; height:22px; border-radius:50%;
-      background:white; border:2.5px solid var(--primary-color);
+      background:white; border:2.5px solid #0284c7;
       box-shadow:0 2px 8px rgba(2,132,199,0.35);
       cursor:pointer; transition:transform 0.2s;
     }
     .sm-slider::-webkit-slider-thumb:active { transform:scale(1.3); }
     .sm-slider::-moz-range-thumb {
       width:22px; height:22px; border-radius:50%;
-      background:white; border:2.5px solid var(--primary-color);
+      background:white; border:2.5px solid #0284c7;
       box-shadow:0 2px 8px rgba(2,132,199,0.35); cursor:pointer;
     }
     .sm-slider-marks {
@@ -294,26 +271,26 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     .sm-toggle-row {
       display:flex; align-items:center; justify-content:space-between;
       padding:10px 12px; border-radius:12px; margin-bottom:8px;
-      border:1.5px solid var(--border-light); cursor:pointer; transition:all 0.2s;
+      border:1.5px solid #e2e8f0; cursor:pointer; transition:all 0.2s;
     }
-    .sm-toggle-row.on { border-color:var(--primary-color); background:#f0f9ff; }
-    .sm-toggle-row:hover { border-color:var(--border-color); }
+    .sm-toggle-row.on { border-color:#0284c7; background:#f0f9ff; }
+    .sm-toggle-row:hover { border-color:#bae6fd; }
     .sm-toggle-info { display:flex; align-items:center; gap:8px; }
     .sm-toggle-icon {
       width:32px; height:32px; border-radius:8px;
       display:flex; align-items:center; justify-content:center;
-      font-size:1rem; background:var(--bg-primary); flex-shrink:0;
+      font-size:1rem; background:#f1f5f9; flex-shrink:0;
       transition:background 0.2s;
     }
-    .sm-toggle-row.on .sm-toggle-icon { background:var(--primary-light); }
-    .sm-toggle-text { font-size:0.84rem; font-weight:600; color: var(--text-dark); }
+    .sm-toggle-row.on .sm-toggle-icon { background:#e0f2fe; }
+    .sm-toggle-text { font-size:0.84rem; font-weight:600; color:#1e293b; }
     .sm-toggle-desc { font-size:0.7rem; color:#94a3b8; font-weight:500; }
     .sm-switch {
       width:44px; height:25px; border-radius:20px; border:none;
-      background:var(--border-light); position:relative; cursor:pointer;
+      background:#e2e8f0; position:relative; cursor:pointer;
       transition:background 0.2s; flex-shrink:0; outline:none;
     }
-    .sm-switch.on { background:var(--primary-color); }
+    .sm-switch.on { background:#0284c7; }
     .sm-switch::after {
       content:''; position:absolute; top:3px; left:3px;
       width:19px; height:19px; border-radius:50%; background:white;
@@ -324,13 +301,13 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
 
     /* Summary card */
     .sm-summary {
-      background:#f0f9ff; border:1px solid var(--border-color); border-radius:12px;
+      background:#f0f9ff; border:1px solid #bae6fd; border-radius:12px;
       padding:12px 14px; margin-top:14px; margin-bottom:4px;
-      font-size:0.78rem; color:var(--primary-dark); display:flex; flex-wrap:wrap; gap:6px;
+      font-size:0.78rem; color:#0369a1; display:flex; flex-wrap:wrap; gap:6px;
     }
     .sm-tag {
-      background:var(--primary-light); border-radius:20px; padding:3px 10px;
-      font-weight:700; font-size:0.72rem; color:var(--primary-color);
+      background:#e0f2fe; border-radius:20px; padding:3px 10px;
+      font-weight:700; font-size:0.72rem; color:#0284c7;
       display:flex; align-items:center; gap:4px;
     }
 
@@ -339,16 +316,16 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       display:flex; gap:10px; padding:0 16px 16px; margin-top:4px;
     }
     .sm-btn-back {
-      flex: 0 0 auto; padding:13px 18px; border-radius:14px;
-      border:1.5px solid var(--border-light); background:var(--bg-tertiary);
-      color: var(--text-muted); font-weight:700; font-size:0.85rem;
+      flex:0; padding:13px 18px; border-radius:14px;
+      border:1.5px solid #e2e8f0; background:#f8fafc;
+      color:#64748b; font-weight:700; font-size:0.85rem;
       cursor:pointer; font-family:inherit; display:flex; align-items:center; gap:6px;
       transition:all 0.2s; white-space:nowrap;
     }
-    .sm-btn-back:hover { border-color:#94a3b8; color: var(--text-dark); }
+    .sm-btn-back:hover { border-color:#94a3b8; color:#0c2340; }
     .sm-btn-next {
       flex:1; padding:13px; border-radius:14px; border:none;
-      background:linear-gradient(135deg, var(--text-dark), var(--primary-color));
+      background:linear-gradient(135deg, #0c2340, #0284c7);
       color:white; font-weight:800; font-size:0.9rem;
       cursor:pointer; font-family:inherit;
       display:flex; align-items:center; justify-content:center; gap:8px;
@@ -362,10 +339,10 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     .sm-loading { padding:20px 16px; text-align:center; }
     .sm-loading-ring {
       width:64px; height:64px; border-radius:50%;
-      border:4px solid var(--primary-light); border-top-color:var(--primary-color);
+      border:4px solid #e0f2fe; border-top-color:#0284c7;
       margin:0 auto 16px; animation:sm-spin 0.8s linear infinite;
     }
-    .sm-loading-title { font-weight:800; color: var(--text-dark); font-size:1rem; margin-bottom:4px; }
+    .sm-loading-title { font-weight:800; color:#0c2340; font-size:1rem; margin-bottom:4px; }
     .sm-loading-sub { font-size:0.78rem; color:#94a3b8; font-weight:600; }
     .sm-loading-steps {
       display:flex; justify-content:center; gap:24px; margin-top:20px;
@@ -373,14 +350,14 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     .sm-loading-step { display:flex; flex-direction:column; align-items:center; gap:4px; }
     .sm-loading-dot {
       width:10px; height:10px; border-radius:50%;
-      background:var(--border-light); transition:all 0.4s;
+      background:#e2e8f0; transition:all 0.4s;
     }
-    .sm-loading-dot.done { background:var(--primary-color); box-shadow:0 0 8px rgba(2,132,199,0.4); transform:scale(1.2); }
+    .sm-loading-dot.done { background:#0284c7; box-shadow:0 0 8px rgba(2,132,199,0.4); transform:scale(1.2); }
     .sm-loading-step-label { font-size:0.65rem; color:#94a3b8; font-weight:700; }
-    .sm-loading-step-label.done { color:var(--primary-color); }
-    .sm-progress-bar-wrap { height:4px; background:var(--primary-light); margin:0; }
+    .sm-loading-step-label.done { color:#0284c7; }
+    .sm-progress-bar-wrap { height:4px; background:#e0f2fe; margin:0; }
     .sm-progress-bar-fill {
-      height:100%; background:linear-gradient(90deg, var(--text-dark), var(--primary-color));
+      height:100%; background:linear-gradient(90deg, #0c2340, #0284c7);
       border-radius:0 3px 3px 0;
       transition:width 0.6s ease;
     }
@@ -396,9 +373,9 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
       animation:sm-success-ring 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
     }
     .sm-done-count {
-      font-size:1.6rem; font-weight:900; color: var(--text-dark);
+      font-size:1.6rem; font-weight:900; color:#0c2340;
     }
-    .sm-done-label { font-size:0.88rem; color: var(--text-muted); font-weight:600; text-align:center; }
+    .sm-done-label { font-size:0.88rem; color:#64748b; font-weight:600; text-align:center; }
 
     /* Error state */
     .sm-error { padding:16px; display:flex; flex-direction:column; gap:12px; }
@@ -412,21 +389,21 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     .sm-error-actions { display:flex; gap:8px; }
     .sm-btn-retry {
       flex:1; padding:12px; border-radius:12px;
-      border:2px solid var(--primary-color); background:var(--primary-light);
-      color:var(--primary-color); font-weight:800; font-size:0.84rem; cursor:pointer;
+      border:2px solid #0284c7; background:#e0f2fe;
+      color:#0284c7; font-weight:800; font-size:0.84rem; cursor:pointer;
       font-family:inherit; display:flex; align-items:center; justify-content:center; gap:6px;
     }
     .sm-btn-cancel {
       padding:12px 16px; border-radius:12px;
-      border:1.5px solid var(--border-light); background:var(--bg-tertiary);
-      color: var(--text-muted); font-weight:600; font-size:0.84rem; cursor:pointer;
+      border:1.5px solid #e2e8f0; background:#f8fafc;
+      color:#64748b; font-weight:600; font-size:0.84rem; cursor:pointer;
       font-family:inherit;
     }
 
     /* Main launcher card */
     .sm-launcher {
       display:flex; align-items:center; gap:12px;
-      background:linear-gradient(135deg, var(--text-dark) 0%, var(--primary-color) 100%);
+      background:linear-gradient(135deg, #0c2340 0%, #0284c7 100%);
       border-radius:16px; padding:14px 18px;
       cursor:pointer; transition:all .25s;
       box-shadow:0 6px 24px rgba(2,132,199,0.3);
@@ -456,21 +433,30 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
     if (wizardStep === 0) return (
       <div className="sm-body">
         <p className="sm-field-label"><i className="bi bi-grid-3x3-gap" /> Quel service cherchez-vous ?</p>
-        <div className="sm-select-wrapper">
-          <i className="bi bi-search sm-select-icon" />
-          <select
-            className="sm-select-field"
-            value={selectedCat}
-            onChange={(e) => setSelectedCat(e.target.value)}
+        <div className="sm-cat-grid">
+          <button
+            className={`sm-cat-chip all ${selectedCat === '' ? 'selected' : ''}`}
+            onClick={() => setSelectedCat('')}
           >
-            <option value="">✨ Tous les services</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.nom}
-              </option>
-            ))}
-          </select>
-          <i className="bi bi-chevron-down sm-select-arrow" />
+            ✨ Tous les services
+          </button>
+          {categories.slice(0, 6).map((cat) => (
+            <button
+              key={cat.id}
+              className={`sm-cat-chip ${String(selectedCat) === String(cat.id) ? 'selected' : ''}`}
+              onClick={() => setSelectedCat(String(cat.id))}
+            >
+              <span style={{ fontSize: '1.1rem' }}>
+                {cat.nom?.toLowerCase().includes('plom') ? '🔧' :
+                 cat.nom?.toLowerCase().includes('elec') ? '⚡' :
+                 cat.nom?.toLowerCase().includes('men') ? '🧹' :
+                 cat.nom?.toLowerCase().includes('pein') ? '🎨' :
+                 cat.nom?.toLowerCase().includes('info') ? '🖥️' :
+                 cat.nom?.toLowerCase().includes('jard') ? '🌿' : '🛠️'}
+              </span>
+              {cat.nom}
+            </button>
+          ))}
         </div>
       </div>
     );

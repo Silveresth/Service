@@ -28,10 +28,13 @@ allprojects {
             project.android {
                 signingConfigs {
                     debug {
-                        storeFile file("${rootProject.projectDir}/debug.keystore")
-                        storePassword 'android'
-                        keyAlias 'androiddebugkey'
-                        keyPassword 'android'
+                        def keystoreFile = file("${rootProject.projectDir}/debug.keystore")
+                        if (keystoreFile.exists()) {
+                            storeFile keystoreFile
+                            storePassword 'android'
+                            keyAlias 'androiddebugkey'
+                            keyPassword 'android'
+                        }
                     }
                 }
             }

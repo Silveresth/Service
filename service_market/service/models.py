@@ -12,6 +12,7 @@ class Compte(AbstractUser):
 
     telephone = models.CharField(max_length=20)
     adresse = models.TextField()
+    photo_profil = models.ImageField(upload_to='profiles/', blank=True, null=True)
     
     CHOIX_TYPE = (
         ('client', 'Client'),
@@ -25,6 +26,17 @@ class Compte(AbstractUser):
 
 class Client(models.Model):
     user = models.OneToOneField(Compte, on_delete=models.CASCADE, related_name='client_profile')
+    type_abonnement = models.CharField(
+        max_length=20,
+        choices=(('gratuit', 'Gratuit'), ('drive', 'Drive')),
+        default='gratuit',
+        help_text="Type d'abonnement / pack du client"
+    )
+    date_expiration_abonnement = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Date d'expiration de l'abonnement du client"
+    )
     
     def __str__(self):
         return f"Client: {self.user.username}"
@@ -36,6 +48,7 @@ class Prestataire(models.Model):
     numero_mix = models.CharField(max_length=15, blank=True, default='', help_text="Numéro Mix by Yas (ex: 93354922)")
     photo = models.ImageField(upload_to='prestataires/', blank=True, null=True, help_text="Photo de profil du prestataire")
     solde = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="Solde disponible pour retrait (FCFA)")
+    code_promo_utilise = models.BooleanField(default=False, help_text="Indique si le code promo de fidélité à usage unique a été utilisé")
     STATUT_ACTIVITE_CHOICES = (
         ('disponible', 'Disponible'),
         ('occupe', 'Occupé / En intervention'),
@@ -82,6 +95,16 @@ class Prestataire(models.Model):
         blank=True,
         help_text="Date d'expiration de l'abonnement payant mémorisé"
     )
+    
+    # Workshop / Profile fields for Mobile App compatibility
+    type_lieu = models.CharField(max_length=50, default='Atelier')
+    nom_atelier = models.CharField(max_length=200, blank=True, default='')
+    ville = models.CharField(max_length=100, blank=True, default='Lomé')
+    jours_travail = models.JSONField(default=list, blank=True)
+    moyen_transport = models.CharField(max_length=100, blank=True, default='Moto')
+    annees_experience = models.IntegerField(default=0, null=True, blank=True)
+    
+    adresse = models.TextField(blank=True, default='', help_text="Adresse de l'atelier")
     
     STATUT_VERIF_CHOICES = (
         ('non_verifie', 'Non vérifié'),
@@ -183,6 +206,7 @@ class Administrateur(models.Model):
     user = models.OneToOneField(Compte, on_delete=models.CASCADE, related_name='admin_profile')
     
     niveau_acces = models.CharField(max_length=50, default="SuperAdmin")
+    solde = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="Frais de commission accumulés par l'admin")
 
     def __str__(self):
         return f"Admin: {self.user.username}"
@@ -199,7 +223,7 @@ class Service(models.Model):
     nom = models.CharField(max_length=200)
     categorie = models.ForeignKey(Categorie, on_delete=models.SET_NULL, null=True, related_name='services')
     description = models.TextField()
-    prix = models.DecimalField(max_digits=10, decimal_places=2)
+    prix = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, default=0)
     disponibilite = models.BooleanField(default=True)
     image = models.ImageField(upload_to='services/', blank=True, null=True, help_text="Image du service")
     model_3d = models.FileField(upload_to='models_3d/', blank=True, null=True, help_text="Modèle 3D glTF pour AR Preview (optionnel)")
@@ -325,12 +349,13 @@ class Evaluation(models.Model):
 
 class Reservation(models.Model):
     STATUT_CHOICES = (
-        ('en_attente_frais', 'En attente des frais de réservation'),
         ('en_attente', 'En attente de confirmation du prestataire'),
         ('en_attente_paiement', 'En attente de paiement final'),
         ('confirmee', 'Confirmée'),
+        ('en_cours', 'En cours'),
         ('annulee', 'Annulée'),
         ('terminee', 'Terminée'),
+        ('refusee', 'Refusée'),
         ('en_litige', 'En litige / Dispute'),
     )
 
@@ -341,9 +366,12 @@ class Reservation(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Longitude du lieu d'intervention")
     notes = models.TextField(blank=True, default='', help_text="Notes supplémentaires du client")
     statut = models.CharField(max_length=25, choices=STATUT_CHOICES, default='en_attente')
+    type_demande = models.CharField(max_length=20, default='planifiee', help_text="Type de demande (urgente / planifiee / programmee)")
+    client_se_deplace = models.BooleanField(default=False, help_text="Le client se deplace-t-il chez le prestataire?")
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation = models.BooleanField(default=False)
     prix_fixe = models.BooleanField(default=False, help_text="Le prestataire a-t-il déjà fixé le prix final?")
+    code_promo_applique = models.BooleanField(default=False, help_text="Le code promo de fidélité a-t-il été appliqué sur cette réservation ?")
     
     litige_motif = models.CharField(max_length=255, blank=True, default='', help_text="Motif du litige")
     litige_description = models.TextField(blank=True, default='', help_text="Description du litige")
@@ -354,6 +382,16 @@ class Reservation(models.Model):
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name='reservations')
     paiement = models.OneToOneField(Paiement, on_delete=models.SET_NULL, null=True, blank=True, related_name='reservation_liee')
     evaluation = models.ForeignKey(Evaluation, on_delete=models.SET_NULL, null=True, blank=True, related_name='reservation')
+    moyen_paiement = models.CharField(max_length=50, blank=True, default='Mobile Money')
+
+    # Fichiers médias joints à la réservation
+    photo_1 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_2 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_3 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_4 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    photo_5 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
+    video = models.FileField(upload_to='reservations/videos/', blank=True, null=True)
+    audio = models.FileField(upload_to='reservations/audios/', blank=True, null=True)
 
 
     class Meta:
@@ -367,7 +405,7 @@ class Message(models.Model):
     reservation = models.ForeignKey(Reservation, on_delete=models.CASCADE, related_name='messages')
     sender = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='messages_envoyes')
     contenu = models.TextField(blank=True, default='')
-    image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
+    image = models.FileField(upload_to='chat_images/', blank=True, null=True)
     audio = models.FileField(upload_to='chat_audios/', blank=True, null=True, help_text="Note vocale (optionnel)")
     date_envoi = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)

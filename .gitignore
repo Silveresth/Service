@@ -17,6 +17,7 @@ node_modules/
 npm-debug.log* 
 # React build 
 frontend/build/ 
+mobile_app/build/ 
 # IDE 
 .vscode/ 
 .idea/ 

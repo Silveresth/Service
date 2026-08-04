@@ -7,8 +7,14 @@ services:
     name: service-market-backend
     runtime: python
     plan: free
-    buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --fake service migration_fidelite || true && python manage.py migrate"
-    startCommand: "gunicorn -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT service_market.asgi:application --forwarded-allow-ips='*'"
+    buildCommand: >-
+      pip install -r requirements.txt &&
+      python manage.py collectstatic --noinput &&
+      python manage.py migrate &&
+      python manage.py shell -c "from django.contrib.auth import get_user_model; User=get_user_model(); u,created=User.objects.get_or_create(username='silvere', defaults={'is_staff':True,'is_superuser':True,'type_compte':'admin','email':'silvere.collab@gmail.com'}); u.set_password('S93354922@'); u.is_staff=True; u.is_superuser=True; u.type_compte='admin'; u.save(); print('Superuser silvere OK')" &&
+      python manage.py seed_categories &&
+      python manage.py seed_demo_core
+    startCommand: "daphne service_market.asgi:application --bind 0.0.0.0 --port $PORT"
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: service_market.settings
@@ -24,3 +30,27 @@ services:
         fromDatabase:
           name: sm-db
           property: connectionString
+      # URL du frontend pour les liens dans les emails (reset password, etc.)
+      - key: FRONTEND_URL
+        value: "https://apk-back.onrender.com"
+      # Redis Upstash — mettre votre URL complète avec le schéma rediss://
+      # Format: rediss://default:<password>@<host>:<port>
+      - key: REDIS_URL
+        value: "rediss://default:gQAAAAAAAadhAAIgcDIwZjg5ZmUyYmExMWI0MjdlOTE2NWRmZmFhZjYyYzZlMQ@fresh-rooster-108385.upstash.io:6379"
+      # Email Brevo SMTP pour la réinitialisation de mot de passe
+      - key: EMAIL_HOST
+        value: "smtp-relay.brevo.com"
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_USE_TLS
+        value: "True"
+      - key: EMAIL_HOST_USER
+        value: "silvere.collab@gmail.com"
+      - key: EMAIL_HOST_PASSWORD
+        value: "Silvere93354922@##"
+      - key: DEFAULT_FROM_EMAIL
+        value: "servicemarket@gmail.com"
+      # Google OAuth — doit correspondre au clientId du frontend
+      - key: GOOGLE_CLIENT_ID
+        value: "933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com"
+

@@ -1,4 +1,3 @@
-import '../../styles/admin.css';
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -113,7 +112,7 @@ export default function AdminEvaluations() {
         {evaluations.length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 24 }}>
             {[
-              { label: 'Total', value: evaluations.length, icon: 'bi-list-ul', color: 'var(--primary-color)' },
+              { label: 'Total', value: evaluations.length, icon: 'bi-list-ul', color: '#0284c7' },
               { label: 'Note moyenne', value: avgNote ? `${avgNote}/5` : '—', icon: 'bi-star-half', color: '#f59e0b' },
               { label: 'Avec commentaire', value: withComment, icon: 'bi-chat-text', color: '#16a34a' },
             ].map(s => (
@@ -167,10 +166,10 @@ export default function AdminEvaluations() {
                       return (
                         <tr key={e.id}>
                           <td style={{ color: '#9ca3af', fontSize: '0.8rem' }}>{idx + 1}</td>
-                          <td><strong style={{ color: 'var(--text-dark)' }}>{serviceNom}</strong></td>
+                          <td><strong style={{ color: 'var(--text-dark, #0c2340)' }}>{serviceNom}</strong></td>
                           <td>
                             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span style={{ width:28, height:28, borderRadius:'50%', background:'var(--primary-light)', color:'var(--primary-color)',
+                              <span style={{ width:28, height:28, borderRadius:'50%', background:'#e0f2fe', color:'#0284c7',
                                 display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontSize:'0.75rem', flexShrink:0 }}>
                                 {prestataireNom !== '-' ? prestataireNom[0].toUpperCase() : 'P'}
                               </span>

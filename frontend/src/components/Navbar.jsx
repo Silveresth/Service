@@ -1,16 +1,692 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Capacitor } from '@capacitor/core';
 import api from '../api/axios';
 import { useTheme } from '../context/ThemeContext';
-import '../styles/navbar.css';
 
+
+const NAVBAR_STYLES = `
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
+
+@keyframes nb-fadeDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes nb-slideIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes nb-pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%       { transform: scale(1.4); opacity: 0.7; }
+}
+
+/* ── Root navbar ── */
+.nb-root {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.nb-bar {
+  background: rgba(6, 13, 25, 0.92);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  transition: background 0.3s;
+}
+
+.nb-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+/* ── Logo ── */
+.nb-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+  margin-right: 32px;
+}
+
+.nb-logo-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.15);
+}
+
+.nb-logo-text {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: white;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.nb-logo-text span {
+  color: #38bdf8;
+}
+
+/* ── Nav links — center zone ── */
+.nb-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nb-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.65);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  position: relative;
+}
+
+.nb-link i {
+  font-size: 1rem;
+  transition: color 0.2s;
+}
+
+.nb-link:hover {
+  color: white;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.nb-link.active {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.nb-link.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 2px;
+  background: #38bdf8;
+  border-radius: 2px;
+}
+
+/* ── Actions right ── */
+.nb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* ── Bell button ── */
+ .nb-theme-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  transition: all 0.2s;
+}
+
+.nb-theme-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.nb-bell-btn {
+
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  transition: all 0.2s;
+}
+
+.nb-bell-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.nb-notif-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  background: #ef4444;
+  border-radius: 50%;
+  border: 1.5px solid #060d19;
+  animation: nb-pulse-dot 2s infinite;
+}
+
+.nb-notif-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #ef4444;
+  color: white;
+  border-radius: 10px;
+  min-width: 18px;
+  height: 18px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1.5px solid #060d19;
+  line-height: 1;
+}
+
+/* ── Notifications dropdown ── */
+.nb-notif-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 340px;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  animation: nb-fadeDown 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 9999;
+}
+
+.nb-notif-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nb-notif-head-title {
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #f1f5f9;
+}
+
+.nb-notif-badge-count {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border-radius: 20px;
+  padding: 2px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.nb-notif-list {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.nb-notif-list::-webkit-scrollbar { width: 4px; }
+.nb-notif-list::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 2px; }
+
+.nb-notif-item {
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  transition: background 0.15s;
+}
+
+.nb-notif-item:hover { background: rgba(255, 255, 255, 0.03); }
+.nb-notif-item:last-child { border-bottom: none; }
+
+.nb-notif-dot-read {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.nb-notif-item.unread .nb-notif-dot-read { background: #0284c7; }
+.nb-notif-item.read .nb-notif-dot-read { background: transparent; }
+
+.nb-notif-msg {
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.nb-notif-item.unread .nb-notif-msg { color: #f1f5f9; font-weight: 600; }
+
+.nb-notif-date {
+  font-size: 0.7rem;
+  color: #475569;
+  margin-top: 4px;
+}
+
+.nb-notif-empty {
+  padding: 32px 20px;
+  text-align: center;
+  color: #475569;
+}
+
+.nb-notif-empty i {
+  font-size: 1.8rem;
+  display: block;
+  margin-bottom: 10px;
+  color: #334155;
+}
+
+.nb-notif-footer {
+  padding: 10px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  justify-content: space-between;
+  background: #0b0f19;
+}
+
+.nb-notif-action-btn {
+  background: none;
+  border: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #38bdf8;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.15s;
+}
+
+.nb-notif-action-btn:hover {
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.nb-notif-action-btn.delete {
+  color: #f43f5e;
+}
+
+.nb-notif-action-btn.delete:hover {
+  background: rgba(244, 63, 94, 0.1);
+}
+
+/* ── User menu button ── */
+.nb-user-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: all 0.2s;
+  color: white;
+}
+
+.nb-user-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.nb-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  color: white;
+  font-weight: 800;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+}
+
+.nb-username {
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.9);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-chevron {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.4);
+  transition: transform 0.2s;
+}
+
+.nb-chevron.open { transform: rotate(180deg); }
+
+/* ── User dropdown ── */
+.nb-user-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 240px;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  animation: nb-fadeDown 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 9999;
+}
+
+.nb-user-panel-head {
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nb-user-panel-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  color: white;
+  font-weight: 800;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+
+.nb-user-panel-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #f1f5f9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-user-panel-role {
+  font-size: 0.72rem;
+  color: #475569;
+  margin-top: 2px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nb-panel-links {
+  padding: 8px;
+  list-style: none;
+  margin: 0;
+}
+
+.nb-panel-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #94a3b8;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: none;
+  background: none;
+  font-family: inherit;
+  width: 100%;
+  text-align: left;
+}
+
+.nb-panel-link i {
+  font-size: 0.95rem;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.nb-panel-link:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f1f5f9;
+}
+
+.nb-panel-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 4px 0;
+}
+
+.nb-panel-link.danger { color: #fca5a5; }
+.nb-panel-link.danger:hover { background: rgba(239, 68, 68, 0.08); color: #ef4444; }
+
+/* ── Auth buttons (not logged in) ── */
+.nb-auth-login {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-auth-login:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.nb-auth-register {
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  color: white;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+
+.nb-auth-register:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.4);
+  color: white;
+}
+
+/* ── Hamburger ── */
+.nb-hamburger {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: white;
+  font-size: 1.15rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+  margin-left: 8px;
+}
+
+.nb-hamburger:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ── Mobile drawer ── */
+.nb-drawer-overlay {
+  display: none;
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 190;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.nb-drawer {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  background: #0a1220;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  z-index: 195;
+  padding: 12px 16px 20px;
+  animation: nb-fadeDown 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nb-drawer-links {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nb-drawer-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: all 0.15s;
+  animation: nb-slideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nb-drawer-link i {
+  font-size: 1.1rem;
+  width: 24px;
+  text-align: center;
+}
+
+.nb-drawer-link:hover,
+.nb-drawer-link.active {
+  background: rgba(56, 189, 248, 0.07);
+  color: #38bdf8;
+}
+
+.nb-drawer-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 8px 0;
+}
+
+.nb-drawer-auth {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.nb-drawer-auth a {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .nb-links { display: none !important; }
+  .nb-logo-text { display: none !important; }
+  .nb-hamburger { display: flex !important; }
+  .nb-username { display: none !important; }
+}
+
+@media (max-width: 600px) {
+  .nb-inner { padding: 0 16px; }
+  .nb-logo { margin-right: 16px; }
+  .nb-auth-login { padding: 7px 12px; font-size: 0.82rem; }
+  .nb-auth-register { padding: 7px 14px; font-size: 0.82rem; }
+  .nb-notif-panel,
+  .nb-user-panel {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (max-width: 500px) {
+  .nb-actions .nb-auth-text { display: none; }
+  .nb-actions .nb-auth-login,
+  .nb-actions .nb-auth-register {
+    padding: 8px 10px;
+    font-size: 0.88rem;
+  }
+  .nb-inner { padding: 0 12px; }
+}
+`;
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { darkMode, toggleTheme } = useTheme();
-
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -57,114 +733,24 @@ export default function Navbar() {
           : `wss://apk-back.onrender.com`;
       }
     }
-    const wsUrl = `${base}/ws/notifications/?token=${token}`;
+    const ws = new WebSocket(`${base}/ws/notifications/?token=${token}`);
 
-    let socket = null;
-    let reconnectTimeout = null;
-    let attempt = 0;
-    let isClosedVal = false;
-
-    const connect = () => {
-      if (isClosedVal) return;
-      if (socket) {
-        try { socket.close(); } catch (_) {}
-      }
-
-      socket = new WebSocket(wsUrl);
-
-      socket.onopen = () => {
-        attempt = 0;
-      };
-
-      socket.onmessage = (e) => {
-        try {
-          const data = JSON.parse(e.data);
-          if (data.type === 'notification') {
-            const newNotif = { id: Date.now(), message: data.message, type: data.notif_type, lue: false, created_at: data.created_at || new Date().toISOString() };
-            setNotifications(prev => [newNotif, ...prev]);
-            setUnreadCount(prev => prev + 1);
-            
-            // Dispatch custom event to notify other pages of real-time update
-            window.dispatchEvent(new CustomEvent('app_notification', { detail: data }));
-            
-            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-              new Notification('Service Market', { body: data.message });
-            }
-          } else if (data.type === 'reservation_status_update') {
-            // Diffuser en temps réel à tous les composants (dashboards, listes de réservations…)
-            window.dispatchEvent(new CustomEvent('reservation_status_update', {
-              detail: { reservation_id: data.reservation_id, statut: data.statut }
-            }));
-          }
-        } catch (err) {
-          console.error('[WS] Error processing message:', err);
-        }
-      };
-
-      socket.onclose = () => {
-        if (!isClosedVal) {
-          scheduleReconnect();
-        }
-      };
-
-      socket.onerror = () => {
-        // Let onclose handle reconnect
-      };
-    };
-
-    const scheduleReconnect = () => {
-      if (reconnectTimeout) clearTimeout(reconnectTimeout);
-      const delay = Math.min(1000 * Math.pow(1.5, attempt), 16000) + Math.random() * 500;
-      attempt++;
-      reconnectTimeout = setTimeout(() => {
-        connect();
-      }, delay);
-    };
-
-    connect();
-
-    const forceReconnect = () => {
-      attempt = 0;
-      connect();
-    };
-
-    window.addEventListener('online', forceReconnect);
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        forceReconnect();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    let nativeListener = null;
-    const setupNativeListener = async () => {
-      if (Capacitor.isNativePlatform()) {
-        try {
-          const { App } = await import('@capacitor/app');
-          nativeListener = await App.addListener('appStateChange', (state) => {
-            if (state.isActive) {
-              forceReconnect();
-            }
-          });
-        } catch (e) {
-          console.warn('[WS] Failed to add native listener:', e);
+    ws.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.type === 'notification') {
+        const newNotif = { id: Date.now(), message: data.message, type: data.notif_type, lue: false, created_at: data.created_at || new Date().toISOString() };
+        setNotifications(prev => [newNotif, ...prev]);
+        setUnreadCount(prev => prev + 1);
+        
+        // Dispatch custom event to notify other pages of real-time update
+        window.dispatchEvent(new CustomEvent('app_notification', { detail: data }));
+        
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('Service Market', { body: data.message });
         }
       }
     };
-    setupNativeListener();
-
-    return () => {
-      isClosedVal = true;
-      if (reconnectTimeout) clearTimeout(reconnectTimeout);
-      window.removeEventListener('online', forceReconnect);
-      document.removeEventListener('visibilitychange', handleVisibility);
-      if (socket) {
-        socket.close();
-      }
-      if (nativeListener) {
-        nativeListener.remove();
-      }
-    };
+    return () => ws.close();
   }, [user]);
 
   const handleLogout = () => { logout(); navigate('/'); };
@@ -211,10 +797,38 @@ export default function Navbar() {
 
   return (
     <>
+      <style>{NAVBAR_STYLES}</style>
 
       <nav className="nb-root">
         <div className="nb-bar">
           <div className="nb-inner">
+            {/* Back Button (Capacitor/Mobile optimization) */}
+            {location.pathname !== '/' && (
+              <button 
+                onClick={() => window.history.back()} 
+                className="nb-back-btn"
+                style={{ 
+                  background: 'none', 
+                  border: 'none', 
+                  cursor: 'pointer', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center', 
+                  color: 'var(--text-dark, #0c2340)', 
+                  fontSize: '1.25rem', 
+                  padding: '8px', 
+                  marginRight: '4px',
+                  borderRadius: '50%',
+                  transition: 'background 0.2s'
+                }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'rgba(2, 132, 199, 0.08)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'none'}
+                title="Retour"
+              >
+                <i className="bi bi-arrow-left" />
+              </button>
+            )}
+
             {/* Logo */}
             <Link to="/" className="nb-logo">
               <img src="/SM.jpg" alt="SM" className="nb-logo-img" />
@@ -245,7 +859,38 @@ export default function Navbar() {
                 <i className={`bi ${darkMode ? 'bi-sun-fill' : 'bi-moon-fill'}`} />
               </button>
 
-
+              {/* Download Mobile App Button */}
+              <a
+                href="/download/service_market.apk"
+                download="service_market.apk"
+                className="nb-download-btn"
+                title="Télécharger l'application mobile (APK)"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  background: 'rgba(2, 132, 199, 0.08)',
+                  color: 'var(--primary-color, #0284c7)',
+                  border: '1.5px solid rgba(2, 132, 199, 0.2)',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  marginLeft: '8px',
+                  textDecoration: 'none'
+                }}
+                onMouseOver={(e) => {
+                  e.currentTarget.style.background = 'var(--primary-color, #0284c7)';
+                  e.currentTarget.style.color = '#fff';
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.background = 'rgba(2, 132, 199, 0.08)';
+                  e.currentTarget.style.color = 'var(--primary-color, #0284c7)';
+                }}
+              >
+                <i className="bi bi-phone" style={{ fontSize: '1.15rem' }} />
+              </a>
 
 
               {/* Bell */}
@@ -357,6 +1002,13 @@ export default function Navbar() {
                             </Link>
                           </li>
                         )}
+                        {user.type_compte === 'prestataire' && (
+                          <li>
+                            <Link className="nb-panel-link" to="/prestataire-reservations">
+                              <i className="bi bi-calendar-check" /> Mes Demandes
+                            </Link>
+                          </li>
+                        )}
                         {user.is_staff && (
                           <li>
                             <Link className="nb-panel-link" to="/admin-dashboard">
@@ -415,7 +1067,16 @@ export default function Navbar() {
                     </Link>
                   </li>
                 ))}
-
+                <li>
+                  <a 
+                    href="/download/service_market.apk" 
+                    download="service_market.apk" 
+                    className="nb-drawer-link" 
+                    style={{ color: '#0284c7', fontWeight: 700 }}
+                  >
+                    <i className="bi bi-phone" /> Télécharger l'application mobile
+                  </a>
+                </li>
               </ul>
 
               {user && (
@@ -440,6 +1101,13 @@ export default function Navbar() {
                       <li>
                         <Link to="/prestataire-dashboard" className="nb-drawer-link" style={{ animationDelay: '0.24s' }}>
                           <i className="bi bi-speedometer2" /> Tableau de bord Pro
+                        </Link>
+                      </li>
+                    )}
+                    {user.type_compte === 'prestataire' && (
+                      <li>
+                        <Link to="/prestataire-reservations" className="nb-drawer-link" style={{ animationDelay: '0.28s' }}>
+                          <i className="bi bi-calendar-check" /> Mes Demandes
                         </Link>
                       </li>
                     )}
@@ -473,7 +1141,6 @@ export default function Navbar() {
           </>
         )}
       </nav>
-
     </>
   );
 }

@@ -37,7 +37,13 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
     r'^https://.*\.onrender\.com$',
 ]
 if DEBUG:
-    CORS_ALLOWED_ORIGINS += ['http://localhost:3000', 'http://127.0.0.1:3000']
+    CORS_ALLOWED_ORIGINS += [
+        'http://localhost:3000', 
+        'http://127.0.0.1:3000',
+        'http://192.168.100.62:3001',
+        'http://192.168.10.102:3000',
+        'https://cloud-ensure-impure.ngrok-free.dev'
+    ]
 CORS_ALLOW_CREDENTIALS = True
 # Hôtes autorisés à servir des requêtes (Host header). En prod, on liste
 # explicitement les domaines au lieu d'accepter n'importe quel Host (qui
@@ -45,7 +51,7 @@ CORS_ALLOW_CREDENTIALS = True
 ALLOWED_HOSTS = [
     h.strip() for h in config(
         'ALLOWED_HOSTS',
-        default='apk-back.onrender.com,.onrender.com,localhost,127.0.0.1'
+        default='apk-back.onrender.com,.onrender.com,localhost,127.0.0.1,192.168.10.102'
     ).split(',') if h.strip()
 ]
 
@@ -181,14 +187,26 @@ def _pick_healthy_redis_url():
         config('REDIS_URL_3', default=''),
         config('REDIS_URL', default=''),  # compat rétroactive
     ]
-    candidates = [c for c in candidates if c]
+    candidates = [c.strip() for c in candidates if c.strip()]
 
     if not candidates:
         return ''
 
     import redis as _redis_sync  # déjà présent comme dépendance de channels_redis
+    import re
 
-    for url in candidates:
+    for raw_url in candidates:
+        # Nettoyage robuste au cas où l'utilisateur copie-colle toute la commande upstash / redis-cli
+        match = re.search(r'(rediss?://[^\s]+)', raw_url)
+        if match:
+            url = match.group(1)
+        else:
+            url = raw_url
+
+        # Si l'URL contient '--tls' ou 'upstash' et utilise redis://, on force rediss:// (TLS)
+        if ('--tls' in raw_url or 'upstash' in url) and url.startswith('redis://'):
+            url = url.replace('redis://', 'rediss://', 1)
+
         safe_label = url.split('@')[-1]  # masque les identifiants dans les logs
         kwargs = {'socket_connect_timeout': 3, 'socket_timeout': 3}
         if url.startswith('rediss://'):
@@ -197,10 +215,10 @@ def _pick_healthy_redis_url():
             client = _redis_sync.from_url(url, **kwargs)
             client.ping()
             client.close()
-            logger.info(f"[Redis failover] Instance retenue au démarrage : {safe_label}")
+            logger.info(f"[Redis failover] Instance cleanée et retenue au démarrage : {safe_label}")
             return url
         except Exception as e:
-            logger.warning(f"[Redis failover] Instance indisponible/pleine ({safe_label}), tentative suivante : {e}")
+            logger.warning(f"[Redis failover] Instance indisponible ({safe_label}), tentative suivante : {e}")
             continue
 
     logger.error("[Redis failover] Aucune des instances Redis n'est disponible, repli sur InMemoryChannelLayer")
@@ -425,6 +443,7 @@ CSRF_TRUSTED_ORIGINS = [
     'https://*.onrender.com',
     'capacitor://localhost',
     'http://localhost',
+    'http://192.168.100.62:3001',
 ]
 
 _extra_csrf = config('CSRF_TRUSTED_ORIGINS', default='')

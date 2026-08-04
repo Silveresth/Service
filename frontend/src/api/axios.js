@@ -1,9 +1,12 @@
 import axios from 'axios';
 
-const BASE_URL = process.env.REACT_APP_API_URL
-  ? `${process.env.REACT_APP_API_URL.replace(/\/$/, '')}/api/`
-  : (process.env.NODE_ENV === 'development'
-     ? '/api/'
+// En développement, on passe TOUJOURS par le proxy local (setupProxy.js)
+// pour éviter les erreurs CORS lors des appels vers ngrok ou un serveur distant.
+// REACT_APP_API_URL n'est utilisé qu'en production.
+const BASE_URL = process.env.NODE_ENV === 'development'
+  ? '/api/'
+  : (process.env.REACT_APP_API_URL
+     ? `${process.env.REACT_APP_API_URL.replace(/\/$/, '')}/api/`
      : 'https://apk-back.onrender.com/api/');
 
 const api = axios.create({

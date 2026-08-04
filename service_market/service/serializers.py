@@ -4,19 +4,35 @@ from .models import Compte, Client, Prestataire, Service, Reservation, Paiement,
 from .utils import check_email_existence
 
 
-# ── Compte (custom user) ──────────────────────────────────────────
 class CompteSerializer(serializers.ModelSerializer):
+    client_abonnement = serializers.SerializerMethodField()
+
     class Meta:
         model = Compte
         fields = ['id', 'username', 'email', 'first_name', 'last_name',
-                  'telephone', 'adresse', 'type_compte', 'is_staff', 'is_active', 'date_joined']
+                  'telephone', 'adresse', 'type_compte', 'is_staff', 'is_active', 'date_joined',
+                  'client_abonnement', 'photo_profil']
         read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active']
+
+    def get_client_abonnement(self, obj):
+        if obj.type_compte == 'client' and hasattr(obj, 'client_profile'):
+            client = obj.client_profile
+            from django.utils import timezone
+            if client.type_abonnement == 'drive' and client.date_expiration_abonnement and client.date_expiration_abonnement < timezone.now():
+                client.type_abonnement = 'gratuit'
+                client.date_expiration_abonnement = None
+                client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
+            return {
+                'type_abonnement': client.type_abonnement,
+                'date_expiration_abonnement': client.date_expiration_abonnement
+            }
+        return None
 
 
 class CompteUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Compte
-        fields = ['first_name', 'last_name', 'email', 'telephone', 'adresse']
+        fields = ['first_name', 'last_name', 'email', 'telephone', 'adresse', 'photo_profil', 'type_compte']
 
     def validate_email(self, value):
         qs = Compte.objects.filter(email=value)
@@ -59,7 +75,7 @@ class RegisterClientSerializer(serializers.Serializer):
         compte.type_compte = 'client'
         compte.set_password(password)
         compte.save()
-        Client.objects.create(user=compte)
+        Client.objects.get_or_create(user=compte)
         return compte
 
 
@@ -97,12 +113,13 @@ class RegisterPrestataireSerializer(serializers.Serializer):
         compte.type_compte = 'prestataire'
         compte.set_password(password)
         compte.save()
-        Prestataire.objects.create(
-            user=compte,
-            specialite=specialite,
-            numero_flooz=numero_flooz,
-            numero_mix=numero_mix
-        )
+        
+        # Get the profile created by post_save or create it, then update fields
+        prestataire, created = Prestataire.objects.get_or_create(user=compte)
+        prestataire.specialite = specialite
+        prestataire.numero_flooz = numero_flooz
+        prestataire.numero_mix = numero_mix
+        prestataire.save()
         return compte
 
 
@@ -151,7 +168,8 @@ class PrestataireSerializer(serializers.ModelSerializer):
                   'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
                   'type_abonnement', 'date_expiration_abonnement',
                   'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges',
-                  'statut_verification', 'document_identite', 'document_identite_url', 'document_certification', 'document_certification_url']
+                  'statut_verification', 'document_identite', 'document_identite_url', 'document_certification', 'document_certification_url',
+                  'type_lieu', 'nom_atelier', 'adresse', 'ville', 'jours_travail', 'moyen_transport', 'annees_experience']
 
     def get_abonnements_payes(self, obj):
         from django.utils import timezone
@@ -450,14 +468,17 @@ class ClientMinSerializer(serializers.ModelSerializer):
 
 # Serializer for evaluation
 class EvaluationSerializer(serializers.ModelSerializer):
-    service_nom  = serializers.SerializerMethodField()
-    prestataire  = serializers.SerializerMethodField()
-    client       = serializers.SerializerMethodField()
+    service_nom     = serializers.SerializerMethodField()
+    prestataire     = serializers.SerializerMethodField()
+    client          = serializers.SerializerMethodField()
+    prestataire_nom = serializers.SerializerMethodField()
+    client_nom      = serializers.SerializerMethodField()
 
     class Meta:
         model  = Evaluation
         fields = ['id', 'note', 'commentaire', 'date_eval',
-                  'service_nom', 'prestataire', 'client']
+                  'service_nom', 'prestataire', 'client',
+                  'prestataire_nom', 'client_nom']
 
     def _get_first_reservation(self, obj):
         """
@@ -501,6 +522,12 @@ class EvaluationSerializer(serializers.ModelSerializer):
         except Exception:
             pass
         return None
+
+    def get_prestataire_nom(self, obj):
+        return self.get_prestataire(obj)
+
+    def get_client_nom(self, obj):
+        return self.get_client(obj)
 
 # ── Message ──────────────────────────────────────────────────────
 class MessageSerializer(serializers.ModelSerializer):
@@ -571,12 +598,28 @@ class ReservationSerializer(serializers.ModelSerializer):
     client     = ClientSerializer(read_only=True)
     paiement_id = serializers.SerializerMethodField()
     evaluation_id = serializers.SerializerMethodField()
+    prestataire_latitude = serializers.SerializerMethodField()
+    prestataire_longitude = serializers.SerializerMethodField()
+    prestataire_adresse = serializers.SerializerMethodField()
+    photo_1_url = serializers.SerializerMethodField()
+    photo_2_url = serializers.SerializerMethodField()
+    photo_3_url = serializers.SerializerMethodField()
+    photo_4_url = serializers.SerializerMethodField()
+    photo_5_url = serializers.SerializerMethodField()
+    video_url   = serializers.SerializerMethodField()
+    audio_url   = serializers.SerializerMethodField()
+
+    paiement_details = PaiementSerializer(source='paiement', read_only=True)
 
     class Meta:
         model = Reservation
-        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'montant', 'confirmation', 'prix_fixe',
-                  'service', 'service_id', 'client', 'paiement_id', 'evaluation_id',
-                  'litige_motif', 'litige_description', 'litige_auteur', 'date_litige']
+        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
+                  'moyen_paiement',
+                  'service', 'service_id', 'client', 'paiement_id', 'paiement_details', 'evaluation_id',
+                  'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
+                  'prestataire_latitude', 'prestataire_longitude', 'prestataire_adresse',
+                  'photo_1_url', 'photo_2_url', 'photo_3_url', 'photo_4_url', 'photo_5_url',
+                  'video_url', 'audio_url']
         read_only_fields = ['id', 'date_res', 'confirmation']
 
     def get_paiement_id(self, obj):
@@ -584,6 +627,52 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def get_evaluation_id(self, obj):
         return obj.evaluation.id if obj.evaluation else None
+
+    def get_prestataire_latitude(self, obj):
+        try:
+            atelier = obj.service.prestataire.ateliers.filter(est_actif=True).first()
+            if atelier:
+                return float(atelier.latitude)
+            return 6.125580
+        except Exception:
+            return 6.125580
+
+    def get_prestataire_longitude(self, obj):
+        try:
+            atelier = obj.service.prestataire.ateliers.filter(est_actif=True).first()
+            if atelier:
+                return float(atelier.longitude)
+            return 1.232456
+        except Exception:
+            return 1.232456
+
+    def get_prestataire_adresse(self, obj):
+        try:
+            atelier = obj.service.prestataire.ateliers.filter(est_actif=True).first()
+            if atelier:
+                return atelier.adresse
+            return obj.service.prestataire.adresse or "Atelier du prestataire"
+        except Exception:
+            return "Atelier du prestataire"
+
+    def _build_url(self, field):
+        if not field:
+            return None
+        url = field.url
+        if url.startswith('http'):
+            return url
+        request = self.context.get('request')
+        if request:
+            return request.build_absolute_uri(url)
+        return url
+
+    def get_photo_1_url(self, obj): return self._build_url(obj.photo_1)
+    def get_photo_2_url(self, obj): return self._build_url(obj.photo_2)
+    def get_photo_3_url(self, obj): return self._build_url(obj.photo_3)
+    def get_photo_4_url(self, obj): return self._build_url(obj.photo_4)
+    def get_photo_5_url(self, obj): return self._build_url(obj.photo_5)
+    def get_video_url(self, obj):   return self._build_url(obj.video)
+    def get_audio_url(self, obj):   return self._build_url(obj.audio)
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)

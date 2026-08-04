@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import './Chatbot.css';
 
@@ -26,19 +26,18 @@ const MOOD_LABELS = [
   { key: 'professional', icon: '💼', label: 'Pro' },
 ];
 
-const renderFormatting = (text, keyPrefix) => {
+const renderFormatting = (text) => {
   const parts = text.split('**');
   return parts.map((part, index) => {
     const isBold = index % 2 === 1;
     const lines = part.split('\n');
     const content = lines.map((line, lineIdx) => (
-      <React.Fragment key={`${keyPrefix}-${index}-line-${lineIdx}`}>
+      <React.Fragment key={lineIdx}>
         {line}
         {lineIdx < lines.length - 1 && <br />}
       </React.Fragment>
     ));
-    const finalKey = `${keyPrefix}-${index}`;
-    return isBold ? <strong key={finalKey}>{content}</strong> : <span key={finalKey}>{content}</span>;
+    return isBold ? <strong key={index}>{content}</strong> : <span key={index}>{content}</span>;
   });
 };
 
@@ -48,36 +47,32 @@ const renderMessageContent = (content) => {
   const parts = [];
   let lastIndex = 0;
   let match;
-  let sectionIndex = 0;
 
   while ((match = linkRegex.exec(content)) !== null) {
     const textBefore = content.substring(lastIndex, match.index);
-    if (textBefore) {
-      parts.push(...renderFormatting(textBefore, `before-${sectionIndex}`));
-    }
+    if (textBefore) parts.push(...renderFormatting(textBefore));
 
     const label = match[1];
     const url = match[2];
-    const linkKey = `link-${sectionIndex}-${match.index}`;
 
     if (url.startsWith('/')) {
-      parts.push(<Link key={linkKey} to={url} className="cb-link">{label}</Link>);
+      parts.push(<Link key={match.index} to={url} className="cb-link">{label}</Link>);
     } else {
-      parts.push(<a key={linkKey} href={url} target="_blank" rel="noopener noreferrer" className="cb-link">{label}</a>);
+      parts.push(<a key={match.index} href={url} target="_blank" rel="noopener noreferrer" className="cb-link">{label}</a>);
     }
     lastIndex = linkRegex.lastIndex;
-    sectionIndex++;
   }
 
   const textAfter = content.substring(lastIndex);
-  if (textAfter) {
-    parts.push(...renderFormatting(textAfter, `after-${sectionIndex}`));
-  }
+  if (textAfter) parts.push(...renderFormatting(textAfter));
 
-  return parts;
+  return parts.length > 0 ? parts : renderFormatting(content);
 };
 
 export default function Chatbot() {
+  // Masquer le chatbot sur les pages /chat/*
+  const location = useLocation();
+
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([WELCOME_MSG]);
@@ -93,6 +88,63 @@ export default function Chatbot() {
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const messagesContainerRef = useRef(null);
+
+  // ── Drag state ────────────────────────────────────────────────────────────
+  const wrapperRef = useRef(null);
+  const dragState = useRef({ dragging: false, startX: 0, startY: 0, origRight: 0, origBottom: 0 });
+  const [pos, setPos] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cb-pos'));
+      if (saved) return saved;
+    } catch {}
+    return { right: 28, bottom: 28 };
+  });
+
+  const onDragStart = useCallback((clientX, clientY) => {
+    if (isOpen) return; // ne pas déplacer si le chat est ouvert
+    const ds = dragState.current;
+    ds.dragging = true;
+    ds.startX = clientX;
+    ds.startY = clientY;
+    ds.origRight = pos.right;
+    ds.origBottom = pos.bottom;
+  }, [isOpen, pos]);
+
+  const onDragMove = useCallback((clientX, clientY) => {
+    const ds = dragState.current;
+    if (!ds.dragging) return;
+    const dx = clientX - ds.startX;
+    const dy = clientY - ds.startY;
+    const newRight = Math.max(8, Math.min(window.innerWidth - 80, ds.origRight - dx));
+    const newBottom = Math.max(8, Math.min(window.innerHeight - 80, ds.origBottom - dy));
+    const newPos = { right: newRight, bottom: newBottom };
+    setPos(newPos);
+    localStorage.setItem('cb-pos', JSON.stringify(newPos));
+  }, []);
+
+  const onDragEnd = useCallback(() => {
+    dragState.current.dragging = false;
+  }, []);
+
+  useEffect(() => {
+    const mm = (e) => onDragMove(e.clientX, e.clientY);
+    const mu = () => onDragEnd();
+    const tm = (e) => {
+      if (dragState.current.dragging) e.preventDefault();
+      onDragMove(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    const tu = () => onDragEnd();
+    window.addEventListener('mousemove', mm);
+    window.addEventListener('mouseup', mu);
+    window.addEventListener('touchmove', tm, { passive: false });
+    window.addEventListener('touchend', tu);
+    return () => {
+      window.removeEventListener('mousemove', mm);
+      window.removeEventListener('mouseup', mu);
+      window.removeEventListener('touchmove', tm);
+      window.removeEventListener('touchend', tu);
+    };
+  }, [onDragMove, onDragEnd]);
 
   // Detect mobile
   useEffect(() => {
@@ -165,17 +217,8 @@ export default function Chatbot() {
     const text = ((overrideText ?? message) || '').trim();
     if (!text || loading) return;
 
-    const moodMeta =
-      mood === 'urgent'
-        ? { tag: '[URGENT] ', emoji: '🚨', prefix: 'Réponse rapide et actionnable : ' }
-        : mood === 'professional'
-        ? { tag: '[PRO] ', emoji: '💼', prefix: 'Réponse claire et structurée : ' }
-        : { tag: '', emoji: '😊', prefix: 'Réponse simple et conviviale : ' };
-
-    // Influencer légèrement la forme de la réponse côté backend (texte), tout en gardant
-    // des messages courts pour éviter les overlaps UI.
-    const finalText = `${moodMeta.tag}${moodMeta.emoji} ${moodMeta.prefix}${text}`;
-
+    const moodPrefix = mood === 'urgent' ? '[URGENT] ' : mood === 'professional' ? '[PRO] ' : '';
+    const finalText = moodPrefix + text;
 
     const userMsg = { role: 'user', content: text, time: getTime() };
     setMessages(prev => [...prev, userMsg]);
@@ -226,11 +269,29 @@ export default function Chatbot() {
     setHasInteracted(false);
   };
 
+  // Ne pas afficher le chatbot sur les pages /chat/* (masque le bouton d'envoi)
+  if (location.pathname.startsWith('/chat')) return null;
+
   return (
-    <div className="cb-wrapper">
-      {/* ── TOGGLE BUTTON ── */}
+    <div
+      ref={wrapperRef}
+      className="cb-wrapper"
+      style={{ right: pos.right, bottom: pos.bottom }}
+    >
+      {/* ── TOGGLE BUTTON (draggable) ── */}
       {!isOpen && (
-        <button className="cb-toggle" onClick={() => setIsOpen(true)} aria-label="Ouvrir l'assistant">
+        <button
+          className="cb-toggle"
+          aria-label="Ouvrir l'assistant"
+          onClick={(e) => {
+            // Ne pas ouvrir si l'utilisateur venait de faire glisser
+            if (Math.abs(dragState.current.startX - e.clientX) > 5 || Math.abs(dragState.current.startY - e.clientY) > 5) return;
+            setIsOpen(true);
+          }}
+          onMouseDown={(e) => { e.preventDefault(); onDragStart(e.clientX, e.clientY); }}
+          onTouchStart={(e) => { onDragStart(e.touches[0].clientX, e.touches[0].clientY); }}
+          style={{ cursor: 'grab', userSelect: 'none' }}
+        >
           <div className="cb-toggle-icon-wrap">
             <i className="bi bi-chat-dots-fill" />
             <div className="cb-toggle-ping" />
@@ -384,28 +445,60 @@ export default function Chatbot() {
           )}
 
           {/* ── INPUT ZONE ── */}
-          <div className="cb-input-zone">
+          <div className="cb-input-zone" style={{
+            background: 'white',
+            borderTop: '1px solid #f1f5f9',
+            padding: '12px 16px',
+            borderBottomLeftRadius: '24px',
+            borderBottomRightRadius: '24px',
+            boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.03)'
+          }}>
             {/* Mood indicator */}
             {mood !== 'casual' && (
-              <div className="cb-mood-indicator">
+              <div className="cb-mood-indicator" style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '8px', fontWeight: 600 }}>
                 {MOOD_LABELS.find(m => m.key === mood)?.icon} Mode {MOOD_LABELS.find(m => m.key === mood)?.label}
               </div>
             )}
 
-            <form className="cb-input-wrap" onSubmit={handleSendMessage}>
+            <form className="cb-input-wrap" onSubmit={handleSendMessage} style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              background: '#f8fafc',
+              borderRadius: '24px',
+              padding: '6px 6px 6px 14px',
+              border: '1px solid #e2e8f0',
+              boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)',
+              transition: 'all 0.3s ease'
+            }}>
               {/* Voice button */}
-              <button
-                type="button"
-                className={`cb-voice-btn ${isListening ? 'listening' : ''}`}
-                onClick={recognition ? toggleListening : () => alert("La reconnaissance vocale n'est pas supportée par votre navigateur actuel ou l'application mobile.")}
-                aria-label={isListening ? 'Arrêter la dictée' : 'Dicter un message'}
-                title="Dicter"
-                style={!recognition ? { opacity: 0.5 } : {}}
-              >
-                <i className={`bi ${isListening ? 'bi-stop-circle-fill' : 'bi-mic'}`} />
-              </button>
+              {recognition && (
+                <button
+                  type="button"
+                  className={`cb-voice-btn ${isListening ? 'listening' : ''}`}
+                  onClick={toggleListening}
+                  aria-label={isListening ? 'Arrêter la dictée' : 'Dicter un message'}
+                  title="Dicter"
+                  style={{
+                    background: isListening ? '#fee2e2' : 'transparent',
+                    color: isListening ? '#ef4444' : '#64748b',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: '32px',
+                    height: '32px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    fontSize: '1.1rem'
+                  }}
+                >
+                  <i className={`bi ${isListening ? 'bi-stop-circle-fill' : 'bi-mic-fill'}`} />
+                </button>
+              )}
 
-              <div className="cb-input-inner">
+              <div className="cb-input-inner" style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <textarea
                   ref={inputRef}
                   className="cb-input-field"
@@ -416,9 +509,29 @@ export default function Chatbot() {
                   disabled={loading}
                   rows={1}
                   maxLength={500}
+                  style={{
+                    width: '100%',
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    resize: 'none',
+                    color: '#1e293b',
+                    fontSize: '0.95rem',
+                    fontFamily: 'inherit',
+                    padding: '8px 0',
+                    maxHeight: '100px',
+                    lineHeight: '1.4'
+                  }}
                 />
                 {charCount > 0 && (
-                  <span className={`cb-char-count ${charCount > 450 ? 'warn' : ''}`}>
+                  <span className={`cb-char-count ${charCount > 450 ? 'warn' : ''}`} style={{
+                    position: 'absolute',
+                    right: 0,
+                    bottom: '-18px',
+                    fontSize: '0.65rem',
+                    color: charCount > 450 ? '#ef4444' : '#94a3b8',
+                    fontWeight: 600
+                  }}>
                     {charCount}/500
                   </span>
                 )}
@@ -429,18 +542,43 @@ export default function Chatbot() {
                 className="cb-send-btn"
                 disabled={loading || !message.trim()}
                 aria-label="Envoyer"
+                style={{
+                  background: message.trim() && !loading ? 'linear-gradient(135deg, #0ea5e9, #2563eb)' : '#e2e8f0',
+                  color: message.trim() && !loading ? 'white' : '#94a3b8',
+                  border: 'none',
+                  borderRadius: '20px',
+                  width: '40px',
+                  height: '40px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: message.trim() && !loading ? 'pointer' : 'not-allowed',
+                  transition: 'all 0.3s ease',
+                  boxShadow: message.trim() && !loading ? '0 4px 12px rgba(37, 99, 235, 0.3)' : 'none',
+                  fontSize: '1.1rem'
+                }}
               >
                 {loading ? (
-                  <span className="cb-send-spinner" />
+                  <span className="cb-send-spinner" style={{
+                    width: '18px', height: '18px', border: '2px solid currentColor', borderRightColor: 'transparent', borderRadius: '50%', animation: 'spin 0.75s linear infinite'
+                  }} />
                 ) : (
-                  <i className="bi bi-send-fill" />
+                  <i className="bi bi-send-fill" style={{ marginLeft: '-2px' }} />
                 )}
               </button>
             </form>
 
-            <div className="cb-input-footer">
-              <span>Propulsé par IA • Service Market</span>
-              <span>Entrée pour envoyer</span>
+            <div className="cb-input-footer" style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '0.7rem',
+              color: '#94a3b8',
+              marginTop: '10px',
+              padding: '0 4px',
+              fontWeight: 500
+            }}>
+              <span>✨ Propulsé par IA • Service Market</span>
+              {!isMobile && <span>Entrée pour envoyer</span>}
             </div>
           </div>
         </div>
