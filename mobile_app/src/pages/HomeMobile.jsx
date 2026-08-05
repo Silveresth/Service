@@ -36,20 +36,31 @@ export default function HomeMobile() {
   const [shakeMatching, setShakeMatching] = useState(false);
   const [matchedService, setMatchedService] = useState(null);
   const [slotIndex, setSlotIndex] = useState(0);
+  const [shakeCategory, setShakeCategory] = useState('all');
 
   const triggerShakeMatch = React.useCallback(() => {
-    if (services.length === 0 || shakeMatching) return;
+    const pool = shakeCategory === 'all' 
+      ? services 
+      : services.filter(s => String(s.categorie?.id || s.categorie) === String(shakeCategory));
+
+    if (pool.length === 0) {
+      alert("Aucun prestataire n'est disponible dans cette catégorie pour le moment.");
+      return;
+    }
+
     setShakeModal(true);
     setShakeMatching(true);
     setMatchedService(null);
 
     let count = 0;
     const interval = setInterval(() => {
-      setSlotIndex(Math.floor(Math.random() * services.length));
+      const randomIdx = Math.floor(Math.random() * pool.length);
+      const origIdx = services.findIndex(s => s.id === pool[randomIdx].id);
+      setSlotIndex(origIdx >= 0 ? origIdx : 0);
       count++;
       if (count > 15) {
         clearInterval(interval);
-        const chosen = services[Math.floor(Math.random() * services.length)];
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
         setMatchedService(chosen);
         setShakeMatching(false);
         if (navigator.vibrate) {
@@ -57,7 +68,7 @@ export default function HomeMobile() {
         }
       }
     }, 100);
-  }, [services, shakeMatching]);
+  }, [services, shakeMatching, shakeCategory]);
 
   useEffect(() => {
     let lastX = null, lastY = null, lastZ = null;
@@ -502,9 +513,66 @@ export default function HomeMobile() {
                 Secouez pour matcher !
               </h3>
               <p style={{ color: '#c084fc', fontSize: '0.75rem', margin: 0, fontWeight: 500 }}>
-                Secouez votre mobile ou cliquez ci-dessous pour trouver l'artisan idéal au hasard !
+                Filtrez par catégorie puis secouez votre mobile ou cliquez pour matcher !
               </p>
             </div>
+          </div>
+
+          {/* Category Selector Pills */}
+          <div style={{
+            display: 'flex',
+            gap: 8,
+            overflowX: 'auto',
+            padding: '4px 0',
+            marginTop: 14,
+            marginBottom: 4,
+            scrollbarWidth: 'none',
+            WebkitOverflowScrolling: 'touch'
+          }}>
+            <button
+              onClick={() => setShakeCategory('all')}
+              style={{
+                background: shakeCategory === 'all' ? 'var(--mb-primary)' : 'rgba(255, 255, 255, 0.08)',
+                color: 'white',
+                border: 'none',
+                borderRadius: 20,
+                padding: '6px 12px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                transition: 'all 0.2s',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4
+              }}
+            >
+              🎲 Toutes
+            </button>
+            {categories.map(cat => (
+              <button
+                key={cat.id}
+                onClick={() => setShakeCategory(cat.id)}
+                style={{
+                  background: String(shakeCategory) === String(cat.id) ? 'var(--mb-primary)' : 'rgba(255, 255, 255, 0.08)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: 20,
+                  padding: '6px 12px',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.2s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+              >
+                <i className={`bi ${cat.icone || 'bi-tag'}`} />
+                {cat.nom}
+              </button>
+            ))}
           </div>
           <button
             onClick={triggerShakeMatch}
