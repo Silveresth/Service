@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import api from '../api/axios';
 
-const GOOGLE_CLIENT_ID = '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com';
+const WEB_CLIENT_ID = '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com';
+const ANDROID_CLIENT_ID = '933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com';
 
 export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'client' }) {
   const buttonRef = useRef(null);
@@ -52,7 +53,7 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
     };
 
     window.google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
+      client_id: WEB_CLIENT_ID,
       callback: handleCredentialResponse,
     });
 
@@ -76,7 +77,8 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
       // Lazy-load the native plugin only when running on device
       const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
       await GoogleAuth.initialize({
-        clientId: GOOGLE_CLIENT_ID,
+        clientId: ANDROID_CLIENT_ID,
+        serverClientId: WEB_CLIENT_ID,
         scopes: ['profile', 'email'],
         grantOfflineAccess: true,
       });

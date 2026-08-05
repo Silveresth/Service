@@ -355,7 +355,7 @@ export default function MesReservationsMobile() {
         <div style={{ fontSize: '3.5rem', marginBottom: 16 }}>🔒</div>
         <h3 style={{ fontFamily: 'Outfit', color: 'var(--mb-text-main)', marginBottom: 8 }}>Connexion requise</h3>
         <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', marginBottom: 20 }}>Vous devez être connecté pour accéder à vos réservations.</p>
-        <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>Se connecter</button>
+        <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ display: 'inline-flex', maxWidth: 200, alignSelf: 'center' }}>Se connecter</button>
       </main>
       <MobileBottomNav />
     </>

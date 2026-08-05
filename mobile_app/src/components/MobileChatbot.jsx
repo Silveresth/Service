@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
@@ -188,6 +188,20 @@ export default function MobileChatbot() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const handleOpenWithQuery = (e) => {
+      const { query } = e.detail || {};
+      setIsOpen(true);
+      if (query) {
+        setTimeout(() => {
+          handleSendMessage(null, query);
+        }, 300);
+      }
+    };
+    window.addEventListener('open_chatbot_query', handleOpenWithQuery);
+    return () => window.removeEventListener('open_chatbot_query', handleOpenWithQuery);
+  }, [handleSendMessage]);
 
   const renderFormatting = (text) => {
     const parts = text.split('**');

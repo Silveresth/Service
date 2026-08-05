@@ -72,9 +72,15 @@ export function AuthProvider({ children }) {
 
     console.log('[WebSocket] Connecting to:', wsUrl);
     const socket = new WebSocket(wsUrl);
+    let pingInterval = null;
 
     socket.onopen = () => {
       console.log('[WebSocket] Connected successfully');
+      pingInterval = setInterval(() => {
+        if (socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({ type: 'ping' }));
+        }
+      }, 25000);
     };
 
     socket.onmessage = (event) => {
@@ -89,6 +95,10 @@ export function AuthProvider({ children }) {
 
     socket.onclose = (e) => {
       console.log('[WebSocket] Disconnected from notifications. Code:', e.code, 'Reason:', e.reason);
+      if (pingInterval) {
+        clearInterval(pingInterval);
+        pingInterval = null;
+      }
       if (localStorage.getItem('token')) {
         console.log('[WebSocket] Scheduling reconnect in 5s...');
         setTimeout(() => {
@@ -102,6 +112,7 @@ export function AuthProvider({ children }) {
     };
 
     return () => {
+      if (pingInterval) clearInterval(pingInterval);
       socket.onclose = null;
       socket.close();
     };
