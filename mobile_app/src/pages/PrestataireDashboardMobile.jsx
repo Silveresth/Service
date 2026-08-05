@@ -379,7 +379,7 @@ export default function PrestataireDashboardMobile() {
         <div style={{ fontSize: '3rem', marginBottom: 12 }}>🔒</div>
         <h3 style={{ color: 'var(--mb-text-main)', fontFamily: 'Outfit, sans-serif', marginBottom: 8 }}>Connexion requise</h3>
         <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.88rem', marginBottom: 20 }}>Accédez à votre espace professionnel.</p>
-        <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>
+        <button onClick={() => navigate('/login')} className="mb-btn mb-btn-primary" style={{ display: 'inline-flex', maxWidth: 200, alignSelf: 'center' }}>
           Se connecter
         </button>
       </main>

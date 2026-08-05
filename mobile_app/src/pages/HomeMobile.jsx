@@ -287,107 +287,146 @@ export default function HomeMobile() {
           </div>
         </div>
 
-
-
-        {/* Banner Smart Match (matching Web NLP matching) */}
-        <div
-          onClick={() => navigate('/smart-match')}
-          className="mb-card mb-card-green-glow"
-          style={{
-            background: 'linear-gradient(135deg, var(--mb-input-bg) 0%, var(--mb-card) 100%)',
-            border: '1px solid var(--mb-border)',
-            cursor: 'pointer',
-            position: 'relative',
-            overflow: 'hidden'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <span style={{
-                background: 'rgba(56, 189, 248, 0.15)',
-                color: '#38bdf8',
-                padding: '4px 10px',
-                borderRadius: 8,
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em'
+        {/* Raccourcis & Assistant IA Hub */}
+        <div style={{ marginBottom: 20 }}>
+          <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', marginBottom: 12 }}>
+            Actions Rapides IA & Services
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
+            {/* Smart Match */}
+            <div
+              onClick={() => navigate('/smart-match')}
+              style={{
+                background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
+                border: '1px solid rgba(2, 132, 199, 0.25)',
+                borderRadius: 18,
+                padding: 14,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+            >
+              <div style={{
+                width: 38, height: 38, borderRadius: 12,
+                background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(2, 132, 199, 0.3)'
               }}>
-                Match Intelligent NLP
-              </span>
-              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '8px 0 4px' }}>
-                Recherche Vocale & Express
-              </h3>
-              <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem', margin: 0, lineHeight: 1.35 }}>
-                Décrivez votre problème en 1 phrase, notre IA localise l'artisan idéal.
-              </p>
+                <i className="bi bi-cpu-fill" />
+              </div>
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Smart Match AI</strong>
+                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Recherche express vocale</span>
+              </div>
             </div>
-            <div style={{
-              width: 48,
-              height: 48,
-              borderRadius: 16,
-              background: 'linear-gradient(135deg, #0284c7, #4f46e5)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '1.4rem',
-              flexShrink: 0,
-              boxShadow: '0 6px 18px rgba(2, 132, 199, 0.3)'
-            }}>
-              <i className="bi bi-mic-fill" />
-            </div>
-          </div>
-        </div>
 
-        {/* Banner Carte des Ateliers */}
-        <div
-          onClick={() => navigate('/ateliers')}
-          className="mb-card"
-          style={{
-            background: 'linear-gradient(135deg, var(--mb-input-bg) 0%, var(--mb-card) 100%)',
-            border: '1px solid var(--mb-border)',
-            cursor: 'pointer',
-            position: 'relative',
-            overflow: 'hidden',
-            marginTop: 12
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <span style={{
-                background: 'rgba(168, 85, 247, 0.15)',
-                color: '#c084fc',
-                padding: '4px 10px',
-                borderRadius: 8,
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em'
+            {/* Diagnostic IA */}
+            <div
+              onClick={() => {
+                if (!user) {
+                  navigate('/login');
+                } else {
+                  window.dispatchEvent(new CustomEvent('open_chatbot_query', { detail: { query: 'Je souhaite diagnostiquer un problème ou une panne sur un équipement' } }));
+                }
+              }}
+              style={{
+                background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
+                border: '1px solid rgba(236, 72, 153, 0.25)',
+                borderRadius: 18,
+                padding: 14,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+            >
+              <div style={{
+                width: 38, height: 38, borderRadius: 12,
+                background: 'linear-gradient(135deg, #ec4899, #be185d)',
+                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(236, 72, 153, 0.3)'
               }}>
-                Géolocalisation d'artisans
-              </span>
-              <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.2rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: '8px 0 4px' }}>
-                Carte des Ateliers
-              </h3>
-              <p style={{ color: 'var(--mb-text-muted)', fontSize: '0.82rem', margin: 0, lineHeight: 1.35 }}>
-                Localisez visuellement les ateliers et salons des artisans à Lomé et à proximité.
-              </p>
+                <i className="bi bi-activity" />
+              </div>
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Diagnostic IA</strong>
+                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Détectez vos pannes</span>
+              </div>
             </div>
-            <div style={{
-              width: 48,
-              height: 48,
-              borderRadius: 16,
-              background: 'linear-gradient(135deg, #7c3aed, #db2777)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '1.4rem',
-              flexShrink: 0,
-              boxShadow: '0 6px 18px rgba(124, 58, 237, 0.3)'
-            }}>
-              <i className="bi bi-map" />
+
+            {/* Estimateur IA */}
+            <div
+              onClick={() => {
+                if (!user) {
+                  navigate('/login');
+                } else {
+                  window.dispatchEvent(new CustomEvent('open_chatbot_query', { detail: { query: 'Je souhaite estimer le coût moyen de travaux à Lomé' } }));
+                }
+              }}
+              style={{
+                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
+                border: '1px solid rgba(16, 185, 129, 0.25)',
+                borderRadius: 18,
+                padding: 14,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+            >
+              <div style={{
+                width: 38, height: 38, borderRadius: 12,
+                background: 'linear-gradient(135deg, #10b981, #047857)',
+                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(16, 185, 129, 0.3)'
+              }}>
+                <i className="bi bi-calculator-fill" />
+              </div>
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Estimateur Budget</strong>
+                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Tarifs moyens à Lomé</span>
+              </div>
+            </div>
+
+            {/* Carte Ateliers */}
+            <div
+              onClick={() => navigate('/ateliers')}
+              style={{
+                background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
+                border: '1px solid rgba(168, 85, 247, 0.25)',
+                borderRadius: 18,
+                padding: 14,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+            >
+              <div style={{
+                width: 38, height: 38, borderRadius: 12,
+                background: 'linear-gradient(135deg, #a855f7, #7e22ce)',
+                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(16, 185, 129, 0.3)'
+              }}>
+                <i className="bi bi-geo-alt-fill" />
+              </div>
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Carte Ateliers</strong>
+                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Trouvez autour de vous</span>
+              </div>
             </div>
           </div>
         </div>

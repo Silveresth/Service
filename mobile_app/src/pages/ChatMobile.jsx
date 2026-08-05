@@ -976,7 +976,7 @@ export default function ChatMobile() {
             <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.85rem', marginBottom: 20 }}>
               Vos échanges avec les prestataires apparaîtront ici après réservation.
             </div>
-            <button onClick={() => navigate('/services')} className="mb-btn mb-btn-primary" style={{ maxWidth: 200 }}>
+            <button onClick={() => navigate('/services')} className="mb-btn mb-btn-primary" style={{ display: 'inline-flex', maxWidth: 200, margin: '0 auto' }}>
               Trouver un artisan
             </button>
           </div>
