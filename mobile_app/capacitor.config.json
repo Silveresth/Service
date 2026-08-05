@@ -20,7 +20,8 @@
     },
     "GoogleAuth": {
       "scopes": ["profile", "email"],
-      "serverClientId": "933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com",
+      "clientId": "933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com",
+      "serverClientId": "933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com",
       "forceCodeForRefreshToken": true
     }
   }
