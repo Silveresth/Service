@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "694473823423",
-    "project_id": "servicemarket011",
-    "storage_bucket": "servicemarket011.firebasestorage.app"
+    "project_number": "241280239890",
+    "project_id": "servicemarket-31842",
+    "storage_bucket": "servicemarket-31842.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:694473823423:android:2de1c403b0f159f52ea20a",
+        "mobilesdk_app_id": "1:241280239890:android:acaf9975e5893a7131cbcb",
         "android_client_info": {
           "package_name": "tg.servicemarket.app"
         }
@@ -15,7 +15,26 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyC5oou6sh1i-k6gsDJe7GW3YJD1I_9J43s"
+          "current_key": "AIzaSyC02tKFkHAxiJgfGOW-1S6qm76q-ZHW500"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:241280239890:android:14f1a891cd48709b31cbcb",
+        "android_client_info": {
+          "package_name": "tg.servicemarkets.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC02tKFkHAxiJgfGOW-1S6qm76q-ZHW500"
         }
       ],
       "services": {
