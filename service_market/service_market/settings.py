@@ -273,20 +273,15 @@ if REDIS_URL:
     #    "morte" qui compte quand même dans le quota des 50.
     _redis_host_config['health_check_interval'] = 30
 
-    CHANNEL_LAYERS = {
-        'default': {
-            'BACKEND': 'channels_redis.core.RedisChannelLayer',
-            'CONFIG': {
-                "hosts": [_redis_host_config],
-            },
-        },
-    }
-else:
-    CHANNEL_LAYERS = {
-        'default': {
-            'BACKEND': 'channels.layers.InMemoryChannelLayer',
-        },
-    }
+# En raison des instabilités et des limitations strictes (timeouts/quotas) de l'instance Redis d'Upstash,
+# qui bloquaient le thread ASGI unique de Render et causaient des écrans noirs/deconnexions gelées,
+# on force l'utilisation de InMemoryChannelLayer.
+# Comme Render tourne sur un seul worker gratuit, InMemoryChannelLayer est 100% stable et performant.
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    },
+}
 
 from corsheaders.defaults import default_headers
 
