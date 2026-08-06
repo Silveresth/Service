@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import api from '../api/axios';
 
-const WEB_CLIENT_ID = '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com';
-const ANDROID_CLIENT_ID = '933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com';
+const WEB_CLIENT_ID = '1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com';
+const ANDROID_CLIENT_ID = '1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com';
 
 export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'client' }) {
   const buttonRef = useRef(null);

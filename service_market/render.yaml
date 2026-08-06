@@ -52,5 +52,5 @@ services:
         value: "servicemarket@gmail.com"
       # Google OAuth — doit correspondre au clientId du frontend
       - key: GOOGLE_CLIENT_ID
-        value: "933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com"
+        value: "1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com"
 

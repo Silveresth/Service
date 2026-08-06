@@ -1,45 +1,36 @@
 {
   "project_info": {
-    "project_number": "241280239890",
-    "project_id": "servicemarket-31842",
-    "storage_bucket": "servicemarket-31842.firebasestorage.app"
+    "project_number": "1011767823412",
+    "project_id": "servicemarket-011",
+    "storage_bucket": "servicemarket-011.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:241280239890:android:acaf9975e5893a7131cbcb",
+        "mobilesdk_app_id": "1:1011767823412:android:8f43bd43400c764333ce61",
         "android_client_info": {
           "package_name": "tg.servicemarket.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyC02tKFkHAxiJgfGOW-1S6qm76q-ZHW500"
+          "current_key": "AIzaSyA2o0mDtpydrhZkGNd-hr9_qOIm3ciBaT4"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:241280239890:android:14f1a891cd48709b31cbcb",
-        "android_client_info": {
-          "package_name": "tg.servicemarkets.app"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyC02tKFkHAxiJgfGOW-1S6qm76q-ZHW500"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
