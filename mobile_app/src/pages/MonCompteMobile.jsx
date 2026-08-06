@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -1081,7 +1081,9 @@ export default function MonCompteMobile() {
             type="button"
             onClick={() => {
               logout();
-              navigate('/login');
+              setTimeout(() => {
+                navigate('/login', { replace: true });
+              }, 80);
             }}
             className="mb-btn mb-btn-secondary"
             style={{
