@@ -162,7 +162,7 @@ export default function PrestataireDashboardMobile() {
       // Silent poll: don't show loader, just refresh data in background
       Promise.allSettled([
         api.get('/reservations/?role=prestataire'),
-        api.get('/reservations/stats/')
+        api.get('/prestataires/stats/')
       ]).then(([resRes, statsRes]) => {
         if (resRes.status === 'fulfilled') setReservations(resRes.value.data || []);
         if (statsRes.status === 'fulfilled' && statsRes.value.data) {
