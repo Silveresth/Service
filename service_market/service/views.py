@@ -4098,57 +4098,98 @@ from rest_framework.permissions import IsAuthenticated
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def mes_points_fidelite(request):
-    """Retourne les points et le niveau de fidélité du prestataire connecté (calculé dynamiquement)."""
-    try:
-        prest = request.user.prestataire_profile
-    except Exception:
-        return Response({'error': 'Non prestataire'}, status=403)
+    """Retourne les points et le niveau de fidélité du client ou du prestataire connecté (calculé dynamiquement)."""
+    is_prestataire = hasattr(request.user, 'prestataire_profile')
 
-    # Calcul dynamique basé uniquement sur les réservations terminées et les services créés
-    total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
-    services_count = Service.objects.filter(prestataire=prest).count()
-    points = (total_reservations * 15) + (services_count * 5)
+    if is_prestataire:
+        try:
+            prest = request.user.prestataire_profile
+        except Exception:
+            return Response({'error': 'Profil prestataire introuvable'}, status=404)
 
-    if points < 50:
-        niveau = 'bronze'
-    elif points < 100:
-        niveau = 'or'
+        # Calcul dynamique basé uniquement sur les réservations terminées et les services créés
+        total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
+        services_count = Service.objects.filter(prestataire=prest).count()
+        points = (total_reservations * 15) + (services_count * 5)
+
+        if points < 50:
+            niveau = 'bronze'
+        elif points < 100:
+            niveau = 'or'
+        else:
+            niveau = 'platine'
+
+        NIVEAUX = {
+            'bronze':  {'label': 'Bronze',  'min': 0,  'next': 50,  'color': '#92400e', 'icon': 'bi-award-fill'},
+            'or':      {'label': 'Or',      'min': 50, 'next': 100, 'color': '#d97706', 'icon': 'bi-trophy-fill'},
+            'platine': {'label': 'Platine', 'min': 100,'next': None,'color': '#6366f1', 'icon': 'bi-gem'},
+        }
+        niveau_info = NIVEAUX.get(niveau, NIVEAUX['bronze'])
+
+        # Code promo : disponible à partir de 50 points (niveau Or+), à usage unique
+        SEUIL_CODE_PROMO = 50
+        code_promo_disponible = (points >= SEUIL_CODE_PROMO) and not prest.code_promo_utilise
+        code_promo_utilise = prest.code_promo_utilise
+
+        # Générer un code promo déterministe (non secret, juste un identifiant lisible)
+        import hashlib
+        code_promo = None
+        if code_promo_disponible or code_promo_utilise:
+            raw = f"PROMO-{prest.id}-{prest.user.username}"
+            code_promo = "FIDELITE-" + hashlib.md5(raw.encode()).hexdigest()[:8].upper()
+
+        return Response({
+            'points': points,
+            'niveau': niveau,
+            'niveau_label': niveau_info['label'],
+            'niveau_color': niveau_info['color'],
+            'niveau_icon': niveau_info['icon'],
+            'next_level_points': niveau_info['next'],
+            'progress_pct': min(100, round((points / (niveau_info['next'] or points or 1)) * 100)) if niveau_info['next'] else 100,
+            'historique': [],
+            'code_promo': code_promo,
+            'code_promo_disponible': code_promo_disponible,
+            'code_promo_utilise': code_promo_utilise,
+            'seuil_code_promo': SEUIL_CODE_PROMO,
+        })
     else:
-        niveau = 'platine'
+        # Client points calculation
+        try:
+            client = request.user.client_profile
+        except Exception:
+            return Response({'error': 'Profil client introuvable'}, status=404)
 
-    NIVEAUX = {
-        'bronze':  {'label': 'Bronze',  'min': 0,  'next': 50,  'color': '#92400e', 'icon': 'bi-award-fill'},
-        'or':      {'label': 'Or',      'min': 50, 'next': 100, 'color': '#d97706', 'icon': 'bi-trophy-fill'},
-        'platine': {'label': 'Platine', 'min': 100,'next': None,'color': '#6366f1', 'icon': 'bi-gem'},
-    }
-    niveau_info = NIVEAUX.get(niveau, NIVEAUX['bronze'])
+        points = Reservation.objects.filter(client=client, statut='terminee').count()
 
-    # Code promo : disponible à partir de 50 points (niveau Or+), à usage unique
-    SEUIL_CODE_PROMO = 50
-    code_promo_disponible = (points >= SEUIL_CODE_PROMO) and not prest.code_promo_utilise
-    code_promo_utilise = prest.code_promo_utilise
+        # Client levels: Bronze < 5, Or < 10, Platine >= 10
+        if points < 5:
+            niveau = 'bronze'
+        elif points < 10:
+            niveau = 'or'
+        else:
+            niveau = 'platine'
 
-    # Générer un code promo déterministe (non secret, juste un identifiant lisible)
-    import hashlib
-    code_promo = None
-    if code_promo_disponible or code_promo_utilise:
-        raw = f"PROMO-{prest.id}-{prest.user.username}"
-        code_promo = "FIDELITE-" + hashlib.md5(raw.encode()).hexdigest()[:8].upper()
+        NIVEAUX = {
+            'bronze':  {'label': 'Bronze',  'min': 0,  'next': 5,  'color': '#92400e', 'icon': 'bi-award-fill'},
+            'or':      {'label': 'Or',      'min': 5,  'next': 10, 'color': '#d97706', 'icon': 'bi-trophy-fill'},
+            'platine': {'label': 'Platine', 'min': 10, 'next': None, 'color': '#6366f1', 'icon': 'bi-gem'},
+        }
+        niveau_info = NIVEAUX.get(niveau, NIVEAUX['bronze'])
 
-    return Response({
-        'points': points,
-        'niveau': niveau,
-        'niveau_label': niveau_info['label'],
-        'niveau_color': niveau_info['color'],
-        'niveau_icon': niveau_info['icon'],
-        'next_level_points': niveau_info['next'],
-        'progress_pct': min(100, round((points / (niveau_info['next'] or points or 1)) * 100)) if niveau_info['next'] else 100,
-        'historique': [],
-        'code_promo': code_promo,
-        'code_promo_disponible': code_promo_disponible,
-        'code_promo_utilise': code_promo_utilise,
-        'seuil_code_promo': SEUIL_CODE_PROMO,
-    })
+        return Response({
+            'points': points,
+            'niveau': niveau,
+            'niveau_label': niveau_info['label'],
+            'niveau_color': niveau_info['color'],
+            'niveau_icon': niveau_info['icon'],
+            'next_level_points': niveau_info['next'],
+            'progress_pct': min(100, round((points / (niveau_info['next'] or points or 1)) * 100)) if niveau_info['next'] else 100,
+            'historique': [],
+            'code_promo': None,
+            'code_promo_disponible': False,
+            'code_promo_utilise': False,
+            'seuil_code_promo': None,
+        })
 
 
 @api_view(['POST'])

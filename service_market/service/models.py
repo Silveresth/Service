@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from cloudinary_storage.storage import VideoMediaCloudinaryStorage, RawMediaCloudinaryStorage
 
 class Compte(AbstractUser):
     # Email rendu unique : avant, deux comptes pouvaient avoir le même email,
@@ -390,8 +391,8 @@ class Reservation(models.Model):
     photo_3 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
     photo_4 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
     photo_5 = models.ImageField(upload_to='reservations/photos/', blank=True, null=True)
-    video = models.FileField(upload_to='reservations/videos/', blank=True, null=True)
-    audio = models.FileField(upload_to='reservations/audios/', blank=True, null=True)
+    video = models.FileField(upload_to='reservations/videos/', storage=VideoMediaCloudinaryStorage(), blank=True, null=True)
+    audio = models.FileField(upload_to='reservations/audios/', storage=VideoMediaCloudinaryStorage(), blank=True, null=True)
 
 
     class Meta:
@@ -406,7 +407,7 @@ class Message(models.Model):
     sender = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='messages_envoyes')
     contenu = models.TextField(blank=True, default='')
     image = models.FileField(upload_to='chat_images/', blank=True, null=True)
-    audio = models.FileField(upload_to='chat_audios/', blank=True, null=True, help_text="Note vocale (optionnel)")
+    audio = models.FileField(upload_to='chat_audios/', storage=VideoMediaCloudinaryStorage(), blank=True, null=True, help_text="Note vocale (optionnel)")
     date_envoi = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)
 
