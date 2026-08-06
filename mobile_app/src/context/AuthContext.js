@@ -119,6 +119,8 @@ export function AuthProvider({ children }) {
   }, [user, reconnectTrigger]);
 
   const login = (data) => {
+    setLoading(false);
+    setAuthChecked(true);
     if (data.access) {
       localStorage.setItem('token', data.access);
       setUser(data.user);
@@ -137,6 +139,8 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('token');
     localStorage.removeItem('sm_cached_user');
     setUser(null);
+    setLoading(false);
+    setAuthChecked(true);
     // Cleanup push listeners on logout
     cleanupPushNotifications().catch(() => {});
   };
