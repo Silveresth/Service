@@ -14,14 +14,20 @@ export default function HomeMobile() {
   const [services, setServices] = useState(() => {
     const cached = localStorage.getItem('sm_cached_services');
     if (cached) {
-      try { return JSON.parse(cached); } catch (e) {}
+      try {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {}
     }
     return [];
   });
   const [categories, setCategories] = useState(() => {
     const cached = localStorage.getItem('sm_cached_categories');
     if (cached) {
-      try { return JSON.parse(cached); } catch (e) {}
+      try {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {}
     }
     return [];
   });
@@ -98,7 +104,8 @@ export default function HomeMobile() {
   const isClient = user && !(user.type_compte === 'prestataire' || user.is_prestataire);
 
   const sortedServices = React.useMemo(() => {
-    return [...services].sort((a, b) => {
+    const listServices = Array.isArray(services) ? services : [];
+    return [...listServices].sort((a, b) => {
       const planA = a.prestataire?.type_abonnement || 'standard';
       const planB = b.prestataire?.type_abonnement || 'standard';
       const rank = { prestige: 3, pro: 2, standard: 1, gratuit: 1 };
@@ -452,8 +459,9 @@ export default function HomeMobile() {
             ))}
           </div>
         ) : (() => {
-          const totalPages = Math.ceil(categories.length / CAT_PER_PAGE);
-          const pageCategories = categories.slice(catPage * CAT_PER_PAGE, (catPage + 1) * CAT_PER_PAGE);
+          const listCategories = Array.isArray(categories) ? categories : [];
+          const totalPages = Math.ceil(listCategories.length / CAT_PER_PAGE);
+          const pageCategories = listCategories.slice(catPage * CAT_PER_PAGE, (catPage + 1) * CAT_PER_PAGE);
           return (
             <div style={{ marginBottom: 20 }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>

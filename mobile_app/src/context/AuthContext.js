@@ -66,56 +66,66 @@ export function AuthProvider({ children }) {
     const token = localStorage.getItem('token');
     if (!user || !token) return;
 
-    const base = api.defaults.baseURL || '';
-    const wsProtocol = base.startsWith('https') ? 'wss:' : 'ws:';
-    const wsHost = base.replace('https://', '').replace('http://', '').replace('/api/', '');
-    const wsUrl = `${wsProtocol}//${wsHost}/ws/notifications/?token=${token}`;
-
-    console.log('[WebSocket] Connecting to:', wsUrl);
-    const socket = new WebSocket(wsUrl);
+    let socket = null;
     let pingInterval = null;
 
-    socket.onopen = () => {
-      console.log('[WebSocket] Connected successfully');
-      pingInterval = setInterval(() => {
-        if (socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: 'ping' }));
+    try {
+      const base = api.defaults.baseURL || '';
+      const wsProtocol = base.startsWith('https') ? 'wss:' : 'ws:';
+      const wsHost = base.replace('https://', '').replace('http://', '').replace('/api/', '');
+      const wsUrl = `${wsProtocol}//${wsHost}/ws/notifications/?token=${token}`;
+
+      console.log('[WebSocket] Connecting to:', wsUrl);
+      socket = new WebSocket(wsUrl);
+
+      socket.onopen = () => {
+        console.log('[WebSocket] Connected successfully');
+        pingInterval = setInterval(() => {
+          if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'ping' }));
+          }
+        }, 25000);
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          console.log('[WebSocket] Message received:', data);
+          window.dispatchEvent(new CustomEvent('ws_message', { detail: data }));
+        } catch (err) {
+          console.error('[WebSocket] Error parsing message data:', err);
         }
-      }, 25000);
-    };
+      };
 
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('[WebSocket] Message received:', data);
-        window.dispatchEvent(new CustomEvent('ws_message', { detail: data }));
-      } catch (err) {
-        console.error('[WebSocket] Error parsing message data:', err);
-      }
-    };
+      socket.onclose = (e) => {
+        console.log('[WebSocket] Disconnected from notifications. Code:', e.code, 'Reason:', e.reason);
+        if (pingInterval) {
+          clearInterval(pingInterval);
+          pingInterval = null;
+        }
+        if (localStorage.getItem('token')) {
+          console.log('[WebSocket] Scheduling reconnect in 5s...');
+          setTimeout(() => {
+            setReconnectTrigger(prev => prev + 1);
+          }, 5000);
+        }
+      };
 
-    socket.onclose = (e) => {
-      console.log('[WebSocket] Disconnected from notifications. Code:', e.code, 'Reason:', e.reason);
-      if (pingInterval) {
-        clearInterval(pingInterval);
-        pingInterval = null;
-      }
-      if (localStorage.getItem('token')) {
-        console.log('[WebSocket] Scheduling reconnect in 5s...');
-        setTimeout(() => {
-          setReconnectTrigger(prev => prev + 1);
-        }, 5000);
-      }
-    };
-
-    socket.onerror = (err) => {
-      console.error('[WebSocket] Socket error:', err);
-    };
+      socket.onerror = (err) => {
+        console.error('[WebSocket] Socket error:', err);
+      };
+    } catch (err) {
+      console.error('[WebSocket] Failed to instantiate WebSocket:', err);
+    }
 
     return () => {
       if (pingInterval) clearInterval(pingInterval);
-      socket.onclose = null;
-      socket.close();
+      if (socket) {
+        socket.onclose = null;
+        try {
+          socket.close();
+        } catch (e) {}
+      }
     };
   }, [user, reconnectTrigger]);
 
