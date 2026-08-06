@@ -153,18 +153,49 @@ def send_fcm_push(user, title, body, data=None):
         from firebase_admin import credentials, messaging
         from django.conf import settings as dj_settings
 
+        import json
+        import os
+
+        cred = None
         cred_path = getattr(dj_settings, 'FIREBASE_CREDENTIALS_PATH', None)
-        if not cred_path:
+        cred_json = os.environ.get('FIREBASE_CREDENTIALS_JSON')
+
+        # 1. Try to load from FIREBASE_CREDENTIALS_JSON env var
+        if cred_json:
+            try:
+                cred_dict = json.loads(cred_json)
+                cred = credentials.Certificate(cred_dict)
+            except Exception as e:
+                logger.error(f"[FCM] Failed to parse FIREBASE_CREDENTIALS_JSON: {e}")
+
+        # 2. Fallback to FIREBASE_CREDENTIALS_PATH
+        if not cred and cred_path:
+            cleaned_path = cred_path.strip()
+            if cleaned_path.startswith('{'):
+                try:
+                    cred_dict = json.loads(cleaned_path)
+                    cred = credentials.Certificate(cred_dict)
+                except Exception as e:
+                    logger.error(f"[FCM] Failed to parse FIREBASE_CREDENTIALS_PATH as JSON: {e}")
+            else:
+                if os.path.exists(cleaned_path):
+                    try:
+                        cred = credentials.Certificate(cleaned_path)
+                    except Exception as e:
+                        logger.error(f"[FCM] Failed to load credentials file {cleaned_path}: {e}")
+                else:
+                    logger.error(f"[FCM] Credentials file does not exist: {cleaned_path}")
+
+        if not cred:
             logger.info(
-                "[FCM SIMULÉ] FIREBASE_CREDENTIALS_PATH non configuré.\n"
+                "[FCM SIMULÉ] Certificat Firebase manquant ou invalide.\n"
                 f"  → Destinataire : {user.username} | Titre : {title} | Corps : {body}\n"
-                "  → Ajoutez FIREBASE_CREDENTIALS_PATH=<chemin_vers_serviceAccount.json> dans .env"
+                "  → Configurez correctement FIREBASE_CREDENTIALS_PATH ou FIREBASE_CREDENTIALS_JSON dans .env"
             )
             return
 
         # Initialize Firebase app only once
         if not firebase_admin._apps:
-            cred = credentials.Certificate(cred_path)
             firebase_admin.initialize_app(cred)
 
         # Retrieve all active FCM tokens for this user
