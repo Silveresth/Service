@@ -283,9 +283,19 @@ class AuthViewSet(viewsets.ViewSet):
 
         try:
             idinfo = google_id_token.verify_oauth2_token(
-                token, google_requests.Request(), settings.GOOGLE_CLIENT_ID
+                token, google_requests.Request()
             )
-        except ValueError:
+            aud = idinfo.get('aud')
+            allowed_audiences = [
+                settings.GOOGLE_CLIENT_ID,
+                '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com',
+                '933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com',
+            ]
+            if aud not in allowed_audiences and not (aud and aud.startswith('933749606851-')):
+                logger.error(f"Google auth error: audience client ID non autorisée: {aud}")
+                return Response({'error': "Audience Google non autorisée."}, status=400)
+        except ValueError as e:
+            logger.error(f"Google auth ValueError: {e}")
             return Response({'error': "Token Google invalide ou expiré."}, status=400)
 
         email = idinfo.get('email')

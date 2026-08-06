@@ -32,7 +32,34 @@ import MobileChatbot from './components/MobileChatbot';
 // ─── Home Route (redirige selon le rôle) ────────────────────────────────────
 function HomeRoute() {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ minHeight: '100vh', background: 'var(--mb-bg)' }} />;
+  if (loading) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'var(--mb-bg, #0b1329)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 16
+      }}>
+        <div style={{
+          width: 44,
+          height: 44,
+          borderRadius: '50%',
+          border: '3.5px solid rgba(16, 185, 129, 0.1)',
+          borderTopColor: '#10b981',
+          animation: 'spin 1s linear infinite'
+        }} />
+        <span style={{ color: '#64748b', fontSize: '0.9rem', fontWeight: 600, fontFamily: 'Outfit, sans-serif' }}>
+          Chargement de votre session...
+        </span>
+        <style>{`
+          @keyframes spin { to { transform: rotate(360deg); } }
+        `}</style>
+      </div>
+    );
+  }
   if (!user && sessionStorage.getItem('sm_skipped_login') !== 'true') {
     return <Navigate to="/login" replace />;
   }

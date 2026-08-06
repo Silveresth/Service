@@ -369,9 +369,34 @@ export default function PrestataireDashboardMobile() {
   const activeMiss    = reservations.filter(r => ['confirmee', 'en_cours'].includes(r.statut));
   const finishedMiss  = reservations.filter(r => ['terminee', 'annulee', 'refusee', 'en_litige'].includes(r.statut));
 
-  /* ── État non connecté ─────────────────────────────────────────────── */
-  // Pendant la vérification initiale, on n'affiche rien pour éviter le flash
-  if (!authChecked) return <div style={{ minHeight: '100vh', background: 'var(--mb-bg)' }} />;
+  if (!authChecked) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'var(--mb-bg, #0b1329)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 16
+      }}>
+        <div style={{
+          width: 44,
+          height: 44,
+          borderRadius: '50%',
+          border: '3.5px solid rgba(16, 185, 129, 0.1)',
+          borderTopColor: '#10b981',
+          animation: 'spin 1s linear infinite'
+        }} />
+        <span style={{ color: '#64748b', fontSize: '0.9rem', fontWeight: 600, fontFamily: 'Outfit, sans-serif' }}>
+          Vérification de la session...
+        </span>
+        <style>{`
+          @keyframes spin { to { transform: rotate(360deg); } }
+        `}</style>
+      </div>
+    );
+  }
   if (!user) return (
     <>
       <MobileHeader title="Espace Prestataire" />
