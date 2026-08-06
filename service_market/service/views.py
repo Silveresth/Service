@@ -291,6 +291,7 @@ class AuthViewSet(viewsets.ViewSet):
                 '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com',
                 '933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com',
                 '1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com',
+                '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com',
             ]
             if aud not in allowed_audiences and not (aud and (aud.startswith('933749606851-') or aud.startswith('1011767823412-'))):
                 logger.error(f"Google auth error: audience client ID non autorisée: {aud}")
