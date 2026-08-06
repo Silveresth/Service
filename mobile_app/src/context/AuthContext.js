@@ -20,8 +20,9 @@ export function AuthProvider({ children }) {
       const res = await api.get('/auth/me/');
       setUser(res.data);
       localStorage.setItem('sm_cached_user', JSON.stringify(res.data));
-      // Trigger real FCM push init after login (non-blocking)
-      initPushNotifications().catch(e => console.warn('[AuthContext] push init:', e));
+      if (typeof initPushNotifications === 'function') {
+        initPushNotifications().catch(e => console.warn('[AuthContext] push init:', e));
+      }
       return res.data;
     } catch (err) {
       console.error('Failed to fetch profile:', err);
@@ -125,9 +126,10 @@ export function AuthProvider({ children }) {
       localStorage.setItem('token', data.access);
       setUser(data.user);
       localStorage.setItem('sm_cached_user', JSON.stringify(data.user));
-      // Init push after a short delay to let the app settle
       setTimeout(() => {
-        initPushNotifications().catch(e => console.warn('[AuthContext] push init:', e));
+        if (typeof initPushNotifications === 'function') {
+          initPushNotifications().catch(e => console.warn('[AuthContext] push init:', e));
+        }
       }, 800);
     } else {
       setUser(data);
@@ -141,8 +143,9 @@ export function AuthProvider({ children }) {
     setUser(null);
     setLoading(false);
     setAuthChecked(true);
-    // Cleanup push listeners on logout
-    cleanupPushNotifications().catch(() => {});
+    if (typeof cleanupPushNotifications === 'function') {
+      cleanupPushNotifications().catch(() => {});
+    }
   };
 
   const updateUser = (data) => {
