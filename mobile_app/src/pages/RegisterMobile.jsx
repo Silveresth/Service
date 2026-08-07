@@ -733,6 +733,7 @@ export default function RegisterMobile() {
 
       {/* Google Login */}
       <GoogleLoginButton
+        typeCompte={typeCompte}
         onSuccess={data => {
           localStorage.setItem('sm_login_method', 'google');
           login(data);
