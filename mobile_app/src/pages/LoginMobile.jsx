@@ -303,6 +303,7 @@ export default function LoginMobile() {
             if (data.access) localStorage.setItem('token', data.access);
             if (data.refresh) localStorage.setItem('refresh_token', data.refresh);
             if (data.user) localStorage.setItem('sm_cached_user', JSON.stringify(data.user));
+            localStorage.setItem('sm_login_method', 'google');
             login(data);
             const type = data?.user?.type_compte;
             if (data?.user?.is_staff || type === 'admin' || type === 'prestataire') {

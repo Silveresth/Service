@@ -172,15 +172,15 @@ export function AuthProvider({ children }) {
       }
     }
 
-    // 3. Déconnexion Google native
-    if (wasGoogleLogin && Capacitor.isNativePlatform()) {
+    // 3. Déconnexion Google native (toujours tenter si plateforme native pour forcer le choix de compte)
+    if (Capacitor.isNativePlatform()) {
       try {
         const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
         await GoogleAuth.initialize();
         await GoogleAuth.signOut();
         console.log('[AuthContext] Google native signout done');
       } catch (e) {
-        console.warn('[AuthContext] Google signout error:', e);
+        console.warn('[AuthContext] Google signout error (normal si non connecté via Google):', e);
       }
     }
 

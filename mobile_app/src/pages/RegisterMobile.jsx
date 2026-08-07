@@ -734,6 +734,7 @@ export default function RegisterMobile() {
       {/* Google Login */}
       <GoogleLoginButton
         onSuccess={data => {
+          localStorage.setItem('sm_login_method', 'google');
           login(data);
           const type = data?.user?.type_compte;
           if (type === 'prestataire') {
