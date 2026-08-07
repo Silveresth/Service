@@ -583,61 +583,40 @@ export default function HomeMobile() {
             </div>
           </div>
 
-          {/* Category Selector Pills */}
-          <div style={{
-            display: 'flex',
-            gap: 8,
-            overflowX: 'auto',
-            padding: '4px 0',
-            marginTop: 14,
-            marginBottom: 4,
-            scrollbarWidth: 'none',
-            WebkitOverflowScrolling: 'touch'
-          }}>
-            <button
-              onClick={() => setShakeCategory('all')}
+          {/* Category Dropdown Selector */}
+          <div style={{ position: 'relative', marginTop: 14, marginBottom: 4 }}>
+            <select
+              value={shakeCategory}
+              onChange={(e) => setShakeCategory(e.target.value)}
               style={{
-                background: shakeCategory === 'all' ? 'var(--mb-primary)' : 'rgba(255, 255, 255, 0.08)',
+                width: '100%',
+                padding: '12px 16px',
+                background: '#130d22',
+                border: '1.5px solid rgba(168, 85, 247, 0.4)',
+                borderRadius: 14,
                 color: 'white',
-                border: 'none',
-                borderRadius: 20,
-                padding: '6px 12px',
-                fontSize: '0.72rem',
+                fontSize: '0.85rem',
                 fontWeight: 700,
+                outline: 'none',
                 cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4
+                appearance: 'none',
+                WebkitAppearance: 'none',
+                backgroundImage: `url("data:image/svg+xml;utf8,<svg fill='white' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>")`,
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'right 16px center',
+                backgroundSize: '20px',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+                fontFamily: 'inherit',
+                transition: 'all 0.2s'
               }}
             >
-              🎲 Toutes
-            </button>
-            {categories.map(cat => (
-              <button
-                key={cat.id}
-                onClick={() => setShakeCategory(cat.id)}
-                style={{
-                  background: String(shakeCategory) === String(cat.id) ? 'var(--mb-primary)' : 'rgba(255, 255, 255, 0.08)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: 20,
-                  padding: '6px 12px',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.2s',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}
-              >
-                <i className={`bi ${cat.icone || 'bi-tag'}`} />
-                {cat.nom}
-              </button>
-            ))}
+              <option value="all" style={{ background: '#1c1236', color: 'white' }}>🎲 Toutes les catégories</option>
+              {categories.map(cat => (
+                <option key={cat.id} value={cat.id} style={{ background: '#1c1236', color: 'white' }}>
+                  {cat.icone ? `${cat.icone} ` : ''}{cat.nom}
+                </option>
+              ))}
+            </select>
           </div>
           <button
             onClick={triggerShakeMatch}
