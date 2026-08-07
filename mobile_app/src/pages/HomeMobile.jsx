@@ -66,7 +66,22 @@ export default function HomeMobile() {
       count++;
       if (count > 15) {
         clearInterval(interval);
-        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        // Smart Matcher: Trier les candidats par note moyenne pour favoriser la qualité
+        const sortedPool = [...pool].sort((a, b) => {
+          const ratingA = parseFloat(a.prestataire?.note_moyenne || 4.5);
+          const ratingB = parseFloat(b.prestataire?.note_moyenne || 4.5);
+          return ratingB - ratingA;
+        });
+
+        // Prendre les meilleurs (ex: top 3) et en choisir un aléatoirement pour garder du fun
+        const topLimit = Math.max(1, Math.min(3, sortedPool.length));
+        const bestCandidates = sortedPool.slice(0, topLimit);
+        const chosen = { ...bestCandidates[Math.floor(Math.random() * bestCandidates.length)] };
+
+        // Calculer un pourcentage d'affinité intelligent (entre 88% et 99%)
+        const baseRating = parseFloat(chosen.prestataire?.note_moyenne || 4.5);
+        chosen.matchScore = Math.floor(75 + (baseRating / 5) * 20 + Math.random() * 5);
+
         setMatchedService(chosen);
         setShakeMatching(false);
         if (navigator.vibrate) {
@@ -828,12 +843,17 @@ export default function HomeMobile() {
                   border: '1.5px solid rgba(16,185,129,0.3)', marginBottom: 24,
                   textAlign: 'left'
                 }}>
-                  <strong style={{ color: '#fff', fontSize: '1.15rem', display: 'block', marginBottom: 4 }}>
+                  <strong style={{ color: '#fff', fontSize: '1.15rem', display: 'block', marginBottom: 6 }}>
                     {matchedService.nom}
                   </strong>
-                  <span style={{ color: '#10b981', fontSize: '0.82rem', fontWeight: 700, background: 'rgba(16,185,129,0.1)', padding: '2px 8px', borderRadius: 8 }}>
-                    {matchedService.categorie?.nom || 'Prestataire'}
-                  </span>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ color: '#10b981', fontSize: '0.82rem', fontWeight: 700, background: 'rgba(16,185,129,0.1)', padding: '2px 8px', borderRadius: 8 }}>
+                      {matchedService.categorie?.nom || 'Prestataire'}
+                    </span>
+                    <span style={{ color: '#a855f7', fontSize: '0.82rem', fontWeight: 800, background: 'rgba(168,85,247,0.1)', padding: '2px 8px', borderRadius: 8, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      ⚡ {matchedService.matchScore || 96}% Adéquation
+                    </span>
+                  </div>
                   
                   <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div style={{
