@@ -381,8 +381,29 @@ class AuthViewSet(viewsets.ViewSet):
                 f"L'équipe Service Market"
             )
             try:
-                send_mail(subject, body, dj_settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
-                logger.info(f"[PasswordReset] Email envoyé à {user.email}")
+                resend_success = False
+                if getattr(dj_settings, 'RESEND_API_KEY', ''):
+                    from .utils import send_resend_email
+                    html_body = (
+                        f"<div style='font-family: sans-serif; line-height: 1.5; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 20px; border-radius: 8px;'>"
+                        f"  <h2 style='color: #2b6cb0; text-align: center;'>Service Market</h2>"
+                        f"  <p>Bonjour <strong>{user.first_name or user.username}</strong>,</p>"
+                        f"  <p>Vous avez demandé la réinitialisation de votre mot de passe Service Market.</p>"
+                        f"  <p style='text-align: center; margin: 30px 0;'>"
+                        f"    <a href='{reset_link}' style='background-color: #2b6cb0; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;'>Réinitialiser mon mot de passe</a>"
+                        f"  </p>"
+                        f"  <p style='color: #666; font-size: 0.9em;'>Ce lien est valable pendant 1 heure. Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet email en toute sécurité.</p>"
+                        f"  <hr style='border: none; border-top: 1px solid #eee; margin: 20px 0;'>"
+                        f"  <p style='font-size: 0.8em; color: #999; text-align: center;'>L'équipe Service Market</p>"
+                        f"</div>"
+                    )
+                    resend_success = send_resend_email(subject, body, html_body, user.email)
+                
+                if not resend_success:
+                    send_mail(subject, body, dj_settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
+                    logger.info(f"[PasswordReset] Email envoyé via Django send_mail à {user.email}")
+                else:
+                    logger.info(f"[PasswordReset] Email envoyé via Resend à {user.email}")
             except Exception as e:
                 logger.error(f"[PasswordReset] Échec envoi email : {e}")
 
