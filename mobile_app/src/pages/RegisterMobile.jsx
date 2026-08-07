@@ -289,14 +289,14 @@ export default function RegisterMobile() {
       const loginRes = await api.post('/auth/login/', { username, password: form.password });
       login(loginRes.data);
       if (typeCompte === 'prestataire') {
-        navigate('/prestataire/atelier', { state: { fromRegister: true } });
+        window.location.replace('/prestataire/atelier?fromRegister=true');
       } else {
-        navigate('/', { state: { registered: true } });
+        window.location.replace('/?registered=true');
       }
     } catch (loginErr) {
       // Si l'auto-connexion échoue pour une raison quelconque, on retombe
       // sur l'écran de connexion classique sans bloquer l'inscription.
-      navigate('/login', { state: { registered: true } });
+      window.location.replace('/login?registered=true');
     }
   };
 

@@ -27,12 +27,13 @@ export default function LoginMobile() {
     return () => clearTimeout(t);
   }, [loading]);
 
-  // Détecter une inscription réussie transmise via navigation state
+  // Détecter une inscription réussie transmise via navigation state ou query string
   useEffect(() => {
-    if (location.state?.registered) {
+    const isRegistered = location.state?.registered || new URLSearchParams(location.search).get('registered') === 'true';
+    if (isRegistered) {
       setSuccessMsg('Inscription réussie ! Connectez-vous maintenant avec vos identifiants.');
     }
-  }, [location.state]);
+  }, [location.state, location.search]);
 
   // Mot de passe oublié
   const [showForgot, setShowForgot] = useState(false);
@@ -66,12 +67,12 @@ export default function LoginMobile() {
       // Mettre à jour le contexte utilisateur immédiatement
       login(res.data);
       
-      // 3. Redirection intelligente avec navigate
+      // 3. Redirection intelligente avec window.location.replace (évite le problème de page vide)
       const type = res.data?.user?.type_compte;
       if (res.data?.user?.is_staff || type === 'admin' || type === 'prestataire') {
-        navigate('/prestataire/dashboard', { replace: true });
+        window.location.replace('/prestataire/dashboard');
       } else {
-        navigate('/', { replace: true });
+        window.location.replace('/');
       }
     } catch (err) {
       console.error(err);

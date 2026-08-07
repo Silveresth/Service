@@ -179,17 +179,34 @@ function dismissBanner(banner) {
  * Route the user based on notification data (reservation, chat, etc.)
  */
 function handleNotificationTap(data, navigate) {
-  if (!navigate) return;
+  if (navigate) {
+    try {
+      if (data.type === 'message' && data.reservation_id) {
+        navigate(`/chat?reservation=${data.reservation_id}`);
+        return;
+      } else if (data.type === 'reservation' && data.reservation_id) {
+        navigate(`/reservations/${data.reservation_id}`);
+        return;
+      } else if (data.url) {
+        navigate(data.url);
+        return;
+      }
+    } catch (err) {
+      console.warn('[Push] Navigation hook error, falling back:', err);
+    }
+  }
+  
+  // Fallback to direct window location redirection
   try {
     if (data.type === 'message' && data.reservation_id) {
-      navigate(`/chat?reservation=${data.reservation_id}`);
+      window.location.href = `/chat?reservation=${data.reservation_id}`;
     } else if (data.type === 'reservation' && data.reservation_id) {
-      navigate(`/reservations/${data.reservation_id}`);
+      window.location.href = `/reservations/${data.reservation_id}`;
     } else if (data.url) {
-      navigate(data.url);
+      window.location.href = data.url;
     }
   } catch (err) {
-    console.warn('[Push] Navigation error:', err);
+    console.warn('[Push] Fallback navigation error:', err);
   }
 }
 
