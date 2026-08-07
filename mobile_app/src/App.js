@@ -256,6 +256,14 @@ export default function App() {
     localStorage.removeItem('sm_skip_splash');
     const onboarded = localStorage.getItem('servicemarket_onboarded');
     if (!onboarded) setShowOnboarding(true);
+
+    // Sécurité absolue : si le splash screen reste bloqué à cause d'une lenteur réseau
+    // ou d'une erreur d'init, on force sa fermeture après 3 secondes.
+    const fallbackTimer = setTimeout(() => {
+      setShowSplash(false);
+    }, 3500);
+
+    return () => clearTimeout(fallbackTimer);
   }, []);
 
   const handleSplashDone = () => {

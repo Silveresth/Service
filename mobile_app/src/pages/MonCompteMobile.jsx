@@ -1079,11 +1079,8 @@ export default function MonCompteMobile() {
           {/* Logout Button */}
           <button
             type="button"
-            onClick={() => {
-              logout();
-              setTimeout(() => {
-                navigate('/login', { replace: true });
-              }, 80);
+            onClick={async () => {
+              await logout();
             }}
             className="mb-btn mb-btn-secondary"
             style={{

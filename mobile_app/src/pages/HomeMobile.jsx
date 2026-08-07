@@ -171,12 +171,15 @@ export default function HomeMobile() {
       .catch(err => {
         console.error("Erreur de chargement home:", err);
         setError("Erreur de connexion. Impossible de charger les données.");
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          navigate('/login');
+        }
       })
       .finally(() => {
         setRefreshing(false);
         setLoading(false);
       });
-  }, [services.length, categories.length]);
+  }, [services.length, categories.length, navigate]);
 
   useEffect(() => {
     fetchHomeData(false);

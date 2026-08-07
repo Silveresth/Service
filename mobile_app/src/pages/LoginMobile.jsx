@@ -14,6 +14,18 @@ export default function LoginMobile() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [slowServer, setSlowServer] = useState(false);
+
+  // Si le serveur (cold start) met du temps à répondre, on prévient l'utilisateur
+  // au lieu de le laisser face à un spinner silencieux pendant jusqu'à 90s.
+  useEffect(() => {
+    if (!loading) {
+      setSlowServer(false);
+      return;
+    }
+    const t = setTimeout(() => setSlowServer(true), 6000);
+    return () => clearTimeout(t);
+  }, [loading]);
 
   // Détecter une inscription réussie transmise via navigation state
   useEffect(() => {
@@ -40,22 +52,30 @@ export default function LoginMobile() {
         password: password
       });
       
-      // 2. Transmettre les données d'authentification au context (JWT token + user)
+      // 2. Stocker le token et user AVANT la navigation (évite la race condition)
+      if (res.data.access) {
+        localStorage.setItem('token', res.data.access);
+      }
+      if (res.data.refresh) {
+        localStorage.setItem('refresh_token', res.data.refresh);
+      }
+      if (res.data.user) {
+        localStorage.setItem('sm_cached_user', JSON.stringify(res.data.user));
+      }
+      
+      // Mettre à jour le contexte utilisateur immédiatement
       login(res.data);
       
-      // 3. Redirection intelligente selon le rôle de l'utilisateur
+      // 3. Redirection intelligente avec navigate
       const type = res.data?.user?.type_compte;
-      if (res.data?.user?.is_staff || type === 'admin') {
-        navigate('/prestataire/dashboard'); // Ou admin s'il existait, fallback sur dashboard
-      } else if (type === 'prestataire') {
-        navigate('/prestataire/dashboard');
+      if (res.data?.user?.is_staff || type === 'admin' || type === 'prestataire') {
+        navigate('/prestataire/dashboard', { replace: true });
       } else {
-        navigate('/');
+        navigate('/', { replace: true });
       }
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.detail || "Nom d'utilisateur ou mot de passe incorrect.");
-    } finally {
       setLoading(false);
     }
   };
@@ -260,7 +280,7 @@ export default function LoginMobile() {
           {loading ? (
             <>
               <span className="login-spinner" style={{ marginRight: 8 }} />
-              Connexion...
+              {slowServer ? 'Le serveur démarre, patientez...' : 'Connexion...'}
             </>
           ) : (
             <><i className="bi bi-box-arrow-in-right" /> Se connecter</>
@@ -279,12 +299,16 @@ export default function LoginMobile() {
       <div style={{ marginBottom: 20 }}>
         <GoogleLoginButton
           onSuccess={data => {
+            // Stocker d'abord dans localStorage avant la navigation
+            if (data.access) localStorage.setItem('token', data.access);
+            if (data.refresh) localStorage.setItem('refresh_token', data.refresh);
+            if (data.user) localStorage.setItem('sm_cached_user', JSON.stringify(data.user));
             login(data);
             const type = data?.user?.type_compte;
             if (data?.user?.is_staff || type === 'admin' || type === 'prestataire') {
-              navigate(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard', { state: { fromRegister: !!data?.is_new } });
+              window.location.replace(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard');
             } else {
-              navigate('/');
+              window.location.replace('/');
             }
           }}
           onError={setError}

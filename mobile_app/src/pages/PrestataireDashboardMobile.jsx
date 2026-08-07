@@ -117,6 +117,10 @@ export default function PrestataireDashboardMobile() {
       api.get('/retraits/').catch(() => ({ data: [] })),
       api.get('/auth/me/').catch(() => null),
     ]).then(([statsRes, resRes, retraitRes, meRes]) => {
+      // Si les stats et les réservations échouent en même temps, il y a probablement un problème de session
+      if (!statsRes && (!resRes || resRes.data?.length === 0)) {
+        console.warn('[Dashboard] Data fetch failed, verifying auth...');
+      }
       // Stats
       if (statsRes?.data) {
         setStats(statsRes.data);
@@ -134,6 +138,11 @@ export default function PrestataireDashboardMobile() {
         if (meRes.data.statut_verification) setKycVerif(meRes.data.statut_verification);
       }
       if (statsRes?.data?.statut_verification) setKycVerif(statsRes.data.statut_verification);
+    }).catch(err => {
+      console.error('[Dashboard] Global load error:', err);
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        navigate('/login', { replace: true });
+      }
     }).finally(() => setLoading(false));
   };
 

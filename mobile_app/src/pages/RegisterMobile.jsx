@@ -737,9 +737,9 @@ export default function RegisterMobile() {
           login(data);
           const type = data?.user?.type_compte;
           if (type === 'prestataire') {
-            navigate(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard', { state: { fromRegister: !!data?.is_new } });
+            window.location.replace(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard');
           } else {
-            navigate('/');
+            window.location.replace('/');
           }
         }}
         onError={setError}
