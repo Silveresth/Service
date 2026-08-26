@@ -200,6 +200,98 @@ export default function MesReservations() {
         .mr-card:hover { box-shadow:0 10px 32px rgba(2,132,199,.14) !important; }
         .mr-tab   { transition:all .2s; }
         .mr-btn   { transition:all .15s; }
+        
+        /* Action buttons styling */
+        .mr-btn-action {
+          padding: 10px 16px;
+          border-radius: 12px;
+          font-weight: 700;
+          font-size: 0.82rem;
+          cursor: pointer;
+          transition: all 0.2s;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          border: none;
+          text-decoration: none;
+          min-height: 38px;
+        }
+        .mr-btn-action:active {
+          transform: scale(0.97);
+        }
+        
+        .mr-btn-reschedule {
+          background: #eff6ff;
+          color: #1d4ed8;
+          border: 1px solid #bfdbfe;
+        }
+        .mr-btn-reschedule:hover {
+          background: #dbeafe;
+        }
+        
+        .mr-btn-info {
+          background: #ecfdf5;
+          color: #047857;
+          border: 1px solid #a7f3d0;
+        }
+        .mr-btn-info:hover {
+          background: #d1fae5;
+        }
+        
+        .mr-btn-warn {
+          background: #fff7ed;
+          color: #c2410c;
+          border: 1px solid #ffedd5;
+        }
+        .mr-btn-warn:hover {
+          background: #ffedd5;
+        }
+        
+        .mr-btn-primary-grad {
+          background: linear-gradient(135deg, #0c2340 0%, #0284c7 100%);
+          color: white;
+          box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+        }
+        .mr-btn-primary-grad:hover {
+          opacity: 0.95;
+          box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35);
+        }
+        
+        .mr-btn-purple {
+          background: #faf5ff;
+          color: #6b21a8;
+          border: 1px solid #e9d5ff;
+        }
+        .mr-btn-purple:hover {
+          background: #f3e8ff;
+        }
+        
+        .mr-btn-success {
+          background: #10b981;
+          color: white;
+          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+        }
+        .mr-btn-success:hover {
+          background: #059669;
+        }
+        
+        .mr-btn-litige {
+          background: #fee2e2;
+          color: #b91c1c;
+          border: 1px solid #fecaca;
+        }
+        .mr-btn-litige:hover {
+          background: #fecaca;
+        }
+        
+        .mr-btn-dark-grad {
+          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+          color: white;
+        }
+        .mr-btn-dark-grad:hover {
+          opacity: 0.95;
+        }
       `}</style>
 
       <div className="mr-page" style={{ background:'#f0f8ff', minHeight:'100vh', paddingBottom:60 }}>
