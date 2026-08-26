@@ -203,94 +203,94 @@ export default function MesReservations() {
         
         /* Action buttons styling */
         .mr-btn-action {
-          padding: 10px 16px;
-          border-radius: 12px;
-          font-weight: 700;
-          font-size: 0.82rem;
-          cursor: pointer;
-          transition: all 0.2s;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 6px;
-          border: none;
-          text-decoration: none;
-          min-height: 38px;
+          padding: 10px 16px !important;
+          border-radius: 12px !important;
+          font-weight: 700 !important;
+          font-size: 0.82rem !important;
+          cursor: pointer !important;
+          transition: all 0.2s !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          gap: 6px !important;
+          border: none !important;
+          text-decoration: none !important;
+          min-height: 38px !important;
         }
         .mr-btn-action:active {
-          transform: scale(0.97);
+          transform: scale(0.97) !important;
         }
         
         .mr-btn-reschedule {
-          background: #eff6ff;
-          color: #1d4ed8;
-          border: 1px solid #bfdbfe;
+          background: #eff6ff !important;
+          color: #1d4ed8 !important;
+          border: 1px solid #bfdbfe !important;
         }
         .mr-btn-reschedule:hover {
-          background: #dbeafe;
+          background: #dbeafe !important;
         }
         
         .mr-btn-info {
-          background: #ecfdf5;
-          color: #047857;
-          border: 1px solid #a7f3d0;
+          background: #ecfdf5 !important;
+          color: #047857 !important;
+          border: 1px solid #a7f3d0 !important;
         }
         .mr-btn-info:hover {
-          background: #d1fae5;
+          background: #d1fae5 !important;
         }
         
         .mr-btn-warn {
-          background: #fff7ed;
-          color: #c2410c;
-          border: 1px solid #ffedd5;
+          background: #fff7ed !important;
+          color: #c2410c !important;
+          border: 1px solid #ffedd5 !important;
         }
         .mr-btn-warn:hover {
-          background: #ffedd5;
+          background: #ffedd5 !important;
         }
         
         .mr-btn-primary-grad {
-          background: linear-gradient(135deg, #0c2340 0%, #0284c7 100%);
-          color: white;
-          box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+          background: linear-gradient(135deg, #0c2340 0%, #0284c7 100%) !important;
+          color: white !important;
+          box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25) !important;
         }
         .mr-btn-primary-grad:hover {
-          opacity: 0.95;
-          box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35);
+          opacity: 0.95 !important;
+          box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35) !important;
         }
         
         .mr-btn-purple {
-          background: #faf5ff;
-          color: #6b21a8;
-          border: 1px solid #e9d5ff;
+          background: #faf5ff !important;
+          color: #6b21a8 !important;
+          border: 1px solid #e9d5ff !important;
         }
         .mr-btn-purple:hover {
-          background: #f3e8ff;
+          background: #f3e8ff !important;
         }
         
         .mr-btn-success {
-          background: #10b981;
-          color: white;
-          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+          background: #10b981 !important;
+          color: white !important;
+          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2) !important;
         }
         .mr-btn-success:hover {
-          background: #059669;
+          background: #059669 !important;
         }
         
         .mr-btn-litige {
-          background: #fee2e2;
-          color: #b91c1c;
-          border: 1px solid #fecaca;
+          background: #fee2e2 !important;
+          color: #b91c1c !important;
+          border: 1px solid #fecaca !important;
         }
         .mr-btn-litige:hover {
-          background: #fecaca;
+          background: #fecaca !important;
         }
         
         .mr-btn-dark-grad {
-          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-          color: white;
+          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+          color: white !important;
         }
         .mr-btn-dark-grad:hover {
-          opacity: 0.95;
+          opacity: 0.95 !important;
         }
       `}</style>
 
@@ -667,8 +667,9 @@ export default function MesReservations() {
                         )
                       )}
 
-                      {/* Terminé — client seulement : c'est lui qui certifie et libère le séquestre */}
-                      {['confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'client' && (
+                      {/* Terminé — client, ou prestataire si paiement cash/especes */}
+                      {((user?.type_compte === 'client' && ['confirmee', 'en_cours'].includes(r.statut)) ||
+                        (user?.type_compte === 'prestataire' && ['cash', 'especes', 'espèces', 'Cash', 'Espèces'].includes(r.moyen_paiement) && (r.prix_fixe || parseFloat(r.montant) > 0) && ['confirmee', 'en_cours', 'en_attente_paiement'].includes(r.statut))) && (
                         <button className="mr-btn-action mr-btn-success" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}>
                           <i className="bi bi-flag-fill" /> Terminé
                         </button>

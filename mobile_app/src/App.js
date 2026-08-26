@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from './context/AuthContext';
+import { useNotification } from './context/NotificationContext';
 
 // Pages
 import HomeMobile from './pages/HomeMobile';
@@ -247,12 +248,24 @@ function OfflineWatcher() {
 // ─── App ─────────────────────────────────────────────────────────────────────
 export default function App() {
   const { loading } = useAuth();
+  const { showToast } = useNotification();
   const isNative = Capacitor.isNativePlatform();
   const skipSplash = 
     (!isNative && sessionStorage.getItem('sm_splash_shown') === 'true') || 
     (localStorage.getItem('sm_skip_splash') === 'true');
   const [showSplash, setShowSplash] = useState(!skipSplash);
   const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    const handleWsMessage = (e) => {
+      const data = e.detail;
+      if (data && data.type === 'notification') {
+        showToast(data.message, 'info');
+      }
+    };
+    window.addEventListener('ws_message', handleWsMessage);
+    return () => window.removeEventListener('ws_message', handleWsMessage);
+  }, [showToast]);
 
   useEffect(() => {
     localStorage.removeItem('sm_skip_splash');

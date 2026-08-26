@@ -316,6 +316,30 @@ export default function HomeMobile() {
   useEffect(() => {
     if (expressStep !== 'waiting') return;
 
+    const handleLaunchNextReservation = async (nextIdx) => {
+      const currentMatch = expressMatches[nextIdx];
+      if (!currentMatch) return;
+      setExpressCountdown(45);
+      try {
+        const formData = new FormData();
+        formData.append('service_id', currentMatch.service_id || currentMatch.id);
+        formData.append('type_demande', 'urgente');
+        formData.append('date_debut', new Date().toISOString());
+        formData.append('lieu', 'Demande Express (Localisation Client)');
+        formData.append('client_se_deplace', 'false');
+        formData.append('moyen_paiement', 'cash');
+        
+        const res = await api.post('/reservations/reserver/', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        if (res.data?.id) {
+          setExpressBookingId(res.data.id);
+        }
+      } catch (err) {
+        console.error("Erreur de création de réservation express cascade:", err);
+      }
+    };
+
     const handleTimeoutCascade = async () => {
       if (expressBookingId) {
         try {
@@ -324,9 +348,10 @@ export default function HomeMobile() {
           console.error("Erreur lors de l'annulation de la réservation:", err);
         }
       }
-      if (currentMatchIdx + 1 < expressMatches.length) {
-        setCurrentMatchIdx(idx => idx + 1);
-        setExpressStep('proposal');
+      const nextIdx = currentMatchIdx + 1;
+      if (nextIdx < expressMatches.length) {
+        setCurrentMatchIdx(nextIdx);
+        await handleLaunchNextReservation(nextIdx);
       } else {
         setExpressStep('failure');
         setExpressError("Aucun prestataire n'est disponible actuellement.");
