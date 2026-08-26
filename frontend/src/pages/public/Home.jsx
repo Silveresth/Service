@@ -348,7 +348,7 @@ export default function Home() {
       const res = await api.post('/smart-match/match/', {
         lat: parseFloat(lat),
         lon: parseFloat(lon),
-        categories: [catId],
+        categories: [String(catId)],
         distance_max: 50.0,
         debug: true
       });
