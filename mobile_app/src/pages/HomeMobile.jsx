@@ -80,6 +80,8 @@ export default function HomeMobile() {
   const [expressCountdown, setExpressCountdown] = useState(45);
   const [expressBookingId, setExpressBookingId] = useState(null);
   const [expressError, setExpressError] = useState('');
+  const [expressLat, setExpressLat] = useState(6.1256);
+  const [expressLon, setExpressLon] = useState(1.2254);
 
 
   const triggerShakeMatch = React.useCallback(() => {
@@ -257,6 +259,8 @@ export default function HomeMobile() {
     } catch (err) {
       console.warn("GPS non disponible, utilisation de Lomé par défaut");
     }
+    setExpressLat(lat);
+    setExpressLon(lon);
 
     setExpressLoadingText('Recherche du prestataire le plus proche (Ateliers)...');
     try {
@@ -300,6 +304,8 @@ export default function HomeMobile() {
       formData.append('lieu', 'Demande Express (Localisation Client)');
       formData.append('client_se_deplace', 'false');
       formData.append('moyen_paiement', 'cash');
+      formData.append('latitude', String(expressLat));
+      formData.append('longitude', String(expressLon));
       
       const res = await api.post('/reservations/reserver/', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -328,6 +334,8 @@ export default function HomeMobile() {
         formData.append('lieu', 'Demande Express (Localisation Client)');
         formData.append('client_se_deplace', 'false');
         formData.append('moyen_paiement', 'cash');
+        formData.append('latitude', String(expressLat));
+        formData.append('longitude', String(expressLon));
         
         const res = await api.post('/reservations/reserver/', formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
