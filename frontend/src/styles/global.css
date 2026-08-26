@@ -3940,3 +3940,96 @@ body:not(.theme-light) .custom-popup-footer {
   background: #059669;
 }
 
+/* ─── WEB RESERVATIONS BUTTONS ─── */
+.mr-btn-action {
+  padding: 10px 16px !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  font-size: 0.82rem !important;
+  cursor: pointer !important;
+  transition: all 0.2s !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: none !important;
+  text-decoration: none !important;
+  min-height: 38px !important;
+}
+.mr-btn-action:active {
+  transform: scale(0.97) !important;
+}
+
+.mr-btn-reschedule {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+}
+.mr-btn-reschedule:hover {
+  background: #dbeafe !important;
+}
+
+.mr-btn-info {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+}
+.mr-btn-info:hover {
+  background: #d1fae5 !important;
+}
+
+.mr-btn-warn {
+  background: #fff7ed !important;
+  color: #c2410c !important;
+  border: 1px solid #ffedd5 !important;
+}
+.mr-btn-warn:hover {
+  background: #ffedd5 !important;
+}
+
+.mr-btn-primary-grad {
+  background: linear-gradient(135deg, #0c2340 0%, #0284c7 100%) !important;
+  color: white !important;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25) !important;
+}
+.mr-btn-primary-grad:hover {
+  opacity: 0.95 !important;
+  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35) !important;
+}
+
+.mr-btn-purple {
+  background: #faf5ff !important;
+  color: #6b21a8 !important;
+  border: 1px solid #e9d5ff !important;
+}
+.mr-btn-purple:hover {
+  background: #f3e8ff !important;
+}
+
+.mr-btn-success {
+  background: #10b981 !important;
+  color: white !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2) !important;
+}
+.mr-btn-success:hover {
+  background: #059669 !important;
+}
+
+.mr-btn-litige {
+  background: #fee2e2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fecaca !important;
+}
+.mr-btn-litige:hover {
+  background: #fecaca !important;
+}
+
+.mr-btn-dark-grad {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  color: white !important;
+}
+.mr-btn-dark-grad:hover {
+  opacity: 0.95 !important;
+}
+
+
