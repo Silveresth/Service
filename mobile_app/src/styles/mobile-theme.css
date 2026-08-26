@@ -777,3 +777,225 @@ body:not(.theme-light) .custom-popup-footer {
 .btn-confirm:hover {
   background: #059669;
 }
+
+/* Express Match Modal & Radar */
+.express-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 13, 22, 0.95);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(10px);
+}
+.express-modal-container {
+  background: var(--mb-card, #172133);
+  border: 1px solid var(--mb-border);
+  border-radius: 24px;
+  padding: 24px;
+  width: 100%;
+  max-width: 420px;
+  position: relative;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.express-modal-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(255,255,255,0.05);
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  color: var(--mb-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+body.theme-light .express-modal-close-btn {
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--mb-text-muted);
+}
+.express-modal-header {
+  text-align: center;
+}
+.express-modal-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+  box-shadow: 0 4px 15px rgba(249, 115, 22, 0.4);
+  font-size: 1.5rem;
+}
+.express-modal-title {
+  font-family: var(--mb-font-head);
+  font-weight: 800;
+  color: var(--mb-text-main);
+  margin: 0 0 4px;
+}
+.express-modal-subtitle {
+  color: var(--mb-text-muted);
+  font-size: 0.8rem;
+  margin: 0;
+}
+.express-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.express-modal-cat-btn {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--mb-border);
+  border-radius: 16px;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: var(--mb-text-main);
+}
+body.theme-light .express-modal-cat-btn {
+  background: rgba(15, 23, 42, 0.03);
+}
+.express-modal-cat-btn:hover {
+  background: rgba(249, 115, 22, 0.1);
+  border-color: rgba(249, 115, 22, 0.3);
+}
+.express-radar-container {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+}
+.express-radar-pulse {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #f97316;
+  border-radius: 50%;
+  opacity: 0;
+  animation: radarPulseAnim 2.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+.express-radar-pulse.ring-1 { animation-delay: 0s; }
+.express-radar-pulse.ring-2 { animation-delay: 0.8s; }
+.express-radar-pulse.ring-3 { animation-delay: 1.6s; }
+.express-radar-center {
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 25px rgba(249, 115, 22, 0.6);
+  z-index: 2;
+}
+@keyframes radarPulseAnim {
+  0% { transform: scale(0.35); opacity: 0; }
+  15% { opacity: 0.65; }
+  100% { transform: scale(1.2); opacity: 0; }
+}
+@keyframes spinSlot {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.express-proposal-badge {
+  background: rgba(249, 115, 22, 0.15);
+  color: #f97316;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.express-proposal-details {
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--mb-border);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+body.theme-light .express-proposal-details {
+  background: rgba(15, 23, 42, 0.02);
+}
+.express-proposal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.express-proposal-row-label {
+  color: var(--mb-text-muted);
+  font-size: 0.8rem;
+}
+.express-proposal-row-value {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.express-waiting-spinner {
+  position: relative;
+  width: 90px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+}
+.express-waiting-spinner-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4px solid rgba(249, 115, 22, 0.1);
+  border-top-color: #f97316;
+  animation: spinSlot 1.5s linear infinite;
+}
+.express-waiting-countdown {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #f97316;
+}
+
+/* Light Theme Contrast Enhancements */
+body.theme-light .mb-btn-secondary {
+  background: rgba(15, 23, 42, 0.05) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+}
+body.theme-light .mb-btn-secondary:hover {
+  background: rgba(15, 23, 42, 0.08) !important;
+}
+body.theme-light .mb-header-title {
+  color: #10b981 !important;
+}
+body.theme-light .express-modal-title {
+  color: #0f172a !important;
+}
+body.theme-light .express-proposal-row-value {
+  color: #0f172a !important;
+}
+body.theme-light .express-proposal-badge {
+  background: rgba(249, 115, 22, 0.1) !important;
+}
+

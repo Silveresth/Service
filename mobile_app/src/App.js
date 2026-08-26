@@ -28,6 +28,8 @@ import AteliersMobile from './pages/AteliersMobile';
 // Components
 import Onboarding from './components/Onboarding';
 import MobileChatbot from './components/MobileChatbot';
+import InAppCallScreen from './components/InAppCallScreen';
+
 
 // ─── Home Route (redirige selon le rôle) ────────────────────────────────────
 function HomeRoute() {
@@ -322,6 +324,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <MobileChatbot />
+        <InAppCallScreen />
         <OfflineWatcher />
       </BrowserRouter>
   );

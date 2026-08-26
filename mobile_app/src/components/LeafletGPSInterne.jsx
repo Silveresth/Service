@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Geolocation } from '@capacitor/geolocation';
 
 const DEFAULT_CENTER = { lat: 6.125580, lng: 1.232456 };
@@ -481,32 +481,24 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               </button>
             )}
 
-            {/* Appel */}
+            {/* Appel Interne (VoIP) */}
             {atelier?.telephone && (
-              <a href={`tel:${atelier.telephone}`} style={{
-                width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-                background: 'rgba(22,163,74,0.1)', border: '1.5px solid rgba(22,163,74,0.2)',
-                color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.1rem', textDecoration: 'none',
-              }}
-                title="Appeler"
+              <button 
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('trigger_internal_call', { 
+                    detail: { name: atelier.nom || 'Prestataire', phone: atelier.telephone } 
+                  }));
+                }}
+                style={{
+                  width: 46, height: 46, borderRadius: 12, flexShrink: 0,
+                  background: 'rgba(2,132,199,0.1)', border: '1.5px solid rgba(2,132,199,0.2)',
+                  color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1.1rem', cursor: 'pointer'
+                }}
+                title="Appel Interne"
               >
                 <i className="bi bi-telephone-fill" />
-              </a>
-            )}
-
-            {/* WhatsApp */}
-            {atelier?.telephone && (
-              <a href={`https://wa.me/228${atelier.telephone}`} target="_blank" rel="noreferrer" style={{
-                width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-                background: '#25D366', border: 'none',
-                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.1rem', textDecoration: 'none',
-              }}
-                title="WhatsApp"
-              >
-                <i className="bi bi-whatsapp" />
-              </a>
+              </button>
             )}
           </div>
         </div>

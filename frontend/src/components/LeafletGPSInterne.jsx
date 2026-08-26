@@ -487,33 +487,25 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               </button>
             )}
 
-            {/* Appel */}
-            <a href={`tel:${atelier?.telephone}`} style={{
-              width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-              background: '#f0fdf4', border: '1.5px solid #bbf7d0',
-              color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.1rem', textDecoration: 'none', transition: 'background 0.15s',
-            }}
-              title="Appeler"
-              onMouseEnter={e => e.currentTarget.style.background = '#dcfce7'}
-              onMouseLeave={e => e.currentTarget.style.background = '#f0fdf4'}
-            >
-              <i className="bi bi-telephone-fill" />
-            </a>
-
-            {/* WhatsApp */}
-            <a href={`https://wa.me/228${atelier?.telephone}`} target="_blank" rel="noreferrer" style={{
-              width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-              background: '#25D366', border: 'none',
-              color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.1rem', textDecoration: 'none', transition: 'background 0.15s',
-            }}
-              title="WhatsApp"
-              onMouseEnter={e => e.currentTarget.style.background = '#1da851'}
-              onMouseLeave={e => e.currentTarget.style.background = '#25D366'}
-            >
-              <i className="bi bi-whatsapp" />
-            </a>
+            {/* Appel Interne (VoIP) */}
+            {atelier?.telephone && (
+              <button 
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('trigger_internal_call', { 
+                    detail: { name: atelier.nom || 'Prestataire', phone: atelier.telephone } 
+                  }));
+                }}
+                style={{
+                  width: 46, height: 46, borderRadius: 12, flexShrink: 0,
+                  background: 'rgba(2,132,199,0.1)', border: '1.5px solid rgba(2,132,199,0.2)',
+                  color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1.1rem', cursor: 'pointer'
+                }}
+                title="Appel Interne"
+              >
+                <i className="bi bi-telephone-fill" />
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import Footer from './components/Footer';
 import Chatbot from './components/Chatbot';
 import OfflineBanner from './components/OfflineBanner';
 import SplashScreen from './components/SplashScreen';
+import InAppCallScreen from './components/InAppCallScreen';
 import Home from './pages/public/Home';
 import Services from './pages/public/Services';
 import Servicedetail from './pages/public/Servicedetail';
@@ -178,6 +179,7 @@ function AppContent() {
       </main>
       <Footer />
       <Chatbot />
+      <InAppCallScreen />
       {/* Mobile Bottom Navigation — visible only on small screens */}
       <MobileBottomNav unreadCount={unreadCount} />
     </div>
