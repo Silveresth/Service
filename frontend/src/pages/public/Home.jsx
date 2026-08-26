@@ -400,39 +400,52 @@ export default function Home() {
 
   useEffect(() => {
     if (expressStep !== 'waiting') return;
+
+    const handleTimeoutCascade = async () => {
+      if (expressBookingId) {
+        try {
+          await api.patch(`/reservations/${expressBookingId}/`, { statut: 'annulee' });
+        } catch (err) {
+          console.error("Erreur lors de l'annulation de la réservation:", err);
+        }
+      }
+      if (currentMatchIdx + 1 < expressMatches.length) {
+        setCurrentMatchIdx(idx => idx + 1);
+        setExpressStep('proposal');
+      } else {
+        setExpressStep('failure');
+        setExpressError("Aucun prestataire n'est disponible actuellement.");
+      }
+    };
     
     const interval = setInterval(() => {
       setExpressCountdown(prev => {
         if (prev <= 1) {
           clearInterval(interval);
-          if (currentMatchIdx + 1 < expressMatches.length) {
-            setCurrentMatchIdx(idx => idx + 1);
-            setExpressStep('proposal');
-          } else {
-            setExpressStep('failure');
-            setExpressError("Aucun prestataire n'est disponible actuellement.");
-          }
+          handleTimeoutCascade();
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
 
-    const acceptanceTimeout = setTimeout(async () => {
-      clearInterval(interval);
+    const pollInterval = setInterval(async () => {
+      if (!expressBookingId) return;
       try {
-        if (expressBookingId) {
-          await api.post(`/reservations/${expressBookingId}/confirmer/`);
+        const res = await api.get(`/reservations/${expressBookingId}/`);
+        if (res.data?.statut === 'confirmee') {
+          clearInterval(interval);
+          clearInterval(pollInterval);
+          setExpressStep('success');
         }
       } catch (err) {
-        console.error(err);
+        console.error("Erreur lors de la vérification de réservation:", err);
       }
-      setExpressStep('success');
-    }, 5500);
+    }, 3000);
 
     return () => {
       clearInterval(interval);
-      clearTimeout(acceptanceTimeout);
+      clearInterval(pollInterval);
     };
   }, [expressStep, currentMatchIdx, expressMatches, expressBookingId]);
 
@@ -1376,7 +1389,7 @@ export default function Home() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>Distance de l'atelier :</span>
                     <strong style={{ color: '#10b981', fontSize: '0.85rem' }}>
-                      {parseFloat(expressMatches[currentMatchIdx].distance_km).toFixed(1)} km
+                      {parseFloat(expressMatches[currentMatchIdx].distance).toFixed(1)} km
                     </strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
