@@ -54,16 +54,19 @@ class Command(BaseCommand):
         skipped_count = 0
 
         for cat in CATEGORIES:
-            obj, created = Categorie.objects.get_or_create(
-                nom=cat["nom"],
-                defaults={"icone": cat["icone"]},
-            )
-            if created:
-                created_count += 1
-                self.stdout.write(self.style.SUCCESS(f"  [CREEE] {obj.nom}"))
-            else:
+            existing = Categorie.objects.filter(nom__iexact=cat["nom"])
+            if existing.exists():
+                obj = existing.first()
                 skipped_count += 1
                 self.stdout.write(self.style.WARNING(f"  [EXISTANTE] {obj.nom}"))
+            else:
+                obj = Categorie.objects.create(
+                    nom=cat["nom"],
+                    icone=cat["icone"]
+                )
+                created_count += 1
+                self.stdout.write(self.style.SUCCESS(f"  [CREEE] {obj.nom}"))
+
 
         self.stdout.write(
             self.style.SUCCESS(

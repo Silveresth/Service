@@ -57,11 +57,14 @@ class Command(BaseCommand):
             ]
             categories = {}
             for name, icon in cats_data:
-                cat, _ = Categorie.objects.get_or_create(
-                    nom=name,
-                    defaults={"icone": icon}
-                )
+                existing = Categorie.objects.filter(nom__iexact=name)
+
+                if existing.exists():
+                    cat = existing.first()
+                else:
+                    cat = Categorie.objects.create(nom=name, icone=icon)
                 categories[name] = cat
+
 
             # 2) Clients
             self.stdout.write("Creating clients...")
