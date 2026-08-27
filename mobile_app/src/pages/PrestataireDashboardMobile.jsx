@@ -187,8 +187,9 @@ export default function PrestataireDashboardMobile() {
   useEffect(() => {
     const handleWsMessage = (e) => {
       const data = e.detail;
-      if (data.type === 'reservation_status_update') {
+      if (data.type === 'reservation_status_update' || data.type === 'notification') {
         Promise.allSettled([
+
           api.get('/reservations/?role=prestataire'),
           api.get('/prestataires/stats/')
         ]).then(([resRes, statsRes]) => {

@@ -245,7 +245,7 @@ export default function Home() {
   const [expressMatches, setExpressMatches] = useState([]);
   const [currentMatchIdx, setCurrentMatchIdx] = useState(0);
   const [expressLoadingText, setExpressLoadingText] = useState('Localisation GPS...');
-  const [expressCountdown, setExpressCountdown] = useState(45);
+  const [expressCountdown, setExpressCountdown] = useState(30);
   const [expressBookingId, setExpressBookingId] = useState(null);
   const [expressError, setExpressError] = useState('');
   const [expressLat, setExpressLat] = useState(6.1256);
@@ -364,9 +364,10 @@ export default function Home() {
       } else {
         setExpressMatches(matches);
         setCurrentMatchIdx(0);
+        // Auto-launch match proposal immediately
         setTimeout(() => {
-          setExpressStep('proposal');
-        }, 2000);
+          handleConfirmExpressMatch(matches, 0);
+        }, 1500);
       }
     } catch (err) {
       console.error(err);
@@ -375,11 +376,13 @@ export default function Home() {
     }
   };
 
-  const handleConfirmExpressMatch = async () => {
-    if (expressMatches.length === 0) return;
-    const currentMatch = expressMatches[currentMatchIdx];
+  const handleConfirmExpressMatch = async (matchesList = null, idx = null) => {
+    const list = matchesList || expressMatches;
+    const currentIdx = idx !== null ? idx : currentMatchIdx;
+    if (list.length === 0) return;
+    const currentMatch = list[currentIdx];
     setExpressStep('waiting');
-    setExpressCountdown(45);
+    setExpressCountdown(30);
 
     try {
       const formData = new FormData();
@@ -410,7 +413,7 @@ export default function Home() {
     const handleLaunchNextReservation = async (nextIdx) => {
       const currentMatch = expressMatches[nextIdx];
       if (!currentMatch) return;
-      setExpressCountdown(45);
+      setExpressCountdown(30);
       try {
         const formData = new FormData();
         formData.append('service_id', currentMatch.service_id || currentMatch.id);
@@ -423,6 +426,7 @@ export default function Home() {
         formData.append('longitude', String(expressLon));
         
         const res = await api.post('/reservations/reserver/', formData, {
+
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         if (res.data?.id) {

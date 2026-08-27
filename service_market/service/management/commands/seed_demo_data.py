@@ -121,7 +121,9 @@ class Command(BaseCommand):
                 prest.numero_mix = f"228{tel}"
                 prest.type_abonnement = plan
                 prest.date_expiration_abonnement = exp_date
+                prest.statut_verification = 'verifie'
                 prest.save()
+
                 prestataires.append(prest)
 
             # 4) Services

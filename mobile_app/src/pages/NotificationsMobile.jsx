@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
@@ -29,6 +29,19 @@ export default function NotificationsMobile() {
   useEffect(() => {
     fetchNotifications();
   }, [fetchNotifications]);
+
+  // Real-time update via WebSocket
+  useEffect(() => {
+    const handleWsMessage = (e) => {
+      const data = e.detail;
+      if (data && (data.type === 'notification' || data.type_notif)) {
+        fetchNotifications();
+      }
+    };
+    window.addEventListener('ws_message', handleWsMessage);
+    return () => window.removeEventListener('ws_message', handleWsMessage);
+  }, [fetchNotifications]);
+
 
   // ── Auto-polling (silenceé, toutes les 30s) ───────────────────────────────
   const pollRef = useRef(null);
@@ -88,22 +101,23 @@ export default function NotificationsMobile() {
   const getNotifStyle = (notif) => {
     const type = (notif.type || notif.type_notif || '').toLowerCase();
     if (type.includes('devis') || type.includes('reservation')) {
-      return { icon: 'bi-file-earmark-check-fill', color: '#10b981', bg: 'rgba(16,185,129,0.12)' };
+      return { icon: 'bi-file-earmark-check-fill', color: '#10b981', bg: 'rgba(16,185,129,0.12)', label: 'Réservation' };
     } else if (type.includes('mission') || type.includes('demande')) {
-      return { icon: 'bi-briefcase-fill', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)' };
+      return { icon: 'bi-briefcase-fill', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)', label: 'Intervention' };
     } else if (type.includes('avis') || type.includes('evaluation')) {
-      return { icon: 'bi-star-fill', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' };
+      return { icon: 'bi-star-fill', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', label: 'Avis & Évaluation' };
     } else if (type.includes('paiement') || type.includes('abonnement')) {
-      return { icon: 'bi-cash-coin', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' };
+      return { icon: 'bi-cash-coin', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', label: 'Facturation' };
     } else if (type.includes('alerte') || type.includes('securite')) {
-      return { icon: 'bi-shield-exclamation', color: '#ef4444', bg: 'rgba(239,68,68,0.12)' };
+      return { icon: 'bi-shield-exclamation', color: '#ef4444', bg: 'rgba(239,68,68,0.12)', label: 'Sécurité' };
     } else if (type.includes('promo') || type.includes('offre')) {
-      return { icon: 'bi-gift-fill', color: '#a855f7', bg: 'rgba(168,85,247,0.12)' };
+      return { icon: 'bi-gift-fill', color: '#a855f7', bg: 'rgba(168,85,247,0.12)', label: 'Offre Spéciale' };
     } else if (type.includes('message')) {
-      return { icon: 'bi-chat-dots-fill', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)' };
+      return { icon: 'bi-chat-dots-fill', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)', label: 'Message' };
     }
-    return { icon: 'bi-bell-fill', color: 'var(--mb-text-sub)', bg: 'rgba(100,116,139,0.12)' };
+    return { icon: 'bi-bell-fill', color: 'var(--mb-text-sub)', bg: 'rgba(100,116,139,0.12)', label: 'Notification' };
   };
+
 
   const formatTime = (dateStr) => {
     if (!dateStr) return '';
@@ -200,7 +214,7 @@ export default function NotificationsMobile() {
             {notifs.map((n) => {
               const style = getNotifStyle(n);
               const isUnread = !n.is_read && !n.lu && !n.lue;
-              const titre = n.titre || n.title || n.message?.slice(0, 50) || 'Notification';
+              const titre = n.titre || n.title || style.label || 'Notification';
               const description = n.description || n.message || n.contenu || '';
               const temps = formatTime(n.date_creation || n.created_at || n.date);
 

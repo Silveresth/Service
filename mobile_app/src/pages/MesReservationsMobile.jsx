@@ -221,12 +221,21 @@ export default function MesReservationsMobile() {
             localStorage.setItem('sm_cached_reservations', JSON.stringify(list));
           }).catch(() => {});
         });
+      } else if (data.type === 'notification' || data.notif_type?.includes('reservation')) {
+        // Refetch full list immediately for new bookings
+        const url = user?.type_compte === 'prestataire' ? '/reservations/?role=prestataire' : '/reservations/';
+        api.get(url).then(res => {
+          const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+          setReservations(list);
+          localStorage.setItem('sm_cached_reservations', JSON.stringify(list));
+        }).catch(() => {});
       }
     };
 
     window.addEventListener('ws_message', handleWsMessage);
     return () => window.removeEventListener('ws_message', handleWsMessage);
-  }, [selected]);
+  }, [selected, user]);
+
 
   /* ── Popup helper (auto-dismiss après 3s si pas de callback) ───────── */
   const showPopup = useCallback((title, message, type = 'info', callback = null) => {
