@@ -61,7 +61,13 @@ class ServiceViewSet(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        qs = Service.objects.select_related('categorie', 'prestataire__user').all()
+        from django.db.models import Avg, Count
+        qs = Service.objects.select_related('categorie', 'prestataire__user') \
+                             .prefetch_related('images') \
+                             .annotate(
+                                 annotated_note_avg=Avg('reservations__evaluation__note'),
+                                 annotated_nb_notes=Count('reservations__evaluation', distinct=True)
+                             ).all()
         
         # Filtrer par prestataire si le paramètre est fourni
         prestataire_id = self.request.query_params.get('prestataire')
@@ -338,8 +344,16 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
 
     def get_queryset(self):
+        from django.db.models import Avg, Count
         # Exclure les administrateurs (is_staff = True) de la liste publique des prestataires
-        queryset = Prestataire.objects.select_related('user').filter(user__is_staff=False)
+        queryset = Prestataire.objects.select_related('user') \
+                                     .prefetch_related('portfolio', 'souscriptions_abonnement') \
+                                     .filter(user__is_staff=False) \
+                                     .annotate(
+                                         annotated_services_count=Count('services', distinct=True),
+                                         annotated_reservations_count=Count('services__reservations', distinct=True),
+                                         annotated_note_moyenne=Avg('services__reservations__evaluation__note')
+                                     )
         statut = self.request.query_params.get('statut_verification')
         if statut == 'verifie':
             from django.db.models import Q
@@ -348,8 +362,8 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(
                 Q(statut_verification='verifie') |
                 Q(
-                    Q(type_abonnement__in=['pro', 'prestige']) &
-                    (Q(date_expiration_abonnement__isnull=True) | Q(date_expiration_abonnement__gt=now))
+                     Q(type_abonnement__in=['pro', 'prestige']) &
+                     (Q(date_expiration_abonnement__isnull=True) | Q(date_expiration_abonnement__gt=now))
                 )
             )
         elif statut:

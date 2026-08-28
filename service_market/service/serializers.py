@@ -212,15 +212,21 @@ class PrestataireSerializer(serializers.ModelSerializer):
         return None
 
     def get_services_count(self, obj):
+        if hasattr(obj, 'annotated_services_count'):
+            return obj.annotated_services_count
         return obj.services.count()
 
     def get_note_moyenne(self, obj):
+        if hasattr(obj, 'annotated_note_moyenne'):
+            return obj.annotated_note_moyenne
         from django.db.models import Avg
         from .models import Evaluation
         res = Evaluation.objects.filter(reservation__service__prestataire=obj).aggregate(Avg('note'))
         return res['note__avg'] if res['note__avg'] else None
 
     def get_reservations_count(self, obj):
+        if hasattr(obj, 'annotated_reservations_count'):
+            return obj.annotated_reservations_count
         from .models import Reservation
         return Reservation.objects.filter(service__prestataire=obj).count()
 
@@ -422,6 +428,8 @@ class ServiceSerializer(serializers.ModelSerializer):
         return None
 
     def get_note_avg(self, obj):
+        if hasattr(obj, 'annotated_note_avg'):
+            return obj.annotated_note_avg
         # Compute average rating from evaluations related to this service
         from django.db.models import Avg
         try:
@@ -431,6 +439,8 @@ class ServiceSerializer(serializers.ModelSerializer):
             return None
 
     def get_nb_notes(self, obj):
+        if hasattr(obj, 'annotated_nb_notes'):
+            return obj.annotated_nb_notes
         # Count evaluations for this service
         try:
             return Evaluation.objects.filter(reservation__service=obj).count()
