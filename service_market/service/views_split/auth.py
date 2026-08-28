@@ -16,6 +16,8 @@ import uuid
 import json
 import requests
 from django.conf import settings
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
 import logging
 logger = logging.getLogger(__name__)
 from django.views.decorators.csrf import csrf_exempt
