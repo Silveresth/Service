@@ -71,18 +71,18 @@ class ReservationViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.is_staff or user.is_superuser or getattr(user, 'type_compte', None) == 'admin':
-            return Reservation.objects.all().select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages')
+            return Reservation.objects.all().select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages', 'service__prestataire__ateliers')
 
         if user.type_compte == 'prestataire':
             prestataire = Prestataire.objects.select_related('user').get(user=user)
             return Reservation.objects.filter(
                 service__prestataire=prestataire
-            ).select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages')
+            ).select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages', 'service__prestataire__ateliers')
         try:
             client = Client.objects.select_related('user').get(user=user)
             return Reservation.objects.filter(
                 client=client
-            ).select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages', 'service__prestataire__services')
+            ).select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages', 'service__prestataire__services', 'service__prestataire__ateliers')
         except Client.DoesNotExist:
             return Reservation.objects.none()
 
