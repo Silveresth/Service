@@ -28,16 +28,29 @@ export default function MonAbonnementClientMobile() {
     setSubmitting(true);
     setPayError('');
     try {
-      const res = await api.post('/comptes/souscrire_abonnement_client/', { plan: planKey });
-      updateUser(res.data);
-      showToast(
-        planKey === 'gratuit'
-          ? "Retour au plan Gratuit effectué."
-          : "Félicitations ! Votre Pack Drive est maintenant activé pour 30 jours."
-      );
-      setTimeout(() => {
-        navigate('/compte');
-      }, 1500);
+      const payload = { plan: planKey };
+      if (planKey === 'drive') {
+        payload.phone_number = payPhone;
+        payload.network = payNetwork;
+      }
+      const res = await api.post('/comptes/souscrire_abonnement_client/', payload);
+      
+      if (res.data?.status === 'pending') {
+        showToast("Paiement initié ! Veuillez valider la transaction sur votre téléphone.");
+        setTimeout(() => {
+          navigate('/compte');
+        }, 3000);
+      } else {
+        updateUser(res.data);
+        showToast(
+          planKey === 'gratuit'
+            ? "Retour au plan Gratuit effectué."
+            : "Félicitations ! Votre Pack Drive est maintenant activé pour 30 jours."
+        );
+        setTimeout(() => {
+          navigate('/compte');
+        }, 1500);
+      }
     } catch (err) {
       setPayError(err.response?.data?.error || "Erreur de communication avec le serveur.");
       showToast(err.response?.data?.error || "Erreur de souscription.");

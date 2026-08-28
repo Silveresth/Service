@@ -613,7 +613,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Reservation
-        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
+        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'latitude_live', 'longitude_live', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
                   'moyen_paiement',
                   'service', 'service_id', 'client', 'paiement_id', 'paiement_details', 'evaluation_id',
                   'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',

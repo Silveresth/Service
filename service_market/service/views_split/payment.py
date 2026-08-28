@@ -647,7 +647,8 @@ def paygate_callback(request):
             paiement = Paiement.objects.select_for_update().select_related(
                 'reservation__client__user', 
                 'reservation__service__prestataire__user',
-                'prestataire__user'
+                'prestataire__user',
+                'client__user'
             ).get(transaction_ref=identifier)
 
             # La réservation liée n'était jamais récupérée avant (bug) :
@@ -664,30 +665,45 @@ def paygate_callback(request):
             # ou renvoie statut 0. Donc s'il est None ou égal à 0/'success', on valide.
             paiement_reussi = statut_pg is None or statut_pg in [0, '0', 'success', 'SUCCESS']
 
-            # ── Cas 1 : paiement d'un abonnement prestataire ou recharge de solde (pas de réservation liée) ──
-            if reservation is None and paiement.prestataire_id:
+            # ── Cas 1 : paiement d'un abonnement ou recharge de solde (pas de réservation liée) ──
+            if reservation is None:
                 if paiement_reussi:
                     paiement.statut = 'confirme'
                     paiement.save()
 
-                    prestataire = paiement.prestataire
-                    if paiement.type_abonnement_vise == 'recharge':
-                        from django.db.models import F
-                        prestataire.solde = F('solde') + paiement.montant_total
-                        prestataire.save()
-                        transaction.on_commit(lambda: create_notification(
-                            prestataire.user,
-                            f"Votre compte a été rechargé de {float(paiement.montant_total):,} FCFA avec succès via Mobile Money.",
-                            'compte'
-                        ))
-                    else:
+                    if paiement.prestataire_id:
+                        prestataire = paiement.prestataire
+                        if paiement.type_abonnement_vise == 'recharge':
+                            from django.db.models import F
+                            prestataire.solde = F('solde') + paiement.montant_total
+                            prestataire.save()
+                            transaction.on_commit(lambda: create_notification(
+                                prestataire.user,
+                                f"Votre compte a été rechargé de {float(paiement.montant_total):,} FCFA avec succès via Mobile Money.",
+                                'compte'
+                            ))
+                        else:
+                            from django.utils import timezone
+                            plan = paiement.type_abonnement_vise
+                            expiration = timezone.now() + timezone.timedelta(days=30)
+                            enregistrer_paiement_abonnement(prestataire, plan, expiration)
+
+                            transaction.on_commit(lambda: create_notification(
+                                prestataire.user,
+                                f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours via Mobile Money.",
+                                'compte'
+                            ))
+                    elif paiement.client_id:
+                        client = paiement.client
                         from django.utils import timezone
                         plan = paiement.type_abonnement_vise
                         expiration = timezone.now() + timezone.timedelta(days=30)
-                        enregistrer_paiement_abonnement(prestataire, plan, expiration)
+                        client.type_abonnement = plan
+                        client.date_expiration_abonnement = expiration
+                        client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
 
                         transaction.on_commit(lambda: create_notification(
-                            prestataire.user,
+                            client.user,
                             f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours via Mobile Money.",
                             'compte'
                         ))
@@ -744,3 +760,31 @@ def verifier_paiement(request):
         return Response({"statut": paiement.statut})
     except Paiement.DoesNotExist:
         return Response({"error": "Paiement introuvable"}, status=404)
+
+
+class PaiementViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = PaiementSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or getattr(user, 'type_compte', None) == 'admin':
+            return Paiement.objects.all().order_by('-date_paiement')
+
+        if user.type_compte == 'prestataire':
+            try:
+                prestataire = Prestataire.objects.get(user=user)
+                return Paiement.objects.filter(
+                    Q(prestataire=prestataire) | Q(reservation__service__prestataire=prestataire)
+                ).distinct().order_by('-date_paiement')
+            except Prestataire.DoesNotExist:
+                return Paiement.objects.none()
+
+        # Client
+        try:
+            client = Client.objects.get(user=user)
+            return Paiement.objects.filter(
+                Q(client=client) | Q(reservation__client=client)
+            ).distinct().order_by('-date_paiement')
+        except Client.DoesNotExist:
+            return Paiement.objects.none()

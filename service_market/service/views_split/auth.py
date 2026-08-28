@@ -440,38 +440,112 @@ class CompteViewSet(viewsets.ModelViewSet):
                 
             return Response(CompteSerializer(request.user, context={'request': request}).data)
 
-        # Activating plan Drive (simulate immediate activation or via transaction)
-        expiration = timezone.now() + timezone.timedelta(days=30)
-        client.type_abonnement = 'drive'
-        client.date_expiration_abonnement = expiration
-        client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
+        # Activating plan Drive
+        phone_number = request.data.get('phone_number')
+        network = request.data.get('network')
+        cost = 1500
+        identifier = f"SUB-DRV-{uuid.uuid4().hex[:12].upper()}"
 
-        # Create Paiement record for the client's pack drive subscription
-        from ..models import Paiement
-        import uuid
-        Paiement.objects.create(
-            reservation=None,
-            prestataire=None,
-            type_abonnement_vise='drive',
-            montant_total=1500,
-            montant_prestataire=0,
-            montant_frais=1500,  # 100% is platform revenue
-            statut='confirme',
-            methode='flooz',
-            telephone=client.telephone or '',
-            transaction_ref=f"SUB-DRV-{uuid.uuid4().hex[:12].upper()}",
-        )
+        # ── MODE SIMULATION (DEBUG ou SIMULATE_PAYMENTS) ──────────
+        if settings.DEBUG or getattr(settings, 'SIMULATE_PAYMENTS', False):
+            expiration = timezone.now() + timezone.timedelta(days=30)
+            client.type_abonnement = 'drive'
+            client.date_expiration_abonnement = expiration
+            client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
+
+            # Create Paiement record for the client's pack drive subscription
+            from ..models import Paiement
+            Paiement.objects.create(
+                reservation=None,
+                prestataire=None,
+                client=client,
+                type_abonnement_vise='drive',
+                montant_total=cost,
+                montant_prestataire=0,
+                montant_frais=cost,  # 100% is platform revenue
+                statut='confirme',
+                methode=network.lower() if network else 'flooz',
+                telephone=phone_number or client.user.telephone or '',
+                transaction_ref=identifier,
+                tx_reference_paygate=f'SIM-{identifier}',
+            )
+
+            try:
+                create_notification(
+                    request.user,
+                    "Félicitations ! Votre pack Drive a été activé avec succès pour 30 jours (limite de 10 réservations par jour active).",
+                    "compte"
+                )
+            except Exception:
+                pass
+
+            return Response(CompteSerializer(request.user, context={'request': request}).data)
+
+        # ── PRODUCTION MODE : PayGate API ──
+        if not phone_number:
+            return Response({"error": "Numéro de téléphone requis pour le paiement."}, status=400)
 
         try:
-            create_notification(
-                request.user,
-                "Félicitations ! Votre pack Drive a été activé avec succès pour 30 jours (limite de 10 réservations par jour active).",
-                "compte"
+            pg_response = requests.post(
+                "https://paygateglobal.com/api/v1/pay",
+                json={
+                    "auth_token":   settings.PAYGATE_TOKEN,
+                    "phone_number": phone_number,
+                    "amount":       cost,
+                    "network":      network.upper() if network else "TMONEY",
+                    "identifier":   identifier,
+                    "description":  "Abonnement Pack Drive Client",
+                },
+                timeout=15
             )
-        except Exception:
-            pass
+            logger.info(f"PayGate response (client sub) status: {pg_response.status_code}, content: {pg_response.text}")
+            pg_data = pg_response.json()
+        except Exception as e:
+            logger.error(f"Erreur reseau/JSON Paygate (client sub): {str(e)}")
+            return Response({"error": f"Erreur réseau/JSON PayGate : {str(e)}"}, status=502)
 
-        return Response(CompteSerializer(request.user, context={'request': request}).data)
+        status_code = pg_data.get('status')
+        if status_code not in [0, '0']:
+            error_msgs = {
+                2: "Jeton d'authentification invalide (auth_token incorrect)",
+                4: "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+                6: "Doublon détecté (cette transaction existe déjà)",
+                '2': "Jeton d'authentification invalide (auth_token incorrect)",
+                '4': "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
+                '6': "Doublon détecté (cette transaction existe déjà)",
+            }
+            msg = error_msgs.get(status_code, pg_data.get('message'))
+            if not msg:
+                msg = f"Réponse PayGate inattendue : {pg_response.text}"
+            return Response({"error": msg}, status=400)
+
+        # Save pending payment
+        try:
+            from ..models import Paiement
+            Paiement.objects.create(
+                reservation=None,
+                prestataire=None,
+                client=client,
+                type_abonnement_vise='drive',
+                montant_total=cost,
+                montant_prestataire=0,
+                montant_frais=cost,
+                telephone=phone_number,
+                methode=network.lower() if network else 'tmoney',
+                transaction_ref=identifier,
+                tx_reference_paygate=pg_data.get('tx_reference', ''),
+                statut='pending',
+            )
+        except Exception as e:
+            logger.error(f"Erreur lors de la création du paiement pending client sub: {str(e)}", exc_info=True)
+            return Response({"error": "Erreur interne lors de l'enregistrement du paiement."}, status=500)
+
+        return Response({
+            "status": "pending",
+            "tx_reference": pg_data.get('tx_reference'),
+            "identifier": identifier,
+            "message": "Paiement initié avec succès, en attente de validation."
+        })
 
 
 # ── Categorie ────────────────────────────────────────────────────

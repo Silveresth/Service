@@ -45,6 +45,29 @@ class ReservationViewSet(viewsets.ModelViewSet):
     serializer_class = ReservationSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    @action(detail=True, methods=['post'], url_path='update-live-location')
+    def update_live_location(self, request, pk=None):
+        reservation = self.get_object()
+        lat = request.data.get('latitude')
+        lon = request.data.get('longitude')
+        if lat is not None and lon is not None:
+            reservation.latitude_live = lat
+            reservation.longitude_live = lon
+            reservation.save(update_fields=['latitude_live', 'longitude_live'])
+            return Response({'status': 'Location updated successfully'})
+        return Response({'error': 'latitude and longitude are required'}, status=400)
+
+    @action(detail=True, methods=['get'], url_path='live-location')
+    def get_live_location(self, request, pk=None):
+        reservation = self.get_object()
+        return Response({
+            'id': reservation.id,
+            'latitude_live': reservation.latitude_live,
+            'longitude_live': reservation.longitude_live,
+            'client_se_deplace': reservation.client_se_deplace,
+            'statut': reservation.statut
+        })
+
     def get_queryset(self):
         user = self.request.user
         if user.is_staff or user.is_superuser or getattr(user, 'type_compte', None) == 'admin':
@@ -194,6 +217,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     )
                     return Response(ReservationSerializer(instance).data)
                 elif instance.statut in ['confirmee', 'en_cours'] and new_statut == 'terminee':
+                    if not (instance.prix_fixe or float(instance.montant) > 0):
+                        return Response({'error': "Vous ne pouvez pas marquer cette prestation comme terminée tant que le prix n'a pas été fixé."}, status=400)
+                    if str(instance.moyen_paiement).lower() in ['cash', 'espèces', 'espece', 'especes', 'espèces', 'especes']:
+                        return Response({'error': "Pour les paiements en espèces, seul le prestataire peut marquer la prestation comme terminée."}, status=403)
                     instance.statut = 'terminee'
                     instance.save()
                     liberer_fonds_escrow(instance)
@@ -245,16 +272,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     )
                     return Response(ReservationSerializer(instance).data)
                 elif instance.statut in ['en_attente_paiement', 'confirmee', 'en_cours'] and new_statut == 'terminee':
-                    instance.statut = 'terminee'
-                    instance.save()
-                    liberer_fonds_escrow(instance)
-                    create_notification(
-                        instance.client.user,
-                        f"L'intervention pour '{instance.service.nom}' est terminée. Les fonds ont été libérés.",
-                        'reservation'
-                    )
-                    return Response(ReservationSerializer(instance).data)
-                elif new_statut == 'terminee' and instance.statut in ['en_attente_paiement', 'confirmee', 'en_cours'] and str(instance.moyen_paiement).lower() in ['cash', 'espèces', 'espece', 'especes', 'espèces', 'especes']:
+                    if not (instance.prix_fixe or float(instance.montant) > 0):
+                        return Response({'error': "Vous ne pouvez pas marquer cette prestation comme terminée tant que le prix n'a pas été fixé."}, status=400)
+                    if str(instance.moyen_paiement).lower() not in ['cash', 'espèces', 'espece', 'especes', 'espèces', 'especes']:
+                        return Response({'error': "Transition non autorisée. Pour les modes de paiement en ligne, seul le client peut marquer la prestation comme terminée."}, status=403)
                     instance.statut = 'terminee'
                     instance.save()
                     liberer_fonds_escrow(instance)

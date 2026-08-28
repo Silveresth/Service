@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
@@ -240,7 +240,7 @@ export default function Home() {
 
   // Express Match (Gozem-style) States
   const [openExpressMatch, setOpenExpressMatch] = useState(false);
-  const [expressStep, setExpressStep] = useState('select'); // select | radar | proposal | waiting | success | failure
+  const [expressStep, setExpressStep] = useState('select'); // select | confirm_location | radar | proposal | waiting | success | failure
   const [expressSelectedCat, setExpressSelectedCat] = useState('');
   const [expressMatches, setExpressMatches] = useState([]);
   const [currentMatchIdx, setCurrentMatchIdx] = useState(0);
@@ -250,6 +250,10 @@ export default function Home() {
   const [expressError, setExpressError] = useState('');
   const [expressLat, setExpressLat] = useState(6.1256);
   const [expressLon, setExpressLon] = useState(1.2254);
+  const [expressLieu, setExpressLieu] = useState('Demande Express (Localisation Client)');
+  const [loadingGPS, setLoadingGPS] = useState(false);
+  const expressMapRef = useRef(null);
+  const expressMarkerRef = useRef(null);
 
 
   const proServices = useMemo(() => {
@@ -315,11 +319,144 @@ export default function Home() {
       .catch(console.error);
   }, []);
 
+  function ensureScript(src, id) {
+    return new Promise((resolve, reject) => {
+      if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+      if (id) {
+        const existing = document.getElementById(id);
+        if (existing && existing.dataset.loaded === 'true') return resolve();
+      }
+      const existingBySrc = src ? document.querySelector(`script[src="${src}"]`) : null;
+      if (existingBySrc && existingBySrc.dataset.loaded === 'true') return resolve();
+      const s = document.createElement('script');
+      if (id) s.id = id;
+      if (src) s.src = src;
+      s.async = true; s.defer = true;
+      s.onload = () => { s.dataset.loaded = 'true'; resolve(); };
+      s.onerror = () => reject(new Error(`Failed to load script: ${src || id}`));
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureStyle(href, id) {
+    return new Promise((resolve, reject) => {
+      if (typeof window === 'undefined') return reject(new Error('window is undefined'));
+      if (id) { const existing = document.getElementById(id); if (existing) return resolve(); }
+      const existingByHref = href ? document.querySelector(`link[href="${href}"]`) : null;
+      if (existingByHref) return resolve();
+      const l = document.createElement('link');
+      if (id) l.id = id; l.rel = 'stylesheet'; l.href = href;
+      l.onload = () => resolve();
+      l.onerror = () => reject(new Error(`Failed to load css: ${href || id}`));
+      document.head.appendChild(l);
+    });
+  }
+
+  const reverseGeocodeExpress = async (lat, lng) => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.display_name) {
+          setExpressLieu(data.display_name);
+        } else {
+          setExpressLieu(`Lomé, Togo (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+        }
+      } else {
+        setExpressLieu(`Lomé, Togo (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+      }
+    } catch (err) {
+      console.error("Geocoding error:", err);
+      setExpressLieu(`Lomé, Togo (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+    }
+  };
+
+  const handleUseCurrentPositionExpress = async () => {
+    setLoadingGPS(true);
+    try {
+      let lat = 6.1256;
+      let lon = 1.2254;
+      if (navigator.geolocation) {
+        const position = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 6000 });
+        });
+        lat = position.coords.latitude;
+        lon = position.coords.longitude;
+      }
+      setExpressLat(lat);
+      setExpressLon(lon);
+      reverseGeocodeExpress(lat, lon);
+      if (expressMapRef.current) {
+        expressMapRef.current.setCenter([lon, lat]);
+        expressMapRef.current.setZoom(15);
+        if (expressMarkerRef.current) {
+          expressMarkerRef.current.setLngLat([lon, lat]);
+        }
+      }
+    } catch (err) {
+      console.error("GPS retrieval failed:", err);
+    } finally {
+      setLoadingGPS(false);
+    }
+  };
+
+  useEffect(() => {
+    if (expressStep !== 'confirm_location' || loadingGPS) return;
+    let map;
+    let marker;
+    const timer = setTimeout(async () => {
+      try {
+        await ensureStyle('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.css', 'maplibre-css');
+        await ensureScript('https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.js', 'maplibre-js');
+        if (!window.maplibregl) return;
+        const container = document.getElementById('express-map');
+        if (!container) return;
+
+        map = new window.maplibregl.Map({
+          container: 'express-map',
+          style: 'https://tiles.openfreemap.org/styles/liberty',
+          center: [expressLon, expressLat],
+          zoom: 14
+        });
+        expressMapRef.current = map;
+
+        map.addControl(new window.maplibregl.NavigationControl());
+
+        marker = new window.maplibregl.Marker({ draggable: true })
+          .setLngLat([expressLon, expressLat])
+          .addTo(map);
+        expressMarkerRef.current = marker;
+
+        marker.on('dragend', () => {
+          const lngLat = marker.getLngLat();
+          setExpressLat(lngLat.lat);
+          setExpressLon(lngLat.lng);
+          reverseGeocodeExpress(lngLat.lat, lngLat.lng);
+        });
+
+        map.on('click', e => {
+          const { lng, lat } = e.lngLat;
+          setExpressLat(lat);
+          setExpressLon(lng);
+          reverseGeocodeExpress(lat, lng);
+          marker.setLngLat([lng, lat]);
+        });
+
+      } catch (err) {
+        console.error('Error loading Express Map:', err);
+      }
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      if (map) map.remove();
+    };
+  }, [expressStep, loadingGPS]);
+
   const handleLaunchExpressMatch = async (catId) => {
     setExpressSelectedCat(catId);
-    setExpressStep('radar');
-    setExpressError('');
-    setExpressLoadingText('Localisation GPS...');
+    setExpressStep('confirm_location');
+    setLoadingGPS(true);
     
     let lat = 6.1256;
     let lon = 1.2254;
@@ -346,13 +483,19 @@ export default function Home() {
     lon = coords.lon;
     setExpressLat(lat);
     setExpressLon(lon);
+    setLoadingGPS(false);
+    reverseGeocodeExpress(lat, lon);
+  };
 
+  const handleStartRadarMatch = async () => {
+    setExpressStep('radar');
+    setExpressError('');
     setExpressLoadingText('Recherche du prestataire le plus proche (Ateliers)...');
     try {
       const res = await api.post('/smart-match/match/', {
-        lat: parseFloat(lat),
-        lon: parseFloat(lon),
-        categories: [String(catId)],
+        lat: parseFloat(expressLat),
+        lon: parseFloat(expressLon),
+        categories: [String(expressSelectedCat)],
         distance_max: 50.0,
         debug: true
       });
@@ -364,7 +507,6 @@ export default function Home() {
       } else {
         setExpressMatches(matches);
         setCurrentMatchIdx(0);
-        // Auto-launch match proposal immediately
         setTimeout(() => {
           handleConfirmExpressMatch(matches, 0);
         }, 1500);
@@ -389,7 +531,7 @@ export default function Home() {
       formData.append('service_id', currentMatch.service_id || currentMatch.id);
       formData.append('type_demande', 'urgente');
       formData.append('date_debut', new Date().toISOString());
-      formData.append('lieu', 'Demande Express Web (Localisation Client)');
+      formData.append('lieu', expressLieu || 'Demande Express Web (Localisation Client)');
       formData.append('client_se_deplace', 'false');
       formData.append('moyen_paiement', 'cash');
       formData.append('latitude', String(expressLat));
@@ -419,7 +561,7 @@ export default function Home() {
         formData.append('service_id', currentMatch.service_id || currentMatch.id);
         formData.append('type_demande', 'urgente');
         formData.append('date_debut', new Date().toISOString());
-        formData.append('lieu', 'Demande Express (Localisation Client)');
+        formData.append('lieu', expressLieu || 'Demande Express (Localisation Client)');
         formData.append('client_se_deplace', 'false');
         formData.append('moyen_paiement', 'cash');
         formData.append('latitude', String(expressLat));
@@ -1328,7 +1470,7 @@ export default function Home() {
             `}</style>
 
             {/* Close Button */}
-            {['select', 'proposal', 'failure'].includes(expressStep) && (
+            {['select', 'confirm_location', 'proposal', 'failure'].includes(expressStep) && (
               <button
                 onClick={() => setOpenExpressMatch(false)}
                 style={{
@@ -1379,6 +1521,80 @@ export default function Home() {
                       <strong style={{ fontSize: '0.8rem', fontWeight: 700, textAlign: 'center' }}>{cat.nom}</strong>
                     </button>
                   ))}
+                </div>
+              </>
+            )}
+
+            {/* Step 1.5: Confirm Location */}
+            {expressStep === 'confirm_location' && (
+              <>
+                <div style={{ textAlign: 'center' }}>
+                  <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, color: '#fff', margin: '0 0 4px' }}>Lieu d'intervention</h3>
+                  <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: '0 0 16px' }}>
+                    Confirmez votre adresse et votre position sur la carte pour l'Express Match.
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <button
+                    type="button"
+                    onClick={handleUseCurrentPositionExpress}
+                    disabled={loadingGPS}
+                    style={{
+                      width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #f97316',
+                      background: 'rgba(249, 115, 22, 0.1)', color: '#f97316', fontWeight: '800',
+                      fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      gap: '8px', cursor: 'pointer', transition: 'all 0.2s', fontFamily: 'inherit'
+                    }}
+                  >
+                    <i className="bi bi-cursor-fill" /> {loadingGPS ? 'Géolocalisation...' : 'Utiliser ma position actuelle'}
+                  </button>
+
+                  <div style={{ position: 'relative' }}>
+                    <div id="express-map" style={{ height: 200, borderRadius: 12, border: '1px solid rgba(255,255,255,0.1)', zIndex: 1 }}></div>
+                    <small style={{ color: '#64748b', fontSize: '0.72rem', display: 'block', marginTop: 6, fontWeight: 500 }}>
+                      <i className="bi bi-info-circle me-1" /> Faites glisser le marqueur pour affiner votre position.
+                    </small>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 12 }}>
+                    <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.72rem', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase' }}>Adresse précise</label>
+                    <input
+                      type="text"
+                      value={expressLieu}
+                      onChange={e => setExpressLieu(e.target.value)}
+                      placeholder="Ex: Quartier Tokoin, Lomé"
+                      style={{
+                        width: '100%', background: 'transparent', border: 'none', outline: 'none',
+                        color: '#fff', fontSize: '0.88rem', padding: 0, boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 12, marginTop: 10 }}>
+                  <button
+                    onClick={() => setExpressStep('select')}
+                    style={{
+                      flex: 1, padding: '14px', borderRadius: 14, border: '1.5px solid rgba(255,255,255,0.1)',
+                      background: 'transparent', color: '#94a3b8', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer'
+                    }}
+                  >
+                    Retour
+                  </button>
+                  <button
+                    onClick={handleStartRadarMatch}
+                    disabled={loadingGPS || !expressLieu.trim() || !expressLat || !expressLon}
+                    style={{
+                      flex: 2, padding: '14px', borderRadius: 14, border: 'none',
+                      background: (loadingGPS || !expressLieu.trim() || !expressLat || !expressLon) ? '#334155' : 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                      color: (loadingGPS || !expressLieu.trim() || !expressLat || !expressLon) ? '#94a3b8' : 'white',
+                      fontWeight: 800, fontSize: '0.85rem', cursor: (loadingGPS || !expressLieu.trim() || !expressLat || !expressLon) ? 'not-allowed' : 'pointer',
+                      boxShadow: (loadingGPS || !expressLieu.trim() || !expressLat || !expressLon) ? 'none' : '0 4px 15px rgba(249, 115, 22, 0.3)'
+                    }}
+                  >
+                    Rechercher ⚡
+                  </button>
                 </div>
               </>
             )}

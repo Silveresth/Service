@@ -630,46 +630,86 @@ export default function MesReservations() {
                         )
                       )}
 
-                      {/* Intervenir (lancement de la géolocalisation) */}
-                      {r.confirmation && !['terminee', 'annulee', 'refusee'].includes(r.statut) && (
-                        (r.type_demande === 'urgente' || r.statut === 'en_cours') && (
-                          ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire'))
-                        ) && (
-                          <button className="mr-btn-action mr-btn-primary-grad" onClick={() => {
-                            if (r.client_se_deplace) {
-                              if (r.prestataire_latitude && r.prestataire_longitude) {
+                      {/* Suivi GPS (Intervenir pour celui qui bouge, Suivre pour celui qui attend) */}
+                      {r.confirmation && ['confirmee', 'en_cours', 'en_attente_paiement'].includes(r.statut) && (
+                        (() => {
+                          const isDeplacant = (r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire');
+                          const isAttendant = (!r.client_se_deplace && user?.type_compte === 'client') || (r.client_se_deplace && user?.type_compte === 'prestataire');
+                          
+                          if (isDeplacant) {
+                            return (
+                              <button className="mr-btn-action mr-btn-primary-grad" onClick={() => {
+                                if (r.client_se_deplace) {
+                                  if (r.prestataire_latitude && r.prestataire_longitude) {
+                                    setGpsReservation({
+                                      id: r.id,
+                                      is_deplacant: true,
+                                      client_se_deplace: true,
+                                      start_latitude: r.latitude,
+                                      start_longitude: r.longitude,
+                                      latitude: r.prestataire_latitude,
+                                      longitude: r.prestataire_longitude,
+                                      nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
+                                      adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire",
+                                      telephone: r.service?.prestataire?.user?.telephone || ''
+                                    });
+                                  } else {
+                                    showToast("Le prestataire n'a pas configuré ses coordonnées de boutique.", "error");
+                                  }
+                                } else {
+                                  if (r.latitude && r.longitude) {
+                                    setGpsReservation({
+                                      id: r.id,
+                                      is_deplacant: true,
+                                      client_se_deplace: false,
+                                      start_latitude: r.prestataire_latitude,
+                                      start_longitude: r.prestataire_longitude,
+                                      latitude: r.latitude,
+                                      longitude: r.longitude,
+                                      nom: `Client: ${r.client?.user?.username || 'Client'}`,
+                                      adresse: r.lieu || "Lieu d'intervention",
+                                      telephone: r.client?.user?.telephone || ''
+                                    });
+                                  } else {
+                                    showToast("Le client n'a pas enregistré de coordonnées GPS.", "error");
+                                  }
+                                }
+                              }}>
+                                <i className="bi bi-compass-fill" /> {user?.type_compte === 'client' ? "S'y rendre" : "Intervenir"}
+                              </button>
+                            );
+                          } else if (isAttendant) {
+                            const label = r.client_se_deplace ? "Suivre le client" : "Suivre l'artisan";
+                            return (
+                              <button className="mr-btn-action mr-btn-purple" onClick={() => {
+                                const destLat = r.client_se_deplace ? r.prestataire_latitude : r.latitude;
+                                const destLng = r.client_se_deplace ? r.prestataire_longitude : r.longitude;
+                                const startLat = r.client_se_deplace ? r.latitude : r.prestataire_latitude;
+                                const startLng = r.client_se_deplace ? r.longitude : r.prestataire_longitude;
                                 setGpsReservation({
-                                  latitude: r.prestataire_latitude,
-                                  longitude: r.prestataire_longitude,
-                                  nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
-                                  adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire",
-                                  telephone: r.service?.prestataire?.user?.telephone || ''
+                                  id: r.id,
+                                  is_deplacant: false,
+                                  client_se_deplace: r.client_se_deplace,
+                                  start_latitude: startLat,
+                                  start_longitude: startLng,
+                                  latitude: destLat,
+                                  longitude: destLng,
+                                  nom: r.client_se_deplace ? "Votre Atelier" : "Votre Position (Intervention)",
+                                  adresse: r.client_se_deplace ? r.prestataire_adresse : r.lieu,
+                                  telephone: r.client_se_deplace ? r.client?.user?.telephone : r.service?.prestataire?.user?.telephone
                                 });
-                              } else {
-                                showToast("Le prestataire n'a pas configuré ses coordonnées de boutique.", "error");
-                              }
-                            } else {
-                              if (r.latitude && r.longitude) {
-                                setGpsReservation({
-                                  latitude: r.latitude,
-                                  longitude: r.longitude,
-                                  nom: `Client: ${r.client?.user?.username || 'Client'}`,
-                                  adresse: r.lieu || "Lieu d'intervention",
-                                  telephone: r.client?.user?.telephone || ''
-                                });
-                              } else {
-                                showToast("Le client n'a pas enregistré de coordonnées GPS.", "error");
-                              }
-                            }
-                          }}>
-                            <i className="bi bi-compass-fill" /> Intervenir
-                          </button>
-                        )
+                              }}>
+                                <i className="bi bi-geo-alt-fill" /> {label}
+                              </button>
+                            );
+                          }
+                          return null;
+                        })()
                       )}
 
-                      {/* Terminé — client, ou prestataire si paiement cash/especes */}
-                      {((user?.type_compte === 'client' && ['confirmee', 'en_cours'].includes(r.statut)) ||
-                        (user?.type_compte === 'prestataire' && ['cash', 'especes', 'espèces', 'Cash', 'Espèces'].includes(r.moyen_paiement) && (r.prix_fixe || parseFloat(r.montant) > 0) && ['confirmee', 'en_cours', 'en_attente_paiement'].includes(r.statut))) && (
+                      {/* Terminé — client si paiement en ligne, prestataire si paiement cash/especes (seulement si le prix est fixé) */}
+                      {(r.prix_fixe || parseFloat(r.montant) > 0) && ((user?.type_compte === 'client' && !['cash', 'especes', 'espèces', 'Cash', 'Espèces'].includes(r.moyen_paiement) && ['confirmee', 'en_cours'].includes(r.statut)) ||
+                        (user?.type_compte === 'prestataire' && ['cash', 'especes', 'espèces', 'Cash', 'Espèces'].includes(r.moyen_paiement) && ['confirmee', 'en_cours', 'en_attente_paiement'].includes(r.statut))) && (
                         <button className="mr-btn-action mr-btn-success" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}>
                           <i className="bi bi-flag-fill" /> Terminé
                         </button>

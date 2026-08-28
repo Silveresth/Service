@@ -82,6 +82,8 @@ export default function HomeMobile() {
   const [expressError, setExpressError] = useState('');
   const [expressLat, setExpressLat] = useState(6.1256);
   const [expressLon, setExpressLon] = useState(1.2254);
+  const expressLatRef = React.useRef(6.1256);
+  const expressLonRef = React.useRef(1.2254);
 
 
   const triggerShakeMatch = React.useCallback(() => {
@@ -259,6 +261,8 @@ export default function HomeMobile() {
     } catch (err) {
       console.warn("GPS non disponible, utilisation de Lomé par défaut");
     }
+    expressLatRef.current = lat;
+    expressLonRef.current = lon;
     setExpressLat(lat);
     setExpressLon(lon);
 
@@ -281,7 +285,7 @@ export default function HomeMobile() {
         setCurrentMatchIdx(0);
         // Auto-launch match proposal immediately
         setTimeout(() => {
-          handleConfirmExpressMatch(matches, 0);
+          handleConfirmExpressMatch(matches, 0, lat, lon);
         }, 1500);
       }
     } catch (err) {
@@ -291,7 +295,7 @@ export default function HomeMobile() {
     }
   };
 
-  const handleConfirmExpressMatch = async (matchesList = null, idx = null) => {
+  const handleConfirmExpressMatch = async (matchesList = null, idx = null, latVal = null, lonVal = null) => {
     const list = matchesList || expressMatches;
     const currentIdx = idx !== null ? idx : currentMatchIdx;
     if (list.length === 0) return;
@@ -307,8 +311,8 @@ export default function HomeMobile() {
       formData.append('lieu', 'Demande Express (Localisation Client)');
       formData.append('client_se_deplace', 'false');
       formData.append('moyen_paiement', 'cash');
-      formData.append('latitude', String(expressLat));
-      formData.append('longitude', String(expressLon));
+      formData.append('latitude', String(latVal !== null ? latVal : expressLatRef.current));
+      formData.append('longitude', String(lonVal !== null ? lonVal : expressLonRef.current));
       
       const res = await api.post('/reservations/reserver/', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -338,8 +342,8 @@ export default function HomeMobile() {
         formData.append('client_se_deplace', 'false');
 
         formData.append('moyen_paiement', 'cash');
-        formData.append('latitude', String(expressLat));
-        formData.append('longitude', String(expressLon));
+        formData.append('latitude', String(expressLatRef.current));
+        formData.append('longitude', String(expressLonRef.current));
         
         const res = await api.post('/reservations/reserver/', formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
