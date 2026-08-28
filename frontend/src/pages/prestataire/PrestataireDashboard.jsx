@@ -315,7 +315,6 @@ export default function PrestataireDashboard() {
   ];
 
   const METRICS = [
-    { lbl: 'Solde disponible', val: `${(stats.solde || 0).toLocaleString()} F`, icon: 'wallet2', bg: '#f0fdf4', ic: '#22c55e', trend: 'Demander retrait', trendClass: 'up', action: () => setShowRetrait(true) },
     { lbl: 'Taux acceptation',  val: `${(stats.acceptance_rate || 0).toFixed(1)}%`,       icon: 'graph-up-arrow',    bg: '#e0f2fe', ic: '#0284c7', trend: '+4.2%',            trendClass: 'up' },
     { lbl: 'Note moyenne',      val: stats.avg_note ? `${stats.avg_note.toFixed(1)} ★` : '—', icon: 'star-fill', bg: '#fef3c7', ic: '#d97706', trend: `(${stats.nb_notes || 0} avis)`, trendClass: 'neutral' },
     { lbl: 'Points fidélité',   val: `${points} pts`,                                    icon: 'gem',               bg: '#ede9fe', ic: '#6366f1', trend: `Niveau ${badge.level}`, trendClass: 'neutral' },
@@ -465,26 +464,102 @@ export default function PrestataireDashboard() {
           })}
         </div>
 
-        {/* ── Metrics ── */}
-        <div className="pd-metrics">
-          {METRICS.map((m, i) => (
-            <div key={i} className="pd-metric">
-              <div className="pd-metric-ico" style={{ background: m.bg }}>
-                <i className={`bi bi-${m.icon}`} style={{ color: m.ic }}></i>
-              </div>
-              <div>
-                <div className="pd-metric-lbl">{m.lbl}</div>
-                <div className="pd-metric-val">{m.val}</div>
-                <div 
-                  className={`pd-metric-trend ${m.trendClass}`} 
-                  onClick={m.action} 
-                  style={{ cursor: m.action ? 'pointer' : 'default', textDecoration: m.action ? 'underline' : 'none' }}
-                >
-                  {m.trend}
-                </div>
+        {/* ── Portefeuille & Metrics Layout ── */}
+        <div className="pd-financials-layout" style={{
+          maxWidth: 1200, margin: '24px auto 0', padding: '0 24px',
+          display: 'grid', gridTemplateColumns: '1.2fr 2fr', gap: 20
+        }}>
+          {/* Portefeuille Card (Neo-bank style) */}
+          <div style={{
+            background: 'linear-gradient(135deg, #090d16 0%, #1e1b4b 60%, #311042 100%)',
+            border: '1.5px solid rgba(99, 102, 241, 0.25)',
+            borderRadius: 22,
+            padding: 24,
+            boxShadow: '0 12px 30px rgba(99, 102, 241, 0.15)',
+            position: 'relative',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            minHeight: 180
+          }}>
+            <div style={{ position: 'absolute', width: 140, height: 140, background: 'rgba(16, 185, 129, 0.1)', filter: 'blur(35px)', top: -50, right: -50, borderRadius: '50%' }} />
+            <div style={{ position: 'relative', zIndex: 2 }}>
+              <span style={{ fontSize: '0.7rem', color: '#a5b4fc', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                <i className="bi bi-wallet2 me-1" /> Portefeuille Professionnel
+              </span>
+              <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 12 }}>
+                <span style={{ fontFamily: 'Outfit, sans-serif', fontSize: '2.3rem', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
+                  {(stats.solde || 0).toLocaleString()}
+                </span>
+                <span style={{ fontSize: '1rem', color: '#818cf8', fontWeight: 800, marginLeft: 8 }}>FCFA</span>
               </div>
             </div>
-          ))}
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 24, position: 'relative', zIndex: 2 }}>
+              <Link
+                to="/prestataire-mes-services"
+                onClick={() => {
+                  // If they want to recharge, we can redirect or trigger the subscription view
+                }}
+                style={{
+                  flex: 1.2, background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  border: 'none', color: '#fff', padding: '11px 10px', borderRadius: 12,
+                  fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', gap: 6, textDecoration: 'none',
+                  boxShadow: '0 4px 12px rgba(16,185,129,0.2)'
+                }}
+              >
+                <i className="bi bi-plus-lg" /> Recharger
+              </Link>
+              <button
+                onClick={() => setShowRetrait(true)}
+                style={{
+                  flex: 1, background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                  border: 'none', color: '#fff', padding: '11px 10px', borderRadius: 12,
+                  fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', gap: 6,
+                  boxShadow: '0 4px 12px rgba(59,130,246,0.2)'
+                }}
+              >
+                <i className="bi bi-arrow-up-right" /> Retrait
+              </button>
+              <button
+                onClick={() => setShowRetraitHistory(true)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#e2e8f0', padding: '11px 10px', borderRadius: 12,
+                  fontSize: '0.76rem', fontWeight: 800, cursor: 'pointer', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', gap: 6
+                }}
+              >
+                <i className="bi bi-clock-history" /> Historique
+              </button>
+            </div>
+          </div>
+
+          {/* Other Metrics Grid */}
+          <div className="pd-metrics" style={{ margin: 0, padding: 0, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', width: '100%' }}>
+            {METRICS.map((m, i) => (
+              <div key={i} className="pd-metric" style={{ height: '100%', boxSizing: 'border-box' }}>
+                <div className="pd-metric-ico" style={{ background: m.bg }}>
+                  <i className={`bi bi-${m.icon}`} style={{ color: m.ic }}></i>
+                </div>
+                <div>
+                  <div className="pd-metric-lbl">{m.lbl}</div>
+                  <div className="pd-metric-val">{m.val}</div>
+                  <div 
+                    className={`pd-metric-trend ${m.trendClass}`} 
+                    onClick={m.action} 
+                    style={{ cursor: m.action ? 'pointer' : 'default', textDecoration: m.action ? 'underline' : 'none' }}
+                  >
+                    {m.trend}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* ── Espace prestataire ── */}
