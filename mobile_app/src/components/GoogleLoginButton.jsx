@@ -137,9 +137,9 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           maxWidth: 320,
           height: 48,
           borderRadius: 24,
-          border: '1.5px solid rgba(255,255,255,0.08)',
-          background: 'rgba(255,255,255,0.04)',
-          color: 'white',
+          border: '1.5px solid var(--mb-border, rgba(255,255,255,0.08))',
+          background: 'var(--mb-card, rgba(255,255,255,0.04))',
+          color: 'var(--mb-text-main, white)',
           fontWeight: 700,
           fontSize: '0.88rem',
           display: 'flex',
@@ -151,6 +151,7 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           transition: 'all 0.2s',
           margin: '0 auto',
           opacity: nativeLoading ? 0.6 : 1,
+          boxShadow: '0 2px 8px var(--mb-shadow, rgba(0,0,0,0.05))'
         }}
       >
         <svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0 }}>
