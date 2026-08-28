@@ -182,7 +182,7 @@ export default function LoginMobile() {
               left: 16,
               top: '50%',
               transform: 'translateY(-50%)',
-              color: '#475569',
+              color: 'var(--mb-text-sub)',
               fontSize: '1.1rem'
             }} />
             <input
@@ -194,7 +194,7 @@ export default function LoginMobile() {
               style={{
                 width: '100%',
                 padding: '15px 16px 15px 44px',
-                background: 'var(--mb-bg)',
+                background: 'var(--mb-input-bg, var(--mb-bg))',
                 border: '1.5px solid var(--mb-input-border)',
                 borderRadius: 16,
                 color: 'var(--mb-text-main)',
@@ -216,7 +216,7 @@ export default function LoginMobile() {
               left: 16,
               top: '50%',
               transform: 'translateY(-50%)',
-              color: '#475569',
+              color: 'var(--mb-text-sub)',
               fontSize: '1.1rem'
             }} />
             <input
@@ -228,7 +228,7 @@ export default function LoginMobile() {
               style={{
                 width: '100%',
                 padding: '15px 44px 15px 44px',
-                background: 'var(--mb-bg)',
+                background: 'var(--mb-input-bg, var(--mb-bg))',
                 border: '1.5px solid var(--mb-input-border)',
                 borderRadius: 16,
                 color: 'var(--mb-text-main)',
@@ -247,7 +247,7 @@ export default function LoginMobile() {
                 transform: 'translateY(-50%)',
                 background: 'none',
                 border: 'none',
-                color: '#475569',
+                color: 'var(--mb-text-sub)',
                 cursor: 'pointer',
                 fontSize: '1.1rem',
                 display: 'flex',
@@ -291,9 +291,9 @@ export default function LoginMobile() {
 
       {/* Divider */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '24px 0 16px' }}>
-        <div style={{ flex: 1, height: 1, background: '#1e293b' }} />
-        <span style={{ color: '#475569', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ou</span>
-        <div style={{ flex: 1, height: 1, background: '#1e293b' }} />
+        <div style={{ flex: 1, height: 1, background: 'var(--mb-border)' }} />
+        <span style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ou</span>
+        <div style={{ flex: 1, height: 1, background: 'var(--mb-border)' }} />
       </div>
 
       {/* Google Login Button */}
