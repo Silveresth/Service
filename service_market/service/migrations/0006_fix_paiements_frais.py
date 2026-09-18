@@ -16,7 +16,7 @@ def recalculer_frais_paiements(apps, schema_editor):
         p.montant_prestataire = round(total - p.montant_frais, 2)
         p.save(update_fields=['montant_frais', 'montant_prestataire'])
         updated += 1
-    print(f"  → {updated} paiements mis à jour avec les frais 3%")
+    print(f"  -> {updated} paiements mis à jour avec les frais 3%")
 
 
 def noop(apps, schema_editor):

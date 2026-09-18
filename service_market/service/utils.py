@@ -46,3 +46,50 @@ def check_email_existence(email):
         pass
         
     return True, None
+
+
+def send_resend_email(subject, body_text, body_html, to_email):
+    """
+    Envoie un email en utilisant l'API Resend.
+    """
+    from django.conf import settings
+    import requests
+    import logging
+    
+    logger = logging.getLogger(__name__)
+    api_key = getattr(settings, 'RESEND_API_KEY', '')
+    if not api_key:
+        logger.warning("RESEND_API_KEY non configurée. Impossible d'envoyer l'email via Resend.")
+        return False
+
+    url = "https://api.resend.com/emails"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+    
+    from_email = settings.DEFAULT_FROM_EMAIL or "noreply@servicemarket.tg"
+    if "<" not in from_email:
+        from_email = f"Service Market <{from_email}>"
+
+    payload = {
+        "from": from_email,
+        "to": [to_email],
+        "subject": subject,
+        "text": body_text,
+    }
+    if body_html:
+        payload["html"] = body_html
+
+    try:
+        response = requests.post(url, json=payload, headers=headers, timeout=5.0)
+        if response.status_code in [200, 201]:
+            logger.info(f"Email envoyé avec succès via Resend à {to_email}")
+            return True
+        else:
+            logger.error(f"Erreur API Resend: {response.status_code} - {response.text}")
+            return False
+    except Exception as e:
+        logger.error(f"Échec envoi email via Resend : {e}")
+        return False
+

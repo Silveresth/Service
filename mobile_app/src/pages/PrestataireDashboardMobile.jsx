@@ -117,6 +117,10 @@ export default function PrestataireDashboardMobile() {
       api.get('/retraits/').catch(() => ({ data: [] })),
       api.get('/auth/me/').catch(() => null),
     ]).then(([statsRes, resRes, retraitRes, meRes]) => {
+      // Si les stats et les réservations échouent en même temps, il y a probablement un problème de session
+      if (!statsRes && (!resRes || resRes.data?.length === 0)) {
+        console.warn('[Dashboard] Data fetch failed, verifying auth...');
+      }
       // Stats
       if (statsRes?.data) {
         setStats(statsRes.data);
@@ -134,6 +138,11 @@ export default function PrestataireDashboardMobile() {
         if (meRes.data.statut_verification) setKycVerif(meRes.data.statut_verification);
       }
       if (statsRes?.data?.statut_verification) setKycVerif(statsRes.data.statut_verification);
+    }).catch(err => {
+      console.error('[Dashboard] Global load error:', err);
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        navigate('/login', { replace: true });
+      }
     }).finally(() => setLoading(false));
   };
 
@@ -178,8 +187,9 @@ export default function PrestataireDashboardMobile() {
   useEffect(() => {
     const handleWsMessage = (e) => {
       const data = e.detail;
-      if (data.type === 'reservation_status_update') {
+      if (data.type === 'reservation_status_update' || data.type === 'notification') {
         Promise.allSettled([
+
           api.get('/reservations/?role=prestataire'),
           api.get('/prestataires/stats/')
         ]).then(([resRes, statsRes]) => {
@@ -465,33 +475,74 @@ export default function PrestataireDashboardMobile() {
           </div>
         </div>
 
-        {/* ── Portefeuille ── */}
-        <div style={{ background: 'linear-gradient(135deg, var(--mb-input-bg), var(--mb-card))', border: '1px solid var(--mb-border)', borderRadius: 20, padding: 18, marginBottom: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <span style={{ fontSize: '0.7rem', color: 'var(--mb-text-sub)', fontWeight: 700 }}>PORTEFEUILLE PRO</span>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--mb-text-main)', marginTop: 4 }}>
-                {solde.toLocaleString('fr-FR')} <span style={{ fontSize: '0.9rem', color: '#10b981' }}>FCFA</span>
+        {/* ── Portefeuille (Redesigned Premium Neo-bank Card) ── */}
+        <div style={{
+          background: 'linear-gradient(135deg, #090d16 0%, #1e1b4b 50%, #311042 100%)',
+          border: '1.5px solid rgba(99, 102, 241, 0.25)',
+          borderRadius: 24,
+          padding: 20,
+          marginBottom: 16,
+          boxShadow: '0 12px 32px rgba(99, 102, 241, 0.15)',
+          position: 'relative',
+          overflow: 'hidden'
+        }}>
+          {/* Subtle design element: neon orb */}
+          <div style={{ position: 'absolute', width: 140, height: 140, background: 'rgba(16, 185, 129, 0.12)', filter: 'blur(35px)', top: -40, right: -40, borderRadius: '50%', zIndex: 1 }} />
+          <div style={{ position: 'absolute', width: 120, height: 120, background: 'rgba(59, 130, 246, 0.12)', filter: 'blur(30px)', bottom: -40, left: -20, borderRadius: '50%', zIndex: 1 }} />
+
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+              <div>
+                <span style={{ fontSize: '0.62rem', color: '#a5b4fc', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                  <i className="bi bi-wallet2 me-1" /> Portefeuille Pro
+                </span>
+                <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 4 }}>
+                  <span style={{ fontFamily: 'Outfit, sans-serif', fontSize: '2.1rem', fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
+                    {solde.toLocaleString('fr-FR')}
+                  </span>
+                  <span style={{ fontSize: '0.92rem', color: '#818cf8', fontWeight: 800, marginLeft: 6 }}>FCFA</span>
+                </div>
+              </div>
+              <div style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', padding: '5px 10px', borderRadius: 10, fontSize: '0.65rem', color: '#cbd5e1', fontWeight: 700 }}>
+                {typeAbo.toUpperCase()}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+
+            {/* Quick Actions grid for tactile touch targets */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 18 }}>
               <button
                 onClick={() => navigate('/prestataire/abonnement')}
-                style={{ background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: '#fff', padding: '8px 14px', borderRadius: 12, fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}
+                style={{
+                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  border: 'none', color: '#fff', padding: '11px 8px', borderRadius: 12,
+                  fontSize: '0.72rem', fontWeight: 800, cursor: 'pointer', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: '0 4px 10px rgba(16,185,129,0.2)'
+                }}
               >
-                <i className="bi bi-wallet2" /> Recharger
+                <i className="bi bi-plus-lg" style={{ fontSize: '0.8rem' }} /> Recharger
               </button>
               <button
                 onClick={() => setShowRetrait(true)}
-                style={{ background: 'rgba(59,130,246,0.15)', border: '1px solid #3b82f6', color: '#3b82f6', padding: '8px 14px', borderRadius: 12, fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}
+                style={{
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                  border: 'none', color: '#fff', padding: '11px 8px', borderRadius: 12,
+                  fontSize: '0.72rem', fontWeight: 800, cursor: 'pointer', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: '0 4px 10px rgba(59,130,246,0.2)'
+                }}
               >
-                <i className="bi bi-arrow-up-right" /> Retrait
+                <i className="bi bi-arrow-up-right" style={{ fontSize: '0.8rem' }} /> Retrait
               </button>
               <button
                 onClick={() => setShowRetraitHist(true)}
-                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--mb-border)', color: 'var(--mb-text-muted)', padding: '8px 14px', borderRadius: 12, fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#e2e8f0', padding: '11px 8px', borderRadius: 12,
+                  fontSize: '0.72rem', fontWeight: 800, cursor: 'pointer', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', gap: 6
+                }}
               >
-                <i className="bi bi-clock-history" /> Historique
+                <i className="bi bi-clock-history" style={{ fontSize: '0.8rem' }} /> Historique
               </button>
             </div>
           </div>

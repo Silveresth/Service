@@ -4,5 +4,6 @@
     <string name="title_activity_main">Service Market</string>
     <string name="package_name">tg.servicemarket.app</string>
     <string name="custom_url_scheme">tg.servicemarket.app</string>
-    <string name="server_client_id">933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com</string>
+    <!-- Web client ID (type 3) du projet Firebase servicemarket-011 -->
+    <string name="server_client_id">1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com</string>
 </resources>

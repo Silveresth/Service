@@ -200,6 +200,98 @@ export default function MesReservations() {
         .mr-card:hover { box-shadow:0 10px 32px rgba(2,132,199,.14) !important; }
         .mr-tab   { transition:all .2s; }
         .mr-btn   { transition:all .15s; }
+        
+        /* Action buttons styling */
+        .mr-btn-action {
+          padding: 10px 16px !important;
+          border-radius: 12px !important;
+          font-weight: 700 !important;
+          font-size: 0.82rem !important;
+          cursor: pointer !important;
+          transition: all 0.2s !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          gap: 6px !important;
+          border: none !important;
+          text-decoration: none !important;
+          min-height: 38px !important;
+        }
+        .mr-btn-action:active {
+          transform: scale(0.97) !important;
+        }
+        
+        .mr-btn-reschedule {
+          background: #eff6ff !important;
+          color: #1d4ed8 !important;
+          border: 1px solid #bfdbfe !important;
+        }
+        .mr-btn-reschedule:hover {
+          background: #dbeafe !important;
+        }
+        
+        .mr-btn-info {
+          background: #ecfdf5 !important;
+          color: #047857 !important;
+          border: 1px solid #a7f3d0 !important;
+        }
+        .mr-btn-info:hover {
+          background: #d1fae5 !important;
+        }
+        
+        .mr-btn-warn {
+          background: #fff7ed !important;
+          color: #c2410c !important;
+          border: 1px solid #ffedd5 !important;
+        }
+        .mr-btn-warn:hover {
+          background: #ffedd5 !important;
+        }
+        
+        .mr-btn-primary-grad {
+          background: linear-gradient(135deg, #0c2340 0%, #0284c7 100%) !important;
+          color: white !important;
+          box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25) !important;
+        }
+        .mr-btn-primary-grad:hover {
+          opacity: 0.95 !important;
+          box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35) !important;
+        }
+        
+        .mr-btn-purple {
+          background: #faf5ff !important;
+          color: #6b21a8 !important;
+          border: 1px solid #e9d5ff !important;
+        }
+        .mr-btn-purple:hover {
+          background: #f3e8ff !important;
+        }
+        
+        .mr-btn-success {
+          background: #10b981 !important;
+          color: white !important;
+          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2) !important;
+        }
+        .mr-btn-success:hover {
+          background: #059669 !important;
+        }
+        
+        .mr-btn-litige {
+          background: #fee2e2 !important;
+          color: #b91c1c !important;
+          border: 1px solid #fecaca !important;
+        }
+        .mr-btn-litige:hover {
+          background: #fecaca !important;
+        }
+        
+        .mr-btn-dark-grad {
+          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+          color: white !important;
+        }
+        .mr-btn-dark-grad:hover {
+          opacity: 0.95 !important;
+        }
       `}</style>
 
       <div className="mr-page" style={{ background:'#f0f8ff', minHeight:'100vh', paddingBottom:60 }}>
@@ -538,45 +630,86 @@ export default function MesReservations() {
                         )
                       )}
 
-                      {/* Intervenir (lancement de la géolocalisation) */}
-                      {r.confirmation && !['terminee', 'annulee', 'refusee'].includes(r.statut) && (
-                        (r.type_demande === 'urgente' || r.statut === 'en_cours') && (
-                          ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire'))
-                        ) && (
-                          <button className="mr-btn-action mr-btn-primary-grad" onClick={() => {
-                            if (r.client_se_deplace) {
-                              if (r.prestataire_latitude && r.prestataire_longitude) {
+                      {/* Suivi GPS (Intervenir pour celui qui bouge, Suivre pour celui qui attend) */}
+                      {r.confirmation && ['confirmee', 'en_cours', 'en_attente_paiement'].includes(r.statut) && (
+                        (() => {
+                          const isDeplacant = (r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire');
+                          const isAttendant = (!r.client_se_deplace && user?.type_compte === 'client') || (r.client_se_deplace && user?.type_compte === 'prestataire');
+                          
+                          if (isDeplacant) {
+                            return (
+                              <button className="mr-btn-action mr-btn-primary-grad" onClick={() => {
+                                if (r.client_se_deplace) {
+                                  if (r.prestataire_latitude && r.prestataire_longitude) {
+                                    setGpsReservation({
+                                      id: r.id,
+                                      is_deplacant: true,
+                                      client_se_deplace: true,
+                                      start_latitude: r.latitude,
+                                      start_longitude: r.longitude,
+                                      latitude: r.prestataire_latitude,
+                                      longitude: r.prestataire_longitude,
+                                      nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
+                                      adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire",
+                                      telephone: r.service?.prestataire?.user?.telephone || ''
+                                    });
+                                  } else {
+                                    showToast("Le prestataire n'a pas configuré ses coordonnées de boutique.", "error");
+                                  }
+                                } else {
+                                  if (r.latitude && r.longitude) {
+                                    setGpsReservation({
+                                      id: r.id,
+                                      is_deplacant: true,
+                                      client_se_deplace: false,
+                                      start_latitude: r.prestataire_latitude,
+                                      start_longitude: r.prestataire_longitude,
+                                      latitude: r.latitude,
+                                      longitude: r.longitude,
+                                      nom: `Client: ${r.client?.user?.username || 'Client'}`,
+                                      adresse: r.lieu || "Lieu d'intervention",
+                                      telephone: r.client?.user?.telephone || ''
+                                    });
+                                  } else {
+                                    showToast("Le client n'a pas enregistré de coordonnées GPS.", "error");
+                                  }
+                                }
+                              }}>
+                                <i className="bi bi-compass-fill" /> {user?.type_compte === 'client' ? "S'y rendre" : "Intervenir"}
+                              </button>
+                            );
+                          } else if (isAttendant) {
+                            const label = r.client_se_deplace ? "Suivre le client" : "Suivre l'artisan";
+                            return (
+                              <button className="mr-btn-action mr-btn-purple" onClick={() => {
+                                const destLat = r.client_se_deplace ? r.prestataire_latitude : r.latitude;
+                                const destLng = r.client_se_deplace ? r.prestataire_longitude : r.longitude;
+                                const startLat = r.client_se_deplace ? r.latitude : r.prestataire_latitude;
+                                const startLng = r.client_se_deplace ? r.longitude : r.prestataire_longitude;
                                 setGpsReservation({
-                                  latitude: r.prestataire_latitude,
-                                  longitude: r.prestataire_longitude,
-                                  nom: `Boutique/Atelier: ${r.service?.prestataire?.nom_atelier || r.service?.prestataire?.user?.username || 'Prestataire'}`,
-                                  adresse: r.prestataire_adresse || r.service?.prestataire?.adresse || "Atelier du prestataire",
-                                  telephone: r.service?.prestataire?.user?.telephone || ''
+                                  id: r.id,
+                                  is_deplacant: false,
+                                  client_se_deplace: r.client_se_deplace,
+                                  start_latitude: startLat,
+                                  start_longitude: startLng,
+                                  latitude: destLat,
+                                  longitude: destLng,
+                                  nom: r.client_se_deplace ? "Votre Atelier" : "Votre Position (Intervention)",
+                                  adresse: r.client_se_deplace ? r.prestataire_adresse : r.lieu,
+                                  telephone: r.client_se_deplace ? r.client?.user?.telephone : r.service?.prestataire?.user?.telephone
                                 });
-                              } else {
-                                showToast("Le prestataire n'a pas configuré ses coordonnées de boutique.", "error");
-                              }
-                            } else {
-                              if (r.latitude && r.longitude) {
-                                setGpsReservation({
-                                  latitude: r.latitude,
-                                  longitude: r.longitude,
-                                  nom: `Client: ${r.client?.user?.username || 'Client'}`,
-                                  adresse: r.lieu || "Lieu d'intervention",
-                                  telephone: r.client?.user?.telephone || ''
-                                });
-                              } else {
-                                showToast("Le client n'a pas enregistré de coordonnées GPS.", "error");
-                              }
-                            }
-                          }}>
-                            <i className="bi bi-compass-fill" /> Intervenir
-                          </button>
-                        )
+                              }}>
+                                <i className="bi bi-geo-alt-fill" /> {label}
+                              </button>
+                            );
+                          }
+                          return null;
+                        })()
                       )}
 
-                      {/* Terminé — client seulement : c'est lui qui certifie et libère le séquestre */}
-                      {['confirmee', 'en_cours'].includes(r.statut) && user?.type_compte === 'client' && (
+                      {/* Terminé — client si paiement en ligne, prestataire si paiement cash/especes (seulement si le prix est fixé) */}
+                      {(r.prix_fixe || parseFloat(r.montant) > 0) && ((user?.type_compte === 'client' && !['cash', 'especes', 'espèces', 'Cash', 'Espèces'].includes(r.moyen_paiement) && ['confirmee', 'en_cours'].includes(r.statut)) ||
+                        (user?.type_compte === 'prestataire' && ['cash', 'especes', 'espèces', 'Cash', 'Espèces'].includes(r.moyen_paiement) && ['confirmee', 'en_cours', 'en_attente_paiement'].includes(r.statut))) && (
                         <button className="mr-btn-action mr-btn-success" onClick={() => setConfirmModal({ id: r.id, action: 'terminer' })}>
                           <i className="bi bi-flag-fill" /> Terminé
                         </button>

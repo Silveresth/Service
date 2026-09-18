@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from './context/AuthContext';
+import { useNotification } from './context/NotificationContext';
 
 // Pages
 import HomeMobile from './pages/HomeMobile';
@@ -28,6 +29,8 @@ import AteliersMobile from './pages/AteliersMobile';
 // Components
 import Onboarding from './components/Onboarding';
 import MobileChatbot from './components/MobileChatbot';
+import InAppCallScreen from './components/InAppCallScreen';
+
 
 // ─── Home Route (redirige selon le rôle) ────────────────────────────────────
 function HomeRoute() {
@@ -245,6 +248,7 @@ function OfflineWatcher() {
 // ─── App ─────────────────────────────────────────────────────────────────────
 export default function App() {
   const { loading } = useAuth();
+  const { showToast } = useNotification();
   const isNative = Capacitor.isNativePlatform();
   const skipSplash = 
     (!isNative && sessionStorage.getItem('sm_splash_shown') === 'true') || 
@@ -253,9 +257,28 @@ export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
+    const handleWsMessage = (e) => {
+      const data = e.detail;
+      if (data && data.type === 'notification') {
+        showToast(data.message, 'info');
+      }
+    };
+    window.addEventListener('ws_message', handleWsMessage);
+    return () => window.removeEventListener('ws_message', handleWsMessage);
+  }, [showToast]);
+
+  useEffect(() => {
     localStorage.removeItem('sm_skip_splash');
     const onboarded = localStorage.getItem('servicemarket_onboarded');
     if (!onboarded) setShowOnboarding(true);
+
+    // Sécurité absolue : si le splash screen reste bloqué à cause d'une lenteur réseau
+    // ou d'une erreur d'init, on force sa fermeture après 3 secondes.
+    const fallbackTimer = setTimeout(() => {
+      setShowSplash(false);
+    }, 3500);
+
+    return () => clearTimeout(fallbackTimer);
   }, []);
 
   const handleSplashDone = () => {
@@ -314,6 +337,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <MobileChatbot />
+        <InAppCallScreen />
         <OfflineWatcher />
       </BrowserRouter>
   );

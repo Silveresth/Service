@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "1011767823412-7du8g4lm45oqo61cpmkor76l401ntevv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "tg.servicemarket.app",
+            "certificate_hash": "82c39acf196bdb732a46cd7be038db424b57ec80"
+          }
+        },
+        {
           "client_id": "1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com",
           "client_type": 3
         }

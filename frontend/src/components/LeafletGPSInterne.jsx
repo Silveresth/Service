@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Geolocation } from '@capacitor/geolocation';
 
+import api from '../api/axios';
+
 const DEFAULT_CENTER = { lat: 6.125580, lng: 1.232456 };
 
 function parseCoord(v) {
@@ -46,6 +48,11 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
   const [navStarted, setNavStarted] = useState(false);
   const [routeSummary, setRouteSummary] = useState(null);
   const [mapReady, setMapReady] = useState(false);
+  const [liveLocation, setLiveLocation] = useState(() => {
+    const lat = parseCoord(atelier?.start_latitude);
+    const lng = parseCoord(atelier?.start_longitude);
+    return lat !== null && lng !== null ? { lat, lng } : null;
+  });
 
   const mapRef = useRef(null);
   const containerRef = useRef(null);
@@ -61,6 +68,14 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
   const center = useMemo(() => dest || DEFAULT_CENTER, [dest]);
 
+  // Auto-start tracking if moving person opens the map
+  useEffect(() => {
+    if (mapReady && atelier.is_deplacant && !navStarted) {
+      startNavigation();
+    }
+  }, [mapReady, atelier.is_deplacant, navStarted]);
+
+  // Effect to load MapLibre Map
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -85,9 +100,26 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           // Marqueur destination stylé
           if (dest) {
             const destIcon = document.createElement('div');
-            destIcon.innerHTML = `<div style="background:#0284c7;width:36px;height:36px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center">
-              <svg width="16" height="16" fill="white" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
-            </div>`;
+            destIcon.style.width = '36px';
+            destIcon.style.height = '36px';
+            destIcon.style.borderRadius = '50%';
+            destIcon.style.border = '3px solid white';
+            destIcon.style.boxShadow = '0 4px 12px rgba(0,0,0,0.25)';
+            destIcon.style.display = 'flex';
+            destIcon.style.alignItems = 'center';
+            destIcon.style.justifyContent = 'center';
+
+            if (atelier.client_se_deplace) {
+              // Destination is Prestataire (Atelier)
+              destIcon.style.background = '#0284c7';
+              destIcon.style.boxShadow = '0 4px 12px rgba(2,132,199,0.45)';
+              destIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M2.97 1.35A1 1 0 0 1 3.73 1h8.54a1 1 0 0 1 .76.35l2.609 3.044A1.5 1.5 0 0 1 16 5.37v.855a2.5 2.5 0 0 1-2.5 2.5h-.05a2.5 2.5 0 0 1-2.45-2h-2a2.5 2.5 0 0 1-2.45 2h-.05A2.5 2.5 0 0 1 4 6.225v-.855a1.5 1.5 0 0 1 .378-.976L2.97 1.35zM2 7.375h.002a3.5 3.5 0 0 0 3.498 3.5h.05a3.5 3.5 0 0 0 3.447-3h.006a3.5 3.5 0 0 0 3.447 3h.05A3.5 3.5 0 0 0 16 7.375v4.25a2.375 2.375 0 0 1-2.375 2.375H2.375A2.375 2.375 0 0 1 0 11.625v-4.25h2z"/></svg>`;
+            } else {
+              // Destination is Client (pin / home)
+              destIcon.style.background = '#dc2626';
+              destIcon.style.boxShadow = '0 4px 12px rgba(220,38,38,0.45)';
+              destIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M8.354 1.146a.5.5 0 0 0-.708 0l-6 6A.5.5 0 0 0 1.5 7.5v7a.5.5 0 0 0 .5.5h4.5a.5.5 0 0 0 .5-.5v-4h2v4a.5.5 0 0 0 .5.5H14a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.146-.354L8.354 1.146z"/></svg>`;
+            }
             destMarkerRef.current = new window.maplibregl.Marker({ element: destIcon })
               .setLngLat([dest.lng, dest.lat])
               .setPopup(new window.maplibregl.Popup({ offset: 25 }).setHTML(`<strong style="color:#0c2340">${atelier?.nom || ''}</strong><br><small>${atelier?.adresse || ''}</small>`))
@@ -104,7 +136,132 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
     };
     load();
     return () => { cancelled = true; };
-  }, [center.lat, center.lng, dest, atelier?.nom, atelier?.adresse]);
+  }, [center.lat, center.lng, dest, atelier?.nom, atelier?.adresse, atelier?.client_se_deplace]);
+
+  // Observer Effect: Start polling live location from server
+  useEffect(() => {
+    if (atelier.is_deplacant || !mapReady) return;
+    
+    const pollInterval = setInterval(async () => {
+      try {
+        const res = await api.get(`/reservations/${atelier.id}/live-location/`);
+        if (res.data && res.data.latitude_live && res.data.longitude_live) {
+          const lat = parseFloat(res.data.latitude_live);
+          const lng = parseFloat(res.data.longitude_live);
+          setLiveLocation({ lat, lng });
+        }
+      } catch (e) {
+        console.error("Failed to poll live location:", e);
+      }
+    }, 3000);
+
+    const initialFetch = async () => {
+      try {
+        const res = await api.get(`/reservations/${atelier.id}/live-location/`);
+        if (res.data && res.data.latitude_live && res.data.longitude_live) {
+          const lat = parseFloat(res.data.latitude_live);
+          const lng = parseFloat(res.data.longitude_live);
+          setLiveLocation({ lat, lng });
+        }
+      } catch (e) {
+        console.error("Failed initial live location fetch:", e);
+      }
+    };
+    initialFetch();
+
+    return () => clearInterval(pollInterval);
+  }, [atelier.is_deplacant, atelier.id, mapReady]);
+
+  // Observer / Moving Effect: Update route line & moving marker on map when liveLocation changes
+  useEffect(() => {
+    if (!liveLocation || !mapRef.current) return;
+    const map = mapRef.current;
+
+    // Create or update moving marker
+    if (userMarkerRef.current) {
+      userMarkerRef.current.setLngLat([liveLocation.lng, liveLocation.lat]);
+    } else {
+      const movingIcon = document.createElement('div');
+      movingIcon.style.width = '36px';
+      movingIcon.style.height = '36px';
+      movingIcon.style.borderRadius = '50%';
+      movingIcon.style.border = '3px solid white';
+      movingIcon.style.display = 'flex';
+      movingIcon.style.alignItems = 'center';
+      movingIcon.style.justifyContent = 'center';
+
+      if (atelier.client_se_deplace) {
+        // Client is moving -> Client icon
+        movingIcon.style.background = '#ef4444';
+        movingIcon.style.boxShadow = '0 4px 12px rgba(239,68,68,0.45)';
+        movingIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M3 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1zm5-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>`;
+      } else {
+        // Prestataire is moving -> Motorcycle icon
+        movingIcon.style.background = '#f97316';
+        movingIcon.style.boxShadow = '0 4px 12px rgba(249,115,22,0.45)';
+        movingIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2zm3.11 3.05a2.5 2.5 0 0 0-3.61-.1L4.72 6.55a.5.5 0 0 0 .36.85h5.84a.5.5 0 0 0 .36-.85l-2.17-2.5zM5.002 9.5a1.5 1.5 0 0 1 2.92-.49L8 9.5h3v1h-3a1.5 1.5 0 1 1-2.998 0H4v-1h1.002z"/></svg>`;
+      }
+      userMarkerRef.current = new window.maplibregl.Marker({ element: movingIcon })
+        .setLngLat([liveLocation.lng, liveLocation.lat])
+        .addTo(map);
+    }
+
+    // Centrer la carte pour inclure les deux marqueurs
+    const bounds = new window.maplibregl.LngLatBounds();
+    bounds.extend([liveLocation.lng, liveLocation.lat]);
+    if (dest) bounds.extend([dest.lng, dest.lat]);
+    map.fitBounds(bounds, { padding: 50, maxZoom: 15 });
+
+    // Fetch OSRM route from liveLocation to dest
+    const updateRoute = async () => {
+      try {
+        const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${liveLocation.lng},${liveLocation.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.routes && data.routes[0]) {
+            const route = data.routes[0];
+            setRouteSummary({
+              distanceKm: route.distance ? route.distance / 1000 : null,
+              durationMin: route.duration ? route.duration / 60 : null,
+            });
+
+            const geojson = {
+              type: 'Feature',
+              properties: {},
+              geometry: route.geometry
+            };
+
+            if (map.getSource('route')) {
+              map.getSource('route').setData(geojson);
+            } else {
+              map.addSource('route', {
+                type: 'geojson',
+                data: geojson
+              });
+              map.addLayer({
+                id: 'route',
+                type: 'line',
+                source: 'route',
+                layout: {
+                  'line-join': 'round',
+                  'line-cap': 'round'
+                },
+                paint: {
+                  'line-color': '#0284c7',
+                  'line-width': 5,
+                  'line-opacity': 0.8
+                }
+              });
+            }
+          }
+        }
+      } catch (e) {
+        console.error("OSRM Routing error:", e);
+      }
+    };
+    updateRoute();
+
+  }, [liveLocation, dest, atelier.client_se_deplace]);
 
   const startNavigation = async () => {
     if (!dest) { setLeafletErr('Coordonnées de destination invalides.'); return; }
@@ -129,66 +286,13 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
           const user = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           
-          if (userMarkerRef.current) {
-            userMarkerRef.current.setLngLat([user.lng, user.lat]);
-          } else {
-            const userIcon = document.createElement('div');
-            userIcon.innerHTML = `<div style="background:#ef4444;width:24px;height:24px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(239,68,68,0.25)"></div>`;
-            userMarkerRef.current = new window.maplibregl.Marker({ element: userIcon })
-              .setLngLat([user.lng, user.lat])
-              .addTo(mapRef.current);
-          }
+          // Send live coordinates to the server
+          api.post(`/reservations/${atelier.id}/update-live-location/`, {
+            latitude: user.lat,
+            longitude: user.lng
+          }).catch(console.error);
 
-          // Calcul d'itinéraire avec OSRM
-          try {
-            const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${user.lng},${user.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`);
-            if (res.ok) {
-              const data = await res.json();
-              if (data.routes && data.routes[0]) {
-                const route = data.routes[0];
-                setRouteSummary({
-                  distanceKm: route.distance ? route.distance / 1000 : null,
-                  durationMin: route.duration ? route.duration / 60 : null,
-                });
-
-                const geojson = {
-                  type: 'Feature',
-                  properties: {},
-                  geometry: route.geometry
-                };
-
-                if (mapRef.current.getSource('route')) {
-                  mapRef.current.getSource('route').setData(geojson);
-                } else {
-                  mapRef.current.addSource('route', {
-                    type: 'geojson',
-                    data: geojson
-                  });
-                  mapRef.current.addLayer({
-                    id: 'route',
-                    type: 'line',
-                    source: 'route',
-                    layout: {
-                      'line-join': 'round',
-                      'line-cap': 'round'
-                    },
-                    paint: {
-                      'line-color': '#0284c7',
-                      'line-width': 5,
-                      'line-opacity': 0.8
-                    }
-                  });
-                }
-              }
-            } else {
-              setLeafletErr('Erreur de calcul d\'itinéraire (OSRM).');
-            }
-          } catch (e) {
-            console.error(e);
-            setLeafletErr('Impossible de joindre le serveur d\'itinéraire.');
-          }
-
-          mapRef.current.setCenter([user.lng, user.lat]);
+          setLiveLocation(user);
         }
       );
       watchIdRef.current = waitId;
@@ -199,62 +303,13 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           async (pos) => {
             const user = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             
-            if (userMarkerRef.current) {
-              userMarkerRef.current.setLngLat([user.lng, user.lat]);
-            } else {
-              const userIcon = document.createElement('div');
-              userIcon.innerHTML = `<div style="background:#ef4444;width:24px;height:24px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(239,68,68,0.25)"></div>`;
-              userMarkerRef.current = new window.maplibregl.Marker({ element: userIcon })
-                .setLngLat([user.lng, user.lat])
-                .addTo(mapRef.current);
-            }
+            // Send live coordinates to the server
+            api.post(`/reservations/${atelier.id}/update-live-location/`, {
+              latitude: user.lat,
+              longitude: user.lng
+            }).catch(console.error);
 
-            try {
-              const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${user.lng},${user.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`);
-              if (res.ok) {
-                const data = await res.json();
-                if (data.routes && data.routes[0]) {
-                  const route = data.routes[0];
-                  setRouteSummary({
-                    distanceKm: route.distance ? route.distance / 1000 : null,
-                    durationMin: route.duration ? route.duration / 60 : null,
-                  });
-
-                  const geojson = {
-                    type: 'Feature',
-                    properties: {},
-                    geometry: route.geometry
-                  };
-
-                  if (mapRef.current.getSource('route')) {
-                    mapRef.current.getSource('route').setData(geojson);
-                  } else {
-                    mapRef.current.addSource('route', {
-                      type: 'geojson',
-                      data: geojson
-                    });
-                    mapRef.current.addLayer({
-                      id: 'route',
-                      type: 'line',
-                      source: 'route',
-                      layout: {
-                        'line-join': 'round',
-                        'line-cap': 'round'
-                      },
-                      paint: {
-                        'line-color': '#0284c7',
-                        'line-width': 5,
-                        'line-opacity': 0.8
-                      }
-                    });
-                  }
-                }
-              }
-            } catch (e) {
-              console.error(e);
-            }
-
-            mapRef.current.setCenter([user.lng, user.lat]);
+            setLiveLocation(user);
           },
           (err) => { setLeafletErr(err.message); },
           { enableHighAccuracy: true, timeout: 15000 }
@@ -432,12 +487,19 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                 animation: 'spin 0.8s linear infinite',
               }} />
               <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Chargement de la carte…</span>
-              <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
+              <style>{`
+                @keyframes spin { to { transform: rotate(360deg) } }
+                @keyframes ping {
+                  0% { transform: scale(0.85); opacity: 0.5; }
+                  50% { transform: scale(1.15); opacity: 1; }
+                  100% { transform: scale(0.85); opacity: 0.5; }
+                }
+              `}</style>
             </div>
           )}
           <div ref={containerRef} style={{ height: 300 }} />
         </div>
-
+ 
         {/* ── Bas : erreur + actions ── */}
         <div style={{ padding: '14px 16px', borderTop: '1px solid #e2e8f0', background: '#fafafa' }}>
           {leafletErr && (
@@ -451,69 +513,68 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               {leafletErr}
             </div>
           )}
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            {/* Bouton GPS principal */}
-            {!navStarted ? (
-              <button onClick={startNavigation} style={{
-                flex: 1, padding: '11px 16px',
-                background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-                color: 'white', border: 'none', borderRadius: 12,
-                fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                boxShadow: '0 4px 12px rgba(2,132,199,0.3)',
-                transition: 'transform 0.15s, box-shadow 0.15s',
-              }}
-                onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(2,132,199,0.4)'; }}
-                onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 4px 12px rgba(2,132,199,0.3)'; }}
-              >
-                <i className="bi bi-compass-fill" />
-                Démarrer la navigation
-              </button>
+ 
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {/* Bouton GPS principal (seulement si la personne se déplace) */}
+            {atelier.is_deplacant ? (
+              !navStarted ? (
+                <button onClick={startNavigation} style={{
+                  flex: 1, padding: '11px 16px',
+                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                  color: 'white', border: 'none', borderRadius: 12,
+                  fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  boxShadow: '0 4px 12px rgba(2,132,199,0.3)',
+                  transition: 'transform 0.15s, box-shadow 0.15s',
+                }}
+                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(2,132,199,0.4)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 4px 12px rgba(2,132,199,0.3)'; }}
+                >
+                  <i className="bi bi-compass-fill" />
+                  Démarrer la navigation
+                </button>
+              ) : (
+                <button onClick={stopNavigation} style={{
+                  flex: 1, padding: '11px 16px',
+                  background: '#f1f5f9',
+                  color: '#475569', border: '1.5px solid #e2e8f0',
+                  borderRadius: 12, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  transition: 'background 0.15s',
+                }}
+                  onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
+                  onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+                >
+                  <i className="bi bi-stop-circle-fill" style={{ color: '#ef4444' }} />
+                  Arrêter le GPS
+                </button>
+              )
             ) : (
-              <button onClick={stopNavigation} style={{
-                flex: 1, padding: '11px 16px',
-                background: '#f1f5f9',
-                color: '#475569', border: '1.5px solid #e2e8f0',
-                borderRadius: 12, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                transition: 'background 0.15s',
-              }}
-                onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
-                onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, color: '#0284c7', fontWeight: 700, fontSize: '0.88rem' }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7', animation: 'ping 1.5s infinite', display: 'inline-block' }} />
+                Suivi GPS en temps réel activé...
+              </div>
+            )}
+ 
+            {/* Appel Interne (VoIP) */}
+            {atelier?.telephone && (
+              <button 
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('trigger_internal_call', { 
+                    detail: { name: atelier.nom || 'Prestataire', phone: atelier.telephone } 
+                  }));
+                }}
+                style={{
+                  width: 46, height: 46, borderRadius: 12, flexShrink: 0,
+                  background: 'rgba(2,132,199,0.1)', border: '1.5px solid rgba(2,132,199,0.2)',
+                  color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1.1rem', cursor: 'pointer'
+                }}
+                title="Appel Interne"
               >
-                <i className="bi bi-stop-circle-fill" style={{ color: '#ef4444' }} />
-                Arrêter le GPS
+                <i className="bi bi-telephone-fill" />
               </button>
             )}
-
-            {/* Appel */}
-            <a href={`tel:${atelier?.telephone}`} style={{
-              width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-              background: '#f0fdf4', border: '1.5px solid #bbf7d0',
-              color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.1rem', textDecoration: 'none', transition: 'background 0.15s',
-            }}
-              title="Appeler"
-              onMouseEnter={e => e.currentTarget.style.background = '#dcfce7'}
-              onMouseLeave={e => e.currentTarget.style.background = '#f0fdf4'}
-            >
-              <i className="bi bi-telephone-fill" />
-            </a>
-
-            {/* WhatsApp */}
-            <a href={`https://wa.me/228${atelier?.telephone}`} target="_blank" rel="noreferrer" style={{
-              width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-              background: '#25D366', border: 'none',
-              color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.1rem', textDecoration: 'none', transition: 'background 0.15s',
-            }}
-              title="WhatsApp"
-              onMouseEnter={e => e.currentTarget.style.background = '#1da851'}
-              onMouseLeave={e => e.currentTarget.style.background = '#25D366'}
-            >
-              <i className="bi bi-whatsapp" />
-            </a>
           </div>
         </div>
       </div>

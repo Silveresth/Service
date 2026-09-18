@@ -7,6 +7,30 @@ import { Geolocation } from '@capacitor/geolocation';
 
 const CAT_COLORS = ['#10b981', '#0284c7', '#a855f7', '#f59e0b', '#ec4899', '#3b82f6'];
 
+const getCategoryEmoji = (icone) => {
+  if (!icone) return '💼';
+  const icon = icone.toLowerCase();
+  if (icon.includes('scissors') || icon.includes('cut') || icon.includes('coiff')) return '✂️';
+  if (icon.includes('camera') || icon.includes('image') || icon.includes('photo')) return '📷';
+  if (icon.includes('car') || icon.includes('truck') || icon.includes('auto')) return '🚗';
+  if (icon.includes('tools') || icon.includes('wrench') || icon.includes('gear') || icon.includes('bricolage')) return '🛠️';
+  if (icon.includes('house') || icon.includes('building') || icon.includes('paint') || icon.includes('menage')) return '🧹';
+  if (icon.includes('heart') || icon.includes('health') || icon.includes('medical') || icon.includes('soin')) return '❤️';
+  if (icon.includes('book') || icon.includes('education') || icon.includes('hat') || icon.includes('cours')) return '📚';
+  if (icon.includes('laptop') || icon.includes('code') || icon.includes('phone') || icon.includes('tech')) return '💻';
+  if (icon.includes('brush') || icon.includes('palette') || icon.includes('design') || icon.includes('art')) return '🎨';
+  if (icon.includes('chef') || icon.includes('food') || icon.includes('cup') || icon.includes('egg') || icon.includes('restau') || icon.includes('cuis')) return '🍳';
+  if (icon.includes('music') || icon.includes('mic')) return '🎵';
+  if (icon.includes('briefcase')) return '💼';
+  if (icon.includes('basket') || icon.includes('cart') || icon.includes('shop') || icon.includes('achat')) return '🛒';
+  if (icon.includes('globe') || icon.includes('map')) return '🌐';
+  if (icon.includes('hammer')) return '🔨';
+  if (icon.includes('broom') || icon.includes('clean') || icon.includes('nettoyage')) return '🧹';
+  if (icon.includes('plug') || icon.includes('bolt') || icon.includes('electr')) return '⚡';
+  if (icon.includes('flower') || icon.includes('tree') || icon.includes('jardin')) return '🌸';
+  return '💼';
+};
+
 export default function SmartMatchMobile() {
   const navigate = useNavigate();
 
@@ -394,7 +418,9 @@ export default function SmartMatchMobile() {
                     >
                       <option value="" disabled>Sélectionnez une catégorie...</option>
                       {categories.map((cat) => (
-                        <option key={cat.id} value={String(cat.id)}>{cat.nom}</option>
+                        <option key={cat.id} value={String(cat.id)}>
+                          {getCategoryEmoji(cat.icone)} {cat.nom}
+                        </option>
                       ))}
                     </select>
                     <i className="bi bi-chevron-down" style={{

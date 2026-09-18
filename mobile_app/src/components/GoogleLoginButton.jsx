@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import api from '../api/axios';
 
-const WEB_CLIENT_ID = '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com';
-const ANDROID_CLIENT_ID = '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com';
+// Le plugin Android utilise 'clientId' pour requestIdToken() → doit être le Web client (type 3)
+const WEB_CLIENT_ID = '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com';
+// Android client (type 1) avec SHA-1 → pour la vérification native du package
+const ANDROID_CLIENT_ID = '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com';
 
 export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'client' }) {
   const buttonRef = useRef(null);
@@ -55,6 +57,7 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
     window.google.accounts.id.initialize({
       client_id: WEB_CLIENT_ID,
       callback: handleCredentialResponse,
+      auto_select: false,
     });
 
     if (buttonRef.current) {
@@ -69,20 +72,33 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
     }
   }, [scriptReady, onSuccess, onError, typeCompte, isNative]);
 
-  // ── Native sign-in (dynamic import to avoid breaking web builds) ──────────
+  // ── Native: initialize once on mount ─────────────────────────────────────
+  useEffect(() => {
+    if (!isNative) return;
+    (async () => {
+      try {
+        const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+        await GoogleAuth.initialize({
+          clientId: WEB_CLIENT_ID,  // Web client (type 3) requis par requestIdToken() sur Android
+          scopes: ['profile', 'email'],
+          grantOfflineAccess: false,
+        });
+        console.log('[GoogleAuth] Initialized successfully');
+      } catch (err) {
+        console.warn('[GoogleAuth] Initialize error:', err);
+      }
+    })();
+  }, [isNative]);
+
+  // ── Native sign-in ────────────────────────────────────────────────────────
   const handleNativeGoogleSignIn = async () => {
     setNativeLoading(true);
     onError?.(null);
     try {
-      // Lazy-load the native plugin only when running on device
       const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
-      await GoogleAuth.initialize({
-        clientId: ANDROID_CLIENT_ID,
-        serverClientId: WEB_CLIENT_ID,
-        scopes: ['profile', 'email'],
-        grantOfflineAccess: true,
-      });
       const googleUser = await GoogleAuth.signIn();
+      console.log('[GoogleAuth] SignIn result:', JSON.stringify(googleUser));
+      localStorage.setItem('sm_login_method', 'google');
       const idToken = googleUser?.authentication?.idToken || googleUser?.idToken;
       if (!idToken) {
         onError?.('Impossible de récupérer le token Google.');
@@ -94,11 +110,16 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
       });
       onSuccess?.(res.data);
     } catch (err) {
-      console.error('Native Google login error:', err);
-      const cancelled = err.message?.toLowerCase().includes('cancel') || err.message?.includes('12501');
+      console.error('[GoogleAuth] Native login error:', JSON.stringify(err), err?.message, err?.code);
+      const errCode = err?.code || err?.message || '';
+      const cancelled =
+        String(errCode).includes('12501') ||
+        String(errCode).toLowerCase().includes('cancel');
       if (!cancelled) {
-        const msg = err.response?.data?.error || 'La connexion Google a échoué.';
-        onError?.(msg);
+        const displayMsg = err?.message
+          ? `Erreur Google: ${err.message}`
+          : 'La connexion Google a échoué.';
+        onError?.(displayMsg);
       }
     } finally {
       setNativeLoading(false);
@@ -116,9 +137,9 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           maxWidth: 320,
           height: 48,
           borderRadius: 24,
-          border: '1.5px solid rgba(255,255,255,0.08)',
-          background: 'rgba(255,255,255,0.04)',
-          color: 'white',
+          border: '1.5px solid var(--mb-border, rgba(255,255,255,0.08))',
+          background: 'var(--mb-card, rgba(255,255,255,0.04))',
+          color: 'var(--mb-text-main, white)',
           fontWeight: 700,
           fontSize: '0.88rem',
           display: 'flex',
@@ -130,6 +151,7 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           transition: 'all 0.2s',
           margin: '0 auto',
           opacity: nativeLoading ? 0.6 : 1,
+          boxShadow: '0 2px 8px var(--mb-shadow, rgba(0,0,0,0.05))'
         }}
       >
         <svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0 }}>

@@ -21,8 +21,8 @@
     "GoogleAuth": {
       "scopes": ["profile", "email"],
       "clientId": "1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com",
-      "serverClientId": "1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com",
-      "forceCodeForRefreshToken": true
+      "serverClientId": "1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com",
+      "forceCodeForRefreshToken": false
     }
   }
 }

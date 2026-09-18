@@ -82,9 +82,12 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
       callback: handleCredentialResponse,
     });
 
+    const isLightTheme = document.body.classList.contains('theme-light') || 
+                         document.documentElement.getAttribute('data-theme') === 'light' ||
+                         !document.documentElement.getAttribute('data-theme');
     if (buttonRef.current) {
       window.google.accounts.id.renderButton(buttonRef.current, {
-        theme: 'outline',
+        theme: isLightTheme ? 'outline' : 'filled_blue',
         size: 'large',
         width: 320,
         text: 'continue_with',
@@ -133,9 +136,9 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           maxWidth: 320,
           height: 44,
           borderRadius: 20,
-          border: '1.5px solid rgba(255,255,255,0.08)',
-          background: 'rgba(255,255,255,0.04)',
-          color: 'white',
+          border: '1.5px solid var(--mb-border, rgba(0,0,0,0.1))',
+          background: 'var(--mb-card, #ffffff)',
+          color: 'var(--mb-text-main, #0f172a)',
           fontWeight: 700,
           fontSize: '0.88rem',
           display: 'flex',
@@ -146,14 +149,15 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           fontFamily: 'inherit',
           transition: 'all 0.2s',
           margin: '0 auto',
+          boxShadow: '0 2px 8px var(--mb-shadow, rgba(0,0,0,0.06))'
         }}
         onMouseOver={e => {
-          e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
-          e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)';
+          e.currentTarget.style.background = 'var(--mb-card-hover, #f8fafc)';
+          e.currentTarget.style.borderColor = 'var(--mb-border, rgba(0,0,0,0.15))';
         }}
         onMouseOut={e => {
-          e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
-          e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)';
+          e.currentTarget.style.background = 'var(--mb-card, #ffffff)';
+          e.currentTarget.style.borderColor = 'var(--mb-border, rgba(0,0,0,0.1))';
         }}
       >
         <svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0 }}>

@@ -398,6 +398,7 @@ else:
 
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@servicemarket.tg')
 FRONTEND_URL = config('FRONTEND_URL', default='https://apk-back.onrender.com')
+RESEND_API_KEY = config('RESEND_API_KEY', default='')
 FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')
 
 # Logging
@@ -473,3 +474,6 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
+# Firebase Cloud Messaging Credentials Path for Push Notifications
+FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')

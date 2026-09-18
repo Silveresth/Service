@@ -212,15 +212,21 @@ class PrestataireSerializer(serializers.ModelSerializer):
         return None
 
     def get_services_count(self, obj):
+        if hasattr(obj, 'annotated_services_count'):
+            return obj.annotated_services_count
         return obj.services.count()
 
     def get_note_moyenne(self, obj):
+        if hasattr(obj, 'annotated_note_moyenne'):
+            return obj.annotated_note_moyenne
         from django.db.models import Avg
         from .models import Evaluation
         res = Evaluation.objects.filter(reservation__service__prestataire=obj).aggregate(Avg('note'))
         return res['note__avg'] if res['note__avg'] else None
 
     def get_reservations_count(self, obj):
+        if hasattr(obj, 'annotated_reservations_count'):
+            return obj.annotated_reservations_count
         from .models import Reservation
         return Reservation.objects.filter(service__prestataire=obj).count()
 
@@ -422,6 +428,8 @@ class ServiceSerializer(serializers.ModelSerializer):
         return None
 
     def get_note_avg(self, obj):
+        if hasattr(obj, 'annotated_note_avg'):
+            return obj.annotated_note_avg
         # Compute average rating from evaluations related to this service
         from django.db.models import Avg
         try:
@@ -431,6 +439,8 @@ class ServiceSerializer(serializers.ModelSerializer):
             return None
 
     def get_nb_notes(self, obj):
+        if hasattr(obj, 'annotated_nb_notes'):
+            return obj.annotated_nb_notes
         # Count evaluations for this service
         try:
             return Evaluation.objects.filter(reservation__service=obj).count()
@@ -589,9 +599,49 @@ class NotificationSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
 
+# ── Specialized Lighter Serializers for Reservations ───────────────
+class PrestataireReservationSerializer(serializers.ModelSerializer):
+    user = CompteSerializer(read_only=True)
+    photo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Prestataire
+        fields = ['id', 'user', 'specialite', 'photo_url', 'adresse', 'type_abonnement']
+
+    def get_photo_url(self, obj):
+        if obj.photo:
+            url = obj.photo.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
+
+class ServiceReservationSerializer(serializers.ModelSerializer):
+    prestataire = PrestataireReservationSerializer(read_only=True)
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Service
+        fields = ['id', 'nom', 'image_url', 'prestataire']
+
+    def get_image_url(self, obj):
+        if obj.image:
+            url = obj.image.url
+            if url.startswith('http'):
+                return url
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        return None
+
+
 # ── Reservation ─────────────────────────────────────────────────
 class ReservationSerializer(serializers.ModelSerializer):
-    service    = ServiceSerializer(read_only=True)
+    service    = ServiceReservationSerializer(read_only=True)
     service_id = serializers.PrimaryKeyRelatedField(
         queryset=Service.objects.all(), source='service', write_only=True
     )
@@ -613,7 +663,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Reservation
-        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
+        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'latitude_live', 'longitude_live', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
                   'moyen_paiement',
                   'service', 'service_id', 'client', 'paiement_id', 'paiement_details', 'evaluation_id',
                   'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
@@ -628,29 +678,36 @@ class ReservationSerializer(serializers.ModelSerializer):
     def get_evaluation_id(self, obj):
         return obj.evaluation.id if obj.evaluation else None
 
-    def get_prestataire_latitude(self, obj):
+    def _get_active_atelier(self, obj):
         try:
-            atelier = obj.service.prestataire.ateliers.filter(est_actif=True).first()
-            if atelier:
-                return float(atelier.latitude)
-            return 6.125580
+            prestataire = obj.service.prestataire
+            if not hasattr(prestataire, '_active_atelier'):
+                # Python filtering to leverage prefetch_related if available
+                if 'ateliers' in getattr(prestataire, '_prefetched_objects_cache', {}):
+                    prestataire._active_atelier = next((a for a in prestataire.ateliers.all() if a.est_actif), None)
+                else:
+                    prestataire._active_atelier = prestataire.ateliers.filter(est_actif=True).first()
+            return prestataire._active_atelier
         except Exception:
-            return 6.125580
+            return None
+
+    def get_prestataire_latitude(self, obj):
+        atelier = self._get_active_atelier(obj)
+        if atelier:
+            return float(atelier.latitude)
+        return 6.125580
 
     def get_prestataire_longitude(self, obj):
-        try:
-            atelier = obj.service.prestataire.ateliers.filter(est_actif=True).first()
-            if atelier:
-                return float(atelier.longitude)
-            return 1.232456
-        except Exception:
-            return 1.232456
+        atelier = self._get_active_atelier(obj)
+        if atelier:
+            return float(atelier.longitude)
+        return 1.232456
 
     def get_prestataire_adresse(self, obj):
+        atelier = self._get_active_atelier(obj)
+        if atelier:
+            return atelier.adresse
         try:
-            atelier = obj.service.prestataire.ateliers.filter(est_actif=True).first()
-            if atelier:
-                return atelier.adresse
             return obj.service.prestataire.adresse or "Atelier du prestataire"
         except Exception:
             return "Atelier du prestataire"

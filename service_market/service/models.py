@@ -285,6 +285,15 @@ class Paiement(models.Model):
         blank=True
     )
 
+    client = models.ForeignKey(
+        'Client',
+        on_delete=models.CASCADE,
+        related_name='paiements_abonnement',
+        verbose_name="Client payeur",
+        null=True,
+        blank=True
+    )
+
     type_abonnement_vise = models.CharField(
         max_length=50,
         verbose_name="Type d'abonnement visé",
@@ -365,6 +374,8 @@ class Reservation(models.Model):
     lieu = models.CharField(max_length=300, blank=True, default='', help_text="Lieu précis de l'intervention")
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Latitude du lieu d'intervention")
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Longitude du lieu d'intervention")
+    latitude_live = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Latitude en temps réel de la personne en mouvement")
+    longitude_live = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, help_text="Longitude en temps réel de la personne en mouvement")
     notes = models.TextField(blank=True, default='', help_text="Notes supplémentaires du client")
     statut = models.CharField(max_length=25, choices=STATUT_CHOICES, default='en_attente')
     type_demande = models.CharField(max_length=20, default='planifiee', help_text="Type de demande (urgente / planifiee / programmee)")

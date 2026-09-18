@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api/axios';
+import { Capacitor } from '@capacitor/core';
 import { initPushNotifications, cleanupPushNotifications } from '../services/pushNotifications';
 
 const AuthContext = createContext();
@@ -136,6 +137,9 @@ export function AuthProvider({ children }) {
       localStorage.setItem('token', data.access);
       setUser(data.user);
       localStorage.setItem('sm_cached_user', JSON.stringify(data.user));
+      if (!data.is_google) {
+        localStorage.removeItem('sm_login_method');
+      }
       setTimeout(() => {
         if (typeof initPushNotifications === 'function') {
           initPushNotifications().catch(e => console.warn('[AuthContext] push init:', e));
@@ -147,15 +151,47 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    // 1. On efface d'abord tout ce qui définit la session
+    const wasGoogleLogin = localStorage.getItem('sm_login_method') === 'google';
     localStorage.removeItem('token');
+    localStorage.removeItem('refresh_token');
     localStorage.removeItem('sm_cached_user');
+    localStorage.removeItem('sm_login_method');
     setUser(null);
     setLoading(false);
     setAuthChecked(true);
-    if (typeof cleanupPushNotifications === 'function') {
-      cleanupPushNotifications().catch(() => {});
+
+    // 2. Désactiver la sélection automatique Google (Web)
+    if (window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.disableAutoSelect();
+        console.log('[AuthContext] Google Web auto-select disabled');
+      } catch (e) {
+        console.warn('[AuthContext] Google disableAutoSelect error:', e);
+      }
     }
+
+    // 3. Déconnexion Google native (toujours tenter si plateforme native pour forcer le choix de compte)
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+        await GoogleAuth.initialize();
+        await GoogleAuth.signOut();
+        console.log('[AuthContext] Google native signout done');
+      } catch (e) {
+        console.warn('[AuthContext] Google signout error (normal si non connecté via Google):', e);
+      }
+    }
+
+    if (typeof cleanupPushNotifications === 'function') {
+      try {
+        await cleanupPushNotifications();
+      } catch (e) {}
+    }
+
+    // 4. Redirection propre et complète par rechargement pour éviter les conflits de rendu React Router
+    window.location.replace('/login');
   };
 
   const updateUser = (data) => {

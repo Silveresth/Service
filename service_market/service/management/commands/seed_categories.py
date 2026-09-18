@@ -23,6 +23,26 @@ CATEGORIES = [
     {"nom": "Sécurité",              "icone": "bi-shield-lock-fill"},
     {"nom": "Déménagement",          "icone": "bi-box-seam-fill"},
     {"nom": "Autres Services",       "icone": "bi-grid-fill"},
+    {"nom": "Baby-sitting & Nounou", "icone": "bi-person-hearts"},
+    {"nom": "Comptabilité & Fiscalité", "icone": "bi-calculator"},
+    {"nom": "Traduction & Rédaction", "icone": "bi-translate"},
+    {"nom": "Coach Sportif & Fitness", "icone": "bi-activity"},
+    {"nom": "Événementiel & DJ", "icone": "bi-music-player"},
+    {"nom": "Garde d'animaux", "icone": "bi-heart-fill"},
+    {"nom": "Décoration d'intérieur", "icone": "bi-lightbulb"},
+    {"nom": "Dépannage Électroménager", "icone": "bi-plug"},
+    {"nom": "Secrétariat & Impression", "icone": "bi-printer"},
+    {"nom": "Serrurerie", "icone": "bi-key"},
+    {"nom": "Vitrerie", "icone": "bi-window"},
+    {"nom": "Soudure & Métallurgie", "icone": "bi-hammer"},
+    {"nom": "Carrelage & Revêtement", "icone": "bi-grid-3x3-gap"},
+    {"nom": "Maquillage & Esthétique", "icone": "bi-brush"},
+    {"nom": "Lavage Auto", "icone": "bi-droplet-half"},
+    {"nom": "Maintenance Piscine", "icone": "bi-water"},
+    {"nom": "Bricolage à domicile", "icone": "bi-wrench"},
+    {"nom": "Installation Alarme & Caméra", "icone": "bi-eye"},
+    {"nom": "Livraison de colis", "icone": "bi-bag-fill"},
+    {"nom": "Conseil Juridique", "icone": "bi-journal-text"},
 ]
 
 
@@ -34,16 +54,19 @@ class Command(BaseCommand):
         skipped_count = 0
 
         for cat in CATEGORIES:
-            obj, created = Categorie.objects.get_or_create(
-                nom=cat["nom"],
-                defaults={"icone": cat["icone"]},
-            )
-            if created:
-                created_count += 1
-                self.stdout.write(self.style.SUCCESS(f"  [CREEE] {obj.nom}"))
-            else:
+            existing = Categorie.objects.filter(nom__iexact=cat["nom"])
+            if existing.exists():
+                obj = existing.first()
                 skipped_count += 1
                 self.stdout.write(self.style.WARNING(f"  [EXISTANTE] {obj.nom}"))
+            else:
+                obj = Categorie.objects.create(
+                    nom=cat["nom"],
+                    icone=cat["icone"]
+                )
+                created_count += 1
+                self.stdout.write(self.style.SUCCESS(f"  [CREEE] {obj.nom}"))
+
 
         self.stdout.write(
             self.style.SUCCESS(

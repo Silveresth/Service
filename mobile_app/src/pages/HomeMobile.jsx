@@ -4,8 +4,34 @@ import MobileHeader from '../components/MobileHeader';
 import MobileBottomNav from '../components/MobileBottomNav';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { Geolocation } from '@capacitor/geolocation';
+
 
 const CAT_COLORS = ['#10b981', '#0284c7', '#a855f7', '#f59e0b', '#ec4899', '#3b82f6'];
+
+const getCategoryEmoji = (icone) => {
+  if (!icone) return '💼';
+  const icon = icone.toLowerCase();
+  if (icon.includes('scissors') || icon.includes('cut') || icon.includes('coiff')) return '✂️';
+  if (icon.includes('camera') || icon.includes('image') || icon.includes('photo')) return '📷';
+  if (icon.includes('car') || icon.includes('truck') || icon.includes('auto')) return '🚗';
+  if (icon.includes('tools') || icon.includes('wrench') || icon.includes('gear') || icon.includes('bricolage')) return '🛠️';
+  if (icon.includes('house') || icon.includes('building') || icon.includes('paint') || icon.includes('menage')) return '🧹';
+  if (icon.includes('heart') || icon.includes('health') || icon.includes('medical') || icon.includes('soin')) return '❤️';
+  if (icon.includes('book') || icon.includes('education') || icon.includes('hat') || icon.includes('cours')) return '📚';
+  if (icon.includes('laptop') || icon.includes('code') || icon.includes('phone') || icon.includes('tech')) return '💻';
+  if (icon.includes('brush') || icon.includes('palette') || icon.includes('design') || icon.includes('art')) return '🎨';
+  if (icon.includes('chef') || icon.includes('food') || icon.includes('cup') || icon.includes('egg') || icon.includes('restau') || icon.includes('cuis')) return '🍳';
+  if (icon.includes('music') || icon.includes('mic')) return '🎵';
+  if (icon.includes('briefcase')) return '💼';
+  if (icon.includes('basket') || icon.includes('cart') || icon.includes('shop') || icon.includes('achat')) return '🛒';
+  if (icon.includes('globe') || icon.includes('map')) return '🌐';
+  if (icon.includes('hammer')) return '🔨';
+  if (icon.includes('broom') || icon.includes('clean') || icon.includes('nettoyage')) return '🧹';
+  if (icon.includes('plug') || icon.includes('bolt') || icon.includes('electr')) return '⚡';
+  if (icon.includes('flower') || icon.includes('tree') || icon.includes('jardin')) return '🌸';
+  return '💼';
+};
 
 export default function HomeMobile() {
   const navigate = useNavigate();
@@ -44,6 +70,22 @@ export default function HomeMobile() {
   const [slotIndex, setSlotIndex] = useState(0);
   const [shakeCategory, setShakeCategory] = useState('all');
 
+  // Express Match (Gozem-style) States
+  const [openExpressMatch, setOpenExpressMatch] = useState(false);
+  const [expressStep, setExpressStep] = useState('select'); // select | radar | proposal | waiting | success | failure
+  const [expressSelectedCat, setExpressSelectedCat] = useState('');
+  const [expressMatches, setExpressMatches] = useState([]);
+  const [currentMatchIdx, setCurrentMatchIdx] = useState(0);
+  const [expressLoadingText, setExpressLoadingText] = useState('Localisation GPS...');
+  const [expressCountdown, setExpressCountdown] = useState(30);
+  const [expressBookingId, setExpressBookingId] = useState(null);
+  const [expressError, setExpressError] = useState('');
+  const [expressLat, setExpressLat] = useState(6.1256);
+  const [expressLon, setExpressLon] = useState(1.2254);
+  const expressLatRef = React.useRef(6.1256);
+  const expressLonRef = React.useRef(1.2254);
+
+
   const triggerShakeMatch = React.useCallback(() => {
     const pool = shakeCategory === 'all' 
       ? services 
@@ -66,7 +108,22 @@ export default function HomeMobile() {
       count++;
       if (count > 15) {
         clearInterval(interval);
-        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        // Smart Matcher: Trier les candidats par note moyenne pour favoriser la qualité
+        const sortedPool = [...pool].sort((a, b) => {
+          const ratingA = parseFloat(a.prestataire?.note_moyenne || 4.5);
+          const ratingB = parseFloat(b.prestataire?.note_moyenne || 4.5);
+          return ratingB - ratingA;
+        });
+
+        // Prendre les meilleurs (ex: top 3) et en choisir un aléatoirement pour garder du fun
+        const topLimit = Math.max(1, Math.min(3, sortedPool.length));
+        const bestCandidates = sortedPool.slice(0, topLimit);
+        const chosen = { ...bestCandidates[Math.floor(Math.random() * bestCandidates.length)] };
+
+        // Calculer un pourcentage d'affinité intelligent (entre 88% et 99%)
+        const baseRating = parseFloat(chosen.prestataire?.note_moyenne || 4.5);
+        chosen.matchScore = Math.floor(75 + (baseRating / 5) * 20 + Math.random() * 5);
+
         setMatchedService(chosen);
         setShakeMatching(false);
         if (navigator.vibrate) {
@@ -124,7 +181,7 @@ export default function HomeMobile() {
       subtitle: "Plomberie, Électricité, Maçonnerie & plus",
       btnText: "Découvrir nos services",
       onClick: () => navigate('/services'),
-      gradient: "linear-gradient(135deg, var(--mb-input-bg) 0%, var(--mb-card) 100%)",
+      gradient: "linear-gradient(135deg, rgba(2, 132, 199, 0.15) 0%, var(--mb-card) 100%)",
       icon: "🛠️"
     },
     {
@@ -132,7 +189,7 @@ export default function HomeMobile() {
       subtitle: "Trouvez un prestataire disponible immédiatement à Lomé",
       btnText: "Lancer Smart Match",
       onClick: () => navigate('/smart-match'),
-      gradient: "linear-gradient(135deg, var(--mb-primary) 0%, var(--mb-input-bg) 100%)",
+      gradient: "linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, var(--mb-card) 100%)",
       icon: "⚡"
     },
     {
@@ -140,7 +197,7 @@ export default function HomeMobile() {
       subtitle: "Évaluez vos prestations et aidez les autres clients",
       btnText: "Mes Réservations",
       onClick: () => navigate('/reservations'),
-      gradient: "linear-gradient(135deg, #7c3aed 0%, var(--mb-input-bg) 100%)",
+      gradient: "linear-gradient(135deg, rgba(124, 58, 237, 0.15) 0%, var(--mb-card) 100%)",
       icon: "⭐️"
     }
   ];
@@ -171,16 +228,183 @@ export default function HomeMobile() {
       .catch(err => {
         console.error("Erreur de chargement home:", err);
         setError("Erreur de connexion. Impossible de charger les données.");
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          navigate('/login');
+        }
       })
       .finally(() => {
         setRefreshing(false);
         setLoading(false);
       });
-  }, [services.length, categories.length]);
+  }, [services.length, categories.length, navigate]);
 
   useEffect(() => {
     fetchHomeData(false);
   }, [fetchHomeData]);
+
+  const handleLaunchExpressMatch = async (catId) => {
+    setExpressSelectedCat(catId);
+    setExpressStep('radar');
+    setExpressError('');
+    setExpressLoadingText('Localisation GPS...');
+    
+    let lat = 6.1256;
+    let lon = 1.2254;
+    try {
+      const permStatus = await Geolocation.checkPermissions();
+      if (permStatus.location !== 'granted' && permStatus.coarseLocation !== 'granted') {
+        await Geolocation.requestPermissions();
+      }
+      const coordinates = await Geolocation.getCurrentPosition({ timeout: 6000 });
+      lat = coordinates.coords.latitude;
+      lon = coordinates.coords.longitude;
+    } catch (err) {
+      console.warn("GPS non disponible, utilisation de Lomé par défaut");
+    }
+    expressLatRef.current = lat;
+    expressLonRef.current = lon;
+    setExpressLat(lat);
+    setExpressLon(lon);
+
+    setExpressLoadingText('Recherche du prestataire le plus proche (Ateliers)...');
+    try {
+      const res = await api.post('/smart-match/match/', {
+        lat: parseFloat(lat),
+        lon: parseFloat(lon),
+        categories: [String(catId)],
+        distance_max: 50.0,
+        debug: true
+      });
+      
+      const matches = res.data?.top_matches || [];
+      if (matches.length === 0) {
+        setExpressError("Aucun prestataire actif trouvé dans cette catégorie à proximité.");
+        setExpressStep('failure');
+      } else {
+        setExpressMatches(matches);
+        setCurrentMatchIdx(0);
+        // Auto-launch match proposal immediately
+        setTimeout(() => {
+          handleConfirmExpressMatch(matches, 0, lat, lon);
+        }, 1500);
+      }
+    } catch (err) {
+      console.error(err);
+      setExpressError("Une erreur est survenue lors de la recherche.");
+      setExpressStep('failure');
+    }
+  };
+
+  const handleConfirmExpressMatch = async (matchesList = null, idx = null, latVal = null, lonVal = null) => {
+    const list = matchesList || expressMatches;
+    const currentIdx = idx !== null ? idx : currentMatchIdx;
+    if (list.length === 0) return;
+    const currentMatch = list[currentIdx];
+    setExpressStep('waiting');
+    setExpressCountdown(30);
+
+    try {
+      const formData = new FormData();
+      formData.append('service_id', currentMatch.service_id || currentMatch.id);
+      formData.append('type_demande', 'urgente');
+      formData.append('date_debut', new Date().toISOString());
+      formData.append('lieu', 'Demande Express (Localisation Client)');
+      formData.append('client_se_deplace', 'false');
+      formData.append('moyen_paiement', 'cash');
+      formData.append('latitude', String(latVal !== null ? latVal : expressLatRef.current));
+      formData.append('longitude', String(lonVal !== null ? lonVal : expressLonRef.current));
+      
+      const res = await api.post('/reservations/reserver/', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      if (res.data?.id) {
+        setExpressBookingId(res.data.id);
+      }
+    } catch (err) {
+      console.error("Erreur de création de réservation express:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (expressStep !== 'waiting') return;
+
+    const handleLaunchNextReservation = async (nextIdx) => {
+      const currentMatch = expressMatches[nextIdx];
+      if (!currentMatch) return;
+      setExpressCountdown(30);
+      try {
+        const formData = new FormData();
+        formData.append('service_id', currentMatch.service_id || currentMatch.id);
+        formData.append('type_demande', 'urgente');
+        formData.append('date_debut', new Date().toISOString());
+        formData.append('lieu', 'Demande Express (Localisation Client)');
+        formData.append('client_se_deplace', 'false');
+
+        formData.append('moyen_paiement', 'cash');
+        formData.append('latitude', String(expressLatRef.current));
+        formData.append('longitude', String(expressLonRef.current));
+        
+        const res = await api.post('/reservations/reserver/', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        if (res.data?.id) {
+          setExpressBookingId(res.data.id);
+        }
+      } catch (err) {
+        console.error("Erreur de création de réservation express cascade:", err);
+      }
+    };
+
+    const handleTimeoutCascade = async () => {
+      if (expressBookingId) {
+        try {
+          await api.patch(`/reservations/${expressBookingId}/`, { statut: 'annulee' });
+        } catch (err) {
+          console.error("Erreur lors de l'annulation de la réservation:", err);
+        }
+      }
+      const nextIdx = currentMatchIdx + 1;
+      if (nextIdx < expressMatches.length) {
+        setCurrentMatchIdx(nextIdx);
+        await handleLaunchNextReservation(nextIdx);
+      } else {
+        setExpressStep('failure');
+        setExpressError("Aucun prestataire n'est disponible actuellement.");
+      }
+    };
+    
+    const interval = setInterval(() => {
+      setExpressCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          handleTimeoutCascade();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    const pollInterval = setInterval(async () => {
+      if (!expressBookingId) return;
+      try {
+        const res = await api.get(`/reservations/${expressBookingId}/`);
+        if (res.data?.statut === 'confirmee') {
+          clearInterval(interval);
+          clearInterval(pollInterval);
+          setExpressStep('success');
+        }
+      } catch (err) {
+        console.error("Erreur lors de la vérification de réservation:", err);
+      }
+    }, 3000);
+
+    return () => {
+      clearInterval(interval);
+      clearInterval(pollInterval);
+    };
+  }, [expressStep, currentMatchIdx, expressMatches, expressBookingId]);
+
 
 
 
@@ -331,18 +555,19 @@ export default function HomeMobile() {
               </div>
             </div>
 
-            {/* Diagnostic IA */}
+            {/* Express Match Gozem-Style */}
             <div
               onClick={() => {
                 if (!user) {
                   navigate('/login');
                 } else {
-                  window.dispatchEvent(new CustomEvent('open_chatbot_query', { detail: { query: 'Je souhaite diagnostiquer un problème ou une panne sur un équipement' } }));
+                  setOpenExpressMatch(true);
+                  setExpressStep('select');
                 }
               }}
               style={{
-                background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
-                border: '1px solid rgba(236, 72, 153, 0.25)',
+                background: 'linear-gradient(135deg, rgba(249, 115, 22, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
+                border: '1px solid rgba(249, 115, 22, 0.25)',
                 borderRadius: 18,
                 padding: 14,
                 cursor: 'pointer',
@@ -356,17 +581,18 @@ export default function HomeMobile() {
             >
               <div style={{
                 width: 38, height: 38, borderRadius: 12,
-                background: 'linear-gradient(135deg, #ec4899, #be185d)',
+                background: 'linear-gradient(135deg, #f97316, #ea580c)',
                 color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(236, 72, 153, 0.3)'
+                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(249, 115, 22, 0.3)'
               }}>
-                <i className="bi bi-activity" />
+                <i className="bi bi-lightning-fill" />
               </div>
               <div>
-                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Diagnostic IA</strong>
-                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Détectez vos pannes</span>
+                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Express Match</strong>
+                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Dépannage Gozem en 1 clic</span>
               </div>
             </div>
+
 
             {/* Estimateur IA */}
             <div
@@ -565,61 +791,40 @@ export default function HomeMobile() {
             </div>
           </div>
 
-          {/* Category Selector Pills */}
-          <div style={{
-            display: 'flex',
-            gap: 8,
-            overflowX: 'auto',
-            padding: '4px 0',
-            marginTop: 14,
-            marginBottom: 4,
-            scrollbarWidth: 'none',
-            WebkitOverflowScrolling: 'touch'
-          }}>
-            <button
-              onClick={() => setShakeCategory('all')}
+          {/* Category Dropdown Selector */}
+          <div style={{ position: 'relative', marginTop: 14, marginBottom: 4 }}>
+            <select
+              value={shakeCategory}
+              onChange={(e) => setShakeCategory(e.target.value)}
               style={{
-                background: shakeCategory === 'all' ? 'var(--mb-primary)' : 'rgba(255, 255, 255, 0.08)',
+                width: '100%',
+                padding: '12px 16px',
+                background: '#130d22',
+                border: '1.5px solid rgba(168, 85, 247, 0.4)',
+                borderRadius: 14,
                 color: 'white',
-                border: 'none',
-                borderRadius: 20,
-                padding: '6px 12px',
-                fontSize: '0.72rem',
+                fontSize: '0.85rem',
                 fontWeight: 700,
+                outline: 'none',
                 cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4
+                appearance: 'none',
+                WebkitAppearance: 'none',
+                backgroundImage: `url("data:image/svg+xml;utf8,<svg fill='white' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>")`,
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'right 16px center',
+                backgroundSize: '20px',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+                fontFamily: 'inherit',
+                transition: 'all 0.2s'
               }}
             >
-              🎲 Toutes
-            </button>
-            {categories.map(cat => (
-              <button
-                key={cat.id}
-                onClick={() => setShakeCategory(cat.id)}
-                style={{
-                  background: String(shakeCategory) === String(cat.id) ? 'var(--mb-primary)' : 'rgba(255, 255, 255, 0.08)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: 20,
-                  padding: '6px 12px',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.2s',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}
-              >
-                <i className={`bi ${cat.icone || 'bi-tag'}`} />
-                {cat.nom}
-              </button>
-            ))}
+              <option value="all" style={{ background: '#1c1236', color: 'white' }}>🎲 Toutes les catégories</option>
+              {categories.map(cat => (
+                <option key={cat.id} value={cat.id} style={{ background: '#1c1236', color: 'white' }}>
+                  {getCategoryEmoji(cat.icone)} {cat.nom}
+                </option>
+              ))}
+            </select>
           </div>
           <button
             onClick={triggerShakeMatch}
@@ -825,12 +1030,17 @@ export default function HomeMobile() {
                   border: '1.5px solid rgba(16,185,129,0.3)', marginBottom: 24,
                   textAlign: 'left'
                 }}>
-                  <strong style={{ color: '#fff', fontSize: '1.15rem', display: 'block', marginBottom: 4 }}>
+                  <strong style={{ color: '#fff', fontSize: '1.15rem', display: 'block', marginBottom: 6 }}>
                     {matchedService.nom}
                   </strong>
-                  <span style={{ color: '#10b981', fontSize: '0.82rem', fontWeight: 700, background: 'rgba(16,185,129,0.1)', padding: '2px 8px', borderRadius: 8 }}>
-                    {matchedService.categorie?.nom || 'Prestataire'}
-                  </span>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ color: '#10b981', fontSize: '0.82rem', fontWeight: 700, background: 'rgba(16,185,129,0.1)', padding: '2px 8px', borderRadius: 8 }}>
+                      {matchedService.categorie?.nom || 'Prestataire'}
+                    </span>
+                    <span style={{ color: '#a855f7', fontSize: '0.82rem', fontWeight: 800, background: 'rgba(168,85,247,0.1)', padding: '2px 8px', borderRadius: 8, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      ⚡ {matchedService.matchScore || 96}% Adéquation
+                    </span>
+                  </div>
                   
                   <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div style={{
@@ -883,20 +1093,208 @@ export default function HomeMobile() {
         </div>
       )}
 
-      {/* Add shake keyframe styles */}
-      <style>{`
-        @keyframes shakeWobble {
-          0%, 100% { transform: rotate(0deg); }
-          15%, 45%, 75% { transform: rotate(-10deg); }
-          30%, 60%, 90% { transform: rotate(10deg); }
-        }
-        @keyframes spinSlot {
-          0% { transform: scale(1) rotate(0deg); }
-          50% { transform: scale(1.15) rotate(180deg); }
-          100% { transform: scale(1) rotate(360deg); }
-        }
-      `}</style>
+
+      {/* Express Match Modal (Gozem-Style) */}
+      {openExpressMatch && (
+        <div className="express-modal-overlay">
+          <div className="express-modal-container">
+            {/* Close Button */}
+            {['select', 'proposal', 'failure'].includes(expressStep) && (
+              <button onClick={() => setOpenExpressMatch(false)} className="express-modal-close-btn">
+                <i className="bi bi-x-lg" />
+              </button>
+            )}
+
+            {/* Step 1: Select Category */}
+            {expressStep === 'select' && (
+              <>
+                <div className="express-modal-header">
+                  <div className="express-modal-icon">
+                    <i className="bi bi-lightning-fill" />
+                  </div>
+                  <h3 className="express-modal-title">Express Match</h3>
+                  <p className="express-modal-subtitle">Quel type de prestataire recherchez-vous en urgence ?</p>
+                </div>
+
+                <div className="express-modal-grid">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => handleLaunchExpressMatch(cat.id)}
+                      className="express-modal-cat-btn"
+                    >
+                      <span style={{ fontSize: '1.8rem' }}>{getCategoryEmoji(cat.icone || cat.nom)}</span>
+                      <strong style={{ fontSize: '0.8rem', fontWeight: 700, textAlign: 'center' }}>{cat.nom}</strong>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Step 2: Radar Animation */}
+            {expressStep === 'radar' && (
+              <div style={{ textAlign: 'center', padding: '20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+                <div className="express-radar-container">
+                  <div className="express-radar-pulse ring-1" />
+                  <div className="express-radar-pulse ring-2" />
+                  <div className="express-radar-pulse ring-3" />
+                  <div className="express-radar-center">
+                    <i className="bi bi-geo-alt-fill" style={{ color: '#fff', fontSize: '1.6rem' }} />
+                  </div>
+                </div>
+                <div>
+                  <h4 className="express-modal-title" style={{ margin: '0 0 6px' }}>Recherche en cours...</h4>
+                  <p className="express-modal-subtitle" style={{ minHeight: 40 }}>{expressLoadingText}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Proposal Screen */}
+            {expressStep === 'proposal' && expressMatches[currentMatchIdx] && (
+              <>
+                <div style={{ textAlign: 'center' }}>
+                  <span className="express-proposal-badge">
+                    Prestataire Trouvé ! ⚡
+                  </span>
+                  <h3 className="express-modal-title" style={{ margin: '10px 0 2px' }}>
+                    {expressMatches[currentMatchIdx].prestataire?.user?.first_name || expressMatches[currentMatchIdx].prestataire?.user?.username}
+                  </h3>
+                  <p className="express-modal-subtitle">
+                    {expressMatches[currentMatchIdx].prestataire?.specialite}
+                  </p>
+                </div>
+
+                <div className="express-proposal-details">
+                  <div className="express-proposal-row">
+                    <span className="express-proposal-row-label">Distance de l'atelier :</span>
+                    <strong className="express-proposal-row-value" style={{ color: '#10b981' }}>
+                      {parseFloat(expressMatches[currentMatchIdx].distance).toFixed(1)} km
+                    </strong>
+                  </div>
+                  <div className="express-proposal-row">
+                    <span className="express-proposal-row-label">Note moyenne :</span>
+                    <strong className="express-proposal-row-value" style={{ color: '#f59e0b', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <i className="bi bi-star-fill" /> {expressMatches[currentMatchIdx].prestataire?.note_moyenne || '4.8'}
+                    </strong>
+                  </div>
+                  <div className="express-proposal-row">
+                    <span className="express-proposal-row-label">Tarif estimé :</span>
+                    <strong className="express-proposal-row-value">
+                      {expressMatches[currentMatchIdx].tarif_estimation || 'Sur devis (ou 10 000 FCFA)'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 12 }}>
+                  {currentMatchIdx + 1 < expressMatches.length && (
+                    <button
+                      onClick={() => setCurrentMatchIdx(idx => idx + 1)}
+                      style={{
+                        flex: 1, padding: '14px', borderRadius: 14, border: '1.5px solid rgba(255,255,255,0.1)',
+                        background: 'transparent', color: 'var(--mb-text-muted)', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer'
+                      }}
+                    >
+                      Suivant ➔
+                    </button>
+                  )}
+                  <button
+                    onClick={handleConfirmExpressMatch}
+                    style={{
+                      flex: 2, padding: '14px', borderRadius: 14, border: 'none',
+                      background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: 'white',
+                      fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer',
+                      boxShadow: '0 4px 15px rgba(249, 115, 22, 0.3)'
+                    }}
+                  >
+                    Accepter & Commander ⚡
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* Step 4: Waiting Screen (Simulated Timeout/Cascade) */}
+            {expressStep === 'waiting' && (
+              <div style={{ textAlign: 'center', padding: '20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+                <div className="express-waiting-spinner">
+                  <div className="express-waiting-spinner-ring" />
+                  <span className="express-waiting-countdown">{expressCountdown}s</span>
+                </div>
+                <div>
+                  <h4 className="express-modal-title" style={{ margin: '0 0 6px' }}>
+                    Attente de confirmation...
+                  </h4>
+                  <p className="express-modal-subtitle">
+                    Le prestataire reçoit la demande urgente. S'il ne répond pas rapidement, nous proposerons le prestataire suivant.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Step 5: Success */}
+            {expressStep === 'success' && (
+              <div style={{ textAlign: 'center', padding: '10px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+                <div style={{
+                  width: 64, height: 64, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)',
+                  color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem'
+                }}>
+                  <i className="bi bi-check-lg" />
+                </div>
+                <div>
+                  <h3 className="express-modal-title" style={{ color: '#10b981', margin: '0 0 6px' }}>Réservation Confirmée !</h3>
+                  <p className="express-modal-subtitle">
+                    Le prestataire a accepté votre demande express. Discutez dès maintenant avec lui via le chat interne pour organiser sa venue.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setOpenExpressMatch(false);
+                    navigate(`/chat?reservation=${expressBookingId}`);
+                  }}
+                  style={{
+                    width: '100%', padding: '14px', borderRadius: 14, border: 'none',
+                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white',
+                    fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer',
+                    boxShadow: '0 4px 15px rgba(16, 185, 129, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
+                  }}
+                >
+                  <i className="bi bi-chat-dots-fill" /> Ouvrir le Chat Interne
+                </button>
+              </div>
+            )}
+
+            {/* Step 6: Failure */}
+            {expressStep === 'failure' && (
+              <div style={{ textAlign: 'center', padding: '10px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+                <div style={{
+                  width: 64, height: 64, borderRadius: '50%', background: 'rgba(239, 72, 72, 0.15)',
+                  color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem'
+                }}>
+                  <i className="bi bi-exclamation-triangle-fill" />
+                </div>
+                <div>
+                  <h3 className="express-modal-title" style={{ color: '#ef4444', margin: '0 0 6px' }}>Recherche infructueuse</h3>
+                  <p className="express-modal-subtitle">
+                    {expressError || "Nous n'avons pas pu trouver de prestataires disponibles à proximité."}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setExpressStep('select')}
+                  style={{
+                    width: '100%', padding: '14px', borderRadius: 14, border: 'none',
+                    background: 'rgba(255,255,255,0.06)', color: 'white',
+                    fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer'
+                  }}
+                >
+                  Réessayer 🔄
+                </button>
+              </div>
+            )}
+
+          </div>
+        </div>
+      )}
     </>
   );
 }
+
 

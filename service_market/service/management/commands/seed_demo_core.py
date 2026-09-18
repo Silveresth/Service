@@ -56,11 +56,13 @@ class Command(BaseCommand):
             ]
             categories = {}
             for name, icon in cats_data:
-                cat, _ = Categorie.objects.get_or_create(
-                    nom=name,
-                    defaults={"icone": icon},
-                )
+                existing = Categorie.objects.filter(nom__iexact=name)
+                if existing.exists():
+                    cat = existing.first()
+                else:
+                    cat = Categorie.objects.create(nom=name, icone=icon)
                 categories[name] = cat
+
 
             # 2) Clients
             self.stdout.write("Creating clients...")
@@ -138,7 +140,9 @@ class Command(BaseCommand):
                 prest.numero_mix = f"228{tel}"
                 prest.type_abonnement = plan
                 prest.date_expiration_abonnement = exp_date
+                prest.statut_verification = 'verifie'
                 prest.save()
+
 
                 prestataires.append(prest)
 

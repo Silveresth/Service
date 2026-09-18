@@ -14,13 +14,26 @@ export default function LoginMobile() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [slowServer, setSlowServer] = useState(false);
 
-  // Détecter une inscription réussie transmise via navigation state
+  // Si le serveur (cold start) met du temps à répondre, on prévient l'utilisateur
+  // au lieu de le laisser face à un spinner silencieux pendant jusqu'à 90s.
   useEffect(() => {
-    if (location.state?.registered) {
+    if (!loading) {
+      setSlowServer(false);
+      return;
+    }
+    const t = setTimeout(() => setSlowServer(true), 6000);
+    return () => clearTimeout(t);
+  }, [loading]);
+
+  // Détecter une inscription réussie transmise via navigation state ou query string
+  useEffect(() => {
+    const isRegistered = location.state?.registered || new URLSearchParams(location.search).get('registered') === 'true';
+    if (isRegistered) {
       setSuccessMsg('Inscription réussie ! Connectez-vous maintenant avec vos identifiants.');
     }
-  }, [location.state]);
+  }, [location.state, location.search]);
 
   // Mot de passe oublié
   const [showForgot, setShowForgot] = useState(false);
@@ -40,22 +53,30 @@ export default function LoginMobile() {
         password: password
       });
       
-      // 2. Transmettre les données d'authentification au context (JWT token + user)
+      // 2. Stocker le token et user AVANT la navigation (évite la race condition)
+      if (res.data.access) {
+        localStorage.setItem('token', res.data.access);
+      }
+      if (res.data.refresh) {
+        localStorage.setItem('refresh_token', res.data.refresh);
+      }
+      if (res.data.user) {
+        localStorage.setItem('sm_cached_user', JSON.stringify(res.data.user));
+      }
+      
+      // Mettre à jour le contexte utilisateur immédiatement
       login(res.data);
       
-      // 3. Redirection intelligente selon le rôle de l'utilisateur
+      // 3. Redirection intelligente avec window.location.replace (évite le problème de page vide)
       const type = res.data?.user?.type_compte;
-      if (res.data?.user?.is_staff || type === 'admin') {
-        navigate('/prestataire/dashboard'); // Ou admin s'il existait, fallback sur dashboard
-      } else if (type === 'prestataire') {
-        navigate('/prestataire/dashboard');
+      if (res.data?.user?.is_staff || type === 'admin' || type === 'prestataire') {
+        window.location.replace('/prestataire/dashboard');
       } else {
-        navigate('/');
+        window.location.replace('/');
       }
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.detail || "Nom d'utilisateur ou mot de passe incorrect.");
-    } finally {
       setLoading(false);
     }
   };
@@ -161,7 +182,7 @@ export default function LoginMobile() {
               left: 16,
               top: '50%',
               transform: 'translateY(-50%)',
-              color: '#475569',
+              color: 'var(--mb-text-sub)',
               fontSize: '1.1rem'
             }} />
             <input
@@ -173,7 +194,7 @@ export default function LoginMobile() {
               style={{
                 width: '100%',
                 padding: '15px 16px 15px 44px',
-                background: 'var(--mb-bg)',
+                background: 'var(--mb-input-bg, var(--mb-bg))',
                 border: '1.5px solid var(--mb-input-border)',
                 borderRadius: 16,
                 color: 'var(--mb-text-main)',
@@ -195,7 +216,7 @@ export default function LoginMobile() {
               left: 16,
               top: '50%',
               transform: 'translateY(-50%)',
-              color: '#475569',
+              color: 'var(--mb-text-sub)',
               fontSize: '1.1rem'
             }} />
             <input
@@ -207,7 +228,7 @@ export default function LoginMobile() {
               style={{
                 width: '100%',
                 padding: '15px 44px 15px 44px',
-                background: 'var(--mb-bg)',
+                background: 'var(--mb-input-bg, var(--mb-bg))',
                 border: '1.5px solid var(--mb-input-border)',
                 borderRadius: 16,
                 color: 'var(--mb-text-main)',
@@ -226,7 +247,7 @@ export default function LoginMobile() {
                 transform: 'translateY(-50%)',
                 background: 'none',
                 border: 'none',
-                color: '#475569',
+                color: 'var(--mb-text-sub)',
                 cursor: 'pointer',
                 fontSize: '1.1rem',
                 display: 'flex',
@@ -260,7 +281,7 @@ export default function LoginMobile() {
           {loading ? (
             <>
               <span className="login-spinner" style={{ marginRight: 8 }} />
-              Connexion...
+              {slowServer ? 'Le serveur démarre, patientez...' : 'Connexion...'}
             </>
           ) : (
             <><i className="bi bi-box-arrow-in-right" /> Se connecter</>
@@ -270,21 +291,26 @@ export default function LoginMobile() {
 
       {/* Divider */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '24px 0 16px' }}>
-        <div style={{ flex: 1, height: 1, background: '#1e293b' }} />
-        <span style={{ color: '#475569', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ou</span>
-        <div style={{ flex: 1, height: 1, background: '#1e293b' }} />
+        <div style={{ flex: 1, height: 1, background: 'var(--mb-border)' }} />
+        <span style={{ color: 'var(--mb-text-muted)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ou</span>
+        <div style={{ flex: 1, height: 1, background: 'var(--mb-border)' }} />
       </div>
 
       {/* Google Login Button */}
       <div style={{ marginBottom: 20 }}>
         <GoogleLoginButton
           onSuccess={data => {
+            // Stocker d'abord dans localStorage avant la navigation
+            if (data.access) localStorage.setItem('token', data.access);
+            if (data.refresh) localStorage.setItem('refresh_token', data.refresh);
+            if (data.user) localStorage.setItem('sm_cached_user', JSON.stringify(data.user));
+            localStorage.setItem('sm_login_method', 'google');
             login(data);
             const type = data?.user?.type_compte;
             if (data?.user?.is_staff || type === 'admin' || type === 'prestataire') {
-              navigate(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard', { state: { fromRegister: !!data?.is_new } });
+              window.location.replace(data?.is_new ? '/prestataire/atelier' : '/prestataire/dashboard');
             } else {
-              navigate('/');
+              window.location.replace('/');
             }
           }}
           onError={setError}

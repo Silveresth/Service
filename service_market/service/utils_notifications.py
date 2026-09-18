@@ -126,11 +126,14 @@ def create_notification(user, message, notif_type='systeme'):
                 sms_sent = _send_sms_semoa(telephone, message)
             if not sms_sent:
                 logger.info(
-                    f"📲 [SMS SIMULÉ – aucun provider configuré] "
+                    f"[SMS SIMULE - aucun provider configure] "
                     f"Destinataire : {telephone} | Message : \"{message}\"\n"
-                    f"  → Configurer TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM "
-                    f"ou SEMOA_API_KEY dans .env pour activer l'envoi réel."
+                    f"  -> Configurer TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM "
+                    f"ou SEMOA_API_KEY dans .env pour activer l'envoi reel."
                 )
+
+
+
 
     threading.Thread(target=send_external_notifications, daemon=True).start()
     return notif
@@ -188,10 +191,11 @@ def send_fcm_push(user, title, body, data=None):
 
         if not cred:
             logger.info(
-                "[FCM SIMULÉ] Certificat Firebase manquant ou invalide.\n"
-                f"  → Destinataire : {user.username} | Titre : {title} | Corps : {body}\n"
-                "  → Configurez correctement FIREBASE_CREDENTIALS_PATH ou FIREBASE_CREDENTIALS_JSON dans .env"
+                "[FCM SIMULE] Certificat Firebase manquant ou invalide.\n"
+                f"  - Destinataire : {user.username} | Titre : {title} | Corps : {body}\n"
+                "  - Configurez correctement FIREBASE_CREDENTIALS_PATH ou FIREBASE_CREDENTIALS_JSON dans .env"
             )
+
             return
 
         # Initialize Firebase app only once

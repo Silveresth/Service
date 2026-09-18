@@ -66,6 +66,11 @@ export default function MonCompteMobile() {
   const [reviewsList, setReviewsList] = useState([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
 
+  // Transactions Modal States
+  const [showTransactions, setShowTransactions] = useState(false);
+  const [transactionsList, setTransactionsList] = useState([]);
+  const [loadingTransactions, setLoadingTransactions] = useState(false);
+
   const fetchFavorites = () => {
     setLoadingFavorites(true);
     api.get('/favoris/')
@@ -91,6 +96,14 @@ export default function MonCompteMobile() {
       .finally(() => setLoadingReviews(false));
   };
 
+  const fetchTransactions = () => {
+    setLoadingTransactions(true);
+    api.get('/paiements/')
+      .then(res => setTransactionsList(res.data?.results || res.data || []))
+      .catch(err => console.error("Erreur transactions:", err))
+      .finally(() => setLoadingTransactions(false));
+  };
+
   useEffect(() => {
     if (showFavorites) {
       fetchFavorites();
@@ -102,6 +115,12 @@ export default function MonCompteMobile() {
       fetchReviews();
     }
   }, [showReviews]);
+
+  useEffect(() => {
+    if (showTransactions) {
+      fetchTransactions();
+    }
+  }, [showTransactions]);
 
   useEffect(() => {
     if (user) {
@@ -1058,6 +1077,28 @@ export default function MonCompteMobile() {
             <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
           </div>
 
+          {/* --- PAIEMENTS / TRANSACTIONS --- */}
+          <div
+            onClick={() => setShowTransactions(true)}
+            className="mb-card"
+            style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(16,185,129,0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <i className="bi bi-wallet2" style={{ fontSize: '1.15rem' }} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>
+                  Mon Historique des Paiements
+                </div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>
+                  Suivi de vos transactions et abonnements
+                </div>
+              </div>
+            </div>
+            <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+          </div>
+
           {/* --- HELP & SUPPORT --- */}
           <div
             onClick={() => showPopup('Aide & Support', 'Assistance Client Service Market Togo: +228 90 00 00 00 / info@servicemarket.tg', 'info')}
@@ -1079,11 +1120,8 @@ export default function MonCompteMobile() {
           {/* Logout Button */}
           <button
             type="button"
-            onClick={() => {
-              logout();
-              setTimeout(() => {
-                navigate('/login', { replace: true });
-              }, 80);
+            onClick={async () => {
+              await logout();
             }}
             className="mb-btn mb-btn-secondary"
             style={{
@@ -1301,6 +1339,115 @@ export default function MonCompteMobile() {
               className="mb-btn mb-btn-secondary"
               style={{ width: '100%' }}
               onClick={() => setShowReviews(false)}
+            >
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODALE : HISTORIQUE DES PAIEMENTS / TRANSACTIONS --- */}
+      {showTransactions && (
+        <div
+          onClick={() => setShowTransactions(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 9999,
+            background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center'
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: '#0f1e33',
+              border: '1px solid var(--mb-border)',
+              borderRadius: '24px 24px 0 0',
+              padding: '28px 24px 40px',
+              width: '100%', maxWidth: 480,
+              maxHeight: '80vh', overflowY: 'auto'
+            }}
+          >
+            {/* Drag handle */}
+            <div style={{ width: 40, height: 4, borderRadius: 2, background: '#1e293b', margin: '0 auto 20px' }} />
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
+              <div style={{
+                width: 44, height: 44, borderRadius: 14,
+                background: 'rgba(16,185,129,0.12)', color: '#10b981',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', flexShrink: 0
+              }}>
+                <i className="bi bi-wallet2" />
+              </div>
+              <div>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
+                  Historique des Transactions
+                </h3>
+                <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.8rem', margin: '2px 0 0' }}>
+                  Liste de vos transactions et abonnements
+                </p>
+              </div>
+            </div>
+
+            {loadingTransactions ? (
+              <div style={{ textAlign: 'center', padding: '40px 0' }}>
+                <div className="mb-spinner" style={{ margin: '0 auto' }} />
+              </div>
+            ) : transactionsList.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--mb-text-sub)', fontSize: '0.9rem' }}>
+                Aucune transaction enregistrée.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
+                {transactionsList.map(tx => (
+                  <div
+                    key={tx.id}
+                    style={{
+                      background: 'var(--mb-card)', borderRadius: 16, padding: 14,
+                      border: '1px solid rgba(255,255,255,0.04)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--mb-text-main)' }}>
+                          {tx.type_abonnement_vise ? `Abonnement / ${tx.type_abonnement_vise.toUpperCase()}` : 'Paiement Service'}
+                        </div>
+                        <div style={{ color: 'var(--mb-text-sub)', fontSize: '0.7rem', marginTop: 2 }}>
+                          Réf: {tx.transaction_ref || '—'}
+                        </div>
+                        {tx.telephone && (
+                          <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.7rem', marginTop: 2 }}>
+                            N°: {tx.telephone} ({tx.methode?.toUpperCase()})
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ color: '#10b981', fontSize: '0.9rem', fontWeight: 800 }}>
+                          {tx.montant_total} FCFA
+                        </div>
+                        <span style={{
+                          display: 'inline-block', marginTop: 4,
+                          padding: '2px 6px', borderRadius: 6,
+                          background: tx.statut === 'confirme' ? 'rgba(16,185,129,0.15)' : tx.statut === 'pending' ? 'rgba(245,158,11,0.15)' : 'rgba(239,68,68,0.15)',
+                          color: tx.statut === 'confirme' ? '#10b981' : tx.statut === 'pending' ? '#f59e0b' : '#ef4444',
+                          fontWeight: 800, fontSize: '0.65rem'
+                        }}>
+                          {tx.statut?.toUpperCase()}
+                        </span>
+                      </div>
+                    </div>
+                    <div style={{ color: '#475569', fontSize: '0.68rem', textAlign: 'right', marginTop: 6 }}>
+                      {new Date(tx.date_paiement).toLocaleString('fr-FR')}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              className="mb-btn mb-btn-secondary"
+              style={{ width: '100%' }}
+              onClick={() => setShowTransactions(false)}
             >
               Fermer
             </button>

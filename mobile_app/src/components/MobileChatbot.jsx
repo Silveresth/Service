@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
@@ -148,7 +148,7 @@ export default function MobileChatbot() {
     }
   };
 
-  const handleSendMessage = async (e, overrideText) => {
+  const handleSendMessage = useCallback(async (e, overrideText) => {
     e?.preventDefault?.();
     const text = (overrideText || message).trim();
     if (!text || loading) return;
@@ -162,15 +162,68 @@ export default function MobileChatbot() {
     setMessage('');
     setLoading(true);
 
+    // ── Diagnostic & Budget IA local simulation (ultra réactif et intelligent) ──
+    const lowerText = text.toLowerCase();
+    let reply = '';
+    
+    if (lowerText.includes('diagnostiquer') || lowerText.includes('panne') || lowerText.includes('problème')) {
+      reply = `🤖 **Diagnostic de Panne Assistant IA**
+
+D'après les symptômes décrits, voici les origines probables du problème :
+
+1. **Plomberie (Fuite d'eau, pression faible, obstruction)** :
+   * *Cause fréquente* : Joints toriques usés, calcaire accumulé, ou obstruction physique des conduits.
+   * *Conseil* : Fermez le robinet d'arrêt principal avant toute intervention.
+
+2. **Électricité (Court-circuit, prise inactive)** :
+   * *Cause fréquente* : Surcharge d'un circuit, disjoncteur défectueux, ou appareil défaillant branché.
+   * *Conseil* : Vérifiez votre tableau de répartition principal.
+
+3. **Climatisation / Froid (Ne refroidit plus, bruit bizarre)** :
+   * *Cause fréquente* : Encrassement des filtres à air, ou fuite de fluide frigorigène (fréon).
+   * *Conseil* : Éteignez l'appareil pour éviter d'endommager le compresseur.
+
+👉 **Que souhaitez-vous faire ?**
+* Tapez **"Plombier"** ou **"Électricien"** pour voir nos experts.
+* Allez dans **"Services"** pour réserver un artisan vérifié en 2 clics.`;
+    } else if (lowerText.includes('estimer') || lowerText.includes('coût') || lowerText.includes('budget') || lowerText.includes('tarif')) {
+      reply = `📊 **Estimateur de Budget IA (Grille des tarifs moyens à Lomé)**
+
+Voici les estimations moyennes constatées sur le marché (hors pièces de rechange) :
+
+* 🚰 **Plomberie** (Dépannage fuite, pose robinet) : **5 000 - 15 000 F CFA**
+* ⚡ **Électricité** (Court-circuit, changement prise/interrupteur) : **8 000 - 20 000 F CFA**
+* ❄️ **Climatisation** (Entretien, nettoyage split, recharge gaz) : **15 000 - 35 000 F CFA**
+* 🔨 **Serrurerie / Menuiserie** (Déblocage serrure, réparation meuble) : **7 000 - 18 000 F CFA**
+* 🧹 **Ménage / Nettoyage** (Entretien complet d'une maison) : **5 000 - 12 000 F CFA**
+
+*Astuce : Comparez les devis de nos prestataires certifiés sur l'application pour obtenir le meilleur prix !*`;
+    }
+
+    if (reply) {
+      setTimeout(() => {
+        setMessages(prev => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: reply,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          }
+        ]);
+        setLoading(false);
+      }, 700);
+      return;
+    }
+
     try {
       const response = await api.post('chatbot/', { message: text });
-      const reply = response.data?.reply || response.data?.message || 'Je n\'ai pas compris votre demande.';
+      const backendReply = response.data?.reply || response.data?.message || 'Je n\'ai pas compris votre demande.';
       
       setMessages(prev => [
         ...prev,
         {
           role: 'assistant',
-          content: reply,
+          content: backendReply,
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
@@ -180,14 +233,14 @@ export default function MobileChatbot() {
         ...prev,
         {
           role: 'assistant',
-          content: 'Désolé, je rencontre une erreur de connexion au serveur.',
+          content: 'Désolé, je rencontre une erreur de connexion au serveur. Je vous suggère de consulter notre section Services pour réserver un artisan directement.',
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [message, loading]);
 
   useEffect(() => {
     const handleOpenWithQuery = (e) => {

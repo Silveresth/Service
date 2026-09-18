@@ -5,7 +5,7 @@ from .views import (
     PrestataireViewSet, AtelierViewSet, CategorieViewSet, AdminViewSet,
     EvaluationViewSet, NotificationViewSet, initier_paiement, initier_paiement_abonnement, initier_recharge_solde, paygate_callback, verifier_paiement, SmartMatchViewSet,
     mes_points_fidelite, prestataire_profil, rapport_pdf_admin, ajouter_points, chatbot_view, DemandeRetraitViewSet,
-    SignalementViewSet, FavoriViewSet, FCMViewSet, appliquer_code_promo
+    SignalementViewSet, FavoriViewSet, FCMViewSet, appliquer_code_promo, PaiementViewSet
 )
 
 router = DefaultRouter()
@@ -24,6 +24,7 @@ router.register('signalements',  SignalementViewSet,  basename='signalement')
 router.register('favoris',       FavoriViewSet,       basename='favori')
 router.register('fcm',           FCMViewSet,          basename='fcm')
 router.register('admin',         AdminViewSet,        basename='admin')
+router.register('paiements',     PaiementViewSet,     basename='paiement')
 
 urlpatterns = router.urls + [
     path('paiement/initier/',       initier_paiement,     name='paiement-initier'),
