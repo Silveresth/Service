@@ -41,6 +41,10 @@ service/migrations/migration_fidelite.py
 # Gradle & Mobile artifacts
 .gradle/
 .expo/
+**/node_modules/
+mobile_rn/dist/
+mobile_rn/.expo/
+
 
 # OS 
 .DS_Store 

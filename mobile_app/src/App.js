@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from './context/AuthContext';
 import { useNotification } from './context/NotificationContext';
+import api from './api/axios';
 
 // Pages
 import HomeMobile from './pages/HomeMobile';

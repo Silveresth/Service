@@ -1,0 +1,192 @@
+import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+// Contexts
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+
+// Screens
+import LoginScreen from '../screens/auth/LoginScreen';
+import RegisterScreen from '../screens/auth/RegisterScreen';
+
+// Client Screens
+import HomeScreen from '../screens/client/HomeScreen';
+import ServicesScreen from '../screens/client/ServicesScreen';
+import ServiceDetailScreen from '../screens/client/ServiceDetailScreen';
+import BookingWizardScreen from '../screens/client/BookingWizardScreen';
+import SmartMatchScreen from '../screens/client/SmartMatchScreen';
+import SecteursScreen from '../screens/client/SecteursScreen';
+import AteliersScreen from '../screens/client/AteliersScreen';
+import ReservationsScreen from '../screens/client/ReservationsScreen';
+import EvaluerScreen from '../screens/client/EvaluerScreen';
+import AbonnementClientScreen from '../screens/client/AbonnementClientScreen';
+
+// Prestataire Screens
+import DashboardScreen from '../screens/prestataire/DashboardScreen';
+import MesServicesScreen from '../screens/prestataire/MesServicesScreen';
+import AjouterServiceScreen from '../screens/prestataire/AjouterServiceScreen';
+import AtelierScreen from '../screens/prestataire/AtelierScreen';
+import AbonnementScreen from '../screens/prestataire/AbonnementScreen';
+
+// Shared Screens
+import ChatScreen from '../screens/shared/ChatScreen';
+import CompteScreen from '../screens/shared/CompteScreen';
+import NotificationsScreen from '../screens/shared/NotificationsScreen';
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+function MainTabs() {
+  const { user } = useAuth();
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const isPrestataire = user?.type_compte === 'prestataire' || user?.is_prestataire;
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: theme.navBg,
+          borderTopColor: theme.border,
+          borderTopWidth: 1,
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom + 6,
+          paddingTop: 6,
+        },
+        tabBarActiveTintColor: theme.primary,
+        tabBarInactiveTintColor: theme.textSub,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '700',
+        },
+      }}
+    >
+      {isPrestataire ? (
+        <>
+          <Tab.Screen
+            name="DashboardTab"
+            component={DashboardScreen}
+            options={{
+              tabBarLabel: 'Dashboard',
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="speedometer" size={size || 22} color={color} />
+              ),
+            }}
+          />
+          <Tab.Screen
+            name="MesServicesTab"
+            component={MesServicesScreen}
+            options={{
+              tabBarLabel: 'Services',
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="grid" size={size || 22} color={color} />
+              ),
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <Tab.Screen
+            name="HomeTab"
+            component={HomeScreen}
+            options={{
+              tabBarLabel: 'Accueil',
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="home" size={size || 22} color={color} />
+              ),
+            }}
+          />
+          <Tab.Screen
+            name="ServicesTab"
+            component={ServicesScreen}
+            options={{
+              tabBarLabel: 'Explorer',
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="grid" size={size || 22} color={color} />
+              ),
+            }}
+          />
+        </>
+      )}
+
+      <Tab.Screen
+        name="ReservationsTab"
+        component={ReservationsScreen}
+        options={{
+          tabBarLabel: 'Réservations',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="receipt" size={size || 22} color={color} />
+          ),
+        }}
+      />
+
+      <Tab.Screen
+        name="ChatTab"
+        component={ChatScreen}
+        options={{
+          tabBarLabel: 'Messages',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="chatbubbles" size={size || 22} color={color} />
+          ),
+        }}
+      />
+
+      <Tab.Screen
+        name="CompteTab"
+        component={CompteScreen}
+        options={{
+          tabBarLabel: 'Profil',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person" size={size || 22} color={color} />
+          ),
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+export default function RootNavigator() {
+  const { user } = useAuth();
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {/* Main Tabs */}
+        <Stack.Screen name="MainTabs" component={MainTabs} />
+
+        {/* Auth flow */}
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Register" component={RegisterScreen} />
+
+        {/* Client Flow */}
+        <Stack.Screen name="Services" component={ServicesScreen} />
+        <Stack.Screen name="ServiceDetail" component={ServiceDetailScreen} />
+        <Stack.Screen name="BookingWizard" component={BookingWizardScreen} />
+        <Stack.Screen name="SmartMatch" component={SmartMatchScreen} />
+        <Stack.Screen name="Secteurs" component={SecteursScreen} />
+        <Stack.Screen name="Ateliers" component={AteliersScreen} />
+        <Stack.Screen name="Reservations" component={ReservationsScreen} />
+        <Stack.Screen name="Evaluer" component={EvaluerScreen} />
+        <Stack.Screen name="AbonnementClient" component={AbonnementClientScreen} />
+
+        {/* Prestataire Flow */}
+        <Stack.Screen name="Dashboard" component={DashboardScreen} />
+        <Stack.Screen name="MesServices" component={MesServicesScreen} />
+        <Stack.Screen name="AjouterService" component={AjouterServiceScreen} />
+        <Stack.Screen name="MonAtelier" component={AtelierScreen} />
+        <Stack.Screen name="MonAbonnement" component={AbonnementScreen} />
+
+        {/* Shared Flow */}
+        <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="Compte" component={CompteScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
