@@ -594,44 +594,7 @@ export default function HomeMobile() {
             </div>
 
 
-            {/* Estimateur IA */}
-            <div
-              onClick={() => {
-                if (!user) {
-                  navigate('/login');
-                } else {
-                  window.dispatchEvent(new CustomEvent('open_chatbot_query', { detail: { query: 'Je souhaite estimer le coût moyen de travaux à Lomé' } }));
-                }
-              }}
-              style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                borderRadius: 18,
-                padding: 14,
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-            >
-              <div style={{
-                width: 38, height: 38, borderRadius: 12,
-                background: 'linear-gradient(135deg, #10b981, #047857)',
-                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(16, 185, 129, 0.3)'
-              }}>
-                <i className="bi bi-calculator-fill" />
-              </div>
-              <div>
-                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Estimateur Budget</strong>
-                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Tarifs moyens à Lomé</span>
-              </div>
-            </div>
 
-            {/* Carte Ateliers */}
             <div
               onClick={() => navigate('/ateliers')}
               style={{

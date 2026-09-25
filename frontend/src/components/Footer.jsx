@@ -42,7 +42,8 @@ export default function Footer() {
                 ['/', 'Accueil'],
                 ['/services', 'Services'],
                 ['/prestataires', 'Prestataires'],
-                ['/register', 'Inscription'],
+                ['/conditions-generales', 'Conditions Générales (CGU)'],
+                ['/remboursements', 'Remboursements & Réclamations'],
                 ['/politique-confidentialite', 'Politique de Confidentialité'],
               ].map(([to, label]) => (
                 <li key={to}>
