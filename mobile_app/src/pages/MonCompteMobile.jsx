@@ -71,6 +71,10 @@ export default function MonCompteMobile() {
   const [transactionsList, setTransactionsList] = useState([]);
   const [loadingTransactions, setLoadingTransactions] = useState(false);
 
+  // Legal Modal State
+  const [showLegal, setShowLegal] = useState(false);
+
+
   const fetchFavorites = () => {
     setLoadingFavorites(true);
     api.get('/favoris/')
@@ -1117,6 +1121,25 @@ export default function MonCompteMobile() {
             <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
           </div>
 
+          {/* --- LEGAL & CGU --- */}
+          <div
+            onClick={() => setShowLegal(true)}
+            className="mb-card"
+            style={{ background: 'var(--mb-card)', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(59,130,246,0.15)', color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <i className="bi bi-shield-check" style={{ fontSize: '1.2rem' }} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--mb-text-main)' }}>Informations Légales & CGU</div>
+                <div style={{ color: 'var(--mb-text-muted)', fontSize: '0.78rem' }}>CGU, confidentialité et garanties</div>
+              </div>
+            </div>
+            <i className="bi bi-chevron-right" style={{ color: 'var(--mb-text-sub)' }} />
+          </div>
+
+
           {/* Logout Button */}
           <button
             type="button"
@@ -1454,6 +1477,90 @@ export default function MonCompteMobile() {
           </div>
         </div>
       )}
+
+      {/* --- MODALE : INFORMATIONS LÉGALES & CGU --- */}
+      {showLegal && (
+        <div
+          onClick={() => setShowLegal(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 9999,
+            background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center'
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: '#0f1e33',
+              border: '1px solid var(--mb-border)',
+              borderRadius: '24px 24px 0 0',
+              padding: '28px 24px 40px',
+              width: '100%', maxWidth: 480,
+              maxHeight: '80vh', overflowY: 'auto'
+            }}
+          >
+            {/* Drag handle */}
+            <div style={{ width: 40, height: 4, borderRadius: 2, background: '#1e293b', margin: '0 auto 20px' }} />
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
+              <div style={{
+                width: 44, height: 44, borderRadius: 14,
+                background: 'rgba(56,189,248,0.15)', color: '#38bdf8',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', flexShrink: 0
+              }}>
+                <i className="bi bi-shield-check" />
+              </div>
+              <div>
+                <h3 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 800, color: 'var(--mb-text-main)', margin: 0 }}>
+                  Cadre Légal & Engagements
+                </h3>
+                <p style={{ color: 'var(--mb-text-sub)', fontSize: '0.8rem', margin: '2px 0 0' }}>
+                  Conformité Togo & République Togolaise
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
+              <div style={{ background: 'var(--mb-card)', borderRadius: 16, padding: 16, border: '1px solid rgba(255,255,255,0.04)' }}>
+                <h4 style={{ margin: '0 0 6px', fontSize: '0.92rem', fontWeight: 800, color: '#38bdf8' }}>
+                  1. Rôle d'intermédiation technique
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--mb-text-muted)', lineHeight: 1.5 }}>
+                  Service Market connecte les clients avec des prestataires indépendants vérifiés à Lomé et dans tout le Togo. Les prestations sont exécutées sous la responsabilité directe de l'artisan.
+                </p>
+              </div>
+
+              <div style={{ background: 'var(--mb-card)', borderRadius: 16, padding: 16, border: '1px solid rgba(255,255,255,0.04)' }}>
+                <h4 style={{ margin: '0 0 6px', fontSize: '0.92rem', fontWeight: 800, color: '#10b981' }}>
+                  2. Paiements Sécurisés & Séquestre
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--mb-text-muted)', lineHeight: 1.5 }}>
+                  Vos acomptes et règlements T-Money / Moov Flooz sont sécurisés par notre système de séquestre jusqu'à validation de conformité des travaux.
+                </p>
+              </div>
+
+              <div style={{ background: 'var(--mb-card)', borderRadius: 16, padding: 16, border: '1px solid rgba(255,255,255,0.04)' }}>
+                <h4 style={{ margin: '0 0 6px', fontSize: '0.92rem', fontWeight: 800, color: '#f59e0b' }}>
+                  3. Remboursements & Arbitrage
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--mb-text-muted)', lineHeight: 1.5 }}>
+                  En cas d'annulation 2h avant le rendez-vous ou de non-présentation de l'artisan, le montant engagé vous est restitué intégralement sous 24h ouvrées.
+                </p>
+              </div>
+            </div>
+
+            <button
+              className="mb-btn mb-btn-secondary"
+              style={{ width: '100%' }}
+              onClick={() => setShowLegal(false)}
+            >
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
+
 
       {/* --- CUSTOM POPUP DIALOG SYSTEM --- */}
       {popup.show && (

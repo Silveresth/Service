@@ -11,8 +11,8 @@ class CompteSerializer(serializers.ModelSerializer):
         model = Compte
         fields = ['id', 'username', 'email', 'first_name', 'last_name',
                   'telephone', 'adresse', 'type_compte', 'is_staff', 'is_active', 'date_joined',
-                  'client_abonnement', 'photo_profil']
-        read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active']
+                  'client_abonnement', 'photo_profil', 'telephone_verifie']
+        read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active', 'telephone_verifie']
 
     def get_client_abonnement(self, obj):
         if obj.type_compte == 'client' and hasattr(obj, 'client_profile'):
@@ -170,6 +170,12 @@ class PrestataireSerializer(serializers.ModelSerializer):
                   'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges',
                   'statut_verification', 'document_identite', 'document_identite_url', 'document_certification', 'document_certification_url',
                   'type_lieu', 'nom_atelier', 'adresse', 'ville', 'jours_travail', 'moyen_transport', 'annees_experience']
+        # SÉCURITÉ : ces champs ne sont modifiables que par le backend (paiements,
+        # abonnements, validation KYC par un admin). Sans cela, un prestataire
+        # pouvait faire PATCH /prestataire/profil/ {"solde": 1000000} puis retirer l'argent.
+        read_only_fields = ['solde', 'type_abonnement', 'date_expiration_abonnement',
+                            'abonnement_paye_type', 'abonnement_paye_expiration',
+                            'statut_verification', 'document_identite', 'document_certification']
 
     def get_abonnements_payes(self, obj):
         from django.utils import timezone
@@ -211,28 +217,41 @@ class PrestataireSerializer(serializers.ModelSerializer):
             return url
         return None
 
+    def _stats(self, obj):
+        """Statistiques du prestataire calculées en UNE requête, mémorisées pour
+        toute la réponse (le contexte est partagé par les sérialiseurs imbriqués).
+        Avant : ~6 requêtes par élément dans les listes de services/ateliers (N+1)."""
+        cache = self.context.setdefault('_stats_prestataires', {}) if isinstance(self.context, dict) else {}
+        if obj.pk in cache:
+            return cache[obj.pk]
+        from django.db.models import Avg, Count, Q
+        stats = Prestataire.objects.filter(pk=obj.pk).aggregate(
+            services_count=Count('services', distinct=True),
+            reservations_count=Count('services__reservations', distinct=True),
+            terminees=Count('services__reservations', filter=Q(services__reservations__statut='terminee'), distinct=True),
+            note_moyenne=Avg('services__reservations__evaluation__note'),
+        )
+        cache[obj.pk] = stats
+        return stats
+
     def get_services_count(self, obj):
         if hasattr(obj, 'annotated_services_count'):
             return obj.annotated_services_count
-        return obj.services.count()
+        return self._stats(obj)['services_count']
 
     def get_note_moyenne(self, obj):
         if hasattr(obj, 'annotated_note_moyenne'):
             return obj.annotated_note_moyenne
-        from django.db.models import Avg
-        from .models import Evaluation
-        res = Evaluation.objects.filter(reservation__service__prestataire=obj).aggregate(Avg('note'))
-        return res['note__avg'] if res['note__avg'] else None
+        return self._stats(obj)['note_moyenne'] or None
 
     def get_reservations_count(self, obj):
         if hasattr(obj, 'annotated_reservations_count'):
             return obj.annotated_reservations_count
-        from .models import Reservation
-        return Reservation.objects.filter(service__prestataire=obj).count()
+        return self._stats(obj)['reservations_count']
 
     def get_badges(self, obj):
         badges_list = []
-        
+
         # 1. Top Prestataire (Note moyenne >= 4.5 et au moins 3 réservations)
         note = self.get_note_moyenne(obj)
         res_count = self.get_reservations_count(obj)
@@ -247,8 +266,7 @@ class PrestataireSerializer(serializers.ModelSerializer):
             })
             
         # 2. Très Réactif (Ratio de complétion des interventions >= 80% sur au moins 3 réservations)
-        from .models import Reservation
-        completed_res = Reservation.objects.filter(service__prestataire=obj, statut='terminee').count()
+        completed_res = self._stats(obj)['terminees']
         if res_count >= 3 and completed_res / res_count >= 0.8:
             badges_list.append({
                 'id': 'tres_reactif',
@@ -304,6 +322,29 @@ class PrestataireSerializer(serializers.ModelSerializer):
         return badges_list
 
 
+class PublicCompteSerializer(serializers.ModelSerializer):
+    """Identité publique d'un utilisateur : jamais d'email, téléphone ni adresse."""
+    class Meta:
+        model = Compte
+        fields = ['id', 'username', 'first_name', 'last_name', 'photo_profil', 'date_joined']
+        read_only_fields = fields
+
+
+class PublicPrestataireSerializer(PrestataireSerializer):
+    """Profil prestataire exposé publiquement (listes de services, ateliers,
+    favoris, page profil). Exclut le solde, les numéros Mobile Money, les
+    documents KYC et l'historique d'abonnement, qui fuyaient auparavant
+    dans chaque réponse publique."""
+    user = PublicCompteSerializer(read_only=True)
+
+    class Meta(PrestataireSerializer.Meta):
+        fields = ['id', 'user', 'specialite', 'photo', 'photo_url',
+                  'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
+                  'type_abonnement', 'badges', 'statut_verification',
+                  'type_lieu', 'nom_atelier', 'ville', 'jours_travail', 'moyen_transport', 'annees_experience']
+        read_only_fields = fields
+
+
 class DemandeRetraitSerializer(serializers.ModelSerializer):
     prestataire_nom = serializers.SerializerMethodField()
 
@@ -318,7 +359,17 @@ class DemandeRetraitSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Le montant du retrait doit être strictement supérieur à 0.")
         if value < 100:
             raise serializers.ValidationError("Le montant minimum de retrait est de 100 FCFA.")
+        if value != value.to_integral_value():
+            # Le franc CFA (XOF) n'a pas de subdivision : montants entiers uniquement (ISO 4217)
+            raise serializers.ValidationError("Le montant doit être un nombre entier de FCFA.")
         return value
+
+    def validate_numero_paiement(self, value):
+        from .utils import normaliser_telephone_togo
+        numero = normaliser_telephone_togo(value)
+        if not numero:
+            raise serializers.ValidationError("Numéro Mobile Money togolais invalide (8 chiffres).")
+        return numero
 
     def get_prestataire_nom(self, obj):
         user = obj.prestataire.user
@@ -356,8 +407,8 @@ class ServiceImageSerializer(serializers.ModelSerializer):
 
 # ── Service ──────────────────────────────────────────────────────
 class ServiceSerializer(serializers.ModelSerializer):
-    # Fournit directement les infos user du prestataire, pour éviter tout soucis de shape côté frontend.
-    prestataire = PrestataireSerializer(read_only=True)
+    # Profil public uniquement (pas de solde, KYC, téléphone…)
+    prestataire = PublicPrestataireSerializer(read_only=True)
 
     prestataire_id = serializers.IntegerField(source='prestataire.id', read_only=True)
     prestataire_nom = serializers.SerializerMethodField()
@@ -524,11 +575,20 @@ class EvaluationSerializer(serializers.ModelSerializer):
         return None
 
     def get_client(self, obj):
+        """Nom de l'auteur de l'avis. Publiquement : « Prénom N. » (pratique
+        standard de protection des données pour les avis) ; nom complet pour
+        les administrateurs uniquement."""
         try:
             res = self._get_first_reservation(obj)
             if res and res.client:
                 user = res.client.user
-                return user.get_full_name() or user.username
+                request = self.context.get('request')
+                if request and request.user.is_authenticated and request.user.is_staff:
+                    return user.get_full_name() or user.username
+                if user.first_name:
+                    initiale = f" {user.last_name[0].upper()}." if user.last_name else ''
+                    return f"{user.first_name}{initiale}"
+                return user.username
         except Exception:
             pass
         return None
@@ -670,7 +730,13 @@ class ReservationSerializer(serializers.ModelSerializer):
                   'prestataire_latitude', 'prestataire_longitude', 'prestataire_adresse',
                   'photo_1_url', 'photo_2_url', 'photo_3_url', 'photo_4_url', 'photo_5_url',
                   'video_url', 'audio_url']
-        read_only_fields = ['id', 'date_res', 'confirmation']
+        # SÉCURITÉ : statut, montant et champs financiers/litige ne changent que
+        # via les actions dédiées (confirmer, fixer_prix, paiement, litige…).
+        # Avant, un client pouvait faire PATCH {"montant": 1} après la fixation
+        # du prix, ou créer une réservation directement « confirmee ».
+        read_only_fields = ['id', 'date_res', 'confirmation', 'statut', 'montant', 'prix_fixe',
+                            'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
+                            'latitude_live', 'longitude_live']
 
     def get_paiement_id(self, obj):
         return obj.paiement.id if obj.paiement else None
@@ -754,7 +820,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
 # ── Atelier ──────────────────────────────────────────────────────
 class AtelierSerializer(serializers.ModelSerializer):
-    prestataire = PrestataireSerializer(read_only=True)
+    prestataire = PublicPrestataireSerializer(read_only=True)
 
     class Meta:
         model = Atelier
@@ -868,7 +934,7 @@ class SignalementSerializer(serializers.ModelSerializer):
 
 
 class FavoriSerializer(serializers.ModelSerializer):
-    prestataire_details = PrestataireSerializer(source='prestataire', read_only=True)
+    prestataire_details = PublicPrestataireSerializer(source='prestataire', read_only=True)
     
     class Meta:
         model = Favori

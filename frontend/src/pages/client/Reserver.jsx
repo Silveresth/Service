@@ -948,8 +948,7 @@ export default function Reserver() {
                             <span style={{ color: '#b91c1c', fontSize: '0.88rem', fontWeight: 700 }}>{errorMsg}</span>
                           </div>
                         )}
-                        </div>
-                      )}
+                      </div>
 
                       <div style={{ display: 'flex', gap: 12 }}>
                         <button onClick={() => setEtape('details')} style={{ padding: '13px 20px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>

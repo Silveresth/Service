@@ -50,6 +50,10 @@ import AdminAllRetraits from './pages/admin/AdminAllRetraits';
 import PrivateRoute from './components/PrivateRoute';
 import PrestataireProfile from './pages/public/PrestataireProfile';
 import PolitiqueConfidentialite from './pages/public/PolitiqueConfidentialite';
+import TermsConditions from './pages/public/TermsConditions';
+import RefundPolicy from './pages/public/RefundPolicy';
+import NotFound from './pages/public/NotFound';
+import CookieBanner from './components/CookieBanner';
 import api from './api/axios';
 
 
@@ -175,9 +179,15 @@ function AppContent() {
           <Route path="/inscription-client" element={<Register />} />
           <Route path="/inscription-prestataire" element={<RegisterPrestataire />} />
           <Route path="/politique-confidentialite" element={<PolitiqueConfidentialite />} />
+          <Route path="/conditions-generales" element={<TermsConditions />} />
+          <Route path="/cgu" element={<TermsConditions />} />
+          <Route path="/remboursements" element={<RefundPolicy />} />
+          <Route path="/reclamation" element={<RefundPolicy />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <Footer />
+      <CookieBanner />
       <Chatbot />
       <InAppCallScreen />
       {/* Mobile Bottom Navigation — visible only on small screens */}

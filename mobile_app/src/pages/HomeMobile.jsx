@@ -594,13 +594,44 @@ export default function HomeMobile() {
             </div>
 
 
-            {/* Estimateur IA */}
+
+            <div
+              onClick={() => navigate('/ateliers')}
+              style={{
+                background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
+                border: '1px solid rgba(168, 85, 247, 0.25)',
+                borderRadius: 18,
+                padding: 14,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+            >
+              <div style={{
+                width: 38, height: 38, borderRadius: 12,
+                background: 'linear-gradient(135deg, #a855f7, #7e22ce)',
+                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(168, 85, 247, 0.3)'
+              }}>
+                <i className="bi bi-geo-alt-fill" />
+              </div>
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Carte Ateliers</strong>
+                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Trouvez autour de vous</span>
+              </div>
+            </div>
+
+            {/* Grille des Tarifs Lomé */}
             <div
               onClick={() => {
                 if (!user) {
                   navigate('/login');
                 } else {
-                  window.dispatchEvent(new CustomEvent('open_chatbot_query', { detail: { query: 'Je souhaite estimer le coût moyen de travaux à Lomé' } }));
+                  window.dispatchEvent(new CustomEvent('open_chatbot_query', { detail: { query: 'Quels sont les tarifs moyens des artisans et prestations à Lomé ?' } }));
                 }
               }}
               style={{
@@ -626,43 +657,13 @@ export default function HomeMobile() {
                 <i className="bi bi-calculator-fill" />
               </div>
               <div>
-                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Estimateur Budget</strong>
-                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Tarifs moyens à Lomé</span>
-              </div>
-            </div>
-
-            {/* Carte Ateliers */}
-            <div
-              onClick={() => navigate('/ateliers')}
-              style={{
-                background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.15) 0%, rgba(13, 21, 39, 0.4) 100%)',
-                border: '1px solid rgba(168, 85, 247, 0.25)',
-                borderRadius: 18,
-                padding: 14,
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-              onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-            >
-              <div style={{
-                width: 38, height: 38, borderRadius: 12,
-                background: 'linear-gradient(135deg, #a855f7, #7e22ce)',
-                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.2rem', boxShadow: '0 4px 10px rgba(16, 185, 129, 0.3)'
-              }}>
-                <i className="bi bi-geo-alt-fill" />
-              </div>
-              <div>
-                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Carte Ateliers</strong>
-                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Trouvez autour de vous</span>
+                <strong style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--mb-text-main)' }}>Grille des Tarifs</strong>
+                <span style={{ fontSize: '0.72rem', color: 'var(--mb-text-muted)' }}>Estimations Lomé & Togo</span>
               </div>
             </div>
           </div>
         </div>
+
 
         {/* Secteurs / Categories Section */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0 12px' }}>

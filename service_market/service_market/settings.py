@@ -28,13 +28,19 @@ else:
 # combiné à CORS_ALLOW_CREDENTIALS=True, ça permettait à n'importe quel
 # site web de faire des requêtes authentifiées vers cette API.
 CORS_ALLOWED_ORIGINS = [
-    o.strip() for o in config('CORS_ALLOWED_ORIGINS', default='').split(',') if o.strip()
+    o.strip() for o in config(
+        'CORS_ALLOWED_ORIGINS',
+        default='https://servicemarket.tg,https://www.servicemarket.tg'
+    ).split(',') if o.strip()
 ]
-# Schémas additionnels nécessaires pour l'app mobile Capacitor.
+FRONTEND_URL = config('FRONTEND_URL', default='https://apk-back.onrender.com').rstrip('/')
+if FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
+# Schémas des apps mobiles (Capacitor / WebView). L'ancien motif
+# « https://*.onrender.com » autorisait N'IMPORTE QUEL site hébergé sur Render.
 CORS_ALLOWED_ORIGIN_REGEXES = [
-    r'^capacitor://.*$',
+    r'^capacitor://localhost$',
     r'^https?://localhost(:[0-9]+)?$',
-    r'^https://.*\.onrender\.com$',
 ]
 if DEBUG:
     CORS_ALLOWED_ORIGINS += [
@@ -112,6 +118,9 @@ REST_FRAMEWORK = {
         'user': '120/min',
         'login': '10/min',       # utilisé sur /auth/login/ et /auth/register/
         'chatbot': '20/min',     # utilisé sur /chatbot/ (appel API IA payant)
+        'paiement': '10/min',    # initiations de paiement Mobile Money
+        'appel': '10/min',       # démarrages d'appels audio internes
+        'otp': '20/hour',        # envoi / saisie des codes à usage unique
     },
 }
 
@@ -121,11 +130,39 @@ ROOT_URLCONF = 'service_market.urls'
 # ─── PayGate Global ───────────────────────────────────────────────────────────
 PAYGATE_TOKEN = config('PAYGATE_TOKEN', default='')
 GOOGLE_CLIENT_ID = config('GOOGLE_CLIENT_ID', default='')
+# Tous les Client IDs OAuth de l'application (web + Android + iOS), séparés par
+# des virgules. Les jetons Google dont l'audience n'est pas dans cette liste sont rejetés.
+GOOGLE_ALLOWED_CLIENT_IDS = [c.strip() for c in config(
+    'GOOGLE_ALLOWED_CLIENT_IDS',
+    default=','.join([
+        '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com',
+        '933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com',
+        '1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com',
+        '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com',
+        '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com',
+    ])
+).split(',') if c.strip()]
+if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_ID not in GOOGLE_ALLOWED_CLIENT_IDS:
+    GOOGLE_ALLOWED_CLIENT_IDS.append(GOOGLE_CLIENT_ID)
 # Secret partagé pour vérifier l'authenticité des callbacks PayGate entrants.
 # Doit être ajouté dans l'URL de callback configurée côté PayGate, ex:
 # https://apk-back.onrender.com/api/paiement/callback/?secret=XXXX
 PAYGATE_CALLBACK_SECRET = config('PAYGATE_CALLBACK_SECRET', default='')
 PAYGATE_CALLBACK_PATH = "/api/paiement/callback/"
+
+# ─── Appels audio internes (WebRTC) ──────────────────────────────────────────
+# STUN public suffit en Wi-Fi ; sur réseau mobile (3G/4G), un serveur TURN est
+# indispensable pour traverser les NAT des opérateurs. Renseignez TURN_URLS
+# (ex. "turn:global.relay.metered.ca:80,turns:global.relay.metered.ca:443"),
+# TURN_USERNAME et TURN_CREDENTIAL (fournisseur TURN ou serveur coturn).
+WEBRTC_ICE_SERVERS = [{'urls': ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}]
+_turn_urls = [u.strip() for u in config('TURN_URLS', default='').split(',') if u.strip()]
+if _turn_urls:
+    WEBRTC_ICE_SERVERS.append({
+        'urls': _turn_urls,
+        'username': config('TURN_USERNAME', default=''),
+        'credential': config('TURN_CREDENTIAL', default=''),
+    })
 
 # ─── SMS (Twilio principal → Semoa fallback réseau Togo) ──────────────────────
 # Ces variables étaient utilisées par service/utils_notifications.py via
@@ -137,8 +174,13 @@ TWILIO_FROM = config('TWILIO_FROM', default='')
 SEMOA_API_KEY = config('SEMOA_API_KEY', default='')
 SEMOA_SENDER = config('SEMOA_SENDER', default='ServiceMkt')
 
-# Activer la simulation des paiements sans activer DEBUG=True (pour test sur Render)
-SIMULATE_PAYMENTS = config('SIMULATE_PAYMENTS', default=False, cast=bool) 
+# Simulation des paiements (environnement de TEST uniquement). Quand elle est
+# active, aucun argent réel ne circule : les retraits sont donc refusés.
+SIMULATE_PAYMENTS = config('SIMULATE_PAYMENTS', default=False, cast=bool)
+if SIMULATE_PAYMENTS and not DEBUG:
+    logging.getLogger(__name__).warning(
+        "SIMULATE_PAYMENTS actif hors DEBUG : paiements fictifs, retraits désactivés. "
+        "Ne JAMAIS laisser cette option en production réelle.")
 
 # ─── CHANNELS (WebSocket) ─────────────────────────────────────────────────────
 ASGI_APPLICATION = 'service_market.asgi.application'
@@ -283,6 +325,39 @@ CHANNEL_LAYERS = {
     },
 }
 
+# Plusieurs instances (scaling horizontal) : InMemoryChannelLayer ne partage pas
+# les messages entre processus (chat, notifications et signalisation des appels).
+# Activer explicitement Redis avec USE_REDIS_CHANNEL_LAYER=1 + REDIS_URL (Redis
+# stable et payant recommandé ; voir plus haut les problèmes rencontrés avec Upstash).
+if config('USE_REDIS_CHANNEL_LAYER', default=False, cast=bool) and REDIS_URL:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                'hosts': [_redis_host_config],
+                'capacity': 1500,
+                'expiry': 30,
+            },
+        },
+    }
+
+# ── Suivi des erreurs (Sentry) : actif uniquement si SENTRY_DSN est défini ──
+SENTRY_DSN = config('SENTRY_DSN', default='')
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration()],
+            traces_sample_rate=config('SENTRY_TRACES_SAMPLE_RATE', default=0.05, cast=float),
+            send_default_pii=False,  # ni IP, ni cookies, ni utilisateur complet (RGPD)
+            environment='development' if DEBUG else 'production',
+        )
+    except ImportError:
+        pass
+
 from corsheaders.defaults import default_headers
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
@@ -357,10 +432,15 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
+    # HSTS : force HTTPS côté navigateur (1 an)
+    SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -378,12 +458,6 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-# Configuration paiements Flooz/Mix (Togo)
-FLOOZ_ADMIN_NUM = config('FLOOZ_ADMIN_NUM', default='97430290')
-MIX_ADMIN_NUM = config('MIX_ADMIN_NUM', default='93354922')
-FEE_PERCENT = 0.03  # 3% frais
-PHONE_PREFIX = '228'  # Togo
-
 # Configuration E-mail (SMTP réel si configuré, sinon console pour dev)
 _email_host = config('EMAIL_HOST', default='')
 if _email_host:
@@ -397,9 +471,7 @@ else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@servicemarket.tg')
-FRONTEND_URL = config('FRONTEND_URL', default='https://apk-back.onrender.com')
 RESEND_API_KEY = config('RESEND_API_KEY', default='')
-FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')
 
 # Logging
 import os as _os
@@ -435,11 +507,9 @@ LOGGING = {
 }
 
 CSRF_TRUSTED_ORIGINS = [
-    'https://apk-back.onrender.com',
-    'https://*.onrender.com',
+    FRONTEND_URL,
     'capacitor://localhost',
     'http://localhost',
-    'http://192.168.100.62:3001',
 ]
 
 _extra_csrf = config('CSRF_TRUSTED_ORIGINS', default='')

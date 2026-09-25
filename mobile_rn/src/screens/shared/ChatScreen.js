@@ -1,0 +1,772 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
+  FlatList,
+  Linking,
+} from 'react-native';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import {
+  useAudioRecorder,
+  useAudioRecorderState,
+  AudioModule,
+  RecordingPresets,
+  setAudioModeAsync,
+} from 'expo-audio';
+import Header from '../../components/Header';
+import SkeletonList from '../../components/Skeleton';
+import MediaLightbox, { AudioPlayerInline } from '../../components/MediaLightbox';
+import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
+import api from '../../api/axios';
+import { on } from '../../utils/events';
+import { getStatusCfg, getClientName, getPrestataireName, getMediaUrl, extractList, apiError } from '../../utils/reservation';
+
+const CHAT_COLORS = ['#10b981', '#3b82f6', '#ec4899', '#f59e0b', '#a855f7', '#0284c7'];
+const CHAT_OPEN_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'terminee'];
+const CHAT_CLOSED_STATUTS = ['terminee', 'annulee'];
+// Appel interne possible une fois la réservation confirmée (mêmes règles que le backend)
+const APPEL_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'en_litige'];
+
+const isChatAllowed = (r) => !!r && (r.confirmation || CHAT_OPEN_STATUTS.includes(r.statut));
+
+const getInitials = (name) =>
+  (name || '')
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2) || 'AB';
+
+const formatTime = (dateStr) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  const diff = Math.floor((Date.now() - d) / 1000);
+  if (diff < 86400) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (diff < 172800) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+};
+
+const formatSeconds = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+const isVideoUrl = (url) => {
+  if (!url) return false;
+  const u = url.toLowerCase().split('?')[0];
+  return /\.(mp4|webm|mov|m4v|3gp|ogg)$/.test(u) || u.includes('/video/');
+};
+
+// Rend les URLs cliquables dans le texte
+function LinkedText({ text, style, linkColor }) {
+  const parts = text.split(/(https?:\/\/[^\s]+)/g);
+  return (
+    <Text style={style}>
+      {parts.map((part, i) =>
+        /^https?:\/\//.test(part) ? (
+          <Text key={i} style={{ color: linkColor, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(part)}>
+            {part}
+          </Text>
+        ) : (
+          part
+        )
+      )}
+    </Text>
+  );
+}
+
+export default function ChatScreen({ navigation, route }) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { showToast } = useNotification();
+
+  const [reservations, setReservations] = useState([]);
+  const [loadingRes, setLoadingRes] = useState(true);
+  const [activeRes, setActiveRes] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const [inputText, setInputText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [lightboxMedia, setLightboxMedia] = useState(null);
+
+  const pollRef = useRef(null);
+  const flatListRef = useRef(null);
+  const openedParamRef = useRef(null);
+
+  // Note vocale (expo-audio)
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder);
+  const [isRecording, setIsRecording] = useState(false);
+  const recordingSeconds = Math.floor((recorderState.durationMillis || 0) / 1000);
+
+  const isPrestataire = user?.type_compte === 'prestataire';
+  const getPartnerName = (r) => (isPrestataire ? getClientName(r) : getPrestataireName(r));
+
+  /* ── Réservations (= conversations) ─────────────────────────────────── */
+  const fetchReservations = useCallback(async () => {
+    if (!user) {
+      setLoadingRes(false);
+      return;
+    }
+    try {
+      const res = await api.get('/reservations/');
+      setReservations(extractList(res.data).filter((r) => !['refusee', 'annulee'].includes(r.statut)));
+    } catch (err) {
+      console.warn('[Chat] Erreur réservations:', err?.message);
+    } finally {
+      setLoadingRes(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchReservations();
+  }, [fetchReservations]);
+
+  /* ── Messages ───────────────────────────────────────────────────────── */
+  // initialLoad = true → spinner + erreurs ; false → rafraîchissement silencieux
+  const fetchMessages = useCallback(async (resId, initialLoad = false) => {
+    if (initialLoad) {
+      setChatError('');
+      setLoadingMsgs(true);
+    }
+    try {
+      const res = await api.get(`/reservations/${resId}/messages/`);
+      const data = extractList(res.data);
+      // Conserver les messages locaux encore en cours d'envoi
+      setMessages((prev) => [...data, ...prev.filter((m) => m._pending)]);
+    } catch (err) {
+      if (initialLoad) {
+        setChatError(apiError(err, 'Impossible de charger les messages.'));
+        setMessages([]);
+      }
+    } finally {
+      if (initialLoad) setLoadingMsgs(false);
+    }
+  }, []);
+
+  const openChat = useCallback(
+    (res) => {
+      setActiveRes(res);
+      setMessages([]);
+      setInputText('');
+      fetchMessages(res.id, true);
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = setInterval(() => fetchMessages(res.id, false), 5000);
+    },
+    [fetchMessages]
+  );
+
+  const closeChat = () => {
+    setActiveRes(null);
+    setMessages([]);
+    setChatError('');
+    if (pollRef.current) clearInterval(pollRef.current);
+    if (route.params?.reservationId) navigation.setParams({ reservationId: undefined });
+  };
+
+  useEffect(() => () => pollRef.current && clearInterval(pollRef.current), []);
+
+  // Ouverture directe depuis une réservation / notification
+  useEffect(() => {
+    const target = route.params?.reservationId;
+    if (!target || !reservations.length || openedParamRef.current === target) return;
+    const found = reservations.find((r) => String(r.id) === String(target));
+    if (found) {
+      openedParamRef.current = target;
+      openChat(found);
+    }
+  }, [route.params?.reservationId, reservations, openChat]);
+
+  // Temps réel : notification de chat → rafraîchir la conversation ouverte
+  useEffect(
+    () =>
+      on('ws_message', (data) => {
+        if (data?.type === 'notification' && data.notif_type === 'chat' && activeRes) {
+          fetchMessages(activeRes.id, false);
+        }
+      }),
+    [activeRes, fetchMessages]
+  );
+
+  /* ── Envoi texte ────────────────────────────────────────────────────── */
+  const handleSend = async () => {
+    const text = inputText.trim();
+    if (!text || !activeRes || sending) return;
+    setInputText('');
+    setSending(true);
+    const tempId = `temp-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: tempId, contenu: text, sender: { id: user?.id, username: user?.username }, date_envoi: new Date().toISOString(), _pending: true },
+    ]);
+    try {
+      const res = await api.post(`/reservations/${activeRes.id}/messages/`, { contenu: text });
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? res.data : m)));
+    } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setInputText(text);
+      setChatError(apiError(err, "Erreur lors de l'envoi."));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  /* ── Envoi média (image, vidéo, audio) ──────────────────────────────── */
+  const sendMedia = async ({ uri, field, name, type }) => {
+    if (!activeRes || sending) return;
+    setSending(true);
+    const tempId = `temp-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        contenu: '',
+        sender: { id: user?.id, username: user?.username },
+        date_envoi: new Date().toISOString(),
+        _pending: true,
+        ...(field === 'audio' ? { audio_url: uri } : { image_url: uri, _isVideo: type?.startsWith('video') }),
+      },
+    ]);
+    try {
+      const formData = new FormData();
+      formData.append(field, { uri, name, type });
+      formData.append('contenu', '');
+      const res = await api.post(`/reservations/${activeRes.id}/messages/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? res.data : m)));
+    } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setChatError(apiError(err, "Erreur lors de l'envoi du fichier."));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const sendPickedAsset = (asset) => {
+    const isVideo = asset.type === 'video';
+    const ext = (asset.fileName?.split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase();
+    // Comme la version Capacitor : photo ET vidéo passent par le champ "image"
+    sendMedia({
+      uri: asset.uri,
+      field: 'image',
+      name: asset.fileName || `${isVideo ? 'video' : 'photo'}_${Date.now()}.${ext}`,
+      type: asset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'),
+    });
+  };
+
+  const openCamera = async (mode) => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        setChatError("Impossible d'accéder à la caméra : permission refusée.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: mode === 'video' ? ['videos'] : ['images'],
+        quality: 0.85,
+        videoMaxDuration: 60,
+      });
+      if (!result.canceled && result.assets?.[0]) sendPickedAsset(result.assets[0]);
+    } catch (e) {
+      setChatError("Impossible d'accéder à la caméra.");
+    }
+  };
+
+  const openGallery = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        showToast("Permission d'accès aux photos requise.", 'warning');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.85 });
+      if (!result.canceled && result.assets?.[0]) sendPickedAsset(result.assets[0]);
+    } catch (e) {
+      showToast('Erreur lors de la sélection du média.', 'error');
+    }
+  };
+
+  /* ── Note vocale ────────────────────────────────────────────────────── */
+  const startRecording = async () => {
+    try {
+      const status = await AudioModule.requestRecordingPermissionsAsync();
+      if (!status.granted) {
+        setChatError("Permission microphone refusée. Autorisez l'accès dans les paramètres.");
+        return;
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setIsRecording(true);
+      setChatError('');
+    } catch (e) {
+      setChatError(`Erreur microphone : ${e?.message || e}`);
+    }
+  };
+
+  const stopRecording = async (send) => {
+    try {
+      await recorder.stop();
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+    } catch (e) {}
+    setIsRecording(false);
+    const uri = recorder.uri;
+    if (!send) return;
+    if (!uri || recordingSeconds < 1) {
+      setChatError('Enregistrement trop court ou vide.');
+      return;
+    }
+    sendMedia({ uri, field: 'audio', name: `note_vocale_${Date.now()}.m4a`, type: 'audio/m4a' });
+  };
+
+  const isMyMessage = (m) => (m.sender?.id ?? m.sender_id) === user?.id;
+
+  /* ── Non connecté ───────────────────────────────────────────────────── */
+  if (!user) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <Header title="Messages" showBack={false} navigation={navigation} />
+        <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border, margin: 16 }]}>
+          <Text style={{ fontSize: 40 }}>💬</Text>
+          <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Connexion requise</Text>
+          <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
+            Connectez-vous pour accéder à vos messages.
+          </Text>
+          <TouchableOpacity style={[styles.startBtn, { backgroundColor: theme.primary, marginTop: 16 }]} onPress={() => navigation.navigate('Login')}>
+            <Text style={{ color: '#ffffff', fontWeight: '800' }}>Se connecter</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  /* ── Vue conversation ───────────────────────────────────────────────── */
+  if (activeRes) {
+    const partnerName = getPartnerName(activeRes);
+    const cfg = getStatusCfg(activeRes.statut);
+    const chatAllowed = isChatAllowed(activeRes);
+    const chatClosed = CHAT_CLOSED_STATUTS.includes(activeRes.statut);
+
+    return (
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Header
+          title={partnerName}
+          showBack
+          onBack={closeChat}
+          navigation={navigation}
+          rightAction={
+            APPEL_STATUTS.includes(activeRes.statut) ? (
+              <TouchableOpacity
+                style={[styles.callHeaderBtn, { backgroundColor: 'rgba(16,185,129,0.15)' }]}
+                onPress={() => navigation.navigate('Call', { reservationId: activeRes.id, correspondant: partnerName })}
+                accessibilityLabel={`Appeler ${partnerName}`}
+              >
+                <Ionicons name="call" size={18} color="#10b981" />
+              </TouchableOpacity>
+            ) : null
+          }
+        />
+
+        {/* Info réservation */}
+        <View style={[styles.chatInfoBar, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+          <View style={[styles.infoAvatar, { backgroundColor: `${cfg.color}18`, borderColor: `${cfg.color}40` }]}>
+            <Text style={{ color: cfg.color, fontWeight: '800', fontSize: 13 }}>{getInitials(partnerName)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>
+              {activeRes.service?.nom || 'Service'}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+              <Ionicons name={cfg.icon} size={12} color={cfg.color} />
+              <Text style={{ color: cfg.color, fontSize: 11, fontWeight: '700' }}>{cfg.label}</Text>
+            </View>
+          </View>
+          <TouchableOpacity onPress={closeChat} style={{ padding: 4 }}>
+            <Ionicons name="close" size={20} color={theme.textSub} />
+          </TouchableOpacity>
+        </View>
+
+        {!!chatError && (
+          <View style={styles.errorBox}>
+            <Ionicons name="warning" size={16} color="#f87171" />
+            <Text style={{ color: '#f87171', fontSize: 13, flex: 1 }}>{chatError}</Text>
+            <TouchableOpacity onPress={() => setChatError('')}>
+              <Ionicons name="close" size={16} color="#f87171" />
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {loadingMsgs ? (
+          <View style={{ flex: 1, padding: 16 }}><SkeletonList count={5} lines={1} /></View>
+        ) : (
+          <FlatList
+            ref={flatListRef}
+            style={{ flex: 1 }}
+            data={messages}
+            keyExtractor={(item, idx) => String(item.id ?? idx)}
+            contentContainerStyle={{ padding: 16, paddingBottom: 20, flexGrow: 1 }}
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+            ListEmptyComponent={
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
+                <Text style={{ fontSize: 36 }}>✉️</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 8 }}>
+                  Aucun message pour le moment.{'\n'}Envoyez le premier !
+                </Text>
+              </View>
+            }
+            renderItem={({ item }) => {
+              const mine = isMyMessage(item);
+              const text = item.contenu || item.message || '';
+              const audioSrc = getMediaUrl(item.audio_url);
+              const imageSrc = getMediaUrl(item.image_url);
+              const isVideo = !!imageSrc && (item._isVideo || isVideoUrl(imageSrc));
+
+              return (
+                <View style={[styles.messageRow, mine ? styles.messageRowMe : styles.messageRowOther]}>
+                  <View
+                    style={[
+                      styles.bubble,
+                      { opacity: item._pending ? 0.7 : 1 },
+                      mine
+                        ? { backgroundColor: theme.primary, borderBottomRightRadius: 4 }
+                        : { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, borderBottomLeftRadius: 4 },
+                    ]}
+                  >
+                    {!mine && (
+                      <Text style={{ fontSize: 11, color: '#38bdf8', fontWeight: '700', marginBottom: 3 }}>
+                        {item.sender?.first_name || item.sender?.username || partnerName}
+                      </Text>
+                    )}
+                    {!!text && (
+                      <LinkedText
+                        text={text}
+                        style={[styles.bubbleText, { color: mine ? '#ffffff' : theme.textMain }]}
+                        linkColor={mine ? '#e0f2fe' : '#38bdf8'}
+                      />
+                    )}
+                    {!!audioSrc && (
+                      <View style={{ marginTop: text ? 8 : 0 }}>
+                        <AudioPlayerInline
+                          url={audioSrc}
+                          color={mine ? 'rgba(255,255,255,0.35)' : '#10b981'}
+                          textColor={mine ? '#ffffff' : theme.textMain}
+                        />
+                      </View>
+                    )}
+                    {!!imageSrc &&
+                      (isVideo ? (
+                        <TouchableOpacity
+                          style={[styles.videoPlaceholder, { marginTop: text ? 8 : 0 }]}
+                          onPress={() => setLightboxMedia({ url: imageSrc, type: 'video' })}
+                        >
+                          <Ionicons name="play-circle" size={44} color="rgba(255,255,255,0.9)" />
+                          <Text style={{ color: '#ffffff', fontSize: 11, marginTop: 4, fontWeight: '700' }}>Vidéo</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity activeOpacity={0.9} onPress={() => setLightboxMedia({ url: imageSrc, type: 'image' })}>
+                          <Image source={{ uri: imageSrc }} style={[styles.bubbleImage, { marginTop: text ? 8 : 0 }]} contentFit="cover" />
+                        </TouchableOpacity>
+                      ))}
+                    <View style={styles.bubbleFooter}>
+                      <Text style={[styles.bubbleTime, { color: mine ? 'rgba(255,255,255,0.75)' : theme.textSub }]}>
+                        {formatTime(item.date_envoi)}
+                      </Text>
+                      {mine && (
+                        <Ionicons name={item._pending ? 'time-outline' : 'checkmark-done'} size={12} color="rgba(255,255,255,0.85)" />
+                      )}
+                    </View>
+                  </View>
+                </View>
+              );
+            }}
+          />
+        )}
+
+        {/* Zone de saisie */}
+        {!chatAllowed ? (
+          <View style={[styles.lockBar, { marginBottom: insets.bottom + 8 }]}>
+            <Ionicons name="lock-closed" size={14} color="#f59e0b" />
+            <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600' }}>
+              Le chat sera disponible après confirmation de la réservation
+            </Text>
+          </View>
+        ) : chatClosed ? (
+          <View style={[styles.lockBar, { marginBottom: insets.bottom + 8, borderColor: theme.border, backgroundColor: theme.surface }]}>
+            <Ionicons name="lock-closed" size={14} color={theme.textSub} />
+            <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '600' }}>
+              Le chat est fermé pour les réservations terminées ou annulées
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.inputZone, { backgroundColor: theme.headerBg, borderTopColor: theme.border, paddingBottom: insets.bottom + 8 }]}>
+            {!isRecording && (
+              <View style={styles.mediaRow}>
+                {[
+                  { icon: 'camera-outline', label: 'Caméra', onPress: () => openCamera('photo') },
+                  { icon: 'videocam-outline', label: 'Vidéo', onPress: () => openCamera('video') },
+                  { icon: 'image-outline', label: 'Galerie', onPress: openGallery },
+                ].map((b) => (
+                  <TouchableOpacity
+                    key={b.label}
+                    style={[styles.mediaChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    onPress={b.onPress}
+                    disabled={sending}
+                  >
+                    <Ionicons name={b.icon} size={15} color={theme.textMuted} />
+                    <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>{b.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {isRecording ? (
+              <View style={[styles.recordingBar, { backgroundColor: theme.card, borderColor: 'rgba(239,68,68,0.4)' }]}>
+                <TouchableOpacity onPress={() => stopRecording(false)} style={styles.recCancelBtn}>
+                  <Ionicons name="trash" size={18} color="#ef4444" />
+                </TouchableOpacity>
+                <View style={styles.recRedDot} />
+                <Text style={[styles.recTimeText, { color: theme.textMain }]}>
+                  Enregistrement vocal... {formatSeconds(recordingSeconds)}
+                </Text>
+                <TouchableOpacity onPress={() => stopRecording(true)} style={[styles.recSendBtn, { backgroundColor: '#10b981' }]}>
+                  <Ionicons name="send" size={16} color="#ffffff" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.inputBar}>
+                <TextInput
+                  style={[styles.chatInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
+                  placeholder="Écrivez un message..."
+                  placeholderTextColor={theme.textSub}
+                  value={inputText}
+                  onChangeText={setInputText}
+                  onSubmitEditing={handleSend}
+                  multiline
+                />
+                {inputText.trim() ? (
+                  <TouchableOpacity style={[styles.sendBtn, { backgroundColor: '#10b981' }]} onPress={handleSend} disabled={sending}>
+                    {sending ? <ActivityIndicator size="small" color="#ffffff" /> : <Ionicons name="send" size={16} color="#ffffff" />}
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={[styles.sendBtn, { backgroundColor: theme.surface }]} onPress={startRecording} disabled={sending}>
+                    <Ionicons name="mic" size={18} color={theme.primary} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </View>
+        )}
+
+        <MediaLightbox media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
+      </KeyboardAvoidingView>
+    );
+  }
+
+  /* ── Liste des conversations ────────────────────────────────────────── */
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <Header title="Messages & Chat" showBack={false} navigation={navigation} onRefresh={fetchReservations} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}>
+        <View style={styles.inboxHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Messages</Text>
+          <View style={[styles.inboxCountBadge, { backgroundColor: theme.surface }]}>
+            <Text style={[styles.inboxCountText, { color: theme.primary }]}>
+              {reservations.length} réservation(s) active(s)
+            </Text>
+          </View>
+        </View>
+
+        {loadingRes ? (
+          <SkeletonList count={5} lines={1} avatar />
+        ) : reservations.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Ionicons name="chatbubbles-outline" size={48} color={theme.textSub} />
+            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucune conversation</Text>
+            <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
+              Vos échanges avec les prestataires apparaîtront ici après réservation.
+            </Text>
+            {!isPrestataire && (
+              <TouchableOpacity style={[styles.startBtn, { backgroundColor: theme.primary, marginTop: 16 }]} onPress={() => navigation.navigate('Services')}>
+                <Text style={{ color: '#ffffff', fontWeight: '800' }}>Trouver un artisan</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            {reservations.map((r, idx) => {
+              const partnerName = getPartnerName(r);
+              const cfg = getStatusCfg(r.statut);
+              const allowed = isChatAllowed(r);
+              const color = CHAT_COLORS[idx % CHAT_COLORS.length];
+              return (
+                <TouchableOpacity
+                  key={r.id}
+                  style={[styles.chatItem, { backgroundColor: theme.card, borderColor: theme.border, opacity: allowed ? 1 : 0.65 }]}
+                  onPress={() => openChat(r)}
+                  activeOpacity={0.8}
+                >
+                  <View style={[styles.chatAvatarBox, { backgroundColor: `${color}20`, borderColor: `${color}40` }]}>
+                    <Text style={{ color, fontWeight: '800', fontSize: 15 }}>{getInitials(partnerName)}</Text>
+                    {allowed && <View style={[styles.onlineBadge, { borderColor: theme.card }]} />}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={[styles.chatName, { color: theme.textMain }]} numberOfLines={1}>
+                        {partnerName}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: theme.textSub }}>{formatTime(r.date_res)}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 3 }}>
+                      <Text style={[styles.chatService, { color: theme.textMuted }]} numberOfLines={1}>
+                        {r.service?.nom || 'Réservation'}
+                      </Text>
+                      <View style={[styles.statusPill, { backgroundColor: `${cfg.color}18` }]}>
+                        <Ionicons name={cfg.icon} size={11} color={cfg.color} />
+                        <Text style={{ color: cfg.color, fontSize: 10, fontWeight: '700' }}>{cfg.label}</Text>
+                      </View>
+                    </View>
+                    {!allowed && (
+                      <Text style={{ color: '#f59e0b', fontSize: 11, marginTop: 3 }}>🔒 Chat disponible après confirmation</Text>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  inboxHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  callHeaderBtn: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  inboxCountBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  inboxCountText: { fontSize: 11, fontWeight: '800' },
+  emptyCard: { borderRadius: 20, borderWidth: 1, padding: 30, alignItems: 'center', marginTop: 20 },
+  emptyTitle: { fontSize: 16, fontWeight: '800', marginTop: 10 },
+  startBtn: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 },
+  chatItem: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 16, borderWidth: 1, gap: 12 },
+  chatAvatarBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  onlineBadge: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#10b981',
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    borderWidth: 2,
+  },
+  chatName: { fontSize: 14, fontWeight: '800', flex: 1, marginRight: 8 },
+  chatService: { fontSize: 12, flex: 1, marginRight: 8 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  chatInfoBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 1 },
+  infoAvatar: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    margin: 12,
+    marginBottom: 0,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.2)',
+    backgroundColor: 'rgba(239,68,68,0.1)',
+  },
+  messageRow: { flexDirection: 'row', marginVertical: 4 },
+  messageRowMe: { justifyContent: 'flex-end' },
+  messageRowOther: { justifyContent: 'flex-start' },
+  bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 16 },
+  bubbleText: { fontSize: 14, lineHeight: 20 },
+  bubbleImage: { width: 200, height: 160, borderRadius: 10 },
+  videoPlaceholder: {
+    width: 200,
+    height: 120,
+    borderRadius: 10,
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bubbleFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 4 },
+  bubbleTime: { fontSize: 10 },
+  lockBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(245,158,11,0.25)',
+    backgroundColor: 'rgba(245,158,11,0.1)',
+  },
+  inputZone: { paddingHorizontal: 12, paddingTop: 8, borderTopWidth: 1 },
+  mediaRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginBottom: 8 },
+  mediaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  chatInput: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 10,
+    minHeight: 42,
+    maxHeight: 110,
+    fontSize: 14,
+  },
+  sendBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  recordingBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    gap: 10,
+  },
+  recRedDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ef4444' },
+  recTimeText: { flex: 1, fontSize: 13, fontWeight: '700' },
+  recCancelBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(239,68,68,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recSendBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+});

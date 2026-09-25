@@ -136,26 +136,23 @@ export default function PrestataireDashboard() {
   // Envoie la confirmation avec le prix fixé
   const confirmerAvecPrix = async () => {
     const montant = Number(confirmMontant);
-    if (!confirmMontant || isNaN(montant) || montant <= 0) {
-      showToast('Veuillez saisir un montant valide.');
+    if (!Number.isInteger(montant) || montant < 100 || montant > 2000000) {
+      showToast('Montant invalide : nombre entier entre 100 et 2 000 000 FCFA.');
       return;
     }
     setConfirmLoading(true);
     try {
-      await api.patch(`/reservations/${confirmModal.id}/`, {
-        statut: 'confirmee',
-        montant,
-        ...(confirmMessage.trim() ? { message_confirmation: confirmMessage.trim() } : {}),
-      });
-      setRes(prev => prev.map(r =>
-        r.id === confirmModal.id
-          ? { ...r, statut: 'confirmee', montant }
-          : r
-      ));
-      showToast('Réservation confirmée ! Le chat est maintenant disponible.');
+      // 1. Confirmation (ouvre le chat)  2. Prix final (le client peut payer)
+      await api.post(`/reservations/${confirmModal.id}/confirmer/`);
+      const res = await api.post(`/reservations/${confirmModal.id}/fixer_prix/`, { montant });
+      if (confirmMessage.trim()) {
+        await api.post(`/reservations/${confirmModal.id}/messages/`, { contenu: confirmMessage.trim() }).catch(() => {});
+      }
+      setRes(prev => prev.map(r => (r.id === confirmModal.id ? res.data : r)));
+      showToast('Réservation confirmée et prix envoyé au client.');
       setConfirmModal(null);
     } catch (err) {
-      showToast(err.response?.data?.detail || 'Erreur de confirmation.');
+      showToast(err.response?.data?.error || err.response?.data?.detail || 'Erreur de confirmation.');
     } finally {
       setConfirmLoading(false);
     }
@@ -186,6 +183,8 @@ export default function PrestataireDashboard() {
   const [retraitNumero, setRetraitNumero] = useState('');
   const [retraitLoading, setRetraitLoading] = useState(false);
   const [showRetraitHistory, setShowRetraitHistory] = useState(false);
+  const [retraitCodeInfo, setRetraitCodeInfo] = useState(null); // { canal, destination }
+  const [retraitCode, setRetraitCode] = useState('');
 
   const handleRetrait = async (e) => {
     e.preventDefault();
@@ -194,23 +193,58 @@ export default function PrestataireDashboard() {
     
     setRetraitLoading(true);
     try {
+      // Double authentification : un code à usage unique est envoyé par SMS / email
+      if (!retraitCodeInfo) {
+        const res = await api.post('/comptes/envoyer-code/', { objet: 'retrait' });
+        setRetraitCodeInfo(res.data);
+        setRetraitCode('');
+        return;
+      }
+      if (!/^\d{6}$/.test(retraitCode.trim())) return showToast('Saisissez le code à 6 chiffres reçu.');
       await api.post('/retraits/', {
         montant: retraitAmount,
         methode: retraitMethode,
-        numero_paiement: retraitNumero
+        numero_paiement: retraitNumero,
+        code: retraitCode.trim(),
       });
       showToast('Demande de retrait envoyée !');
-      setShowRetrait(false);
+      fermerRetrait();
       // Rafraîchir les stats pour voir le nouveau solde
       const s = await api.get('/prestataires/stats/');
       setStats(s.data);
       const rt = await api.get('/retraits/');
       setRetraitHistory(rt.data || []);
     } catch (err) {
-      showToast(err.response?.data?.detail || 'Erreur lors du retrait.');
+      showToast(err.response?.data?.error || err.response?.data?.detail || 'Erreur lors du retrait.');
     } finally {
       setRetraitLoading(false);
     }
+  };
+
+  const [releveLoading, setReleveLoading] = useState(false);
+  const telechargerReleve = async () => {
+    setReleveLoading(true);
+    try {
+      const res = await api.get('/paiements/releve-pdf/', { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'releve-servicemarket.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      showToast('Impossible de télécharger le relevé.');
+    } finally {
+      setReleveLoading(false);
+    }
+  };
+
+  const fermerRetrait = () => {
+    setShowRetrait(false);
+    setRetraitCodeInfo(null);
+    setRetraitCode('');
   };
 
   const handlePortfolioAdd = async (e) => {
@@ -657,6 +691,9 @@ export default function PrestataireDashboard() {
               <button onClick={() => setShowRetraitHistory(true)} style={{ marginTop: 'auto', padding: '10px 14px', background: '#0f172a', color: 'white', border: 'none', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                 <i className="bi bi-clock-history" /> Voir l'historique
               </button>
+              <button onClick={telechargerReleve} disabled={releveLoading} style={{ padding: '10px 14px', background: '#f1f5f9', color: '#0f172a', border: '1px solid #e2e8f0', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <i className="bi bi-file-earmark-pdf" /> {releveLoading ? 'Préparation…' : 'Relevé PDF'}
+              </button>
             </div>
 
           </div>
@@ -687,14 +724,25 @@ export default function PrestataireDashboard() {
 
                 <div style={{ marginBottom:20 }}>
                   <label style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'#64748b', marginBottom:4 }}>Numéro de paiement</label>
-                  <input type="text" required value={retraitNumero} onChange={e => setRetraitNumero(e.target.value)} 
+                  <input type="text" required value={retraitNumero} onChange={e => setRetraitNumero(e.target.value)} readOnly={!!retraitCodeInfo}
                          style={{ width:'100%', padding:12, borderRadius:10, border:'1.5px solid #e0f2fe', outline:'none' }} placeholder="Ex: 97430290" />
                 </div>
 
+                {retraitCodeInfo && (
+                  <div style={{ marginBottom:20 }}>
+                    <label htmlFor="retrait-code" style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'#64748b', marginBottom:4 }}>
+                      Code de confirmation envoyé par {retraitCodeInfo.canal === 'sms' ? 'SMS' : 'email'} au {retraitCodeInfo.destination}
+                    </label>
+                    <input id="retrait-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
+                           value={retraitCode} onChange={e => setRetraitCode(e.target.value.replace(/\D/g, ''))}
+                           style={{ width:'100%', padding:12, borderRadius:10, border:'1.5px solid #e0f2fe', outline:'none', letterSpacing:6, textAlign:'center', fontSize:'1.1rem' }} placeholder="••••••" />
+                  </div>
+                )}
+
                 <div style={{ display:'flex', gap:10 }}>
-                  <button type="button" onClick={() => setShowRetrait(false)} style={{ flex:1, padding:12, borderRadius:10, border:'none', background:'#f1f5f9', color:'#64748b', fontWeight:700 }}>Annuler</button>
+                  <button type="button" onClick={fermerRetrait} style={{ flex:1, padding:12, borderRadius:10, border:'none', background:'#f1f5f9', color:'#64748b', fontWeight:700 }}>Annuler</button>
                   <button type="submit" disabled={retraitLoading} style={{ flex:1, padding:12, borderRadius:10, border:'none', background:'#0284c7', color:'white', fontWeight:700 }}>
-                    {retraitLoading ? 'Envoi...' : 'Confirmer'}
+                    {retraitLoading ? 'Envoi...' : retraitCodeInfo ? 'Confirmer' : 'Recevoir le code'}
                   </button>
                 </div>
               </form>

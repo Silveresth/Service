@@ -1,0 +1,295 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import Header from '../../components/Header';
+import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
+import api from '../../api/axios';
+
+const CRITERIA = [
+  'Ponctualité irréprochable',
+  'Travail propre et soigné',
+  'Artisan courtois & poli',
+  'Bon rapport qualité/prix',
+  'Excellente communication',
+];
+
+export default function EvaluerScreen({ navigation, route }) {
+  const { reservationId } = route.params || {};
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { showToast } = useNotification();
+
+  const [note, setNote] = useState(5);
+  const [commentaire, setCommentaire] = useState('');
+  const [selectedTags, setSelectedTags] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  // Security guard: Prestataire cannot evaluate his own service
+  if (user?.type_compte === 'prestataire') {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <Header title="Évaluation" showBack={true} navigation={navigation} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <View style={[styles.guardIconBox, { backgroundColor: 'rgba(239,68,68,0.12)' }]}>
+            <Ionicons name="shield-outline" size={40} color="#ef4444" />
+          </View>
+          <Text style={[styles.guardTitle, { color: theme.textMain }]}>Action non autorisée</Text>
+          <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 13, marginTop: 6, lineHeight: 18 }}>
+            En tant que prestataire de services, vous ne pouvez pas déposer d'évaluation sur vos propres interventions. Seul le client bénéficiaire peut attribuer une note.
+          </Text>
+          <TouchableOpacity
+            style={[styles.returnBtn, { backgroundColor: theme.primary, marginTop: 20 }]}
+            onPress={() => navigation.goBack()}
+          >
+            <Text style={{ color: '#ffffff', fontWeight: '800' }}>Retour</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const toggleTag = (tag) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleSubmit = async () => {
+    if (!reservationId) {
+      showToast('Aucune réservation sélectionnée.', 'error');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const fullComment = [
+        selectedTags.length > 0 ? `Points forts : ${selectedTags.join(', ')}` : '',
+        commentaire.trim(),
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      // Le backend n'accepte les évaluations que via l'action de la réservation
+      // (POST /evaluations/ est volontairement refusé).
+      const res = await api.post(`/reservations/${reservationId}/evaluer/`, {
+        note,
+        commentaire: fullComment,
+      });
+
+      const points = res.data?.points_gagnes;
+      showToast(
+        points != null
+          ? `Merci ! Votre avis ${note}/5 a été publié. +${points} points fidélité 🎁`
+          : `Merci ! Votre avis ${note}/5 a été publié.`,
+        'success'
+      );
+      navigation.goBack();
+    } catch (err) {
+      console.warn('[Evaluer] Error:', err);
+      showToast(err.response?.data?.error || "Erreur lors de l'envoi de votre évaluation.", 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <Header
+        title="Donner votre avis"
+        showBack={true}
+        navigation={navigation}
+      />
+
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}>
+        {/* Rating card */}
+        <View style={[styles.ratingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.ratingCardTitle, { color: theme.textMain }]}>
+            Quelle note attribuez-vous à cette prestation ?
+          </Text>
+
+          <View style={styles.starsRow}>
+            {[1, 2, 3, 4, 5].map((s) => (
+              <TouchableOpacity key={s} onPress={() => setNote(s)} activeOpacity={0.7}>
+                <Ionicons
+                  name={s <= note ? 'star' : 'star-outline'}
+                  size={36}
+                  color="#f59e0b"
+                />
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={[styles.noteLabel, { color: theme.primary }]}>
+            {note === 5 && '⭐️ Prestation Exceptionnelle'}
+            {note === 4 && '👍 Très bien'}
+            {note === 3 && '👌 Satisfaisant'}
+            {note === 2 && '⚠️ Décevant'}
+            {note === 1 && '❌ Insatisfaisant'}
+          </Text>
+        </View>
+
+        {/* Quality Badges */}
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+          <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>Points forts constatés</Text>
+          <View style={styles.tagsContainer}>
+            {CRITERIA.map((crit) => {
+              const isSelected = selectedTags.includes(crit);
+              return (
+                <TouchableOpacity
+                  key={crit}
+                  style={[
+                    styles.tagChip,
+                    { backgroundColor: theme.surface, borderColor: theme.border },
+                    isSelected && { backgroundColor: theme.primary, borderColor: theme.primary },
+                  ]}
+                  onPress={() => toggleTag(crit)}
+                >
+                  <Text
+                    style={[
+                      styles.tagText,
+                      { color: theme.textMain },
+                      isSelected && { color: '#ffffff', fontWeight: '700' },
+                    ]}
+                  >
+                    {crit}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Detailed Comment */}
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+          <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>Votre commentaire client</Text>
+          <TextInput
+            style={[
+              styles.commentInput,
+              { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
+            ]}
+            placeholder="Partagez votre expérience avec la communauté..."
+            placeholderTextColor={theme.textSub}
+            multiline
+            numberOfLines={5}
+            value={commentaire}
+            onChangeText={setCommentaire}
+          />
+        </View>
+
+        {/* Submit Button */}
+        <TouchableOpacity
+          style={[styles.submitBtn, { backgroundColor: theme.primary }]}
+          onPress={handleSubmit}
+          disabled={loading}
+          activeOpacity={0.85}
+        >
+          {loading ? (
+            <ActivityIndicator color="#ffffff" />
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="send" size={16} color="#ffffff" />
+              <Text style={styles.submitBtnText}>Publier mon évaluation</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  guardIconBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  guardTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  returnBtn: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  ratingCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    alignItems: 'center',
+  },
+  ratingCardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  starsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginVertical: 16,
+  },
+  noteLabel: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  card: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+  },
+  cardSectionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  tagsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  tagChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  tagText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  commentInput: {
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 12,
+    fontSize: 13,
+    textAlignVertical: 'top',
+    height: 110,
+  },
+  submitBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    marginTop: 20,
+  },
+  submitBtnText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+});

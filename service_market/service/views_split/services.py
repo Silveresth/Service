@@ -1,4 +1,4 @@
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status, serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -28,7 +28,8 @@ from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
     EvaluationSerializer, CategorieSerializer, AtelierSerializer, PrestataireSerializer,
-    MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer
+    MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer,
+    PublicPrestataireSerializer,
 )
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
 from .helpers import (
@@ -63,7 +64,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         from django.db.models import Avg, Count
         qs = Service.objects.select_related('categorie', 'prestataire__user') \
-                             .prefetch_related('images') \
+                             .prefetch_related('images', 'prestataire__portfolio') \
                              .annotate(
                                  annotated_note_avg=Avg('reservations__evaluation__note'),
                                  annotated_nb_notes=Count('reservations__evaluation', distinct=True)
@@ -176,10 +177,14 @@ class ServiceViewSet(viewsets.ModelViewSet):
 
 
     def perform_create(self, serializer):
+        from rest_framework.exceptions import PermissionDenied
+        if getattr(self.request.user, 'type_compte', '') != 'prestataire':
+            raise PermissionDenied('Seuls les prestataires peuvent publier un service.')
         prestataire, created = Prestataire.objects.get_or_create(user=self.request.user)
         if created:
             logger.info(f"Created missing Prestataire profile for user {self.request.user.username}")
-        
+        prestataire = expirer_abonnement_si_necessaire(prestataire)
+
         # Enforce subscription plan limits
         current_count = Service.objects.filter(prestataire=prestataire).count()
         plan = prestataire.type_abonnement
@@ -249,43 +254,46 @@ class ServiceViewSet(viewsets.ModelViewSet):
     def mes_services(self, request):
         try:
             prestataire = Prestataire.objects.get(user=request.user)
-            services = Service.objects.filter(prestataire=prestataire)
-            return Response(ServiceSerializer(services, many=True).data)
+            services = Service.objects.filter(prestataire=prestataire).select_related('categorie').prefetch_related('images')
+            return Response(ServiceSerializer(services, many=True, context={'request': request}).data)
         except Prestataire.DoesNotExist:
             return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
 
     @action(detail=False, methods=['get'], url_path='fomo', permission_classes=[permissions.AllowAny])
     def fomo_activities(self, request):
-        """Retourne une liste d'activités réelles de la plateforme pour créer un effet FOMO"""
+        """Activités RÉELLES récentes de la plateforme (aucune donnée inventée :
+        les faux quartiers aléatoires et messages fictifs ont été supprimés, ils
+        constituaient une pratique commerciale trompeuse)."""
         import random
-        from ..models import Evaluation, Reservation, Prestataire, Service
-        
+        from ..models import Reservation, Prestataire, Service
+
         activities = []
-        
-        # 1. Évaluations réelles
+
+        # 1. Évaluations réelles (auteur anonymisé « Prénom N. »)
         try:
-            evals = Evaluation.objects.select_related('reservation__service', 'reservation__client__user').order_by('-id')[:5]
+            evals = Evaluation.objects.order_by('-id')[:5]
             for ev in evals:
-                client_name = ev.reservation.client.user.get_full_name() or ev.reservation.client.user.username
-                service_nom = ev.reservation.service.nom if ev.reservation.service else "Service"
-                note_stars = "★" * int(ev.note)
+                res = ev.reservation.select_related('service', 'client__user').first()
+                if not res:
+                    continue
+                u = res.client.user
+                auteur = f"{u.first_name} {u.last_name[:1]}.".strip() if u.first_name else "Un client"
                 activities.append({
-                    "msg": f"Évaluation : {client_name} a noté {ev.note}/5 ({note_stars}) pour le service '{service_nom}' !",
+                    "msg": f"{auteur} a noté {ev.note}/5 le service '{res.service.nom}'.",
                     "type": "evaluation",
                     "icon": "bi-star-fill"
                 })
         except Exception:
             pass
-            
-        # 2. Réservations réelles
+
+        # 2. Réservations réelles, avec la ville réelle du prestataire
         try:
-            res = Reservation.objects.select_related('service', 'client__user').order_by('-id')[:5]
-            neighborhoods = ["Agoè", "Tokoin", "Bè", "Nouveau Port", "Sogbossito", "Kégué", "Adidogomé", "Amoutivé"]
+            res = Reservation.objects.select_related('service__prestataire').order_by('-id')[:5]
             for r in res:
-                service_nom = r.service.nom if r.service else "un service"
-                quartier = random.choice(neighborhoods)
+                ville = (r.service.prestataire.ville or '').strip()
+                lieu = f" à {ville}" if ville else ''
                 activities.append({
-                    "msg": f"Une réservation pour le service '{service_nom}' vient d'être initiée à {quartier} !",
+                    "msg": f"Une réservation pour '{r.service.nom}' vient d'être effectuée{lieu}.",
                     "type": "reservation",
                     "icon": "bi-calendar-check-fill"
                 })
@@ -318,30 +326,21 @@ class ServiceViewSet(viewsets.ModelViewSet):
         except Exception:
             pass
 
-        # Si pas assez de données réelles, ajouter des données de secours
-        if len(activities) < 4:
-            fallbacks = [
-                { "msg": "Un service de peinture complète a été réservé récemment à Tokoin !", "type": "reservation", "icon": "bi-calendar-check-fill" },
-                { "msg": "Évaluation : Un prestataire en Électricité a reçu une note de 5/5 !", "type": "evaluation", "icon": "bi-star-fill" },
-                { "msg": "Une réservation vient d'être complétée pour un service de maçonnerie !", "type": "reservation", "icon": "bi-calendar-check-fill" },
-                { "msg": "Un entretien de climatiseurs a été effectué avec succès à Sogbossito !", "type": "mission", "icon": "bi-check-circle-fill" },
-                { "msg": "Un dépannage express en plomberie a été validé à Agoè !", "type": "mission", "icon": "bi-lightning-charge-fill" },
-                { "msg": "Populaire : 14 demandes de plomberie ont été initiées ce matin à Lomé !", "type": "trend", "icon": "bi-graph-up" },
-                { "msg": "Service Actif : La catégorie Peinture fait partie des services les plus consultés !", "type": "trend", "icon": "bi-fire" },
-                { "msg": "Une réservation de dépannage a été confirmée par un client !", "type": "payment", "icon": "bi-credit-card-fill" },
-                { "msg": "Nouveau : Un artisan vient d'ajouter de nouvelles réalisations à son portfolio !", "type": "portfolio", "icon": "bi-image" },
-                { "msg": "Confiance : 100% des électriciens disponibles sont certifiés !", "type": "trust", "icon": "bi-shield-fill-check" }
-            ]
-            activities.extend(fallbacks)
-            
         random.shuffle(activities)
         return Response(activities[:15])
 
 
 # ── Prestataire ──────────────────────────────────────────────────
 class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
-    serializer_class = PrestataireSerializer
+    # Profil public : sans solde, KYC, numéros Mobile Money ni coordonnées privées
+    serializer_class = PublicPrestataireSerializer
     permission_classes = [permissions.AllowAny]
+
+    def get_serializer_class(self):
+        # Les administrateurs voient la fiche complète (numéros, KYC, solde)
+        if self.request.user.is_authenticated and self.request.user.is_staff:
+            return PrestataireSerializer
+        return PublicPrestataireSerializer
 
     def get_queryset(self):
         from django.db.models import Avg, Count
@@ -787,17 +786,31 @@ class AtelierViewSet(viewsets.ModelViewSet):
         from django.db.models import Q
         from django.utils import timezone
         now = timezone.now()
-        return Atelier.objects.filter(
+        # Modification / suppression : le propriétaire accède toujours à ses
+        # ateliers (avant, un prestataire non vérifié ne pouvait pas modifier le sien : 404).
+        if self.action not in ['list', 'retrieve'] and self.request.user.is_authenticated:
+            if self.request.user.is_staff:
+                return Atelier.objects.all()
+            return Atelier.objects.filter(prestataire__user=self.request.user)
+        qs = Atelier.objects.filter(
             est_actif=True
         ).filter(
-            Q(prestataire__statut_verification='verifie') | 
+            Q(prestataire__statut_verification='verifie') |
             Q(
                 Q(prestataire__type_abonnement__in=['pro', 'prestige']) &
                 (Q(prestataire__date_expiration_abonnement__isnull=True) | Q(prestataire__date_expiration_abonnement__gt=now))
             )
-        )
+        ).select_related('prestataire__user').prefetch_related('prestataire__portfolio')
+        # Filtre optionnel : ateliers d'un prestataire (évite de charger toute la liste)
+        prestataire_id = self.request.query_params.get('prestataire')
+        if prestataire_id and str(prestataire_id).isdigit():
+            qs = qs.filter(prestataire_id=int(prestataire_id))
+        return qs
 
     def perform_create(self, serializer):
+        from rest_framework.exceptions import PermissionDenied
+        if getattr(self.request.user, 'type_compte', '') != 'prestataire':
+            raise PermissionDenied('Seuls les prestataires peuvent créer un atelier.')
         prestataire, created = Prestataire.objects.get_or_create(user=self.request.user)
         if created:
             logger.info(f"Created missing Prestataire profile for {self.request.user.username} in Atelier")

@@ -40,7 +40,8 @@ from .helpers import (
     enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
-    ChatbotRateThrottle
+    ChatbotRateThrottle,
+    OtpRateThrottle,
 )
 
 class AuthViewSet(viewsets.ViewSet):
@@ -198,15 +199,8 @@ class AuthViewSet(viewsets.ViewSet):
                 token, google_requests.Request()
             )
             aud = idinfo.get('aud')
-            allowed_audiences = [
-                settings.GOOGLE_CLIENT_ID,
-                '933749606851-jhheujg0vcb1c3ean6qn6m828n025g87.apps.googleusercontent.com',
-                '933749606851-ch56d7n65sempm0v3t9oif85245b7clr.apps.googleusercontent.com',
-                '1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com',
-                '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com',
-                '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com',
-            ]
-            if aud not in allowed_audiences and not (aud and (aud.startswith('933749606851-') or aud.startswith('1011767823412-'))):
+            # Liste explicite des Client IDs OAuth autorisés (web, Android, iOS).
+            if aud not in settings.GOOGLE_ALLOWED_CLIENT_IDS:
                 logger.error(f"Google auth error: audience client ID non autorisée: {aud}")
                 return Response({'error': "Audience Google non autorisée."}, status=400)
         except ValueError as e:
@@ -216,7 +210,7 @@ class AuthViewSet(viewsets.ViewSet):
         email = idinfo.get('email')
         if not email:
             return Response({'error': "Impossible de récupérer l'email Google."}, status=400)
-        if idinfo.get('email_verified') is False:
+        if idinfo.get('email_verified') is not True:
             return Response({'error': "Cet email Google n'est pas vérifié."}, status=400)
 
         type_compte_demande = request.data.get('type_compte', 'client')
@@ -296,10 +290,12 @@ class AuthViewSet(viewsets.ViewSet):
                 resend_success = False
                 if getattr(dj_settings, 'RESEND_API_KEY', ''):
                     from ..utils import send_resend_email
+                    from django.utils.html import escape
+                    nom_html = escape(user.first_name or user.username)
                     html_body = (
                         f"<div style='font-family: sans-serif; line-height: 1.5; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 20px; border-radius: 8px;'>"
                         f"  <h2 style='color: #2b6cb0; text-align: center;'>Service Market</h2>"
-                        f"  <p>Bonjour <strong>{user.first_name or user.username}</strong>,</p>"
+                        f"  <p>Bonjour <strong>{nom_html}</strong>,</p>"
                         f"  <p>Vous avez demandé la réinitialisation de votre mot de passe Service Market.</p>"
                         f"  <p style='text-align: center; margin: 30px 0;'>"
                         f"    <a href='{reset_link}' style='background-color: #2b6cb0; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;'>Réinitialiser mon mot de passe</a>"
@@ -411,143 +407,95 @@ class CompteViewSet(viewsets.ModelViewSet):
             return Response({'error': "Vous ne pouvez supprimer que votre propre compte."}, status=403)
         return super().destroy(request, *args, **kwargs)
 
+    @action(detail=False, methods=['post'], url_path='envoyer-code',
+            permission_classes=[permissions.IsAuthenticated], throttle_classes=[OtpRateThrottle])
+    def envoyer_code(self, request):
+        """Envoie un code à usage unique : objet = 'telephone' (vérification du
+        numéro, par SMS) ou 'retrait' (confirmation d'un retrait, SMS sinon email)."""
+        from ..otp import envoyer_code, ErreurCode
+        objet = request.data.get('objet')
+        if objet not in ('telephone', 'retrait'):
+            return Response({'error': "Objet invalide."}, status=400)
+        if objet == 'retrait' and request.user.type_compte != 'prestataire':
+            return Response({'error': "Seuls les prestataires peuvent effectuer un retrait."}, status=403)
+        if objet == 'telephone' and request.user.telephone_verifie:
+            return Response({'error': "Votre numéro est déjà vérifié."}, status=400)
+        try:
+            return Response(envoyer_code(request.user, objet))
+        except ErreurCode as e:
+            return Response({'error': str(e)}, status=e.status)
+
+    @action(detail=False, methods=['post'], url_path='verifier-telephone',
+            permission_classes=[permissions.IsAuthenticated], throttle_classes=[OtpRateThrottle])
+    def verifier_telephone(self, request):
+        from ..otp import verifier_code, ErreurCode
+        try:
+            verifier_code(request.user, 'telephone', request.data.get('code'))
+        except ErreurCode as e:
+            return Response({'error': str(e)}, status=e.status)
+        Compte.objects.filter(pk=request.user.pk).update(telephone_verifie=True)
+        return Response({'ok': True, 'telephone_verifie': True})
+
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def souscrire_abonnement_client(self, request):
-        """Allows a client to purchase or upgrade/downgrade their subscription pack (Drive)"""
-        try:
-            client = Client.objects.select_related('user').get(user=request.user)
-        except Client.DoesNotExist:
-            return Response({'error': 'Profil client non trouvé.'}, status=404)
+        """Pack Drive client (1 500 FCFA / 30 jours) ou retour au plan gratuit.
+        Un Pack Drive encore actif ne peut pas être racheté : il faut attendre
+        son expiration (évite de payer deux fois la même période)."""
+        from django.db import transaction
+        from ..utils import normaliser_telephone_togo, normaliser_reseau, paiements_simules, demander_paiement_paygate
+        from .payment import appliquer_confirmation_paiement, COUT_PACK_DRIVE
+
+        client = Client.objects.select_related('user').filter(user=request.user).first()
+        if not client or request.user.type_compte != 'client':
+            return Response({'error': 'Passez en mode client pour gérer votre Pack Drive.'}, status=403)
 
         plan = request.data.get('plan')
         if plan not in ['gratuit', 'drive']:
             return Response({'error': "Plan invalide. Choisissez 'gratuit' ou 'drive'."}, status=400)
 
-        from django.utils import timezone
         client = expirer_abonnement_client_si_necessaire(client)
 
         if plan == 'gratuit':
             client.type_abonnement = 'gratuit'
             client.date_expiration_abonnement = None
             client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-            
-            try:
-                create_notification(
-                    request.user,
-                    "Votre pack Drive a été résilié. Vous êtes repassé sur la formule gratuite.",
-                    "compte"
-                )
-            except Exception:
-                pass
-                
+            create_notification(request.user, "Vous êtes repassé sur la formule gratuite.", 'systeme')
             return Response(CompteSerializer(request.user, context={'request': request}).data)
 
-        # Activating plan Drive
-        phone_number = request.data.get('phone_number')
-        network = request.data.get('network')
-        cost = 1500
-        identifier = f"SUB-DRV-{uuid.uuid4().hex[:12].upper()}"
+        if client.type_abonnement == 'drive':
+            expiration = client.date_expiration_abonnement
+            date_txt = expiration.strftime('%d/%m/%Y') if expiration else ''
+            return Response({'error': f"Votre Pack Drive est déjà actif jusqu'au {date_txt}. "
+                                      "Vous pourrez le renouveler après son expiration."}, status=400)
 
-        # ── MODE SIMULATION (DEBUG ou SIMULATE_PAYMENTS) ──────────
-        if settings.DEBUG or getattr(settings, 'SIMULATE_PAYMENTS', False):
-            expiration = timezone.now() + timezone.timedelta(days=30)
-            client.type_abonnement = 'drive'
-            client.date_expiration_abonnement = expiration
-            client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
+        if Paiement.objects.filter(client=client, type_abonnement_vise='drive', statut='pending').exists():
+            return Response({'error': 'Un paiement de Pack Drive est déjà en cours de validation.'}, status=400)
 
-            # Create Paiement record for the client's pack drive subscription
-            from ..models import Paiement
-            Paiement.objects.create(
-                reservation=None,
-                prestataire=None,
-                client=client,
-                type_abonnement_vise='drive',
-                montant_total=cost,
-                montant_prestataire=0,
-                montant_frais=cost,  # 100% is platform revenue
-                statut='confirme',
-                methode=network.lower() if network else 'flooz',
-                telephone=phone_number or client.user.telephone or '',
-                transaction_ref=identifier,
-                tx_reference_paygate=f'SIM-{identifier}',
+        telephone = normaliser_telephone_togo(request.data.get('phone_number'))
+        reseau = normaliser_reseau(request.data.get('network'))
+        if not telephone or not reseau:
+            return Response({'error': 'Numéro (8 chiffres) ou réseau (Flooz / T-Money) invalide.'}, status=400)
+
+        identifier = f"DRV{uuid.uuid4().hex[:16].upper()}"
+        with transaction.atomic():
+            paiement = Paiement.objects.create(
+                client=client, type_abonnement_vise='drive', montant_total=COUT_PACK_DRIVE,
+                montant_prestataire=0, montant_frais=COUT_PACK_DRIVE, statut='pending',
+                methode=reseau.lower(), telephone=telephone, transaction_ref=identifier,
             )
 
-            try:
-                create_notification(
-                    request.user,
-                    "Félicitations ! Votre pack Drive a été activé avec succès pour 30 jours (limite de 10 réservations par jour active).",
-                    "compte"
-                )
-            except Exception:
-                pass
-
+        if paiements_simules():
+            appliquer_confirmation_paiement(paiement.pk)
+            request.user.refresh_from_db()
             return Response(CompteSerializer(request.user, context={'request': request}).data)
 
-        # ── PRODUCTION MODE : PayGate API ──
-        if not phone_number:
-            return Response({"error": "Numéro de téléphone requis pour le paiement."}, status=400)
-
-        try:
-            pg_response = requests.post(
-                "https://paygateglobal.com/api/v1/pay",
-                json={
-                    "auth_token":   settings.PAYGATE_TOKEN,
-                    "phone_number": phone_number,
-                    "amount":       cost,
-                    "network":      network.upper() if network else "TMONEY",
-                    "identifier":   identifier,
-                    "description":  "Abonnement Pack Drive Client",
-                },
-                timeout=15
-            )
-            logger.info(f"PayGate response (client sub) status: {pg_response.status_code}, content: {pg_response.text}")
-            pg_data = pg_response.json()
-        except Exception as e:
-            logger.error(f"Erreur reseau/JSON Paygate (client sub): {str(e)}")
-            return Response({"error": f"Erreur réseau/JSON PayGate : {str(e)}"}, status=502)
-
-        status_code = pg_data.get('status')
-        if status_code not in [0, '0']:
-            error_msgs = {
-                2: "Jeton d'authentification invalide (auth_token incorrect)",
-                4: "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
-                6: "Doublon détecté (cette transaction existe déjà)",
-                '2': "Jeton d'authentification invalide (auth_token incorrect)",
-                '4': "Paramètres invalides transmis à Paygate (vérifiez le numéro et le réseau)",
-                '6': "Doublon détecté (cette transaction existe déjà)",
-            }
-            msg = error_msgs.get(status_code, pg_data.get('message'))
-            if not msg:
-                msg = f"Réponse PayGate inattendue : {pg_response.text}"
-            return Response({"error": msg}, status=400)
-
-        # Save pending payment
-        try:
-            from ..models import Paiement
-            Paiement.objects.create(
-                reservation=None,
-                prestataire=None,
-                client=client,
-                type_abonnement_vise='drive',
-                montant_total=cost,
-                montant_prestataire=0,
-                montant_frais=cost,
-                telephone=phone_number,
-                methode=network.lower() if network else 'tmoney',
-                transaction_ref=identifier,
-                tx_reference_paygate=pg_data.get('tx_reference', ''),
-                statut='pending',
-            )
-        except Exception as e:
-            logger.error(f"Erreur lors de la création du paiement pending client sub: {str(e)}", exc_info=True)
-            return Response({"error": "Erreur interne lors de l'enregistrement du paiement."}, status=500)
-
-        return Response({
-            "status": "pending",
-            "tx_reference": pg_data.get('tx_reference'),
-            "identifier": identifier,
-            "message": "Paiement initié avec succès, en attente de validation."
-        })
+        data, message = demander_paiement_paygate(telephone, COUT_PACK_DRIVE, reseau, identifier, "Pack Drive client")
+        if not data:
+            Paiement.objects.filter(pk=paiement.pk).update(statut='echoue')
+            return Response({'error': message}, status=400)
+        Paiement.objects.filter(pk=paiement.pk).update(tx_reference_paygate=str(data.get('tx_reference', '')))
+        return Response({'status': 'pending', 'identifier': identifier,
+                         'message': 'Paiement initié, validez-le sur votre téléphone.'})
 
 
 # ── Categorie ────────────────────────────────────────────────────

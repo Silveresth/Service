@@ -444,11 +444,19 @@ export default function ChatMobile() {
 
   useEffect(() => {
     const resId = searchParams.get('reservation');
+    const recipientId = searchParams.get('recipient');
     if (resId && reservations.length > 0) {
       const found = reservations.find(r => String(r.id) === String(resId));
       if (found) openChat(found);
+    } else if (recipientId && reservations.length > 0) {
+      const found = reservations.find(r => 
+        String(r.service?.prestataire?.id || r.service?.prestataire?.user?.id || r.service?.prestataire) === String(recipientId) ||
+        String(r.client?.id || r.client?.user?.id) === String(recipientId)
+      );
+      if (found) openChat(found);
     }
   }, [searchParams, reservations]);
+
 
   // initialLoad = true → first load → show spinner and errors
   // initialLoad = false → background poll → silent, never destroy UI

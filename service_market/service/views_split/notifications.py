@@ -44,9 +44,20 @@ from .helpers import (
 class NotificationViewSet(viewsets.ModelViewSet):
     serializer_class = NotificationSerializer
     permission_classes = [permissions.IsAuthenticated]
+    # Lecture, marquage « lu » (PATCH) et suppression ; les notifications ne
+    # sont créées que par le serveur.
+    http_method_names = ['get', 'patch', 'delete', 'post', 'head', 'options']
+
+    def create(self, request, *args, **kwargs):
+        return Response({'error': 'Action non autorisée.'}, status=405)
 
     def get_queryset(self):
         return Notification.objects.filter(user=self.request.user)
+
+    @action(detail=False, methods=['get'])
+    def non_lues(self, request):
+        """Nombre de notifications non lues (badge de la cloche)."""
+        return Response({'count': self.get_queryset().filter(lue=False).count()})
 
     @action(detail=False, methods=['post'])
     def lire_tout(self, request):
@@ -78,9 +89,9 @@ class FCMViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=['post'], url_path='register')
     def register_device(self, request):
-        token = request.data.get('token')
-        device_type = request.data.get('device_type')
-        if not token:
+        token = str(request.data.get('token') or '').strip()
+        device_type = str(request.data.get('device_type') or '')[:50]
+        if not token or len(token) > 255:
             return Response({'error': 'Token est obligatoire'}, status=400)
 
         # Register or update the device token
@@ -94,6 +105,22 @@ class FCMViewSet(viewsets.ViewSet):
             device.save()
 
         return Response({'success': True, 'message': 'Appareil enregistré avec succès.'})
+
+    @action(detail=False, methods=['post'], url_path='test')
+    def test_push(self, request):
+        """Diagnostic : envoie une notification de test aux appareils du demandeur
+        et renvoie le bilan (appareils enregistrés, envois, cause d'échec)."""
+        bilan = send_fcm_push(request.user, "Service Market", "✅ Notifications push opérationnelles",
+                              {'type': 'test'}) or {}
+        return Response(bilan)
+
+    @action(detail=False, methods=['post'], url_path='unregister')
+    def unregister_device(self, request):
+        """Appelé à la déconnexion : l'appareil ne reçoit plus les notifications de ce compte."""
+        token = str(request.data.get('token') or '').strip()
+        if token:
+            FCMDevice.objects.filter(token=token, user=request.user).delete()
+        return Response({'success': True})
 
 
 # ── Atelier ──────────────────────────────────────────────────────

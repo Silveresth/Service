@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /admin-dashboard
+Disallow: /dashboard
+Disallow: /admin/
+Disallow: /chat/
+
+# Indexation autorisée des services, artisans et pages légales
+Allow: /services
+Allow: /ateliers
+Allow: /prestataires
+Allow: /politique-confidentialite
+Allow: /conditions-generales
+Allow: /remboursement
+
+Sitemap: https://servicemarket.tg/sitemap.xml

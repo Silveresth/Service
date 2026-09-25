@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
@@ -434,7 +434,18 @@ export default function MonAbonnementClient() {
     setSubmitting(true);
     setPayError('');
     try {
-      const res = await api.post('/comptes/souscrire_abonnement_client/', { plan: planKey });
+      const payload = { plan: planKey };
+      if (planKey === 'drive') {
+        payload.phone_number = payPhone;
+        payload.network = payNetwork;
+      }
+      const res = await api.post('/comptes/souscrire_abonnement_client/', payload);
+      if (res.data?.status === 'pending') {
+        // Paiement Mobile Money à valider sur le téléphone : rien n'est encore activé
+        triggerToast('Paiement initié : validez la transaction sur votre téléphone.');
+        setSelectedPlan(null);
+        return;
+      }
       updateUser(res.data);
       triggerToast(
         planKey === 'gratuit'
