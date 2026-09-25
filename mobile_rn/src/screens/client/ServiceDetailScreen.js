@@ -5,20 +5,23 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image,
   ActivityIndicator,
   Modal,
   TextInput,
   Dimensions,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Header from '../../components/Header';
+import { SkeletonBlock, SkeletonCard } from '../../components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import GPSNavigationModal from '../../components/GPSNavigationModal';
+import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -35,6 +38,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
   const [liked, setLiked] = useState(false);
   const [activeTab, setActiveTab] = useState('description'); // 'description' | 'prestataire' | 'avis'
   const [atelier, setAtelier] = useState(null);
+  const [gpsDestination, setGpsDestination] = useState(null);
 
   // Reporting modal
   const [showReport, setShowReport] = useState(false);
@@ -73,9 +77,9 @@ export default function ServiceDetailScreen({ navigation, route }) {
   // Load provider atelier
   useEffect(() => {
     if (!service?.prestataire?.id) return;
-    api.get('/ateliers/')
+    api.get('/ateliers/', { params: { prestataire: service.prestataire.id } })
       .then((res) => {
-        const list = res.data || [];
+        const list = res.data?.results || res.data || [];
         const match = list.find((a) => a.est_actif && a.prestataire?.id === service.prestataire.id);
         if (match) setAtelier(match);
       })
@@ -118,7 +122,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
       setReportJustification('');
       showToast('Signalement transmis à notre équipe.', 'success');
     } catch (err) {
-      showToast('Erreur lors du signalement.', 'error');
+      showToast(err.response?.data?.error || 'Erreur lors du signalement.', 'error');
     } finally {
       setReportLoading(false);
     }
@@ -126,9 +130,15 @@ export default function ServiceDetailScreen({ navigation, route }) {
 
   if (loading) {
     return (
-      <View style={[styles.centerLoading, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={{ color: theme.textMuted, marginTop: 12 }}>Chargement du service...</Text>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <Header title="Service" showBack navigation={navigation} />
+        <View style={{ padding: 16, gap: 14 }}>
+          <SkeletonBlock height={220} radius={18} />
+          <SkeletonBlock width="70%" height={20} />
+          <SkeletonBlock width="40%" height={14} />
+          <SkeletonCard lines={3} avatar />
+          <SkeletonCard lines={2} />
+        </View>
       </View>
     );
   }
@@ -150,7 +160,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
 
   const avgNote = evaluations.length
     ? (evaluations.reduce((acc, curr) => acc + curr.note, 0) / evaluations.length).toFixed(1)
-    : (service.note_moyenne || 4.8).toFixed(1);
+    : noteAffichee(service.note_avg || service.prestataire?.note_moyenne);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -184,7 +194,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
         {/* Hero Image */}
         <View style={styles.imageBanner}>
           {service.image_url || service.image ? (
-            <Image source={{ uri: service.image_url || service.image }} style={styles.bannerImage} resizeMode="cover" />
+            <Image source={{ uri: service.image_url || service.image }} style={styles.bannerImage} contentFit="cover" />
           ) : (
             <View style={[styles.bannerPlaceholder, { backgroundColor: theme.surface }]}>
               <Ionicons name="construct" size={54} color={theme.textSub} />
@@ -276,21 +286,32 @@ export default function ServiceDetailScreen({ navigation, route }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.providerCardName, { color: theme.textMain }]}>
-                    {service.prestataire?.nom_complet || 'Artisan vérifié'}
+                    {nomPrestataire(service.prestataire)}
                   </Text>
-                  <View style={styles.verifiedRow}>
-                    <Ionicons name="checkmark-seal" size={16} color="#10b981" />
-                    <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '700' }}>Profil Vérifié</Text>
-                  </View>
+                  {service.prestataire?.statut_verification === 'verifie' ? (
+                    <View style={styles.verifiedRow}>
+                      <Ionicons name="shield-checkmark" size={16} color="#10b981" />
+                      <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '700' }}>Identité vérifiée</Text>
+                    </View>
+                  ) : (
+                    <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2 }}>
+                      {service.prestataire?.specialite || 'Artisan'}
+                    </Text>
+                  )}
                 </View>
                 <View style={styles.ratingBadge}>
                   <Ionicons name="star" size={14} color="#f59e0b" />
-                  <Text style={{ color: '#f59e0b', fontWeight: '800', fontSize: 13 }}>{avgNote}</Text>
+                  <Text style={{ color: '#f59e0b', fontWeight: '800', fontSize: 13 }}>{avgNote || 'Nouveau'}</Text>
                 </View>
               </View>
 
               <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 14 }]}>
-                {service.prestataire?.bio || 'Artisan passionné et expérimenté basé au Togo.'}
+                {[
+                  service.prestataire?.specialite,
+                  service.prestataire?.annees_experience ? `${service.prestataire.annees_experience} an(s) d'expérience` : null,
+                  service.prestataire?.ville,
+                  service.prestataire?.reservations_count ? `${service.prestataire.reservations_count} réservation(s)` : null,
+                ].filter(Boolean).join(' · ') || 'Informations non renseignées par le prestataire.'}
               </Text>
 
               {atelier && (
@@ -298,8 +319,23 @@ export default function ServiceDetailScreen({ navigation, route }) {
                   <Ionicons name="storefront" size={22} color={theme.primary} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.atelierTitle, { color: theme.textMain }]}>{atelier.nom}</Text>
-                    <Text style={{ color: theme.textMuted, fontSize: 12 }}>{atelier.adresse || 'Lomé, Togo'}</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 12 }}>{atelier.adresse}</Text>
                   </View>
+                  {!!atelier.latitude && !!atelier.longitude && (
+                    <TouchableOpacity
+                      onPress={() =>
+                        setGpsDestination({
+                          latitude: atelier.latitude,
+                          longitude: atelier.longitude,
+                          nom: atelier.nom,
+                          adresse: atelier.adresse,
+                          telephone: atelier.telephone,
+                        })
+                      }
+                    >
+                      <Ionicons name="navigate-circle" size={30} color="#10b981" />
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
             </View>
@@ -310,10 +346,10 @@ export default function ServiceDetailScreen({ navigation, route }) {
         {activeTab === 'avis' && (
           <View style={styles.tabContent}>
             <View style={[styles.ratingSummaryCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.ratingHuge, { color: theme.textMain }]}>{avgNote}</Text>
+              <Text style={[styles.ratingHuge, { color: theme.textMain }]}>{avgNote || '—'}</Text>
               <View style={{ flexDirection: 'row', gap: 4, marginVertical: 6 }}>
                 {[1, 2, 3, 4, 5].map((s) => (
-                  <Ionicons key={s} name="star" size={18} color="#f59e0b" />
+                  <Ionicons key={s} name={avgNote && s <= Math.round(avgNote) ? 'star' : 'star-outline'} size={18} color="#f59e0b" />
                 ))}
               </View>
               <Text style={{ color: theme.textMuted, fontSize: 13 }}>Basé sur {evaluations.length} avis vérifiés</Text>
@@ -329,10 +365,10 @@ export default function ServiceDetailScreen({ navigation, route }) {
                   <View key={idx} style={[styles.reviewCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                     <View style={styles.reviewHeader}>
                       <Text style={[styles.reviewerName, { color: theme.textMain }]}>
-                        {ev.client?.nom_complet || ev.client?.user?.username || 'Client vérifié'}
+                        {ev.client_nom || ev.client || 'Client'}
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 2 }}>
-                        {[...Array(ev.note || 5)].map((_, i) => (
+                        {[...Array(Number(ev.note) || 0)].map((_, i) => (
                           <Ionicons key={i} name="star" size={12} color="#f59e0b" />
                         ))}
                       </View>
@@ -411,6 +447,25 @@ export default function ServiceDetailScreen({ navigation, route }) {
               Aidez-nous à garantir des prestations irréprochables au Togo.
             </Text>
 
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {['Tarif abusif', 'Comportement inapproprié', 'Travail non conforme', 'Faux profil / arnaque', 'Autre'].map((m) => (
+                <TouchableOpacity
+                  key={m}
+                  onPress={() => setReportMotif(m)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    borderWidth: 1.5,
+                    borderColor: reportMotif === m ? '#ef4444' : theme.border,
+                    backgroundColor: reportMotif === m ? 'rgba(239,68,68,0.12)' : theme.surface,
+                  }}
+                >
+                  <Text style={{ color: reportMotif === m ? '#ef4444' : theme.textMain, fontSize: 12, fontWeight: '700' }}>{m}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             <TextInput
               style={[
                 styles.reportInput,
@@ -440,6 +495,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
           </View>
         </View>
       </Modal>
+      <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
     </View>
   );
 }

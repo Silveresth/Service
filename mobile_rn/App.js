@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { wrapApp } from './src/services/monitoring';
 
 // Providers
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
@@ -158,7 +159,7 @@ function AppContent() {
   );
 }
 
-export default function App() {
+function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
@@ -171,6 +172,8 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+export default wrapApp(App);
 
 const styles = StyleSheet.create({
   draggableWrapper: {

@@ -122,7 +122,17 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
             }
             destMarkerRef.current = new window.maplibregl.Marker({ element: destIcon })
               .setLngLat([dest.lng, dest.lat])
-              .setPopup(new window.maplibregl.Popup({ offset: 25 }).setHTML(`<strong style="color:#0c2340">${atelier?.nom || ''}</strong><br><small>${atelier?.adresse || ''}</small>`))
+              .setPopup(new window.maplibregl.Popup({ offset: 25 }).setDOMContent((() => {
+                // Texte fourni par les prestataires : inséré via textContent (jamais en HTML) → pas de XSS
+                const box = document.createElement('div');
+                const titre = document.createElement('strong');
+                titre.style.color = '#0c2340';
+                titre.textContent = atelier?.nom || '';
+                const adresse = document.createElement('small');
+                adresse.textContent = atelier?.adresse || '';
+                box.append(titre, document.createElement('br'), adresse);
+                return box;
+              })()))
               .addTo(map);
           }
 

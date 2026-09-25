@@ -89,6 +89,33 @@ class LoginRateThrottle(ScopedRateThrottle):
         return super().allow_request(request, view)
 
 
+class PaiementRateThrottle(ScopedRateThrottle):
+    """Limite les initiations de paiement (anti-abus / anti-spam de demandes USSD)."""
+    scope = 'paiement'
+
+    def allow_request(self, request, view):
+        view.throttle_scope = self.scope
+        return super().allow_request(request, view)
+
+
+class AppelRateThrottle(ScopedRateThrottle):
+    """Limite les démarrages d'appel (anti-harcèlement / spam de sonneries)."""
+    scope = 'appel'
+
+    def allow_request(self, request, view):
+        view.throttle_scope = self.scope
+        return super().allow_request(request, view)
+
+
+class OtpRateThrottle(ScopedRateThrottle):
+    """Limite l'envoi et la saisie des codes à usage unique (anti force brute / spam SMS)."""
+    scope = 'otp'
+
+    def allow_request(self, request, view):
+        view.throttle_scope = self.scope
+        return super().allow_request(request, view)
+
+
 class ChatbotRateThrottle(ScopedRateThrottle):
     """Throttle dédié au chatbot IA : scope='chatbot' (appel API externe payant)."""
     scope = 'chatbot'

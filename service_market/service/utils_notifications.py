@@ -125,12 +125,8 @@ def create_notification(user, message, notif_type='systeme'):
             if not sms_sent:
                 sms_sent = _send_sms_semoa(telephone, message)
             if not sms_sent:
-                logger.info(
-                    f"[SMS SIMULE - aucun provider configure] "
-                    f"Destinataire : {telephone} | Message : \"{message}\"\n"
-                    f"  -> Configurer TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM "
-                    f"ou SEMOA_API_KEY dans .env pour activer l'envoi reel."
-                )
+                # Pas de numéro ni de contenu dans les logs (données personnelles)
+                logger.info(f"[SMS] Aucun fournisseur SMS configuré (utilisateur {user.id}).")
 
 
 
@@ -139,18 +135,16 @@ def create_notification(user, message, notif_type='systeme'):
     return notif
 
 
-def send_fcm_push(user, title, body, data=None):
+def send_fcm_push(user, title, body, data=None, appel=False):
     """
-    Sends a native FCM push notification to all registered devices of a user.
-    Requires `firebase-admin` to be installed and FIREBASE_CREDENTIALS_PATH
-    to point to a valid service account JSON file in Django settings.
+    Envoie une notification push FCM à tous les appareils enregistrés de l'utilisateur.
+    Nécessite firebase-admin et FIREBASE_CREDENTIALS_JSON (compte de service du
+    MÊME projet Firebase que l'application mobile : servicemarket-011).
 
-    Args:
-        user: Compte model instance (the recipient)
-        title (str): Notification title
-        body (str): Notification body text
-        data (dict): Optional extra key/value payload for the app (e.g. {'url': '/reservations'})
+    Retourne un bilan {'envoyes', 'erreurs', 'appareils', 'raison', 'projet'}
+    utilisé par le diagnostic /fcm/test/.
     """
+    bilan = {'envoyes': 0, 'erreurs': [], 'appareils': 0, 'raison': None, 'projet': None}
     try:
         import firebase_admin
         from firebase_admin import credentials, messaging
@@ -190,57 +184,92 @@ def send_fcm_push(user, title, body, data=None):
                     logger.error(f"[FCM] Credentials file does not exist: {cleaned_path}")
 
         if not cred:
-            logger.info(
-                "[FCM SIMULE] Certificat Firebase manquant ou invalide.\n"
-                f"  - Destinataire : {user.username} | Titre : {title} | Corps : {body}\n"
-                "  - Configurez correctement FIREBASE_CREDENTIALS_PATH ou FIREBASE_CREDENTIALS_JSON dans .env"
-            )
-
-            return
+            logger.warning(
+                "[FCM] Identifiants Firebase absents : configurez FIREBASE_CREDENTIALS_JSON "
+                "(contenu du compte de service) sur le serveur pour activer les notifications push.")
+            bilan['raison'] = "FIREBASE_CREDENTIALS_JSON absent ou invalide sur le serveur."
+            return bilan
 
         # Initialize Firebase app only once
         if not firebase_admin._apps:
             firebase_admin.initialize_app(cred)
+        bilan['projet'] = getattr(cred, 'project_id', None)
 
         # Retrieve all active FCM tokens for this user
         from .models import FCMDevice
         tokens = list(FCMDevice.objects.filter(user=user).values_list('token', flat=True))
+        bilan['appareils'] = len(tokens)
         if not tokens:
-            logger.debug(f"[FCM] No devices registered for user {user.id} ({user.username})")
-            return
+            bilan['raison'] = "Aucun appareil enregistré pour ce compte (l'app n'a pas envoyé son jeton FCM)."
+            return bilan
 
         # Build the message payload
         str_data = {k: str(v) for k, v in (data or {}).items()}
 
         notification = messaging.Notification(title=title, body=body)
 
+        if appel:
+            # Appel entrant : message « données » au format expo-notifications,
+            # affiché par l'app sur le canal « calls » (importance maximale,
+            # écran verrouillé) avec les actions Répondre / Refuser.
+            android_data = {
+                'title': title,
+                'message': body,
+                'body': json.dumps(str_data),
+                'channelId': 'calls',
+                'categoryId': 'incoming_call',
+                'priority': 'max',
+                'sound': 'default',
+                **str_data,
+            }
+
         for token in tokens:
             try:
-                message = messaging.Message(
-                    notification=notification,
-                    data=str_data,
-                    token=token,
-                    android=messaging.AndroidConfig(priority='high'),
-                    apns=messaging.APNSConfig(
-                        payload=messaging.APNSPayload(
-                            aps=messaging.Aps(sound='default')
+                if appel:
+                    message = messaging.Message(
+                        data=android_data,
+                        token=token,
+                        android=messaging.AndroidConfig(priority='high', ttl=45),
+                        apns=messaging.APNSConfig(
+                            headers={'apns-priority': '10', 'apns-expiration': '0'},
+                            payload=messaging.APNSPayload(aps=messaging.Aps(
+                                alert=messaging.ApsAlert(title=title, body=body),
+                                sound='default', category='incoming_call')),
+                        ),
+                    )
+                else:
+                    message = messaging.Message(
+                        notification=notification,
+                        data=str_data,
+                        token=token,
+                        android=messaging.AndroidConfig(priority='high'),
+                        apns=messaging.APNSConfig(
+                            payload=messaging.APNSPayload(
+                                aps=messaging.Aps(sound='default')
+                            )
                         )
                     )
-                )
-                response = messaging.send(message)
-                logger.info(f"[FCM] Push envoyé à {user.username} (token: {token[:12]}…) – response: {response}")
+                messaging.send(message)
+                bilan['envoyes'] += 1
             except messaging.UnregisteredError:
-                # Token is stale; remove it from the DB
+                # Jeton expiré : on le supprime
                 FCMDevice.objects.filter(token=token).delete()
-                logger.warning(f"[FCM] Token expiré supprimé : {token[:12]}…")
+                bilan['erreurs'].append("Jeton expiré (supprimé) : rouvrez l'application.")
+            except messaging.SenderIdMismatchError:
+                bilan['erreurs'].append(
+                    "Le compte de service Firebase n'appartient pas au projet de l'application "
+                    "(attendu : servicemarket-011).")
             except Exception as e:
-                logger.error(f"[FCM] Erreur envoi push au token {token[:12]}…: {e}")
+                bilan['erreurs'].append(str(e)[:200])
+                logger.error(f"[FCM] Erreur envoi push (utilisateur {user.id}): {e}")
+        return bilan
 
     except ImportError:
-        logger.warning(
-            "[FCM] firebase-admin non installé. "
-            "Installer avec : pip install firebase-admin"
-        )
+        logger.warning("[FCM] firebase-admin non installé (pip install firebase-admin).")
+        bilan['raison'] = "firebase-admin n'est pas installé sur le serveur."
+        return bilan
     except Exception as e:
         logger.error(f"[FCM] Erreur générale send_fcm_push : {e}")
+        bilan['raison'] = str(e)[:200]
+        return bilan
 

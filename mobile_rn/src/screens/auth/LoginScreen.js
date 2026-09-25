@@ -14,17 +14,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { signInWithGoogle } from '../../services/googleAuth';
 import api from '../../api/axios';
-
-// Google OAuth Client IDs (mêmes que la version Capacitor)
-const WEB_CLIENT_ID = '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com';
-const ANDROID_CLIENT_ID = '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com';
-
-WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen({ navigation, route }) {
   const { theme } = useTheme();
@@ -45,30 +38,6 @@ export default function LoginScreen({ navigation, route }) {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotError, setForgotError] = useState('');
-
-  // Google Auth via expo-auth-session
-  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
-    webClientId: WEB_CLIENT_ID,
-    androidClientId: ANDROID_CLIENT_ID,
-  });
-
-  // Traiter la réponse Google OAuth
-  useEffect(() => {
-    if (googleResponse?.type === 'success') {
-      const idToken = googleResponse.authentication?.idToken || googleResponse.params?.id_token;
-      if (idToken) {
-        handleGoogleAuthWithToken(idToken);
-      } else {
-        setError('Impossible de récupérer le token Google.');
-        setGoogleLoading(false);
-      }
-    } else if (googleResponse?.type === 'error') {
-      setError('Erreur lors de la connexion Google.');
-      setGoogleLoading(false);
-    } else if (googleResponse?.type === 'dismiss') {
-      setGoogleLoading(false);
-    }
-  }, [googleResponse]);
 
   useEffect(() => {
     if (route.params?.registered) {
@@ -153,9 +122,14 @@ export default function LoginScreen({ navigation, route }) {
     setGoogleLoading(true);
     setError('');
     try {
-      await promptGoogleAsync();
+      const result = await signInWithGoogle();
+      if (result.cancelled) {
+        setGoogleLoading(false);
+        return;
+      }
+      await handleGoogleAuthWithToken(result.idToken);
     } catch (e) {
-      setError('Impossible de lancer la connexion Google.');
+      setError(e.message || 'Impossible de lancer la connexion Google.');
       setGoogleLoading(false);
     }
   };

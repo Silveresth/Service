@@ -21,3 +21,5 @@ python-dateutil
 google-auth
 twilio
 firebase-admin
+reportlab
+sentry-sdk[django]

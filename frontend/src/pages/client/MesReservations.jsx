@@ -131,10 +131,15 @@ export default function MesReservations() {
     if (!payPhone) { setPayError('Entrez votre numéro.'); return; }
     setPaySubmitting(true); setPayError('');
     try {
-      await api.post('/paiement/initier/', { reservation_id:payModal.id, phone_number:payPhone, network:payMethode, montant: payModal.montant });
-      setReservations(prev => prev.map(r => r.id===payModal.id ? {...r,statut: 'confirmee'} : r));
+      // Le montant est calculé côté serveur : on n'envoie que la réservation et le moyen de paiement
+      const res = await api.post('/paiement/initier/', { reservation_id: payModal.id, phone_number: payPhone, network: payMethode });
       setPayModal(null);
-      showToast('Paiement confirmé ! 🎉');
+      if (res.data?.simulation) {
+        setReservations(prev => prev.map(r => r.id === payModal.id ? { ...r, statut: 'confirmee' } : r));
+        showToast('Paiement confirmé ! 🎉');
+      } else {
+        showToast('Validez le paiement sur votre téléphone : la réservation sera confirmée à réception.');
+      }
     } catch(e) { setPayError(e.response?.data?.error || 'Erreur de paiement.'); }
     finally { setPaySubmitting(false); }
   };

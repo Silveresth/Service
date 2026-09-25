@@ -6,21 +6,24 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
   Linking,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
 import Header from '../../components/Header';
+import SkeletonList from '../../components/Skeleton';
 import InteractiveMap from '../../components/InteractiveMap';
+import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
+import { distanceKm, formatDistance, getCurrentPosition } from '../../utils/geo';
 import api from '../../api/axios';
 
-const VILLES = ['Toutes', 'Lomé', 'Kara', 'Kpalimé', 'Atakpamé', 'Sokodé', 'Tsévié', 'Dapaong'];
+const TOUTES = 'Toutes';
+
+const nomPrestataire = (p) =>
+  `${p?.user?.first_name || ''} ${p?.user?.last_name || ''}`.trim() || p?.user?.username || 'Artisan';
 
 export default function AteliersScreen({ navigation }) {
   const { theme } = useTheme();
@@ -29,30 +32,22 @@ export default function AteliersScreen({ navigation }) {
   const { user } = useAuth();
 
   const [ateliers, setAteliers] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [selectedVille, setSelectedVille] = useState('Toutes');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedVille, setSelectedVille] = useState(TOUTES);
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'map'
   const [userLocation, setUserLocation] = useState(null);
   const [selectedAtelier, setSelectedAtelier] = useState(null);
+  const [gpsDestination, setGpsDestination] = useState(null);
 
-  const isDriveSubscriber =
-    user?.client_abonnement?.type_abonnement === 'drive' ||
-    user?.abonnement?.type_abonnement === 'drive';
+  const isDriveSubscriber = user?.client_abonnement?.type_abonnement === 'drive';
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [aRes, cRes] = await Promise.all([
-        api.get('/ateliers/'),
-        api.get('/categories/').catch(() => ({ data: [] })),
-      ]);
-      setAteliers(Array.isArray(aRes.data) ? aRes.data : []);
-      setCategories(Array.isArray(cRes.data) ? cRes.data : []);
+      const res = await api.get('/ateliers/');
+      setAteliers(Array.isArray(res.data) ? res.data : res.data?.results || []);
     } catch (err) {
-      console.warn('[Ateliers] Fetch error:', err);
       showToast('Impossible de charger les ateliers.', 'error');
     } finally {
       setLoading(false);
@@ -61,54 +56,56 @@ export default function AteliersScreen({ navigation }) {
 
   useEffect(() => {
     loadData();
-    // Try getting user location silently
-    (async () => {
-      try {
-        const { status } = await Location.getForegroundPermissionsAsync();
-        if (status === 'granted') {
-          const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
-        }
-      } catch (e) {}
-    })();
+    getCurrentPosition().then((pos) => pos && setUserLocation(pos));
   }, []);
 
+  // Distance réelle depuis la position de l'utilisateur
+  const ateliersAvecDistance = useMemo(
+    () =>
+      ateliers.map((a) => ({
+        ...a,
+        distance: userLocation ? distanceKm(userLocation.lat, userLocation.lng, a.latitude, a.longitude) : null,
+        ville: (a.prestataire?.ville || '').trim(),
+      })),
+    [ateliers, userLocation]
+  );
+
+  // Villes RÉELLES : celles renseignées par les prestataires (aucune liste figée)
+  const villes = useMemo(() => {
+    const set = new Set(ateliersAvecDistance.map((a) => a.ville).filter(Boolean));
+    return [TOUTES, ...Array.from(set).sort((x, y) => x.localeCompare(y, 'fr'))];
+  }, [ateliersAvecDistance]);
+
   const filteredAteliers = useMemo(() => {
-    return ateliers.filter((a) => {
-      const q = search.toLowerCase().trim();
-      const matchSearch =
-        !q ||
-        a.nom?.toLowerCase().includes(q) ||
-        a.adresse?.toLowerCase().includes(q) ||
-        a.prestataire?.nom_complet?.toLowerCase().includes(q) ||
-        a.prestataire?.specialite?.toLowerCase().includes(q);
+    const q = search.toLowerCase().trim();
+    return ateliersAvecDistance
+      .filter((a) => {
+        const matchSearch =
+          !q ||
+          a.nom?.toLowerCase().includes(q) ||
+          a.adresse?.toLowerCase().includes(q) ||
+          a.ville.toLowerCase().includes(q) ||
+          nomPrestataire(a.prestataire).toLowerCase().includes(q) ||
+          a.prestataire?.specialite?.toLowerCase().includes(q);
+        const matchCity = selectedVille === TOUTES || a.ville === selectedVille;
+        return matchSearch && matchCity;
+      })
+      .sort((x, y) => (x.distance ?? Infinity) - (y.distance ?? Infinity));
+  }, [ateliersAvecDistance, search, selectedVille]);
 
-      const matchCity =
-        selectedVille === 'Toutes' ||
-        a.adresse?.toLowerCase().includes(selectedVille.toLowerCase()) ||
-        a.nom?.toLowerCase().includes(selectedVille.toLowerCase());
-
-      const matchCategory =
-        selectedCategory === 'all' ||
-        (a.prestataire?.specialite &&
-          a.prestataire.specialite.toLowerCase().includes(selectedCategory.toLowerCase()));
-
-      return matchSearch && matchCity && matchCategory;
-    });
-  }, [ateliers, search, selectedVille, selectedCategory]);
-
-  const mapMarkers = useMemo(() => {
-    return filteredAteliers
-      .filter((a) => a.latitude && a.longitude)
-      .map((a) => ({
-        id: a.id,
-        lat: parseFloat(a.latitude),
-        lng: parseFloat(a.longitude),
-        title: a.nom,
-        snippet: `${a.adresse || 'Lomé, Togo'} • ${a.horaires || 'Ouvert'}`,
-        phone: a.telephone || a.prestataire?.telephone || '',
-      }));
-  }, [filteredAteliers]);
+  const mapMarkers = useMemo(
+    () =>
+      filteredAteliers
+        .filter((a) => a.latitude && a.longitude)
+        .map((a) => ({
+          id: a.id,
+          lat: parseFloat(a.latitude),
+          lng: parseFloat(a.longitude),
+          title: a.nom,
+          snippet: [a.adresse, a.distance != null ? formatDistance(a.distance) : null].filter(Boolean).join(' • '),
+        })),
+    [filteredAteliers]
+  );
 
   const handleCall = (phone) => {
     if (!phone) {
@@ -118,31 +115,24 @@ export default function AteliersScreen({ navigation }) {
     Linking.openURL(`tel:${phone}`);
   };
 
-  const handleNavigateGPS = (lat, lng, label) => {
-    if (!lat || !lng) {
+  // Navigation GPS interne à l'application (plus de redirection vers Google Maps)
+  const handleNavigateGPS = (a) => {
+    if (!a.latitude || !a.longitude) {
       showToast('Coordonnées GPS non disponibles pour cet atelier.', 'warning');
       return;
     }
-    const scheme = Platform.select({
-      ios: `maps:0,0?q=${lat},${lng}(${encodeURIComponent(label || 'Atelier')})`,
-      android: `geo:0,0?q=${lat},${lng}(${encodeURIComponent(label || 'Atelier')})`,
+    setGpsDestination({
+      latitude: a.latitude,
+      longitude: a.longitude,
+      nom: a.nom,
+      adresse: a.adresse,
+      telephone: a.telephone,
     });
-    const url = Platform.select({
-      ios: `https://maps.apple.com/?daddr=${lat},${lng}`,
-      android: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-    });
+  };
 
-    Linking.canOpenURL(scheme || '')
-      .then((supported) => {
-        if (supported && scheme) {
-          Linking.openURL(scheme);
-        } else if (url) {
-          Linking.openURL(url);
-        }
-      })
-      .catch(() => {
-        if (url) Linking.openURL(url);
-      });
+  const voirServices = (a) => {
+    if (!a.prestataire?.id) return;
+    navigation.navigate('Services', { prestataireId: a.prestataire.id, prestataireNom: nomPrestataire(a.prestataire) });
   };
 
   return (
@@ -159,9 +149,7 @@ export default function AteliersScreen({ navigation }) {
         {isDriveSubscriber && (
           <View style={[styles.driveBanner, { backgroundColor: '#0284c7' }]}>
             <Ionicons name="car-sport" size={20} color="#ffffff" />
-            <Text style={styles.driveBannerText}>
-              Abonné Drive : Assistance & Dépannage prioritaire dans tous nos ateliers partenaires !
-            </Text>
+            <Text style={styles.driveBannerText}>Pack Drive actif : jusqu'à 10 réservations par jour.</Text>
           </View>
         )}
 
@@ -177,7 +165,7 @@ export default function AteliersScreen({ navigation }) {
               <Ionicons name="search" size={18} color={theme.textSub} style={{ marginRight: 8 }} />
               <TextInput
                 style={[styles.searchInput, { color: theme.textMain }]}
-                placeholder="Rechercher atelier, garage, quartier..."
+                placeholder="Rechercher un atelier, une ville, un artisan…"
                 placeholderTextColor={theme.textSub}
                 value={search}
                 onChangeText={setSearch}
@@ -215,7 +203,7 @@ export default function AteliersScreen({ navigation }) {
             style={{ marginTop: 10 }}
             contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
           >
-            {VILLES.map((v) => {
+            {villes.map((v) => {
               const isSelected = selectedVille === v;
               return (
                 <TouchableOpacity
@@ -243,17 +231,14 @@ export default function AteliersScreen({ navigation }) {
         </View>
 
         {loading ? (
-          <View style={styles.loadingCenter}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={{ color: theme.textMuted, marginTop: 12 }}>Recherche des ateliers...</Text>
-          </View>
+          <View style={{ paddingTop: 4 }}><SkeletonList count={4} lines={2} avatar /></View>
         ) : viewMode === 'map' ? (
           /* MAP VIEW */
           <View style={{ flex: 1, marginTop: 10 }}>
             <InteractiveMap
               center={
                 userLocation
-                  ? userLocation
+                  ? { lat: userLocation.lat, lng: userLocation.lng }
                   : mapMarkers.length > 0
                   ? { lat: mapMarkers[0].lat, lng: mapMarkers[0].lng }
                   : { lat: 6.12558, lng: 1.232456 }
@@ -262,7 +247,7 @@ export default function AteliersScreen({ navigation }) {
               markers={mapMarkers}
               userLocation={userLocation}
               onMarkerSelect={(m) => {
-                const found = ateliers.find((a) => a.id === m.id);
+                const found = filteredAteliers.find((a) => a.id === m.id);
                 if (found) setSelectedAtelier(found);
               }}
               height="100%"
@@ -285,19 +270,15 @@ export default function AteliersScreen({ navigation }) {
                   </TouchableOpacity>
                 </View>
                 <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
-                  {selectedAtelier.adresse || 'Lomé, Togo'} • {selectedAtelier.horaires || 'Lun-Sam'}
+                  {[selectedAtelier.adresse, selectedAtelier.distance != null ? formatDistance(selectedAtelier.distance) : null]
+                    .filter(Boolean)
+                    .join(' • ')}
                 </Text>
 
                 <View style={styles.cardActions}>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: '#10b981' }]}
-                    onPress={() =>
-                      handleNavigateGPS(
-                        parseFloat(selectedAtelier.latitude),
-                        parseFloat(selectedAtelier.longitude),
-                        selectedAtelier.nom
-                      )
-                    }
+                    onPress={() => handleNavigateGPS(selectedAtelier)}
                   >
                     <Ionicons name="navigate" size={16} color="#ffffff" />
                     <Text style={styles.actionBtnText}>Itinéraire</Text>
@@ -337,7 +318,7 @@ export default function AteliersScreen({ navigation }) {
             ) : (
               <View style={{ gap: 14 }}>
                 {filteredAteliers.map((a) => {
-                  const phone = a.telephone || a.prestataire?.telephone;
+                  const phone = a.telephone;
                   const hasGps = !!a.latitude && !!a.longitude;
 
                   return (
@@ -355,37 +336,29 @@ export default function AteliersScreen({ navigation }) {
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.atelierName, { color: theme.textMain }]}>{a.nom}</Text>
                           <Text style={[styles.atelierProvider, { color: theme.textMuted }]}>
-                            {a.prestataire?.nom_complet || a.prestataire?.user?.username || 'Artisan certifié'}
+                            {nomPrestataire(a.prestataire)}
+                            {a.prestataire?.specialite ? ` · ${a.prestataire.specialite}` : ''}
                           </Text>
                         </View>
-                        {a.est_actif && (
+                        {a.distance != null && (
                           <View style={styles.activeBadge}>
-                            <Text style={styles.activeText}>Ouvert</Text>
+                            <Text style={styles.activeText}>{formatDistance(a.distance)}</Text>
                           </View>
                         )}
                       </View>
 
                       <View style={styles.cardInfoRow}>
                         <Ionicons name="location-outline" size={16} color={theme.textSub} />
-                        <Text style={[styles.infoText, { color: theme.textMuted }]}>
-                          {a.adresse || 'Lomé, Togo'}
+                        <Text style={[styles.infoText, { color: theme.textMuted, flex: 1 }]}>
+                          {[a.adresse, a.ville].filter(Boolean).join(' · ') || 'Adresse non renseignée'}
                         </Text>
                       </View>
-
-                      {!!a.horaires && (
-                        <View style={styles.cardInfoRow}>
-                          <Ionicons name="time-outline" size={16} color={theme.textSub} />
-                          <Text style={[styles.infoText, { color: theme.textMuted }]}>{a.horaires}</Text>
-                        </View>
-                      )}
 
                       <View style={[styles.cardActions, { borderTopColor: theme.border, paddingTop: 12 }]}>
                         {hasGps && (
                           <TouchableOpacity
                             style={[styles.actionBtnOutline, { borderColor: '#10b981' }]}
-                            onPress={() =>
-                              handleNavigateGPS(parseFloat(a.latitude), parseFloat(a.longitude), a.nom)
-                            }
+                            onPress={() => handleNavigateGPS(a)}
                           >
                             <Ionicons name="navigate-outline" size={15} color="#10b981" />
                             <Text style={{ color: '#10b981', fontWeight: '700', fontSize: 12 }}>GPS</Text>
@@ -400,18 +373,13 @@ export default function AteliersScreen({ navigation }) {
                           <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 12 }}>Appel</Text>
                         </TouchableOpacity>
 
+                        {/* Le chat s'ouvre après une réservation : on propose donc ses services */}
                         <TouchableOpacity
                           style={[styles.actionBtnPrimary, { backgroundColor: theme.primary }]}
-                          onPress={() => {
-                            if (a.prestataire?.id) {
-                              navigation.navigate('Chat', { prestataireId: a.prestataire.id });
-                            } else {
-                              showToast('Messagerie non disponible pour cet atelier', 'info');
-                            }
-                          }}
+                          onPress={() => voirServices(a)}
                         >
-                          <Ionicons name="chatbubbles" size={15} color="#ffffff" />
-                          <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 12 }}>Message</Text>
+                          <Ionicons name="briefcase" size={15} color="#ffffff" />
+                          <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 12 }}>Services</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -422,6 +390,7 @@ export default function AteliersScreen({ navigation }) {
           </ScrollView>
         )}
       </View>
+      <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
     </View>
   );
 }

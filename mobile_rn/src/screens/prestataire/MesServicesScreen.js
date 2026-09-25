@@ -5,14 +5,16 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image,
   ActivityIndicator,
   RefreshControl,
+  TextInput,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Header from '../../components/Header';
+import SkeletonList from '../../components/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
@@ -27,31 +29,54 @@ export default function MesServicesScreen({ navigation }) {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filterDispo, setFilterDispo] = useState('all'); // all | active | hidden
+  const [togglingId, setTogglingId] = useState(null);
 
+  // Endpoint dédié : uniquement les services du prestataire connecté
   const fetchMyServices = useCallback(async (isPull = false) => {
     if (isPull) setRefreshing(true);
     try {
-      const res = await api.get('/services/');
-      const all = Array.isArray(res.data) ? res.data : res.data?.results || [];
-      // Filter services belonging to current user
-      const myServices = all.filter(
-        (s) =>
-          s.prestataire?.id === user?.prestataire_id ||
-          s.prestataire?.user?.id === user?.id ||
-          s.prestataire?.user?.username === user?.username
-      );
-      setServices(myServices.length > 0 ? myServices : all.slice(0, 3));
+      const res = await api.get('/services/mes_services/');
+      setServices(Array.isArray(res.data) ? res.data : res.data?.results || []);
     } catch (err) {
-      console.warn('[MesServices] Fetch error:', err);
+      console.warn('[MesServices] Fetch error:', err?.message);
+      setServices([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
     fetchMyServices();
   }, [fetchMyServices]);
+
+  // Recharger au retour sur l'écran (après ajout / modification d'un service)
+  useEffect(() => navigation.addListener('focus', () => fetchMyServices()), [navigation, fetchMyServices]);
+
+  const toggleDisponibilite = async (svc) => {
+    setTogglingId(svc.id);
+    try {
+      const res = await api.patch(`/services/${svc.id}/`, { disponibilite: !svc.disponibilite });
+      setServices((prev) => prev.map((s) => (s.id === svc.id ? { ...s, disponibilite: res.data.disponibilite } : s)));
+      showToast(res.data.disponibilite ? 'Service visible par les clients' : 'Service masqué', 'info');
+    } catch (err) {
+      showToast('Impossible de changer la visibilité.', 'error');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const totalActifs = services.filter((s) => s.disponibilite !== false).length;
+  const totalMasques = services.filter((s) => s.disponibilite === false).length;
+  const q = search.trim().toLowerCase();
+  const filtered = services.filter((s) => {
+    if (filterDispo === 'active' && s.disponibilite === false) return false;
+    if (filterDispo === 'hidden' && s.disponibilite !== false) return false;
+    if (q && !(s.nom?.toLowerCase().includes(q) || s.categorie?.nom?.toLowerCase().includes(q))) return false;
+    return true;
+  });
 
   const handleDeleteService = async (serviceId) => {
     const ok = await showConfirm(
@@ -105,21 +130,60 @@ export default function MesServicesScreen({ navigation }) {
           </LinearGradient>
         </TouchableOpacity>
 
+        {/* Recherche & filtres de visibilité */}
+        {services.length > 0 && (
+          <>
+            <View style={[styles.searchBox, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>
+              <Ionicons name="search" size={16} color={theme.textSub} />
+              <TextInput
+                style={{ flex: 1, color: theme.textMain, fontSize: 14, height: 42 }}
+                placeholder="Rechercher un service ou une catégorie…"
+                placeholderTextColor={theme.textSub}
+                value={search}
+                onChangeText={setSearch}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+              {[
+                { id: 'all', label: `Tous (${services.length})` },
+                { id: 'active', label: `Actifs (${totalActifs})` },
+                { id: 'hidden', label: `Masqués (${totalMasques})` },
+              ].map((f) => (
+                <TouchableOpacity
+                  key={f.id}
+                  style={[
+                    styles.filterChip,
+                    { backgroundColor: theme.card, borderColor: theme.border },
+                    filterDispo === f.id && { backgroundColor: theme.primary, borderColor: theme.primary },
+                  ]}
+                  onPress={() => setFilterDispo(f.id)}
+                >
+                  <Text style={{ color: filterDispo === f.id ? '#ffffff' : theme.textMain, fontSize: 12, fontWeight: '700' }}>
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        )}
+
         {loading ? (
-          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color={theme.primary} />
-          </View>
-        ) : services.length === 0 ? (
+          <SkeletonList count={4} lines={2} avatar />
+        ) : filtered.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="construct-outline" size={44} color={theme.textSub} />
-            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucun service publié</Text>
+            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>
+              {services.length === 0 ? 'Aucun service publié' : 'Aucun service ne correspond'}
+            </Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
-              Commencez à proposer vos compétences aux clients togolais dès maintenant.
+              {services.length === 0
+                ? 'Commencez à proposer vos compétences aux clients togolais dès maintenant.'
+                : 'Modifiez la recherche ou le filtre.'}
             </Text>
           </View>
         ) : (
           <View style={{ gap: 14 }}>
-            {services.map((svc) => (
+            {filtered.map((svc) => (
               <View
                 key={svc.id}
                 style={[
@@ -148,10 +212,36 @@ export default function MesServicesScreen({ navigation }) {
                     <Text style={[styles.servicePrice, { color: theme.primary, marginTop: 4 }]}>
                       {typeof svc.prix === 'number' ? `${svc.prix.toLocaleString('fr-FR')} FCFA` : (svc.prix || 'Sur devis')}
                     </Text>
+                    <Text
+                      style={{
+                        color: svc.disponibilite === false ? '#f59e0b' : '#10b981',
+                        fontSize: 11,
+                        fontWeight: '800',
+                        marginTop: 4,
+                      }}
+                    >
+                      {svc.disponibilite === false ? '● Masqué' : '● Visible'}
+                    </Text>
                   </View>
                 </View>
 
                 <View style={[styles.cardActions, { borderTopColor: theme.border }]}>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: theme.surface }]}
+                    onPress={() => toggleDisponibilite(svc)}
+                    disabled={togglingId === svc.id}
+                  >
+                    {togglingId === svc.id ? (
+                      <ActivityIndicator size="small" color={theme.primary} />
+                    ) : (
+                      <>
+                        <Ionicons name={svc.disponibilite === false ? 'eye-outline' : 'eye-off-outline'} size={16} color={theme.textMain} />
+                        <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 13 }}>
+                          {svc.disponibilite === false ? 'Afficher' : 'Masquer'}
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: theme.surface }]}
                     onPress={() => navigation.navigate('AjouterService', { serviceId: svc.id, service: svc })}
@@ -178,6 +268,22 @@ export default function MesServicesScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+  },
+  filterChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   addBtn: {
     borderRadius: 18,
     overflow: 'hidden',

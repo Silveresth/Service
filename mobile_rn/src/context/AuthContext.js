@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../api/axios';
+import { emit } from '../utils/events';
+import { registerForPushNotifications, unregisterPushNotifications } from '../services/pushNotifications';
+import { signOutGoogle } from '../services/googleAuth';
+import { setMonitoringUser } from '../services/monitoring';
 
 const AuthContext = createContext();
 
@@ -10,6 +14,15 @@ export function AuthProvider({ children }) {
   const [authChecked, setAuthChecked] = useState(false);
   const socketRef = useRef(null);
   const pingIntervalRef = useRef(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Badge de la cloche : nombre réel de notifications non lues
+  const refreshUnread = async () => {
+    try {
+      const res = await api.get('/notifications/non_lues/');
+      setUnreadCount(Number(res.data?.count) || 0);
+    } catch (e) {}
+  };
 
   // Récupérer le profil utilisateur depuis le backend
   const fetchProfile = async () => {
@@ -74,12 +87,11 @@ export function AuthProvider({ children }) {
         const wsHost = base.replace('https://', '').replace('http://', '').replace('/api/', '');
         const wsUrl = `${wsProtocol}//${wsHost}/ws/notifications/?token=${token}`;
 
-        console.log('[WebSocket RN] Connecting to:', wsUrl);
+        // Ne jamais journaliser wsUrl : elle contient le jeton d'accès
         const socket = new WebSocket(wsUrl);
         socketRef.current = socket;
 
         socket.onopen = () => {
-          console.log('[WebSocket RN] Connected successfully');
           pingIntervalRef.current = setInterval(() => {
             if (socket.readyState === WebSocket.OPEN) {
               socket.send(JSON.stringify({ type: 'ping' }));
@@ -90,10 +102,9 @@ export function AuthProvider({ children }) {
         socket.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
-            console.log('[WebSocket RN] Message:', data);
-          } catch (err) {
-            console.error('[WebSocket RN] Parse error:', err);
-          }
+            if (data?.type === 'notification') setUnreadCount((n) => n + 1);
+            emit('ws_message', data);
+          } catch (err) {}
         };
 
         socket.onclose = () => {
@@ -101,26 +112,32 @@ export function AuthProvider({ children }) {
           reconnectTimeout = setTimeout(setupWs, 5000);
         };
 
-        socket.onerror = (err) => {
-          console.warn('[WebSocket RN] Error:', err.message);
-        };
-      } catch (err) {
-        console.error('[WebSocket RN] Setup error:', err);
-      }
+        // En cas d'erreur, l'app continue avec le rafraîchissement REST
+        socket.onerror = () => {};
+      } catch (err) {}
     };
 
     if (user) {
       setupWs();
+    }
+    setMonitoringUser(user?.id);
+    if (user?.id) {
+      // Jeton FCM enregistré pour ce compte (notifications push Firebase)
+      registerForPushNotifications();
+      refreshUnread();
+    } else {
+      setUnreadCount(0);
     }
 
     return () => {
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
       if (socketRef.current) {
+        socketRef.current.onclose = null; // pas de reconnexion auto après démontage
         socketRef.current.close();
       }
     };
-  }, [user]);
+  }, [user?.id]);
 
   const login = async (data) => {
     setLoading(false);
@@ -139,6 +156,9 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    // Avant d'effacer le jeton d'accès : désinscrire l'appareil des push
+    await unregisterPushNotifications();
+    await signOutGoogle();
     try {
       await AsyncStorage.removeItem('token');
       await AsyncStorage.removeItem('refresh_token');
@@ -172,6 +192,8 @@ export function AuthProvider({ children }) {
         logout,
         fetchProfile,
         updateUser,
+        unreadCount,
+        refreshUnread,
       }}
     >
       {children}

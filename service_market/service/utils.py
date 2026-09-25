@@ -1,5 +1,147 @@
 import re
+import hmac
+import logging
 import requests
+
+logger = logging.getLogger(__name__)
+
+# ── Paiements Mobile Money (PayGate Global) ───────────────────────────────────
+PAYGATE_PAY_URL = "https://paygateglobal.com/api/v1/pay"
+PAYGATE_STATUS_URL = "https://paygateglobal.com/api/v2/status"
+RESEAUX_PAYGATE = {'FLOOZ', 'TMONEY'}
+
+# Bornes métier (FCFA, montants entiers — le XOF n'a pas de décimales, ISO 4217)
+MONTANT_MIN_FCFA = 100
+MONTANT_MAX_FCFA = 2_000_000
+
+
+def normaliser_telephone_togo(numero):
+    """Retourne le numéro togolais sur 8 chiffres (sans indicatif) ou None.
+    Accepte « 90 00 00 00 », « +228 90000000 », « 00228… »."""
+    if not numero:
+        return None
+    chiffres = re.sub(r'\D', '', str(numero))
+    if chiffres.startswith('00228'):
+        chiffres = chiffres[5:]
+    elif chiffres.startswith('228') and len(chiffres) == 11:
+        chiffres = chiffres[3:]
+    if re.fullmatch(r'[279]\d{7}', chiffres):
+        return chiffres
+    return None
+
+
+def normaliser_reseau(network):
+    """'flooz'/'tmoney'/'mix' → réseau PayGate ('FLOOZ' | 'TMONEY') ou None."""
+    n = str(network or '').strip().upper()
+    if n in ('MIX', 'MIXX', 'YAS', 'T-MONEY', 'TMONEY'):
+        return 'TMONEY'
+    return n if n in RESEAUX_PAYGATE else None
+
+
+def valider_montant_fcfa(montant):
+    """Retourne le montant entier en FCFA s'il est valide, sinon None."""
+    try:
+        valeur = float(montant)
+    except (TypeError, ValueError):
+        return None
+    if valeur != valeur or valeur in (float('inf'), float('-inf')):  # NaN / infini
+        return None
+    if not valeur.is_integer():
+        return None
+    valeur = int(valeur)
+    if valeur < MONTANT_MIN_FCFA or valeur > MONTANT_MAX_FCFA:
+        return None
+    return valeur
+
+
+TAILLES_MAX_MEDIA = {'image': 10 * 1024 * 1024, 'audio': 15 * 1024 * 1024, 'video': 50 * 1024 * 1024}
+
+
+def fichier_media_valide(fichier, types_autorises):
+    """Vérifie le type MIME déclaré et la taille d'un fichier envoyé.
+    types_autorises : iterable parmi 'image', 'audio', 'video'."""
+    if not fichier:
+        return True
+    type_mime = (getattr(fichier, 'content_type', '') or '').lower()
+    famille = type_mime.split('/')[0]
+    if famille not in types_autorises:
+        return False
+    return fichier.size <= TAILLES_MAX_MEDIA.get(famille, 10 * 1024 * 1024)
+
+
+def paiements_simules():
+    """Mode simulation : uniquement en DEBUG, ou si SIMULATE_PAYMENTS est
+    explicitement activé (environnement de test). Dans ce mode aucun argent
+    réel ne circule, les retraits sont donc refusés (voir DemandeRetraitViewSet)."""
+    from django.conf import settings
+    return bool(settings.DEBUG or getattr(settings, 'SIMULATE_PAYMENTS', False))
+
+
+def secret_egal(fourni, attendu):
+    """Comparaison à temps constant (évite les attaques temporelles)."""
+    return bool(attendu) and hmac.compare_digest(str(fourni or ''), str(attendu))
+
+
+def verifier_statut_paygate(identifier):
+    """Vérification serveur-à-serveur de l'état d'une transaction auprès de
+    PayGate (on ne fait jamais confiance au seul contenu d'un callback).
+    Retourne le dict PayGate ({'status': 0 = succès, 'amount', ...}) ou None."""
+    from django.conf import settings
+    if not settings.PAYGATE_TOKEN:
+        return None
+    try:
+        resp = requests.post(
+            PAYGATE_STATUS_URL,
+            json={'auth_token': settings.PAYGATE_TOKEN, 'identifier': identifier},
+            timeout=15,
+        )
+        if resp.status_code != 200:
+            logger.error(f"PayGate status HTTP {resp.status_code} pour {identifier}")
+            return None
+        return resp.json()
+    except Exception as e:
+        logger.error(f"PayGate status injoignable pour {identifier}: {e}")
+        return None
+
+
+def demander_paiement_paygate(phone_number, amount, network, identifier, description):
+    """Initie un paiement PayGate. Retourne (data, None) ou (None, message_erreur).
+    Les messages renvoyés au client ne contiennent jamais la réponse brute du
+    prestataire de paiement (pas de fuite d'informations techniques)."""
+    from django.conf import settings
+    if not settings.PAYGATE_TOKEN:
+        logger.error("PAYGATE_TOKEN non configuré : paiement impossible.")
+        return None, "Le paiement Mobile Money est momentanément indisponible."
+    try:
+        resp = requests.post(
+            PAYGATE_PAY_URL,
+            json={
+                'auth_token': settings.PAYGATE_TOKEN,
+                'phone_number': phone_number,
+                'amount': int(amount),
+                'network': network,
+                'identifier': identifier,
+                'description': description,
+            },
+            timeout=15,
+        )
+        data = resp.json()
+    except Exception as e:
+        logger.error(f"Erreur réseau PayGate ({identifier}): {e}")
+        return None, "Le service de paiement est injoignable. Réessayez dans quelques instants."
+
+    if data.get('status') not in (0, '0'):
+        logger.warning(f"PayGate refus ({identifier}): {data}")
+        erreurs = {
+            4: "Paramètres invalides : vérifiez le numéro et le réseau.",
+            6: "Cette transaction existe déjà.",
+        }
+        try:
+            code = int(data.get('status'))
+        except (TypeError, ValueError):
+            code = None
+        return None, erreurs.get(code, "Le paiement a été refusé par l'opérateur.")
+    return data, None
 
 def check_email_existence(email):
     """

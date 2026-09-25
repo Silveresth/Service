@@ -1,6 +1,8 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
+import { navigationRef, navigate, flushNavigation } from './navigationRef';
+import { on } from '../utils/events';
+import { listenNotificationTaps } from '../services/pushNotifications';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +37,7 @@ import AbonnementScreen from '../screens/prestataire/AbonnementScreen';
 
 // Shared Screens
 import ChatScreen from '../screens/shared/ChatScreen';
+import CallScreen from '../screens/shared/CallScreen';
 import CompteScreen from '../screens/shared/CompteScreen';
 import NotificationsScreen from '../screens/shared/NotificationsScreen';
 
@@ -152,10 +155,21 @@ function MainTabs() {
 }
 
 export default function RootNavigator() {
-  const { user } = useAuth();
+  useEffect(() => listenNotificationTaps(), []);
+
+  // Appel entrant pendant que l'app est ouverte (événement WebSocket)
+  useEffect(
+    () =>
+      on('ws_message', (data) => {
+        if (data?.type === 'incoming_call' && data.reservation_id) {
+          navigate('Call', { reservationId: data.reservation_id, correspondant: data.caller_name, incoming: true });
+        }
+      }),
+    []
+  );
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef} onReady={flushNavigation}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {/* Main Tabs */}
         <Stack.Screen name="MainTabs" component={MainTabs} />
@@ -184,6 +198,11 @@ export default function RootNavigator() {
 
         {/* Shared Flow */}
         <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen
+          name="Call"
+          component={CallScreen}
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }}
+        />
         <Stack.Screen name="Compte" component={CompteScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
       </Stack.Navigator>

@@ -6,11 +6,11 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -31,10 +31,50 @@ export default function AjouterServiceScreen({ navigation, route }) {
   const [categories, setCategories] = useState([]);
   const [titre, setTitre] = useState(service?.nom || service?.titre || '');
   const [selectedCat, setSelectedCat] = useState(service?.categorie?.id || service?.categorie || '');
-  const [prix, setPrix] = useState(service?.prix ? String(service.prix) : '');
+  // Le backend expose "prix" comme libellé ("Prix sur devis") : on ne pré-remplit que s'il est numérique
+  const [prix, setPrix] = useState(typeof service?.prix === 'number' ? String(service.prix) : '');
   const [description, setDescription] = useState(service?.description || '');
   const [imageUri, setImageUri] = useState(service?.image_url || service?.image || null);
+  const [disponibilite, setDisponibilite] = useState(service?.disponibilite !== false);
+  const [galleryFiles, setGalleryFiles] = useState([]); // nouveaux assets
+  const [existingGallery, setExistingGallery] = useState(service?.images || []);
+  const [deletedGalleryIds, setDeletedGalleryIds] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Mode édition : recharger le service complet (galerie, visibilité…)
+  useEffect(() => {
+    if (!serviceId) return;
+    api
+      .get(`/services/${serviceId}/`)
+      .then((res) => {
+        const s = res.data;
+        setTitre(s.nom || '');
+        setSelectedCat(s.categorie?.id || '');
+        setDescription(s.description || '');
+        setDisponibilite(s.disponibilite !== false);
+        if (s.image_url) setImageUri(s.image_url);
+        setExistingGallery(s.images || []);
+      })
+      .catch(() => showToast('Erreur lors du chargement du service à modifier.', 'error'));
+  }, [serviceId]);
+
+  const handlePickGallery = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        showToast('Permission photo nécessaire', 'warning');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets) setGalleryFiles((prev) => [...prev, ...result.assets]);
+    } catch (e) {
+      console.warn('[ImagePicker] error:', e);
+    }
+  };
 
   useEffect(() => {
     api.get('/categories/')
@@ -82,13 +122,32 @@ export default function AjouterServiceScreen({ navigation, route }) {
     }
 
     setLoading(true);
+
+    // Supprimer les images de galerie retirées (mode édition)
+    if (isEditing) {
+      for (const imgId of deletedGalleryIds) {
+        try {
+          await api.post(`/services/${serviceId}/supprimer_image/`, { image_id: imgId });
+        } catch (err) {
+          console.warn('[AjouterService] delete image error:', err?.message);
+        }
+      }
+    }
+
     try {
       const formData = new FormData();
       formData.append('nom', titre.trim());
-      formData.append('titre', titre.trim());
       formData.append('categorie_id', String(selectedCat));
-      if (prix) formData.append('prix', prix.trim());
-      if (description) formData.append('description', description.trim());
+      formData.append('description', description.trim());
+      formData.append('disponibilite', disponibilite ? 'true' : 'false');
+      if (prix && !Number.isNaN(Number(prix))) formData.append('prix', prix.trim());
+      galleryFiles.forEach((f, i) =>
+        formData.append('uploaded_images', {
+          uri: f.uri,
+          name: f.fileName || `galerie_${i}.jpg`,
+          type: f.mimeType || 'image/jpeg',
+        })
+      );
 
       if (imageUri && !imageUri.startsWith('http')) {
         const filename = imageUri.split('/').pop() || 'photo.jpg';
@@ -115,8 +174,10 @@ export default function AjouterServiceScreen({ navigation, route }) {
 
       navigation.goBack();
     } catch (err) {
-      console.warn('[AjouterService] Submit error:', err);
-      showToast(err.response?.data?.detail || 'Erreur lors de la sauvegarde.', 'error');
+      console.warn('[AjouterService] Submit error:', err?.message);
+      const d = err.response?.data;
+      const firstFieldErr = d && typeof d === 'object' ? Object.values(d).flat().find((v) => typeof v === 'string') : null;
+      showToast(d?.detail || d?.error || firstFieldErr || 'Erreur lors de la publication.', 'error');
     } finally {
       setLoading(false);
     }
@@ -232,6 +293,60 @@ export default function AjouterServiceScreen({ navigation, route }) {
           </View>
         </View>
 
+        {/* Galerie photos supplémentaires */}
+        <View style={{ marginTop: 16 }}>
+          <Text style={[styles.label, { color: theme.textMuted }]}>Galerie de photos</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {existingGallery.map((img) => (
+              <View key={`e-${img.id}`}>
+                <Image source={{ uri: img.image_url || img.image }} style={styles.galleryThumb} />
+                <TouchableOpacity
+                  style={styles.removeThumb}
+                  onPress={() => {
+                    setDeletedGalleryIds((prev) => [...prev, img.id]);
+                    setExistingGallery((prev) => prev.filter((i) => i.id !== img.id));
+                  }}
+                >
+                  <Ionicons name="close" size={12} color="#ffffff" />
+                </TouchableOpacity>
+              </View>
+            ))}
+            {galleryFiles.map((f, idx) => (
+              <View key={`n-${idx}`}>
+                <Image source={{ uri: f.uri }} style={[styles.galleryThumb, { borderWidth: 2, borderColor: '#10b981' }]} />
+                <TouchableOpacity
+                  style={styles.removeThumb}
+                  onPress={() => setGalleryFiles((prev) => prev.filter((_, i) => i !== idx))}
+                >
+                  <Ionicons name="close" size={12} color="#ffffff" />
+                </TouchableOpacity>
+              </View>
+            ))}
+            <TouchableOpacity
+              style={[styles.galleryThumb, styles.galleryAdd, { borderColor: theme.border, backgroundColor: theme.card }]}
+              onPress={handlePickGallery}
+            >
+              <Ionicons name="add" size={24} color={theme.textSub} />
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+
+        {/* Visibilité */}
+        <TouchableOpacity
+          style={[styles.visibilityRow, { backgroundColor: theme.card, borderColor: theme.border }]}
+          onPress={() => setDisponibilite((v) => !v)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name={disponibilite ? 'eye' : 'eye-off'} size={20} color={disponibilite ? '#10b981' : '#f59e0b'} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 14 }}>
+              {disponibilite ? 'Visible par les clients' : 'Masqué (brouillon)'}
+            </Text>
+            <Text style={{ color: theme.textMuted, fontSize: 12 }}>Touchez pour changer la visibilité</Text>
+          </View>
+          <Ionicons name={disponibilite ? 'toggle' : 'toggle-outline'} size={30} color={disponibilite ? '#10b981' : theme.textSub} />
+        </TouchableOpacity>
+
         {/* Submit Button */}
         <TouchableOpacity
           style={styles.submitBtn}
@@ -272,7 +387,6 @@ const styles = StyleSheet.create({
   pickedImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
   },
   label: {
     fontSize: 12,
@@ -305,6 +419,37 @@ const styles = StyleSheet.create({
   catPillText: {
     fontSize: 13,
     fontWeight: '600',
+  },
+  galleryThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+  },
+  galleryAdd: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeThumb: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  visibilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 16,
   },
   submitBtn: {
     borderRadius: 20,

@@ -25,7 +25,7 @@ const CRITERIA = [
 ];
 
 export default function EvaluerScreen({ navigation, route }) {
-  const { serviceId, reservationId } = route.params || {};
+  const { reservationId } = route.params || {};
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -67,8 +67,8 @@ export default function EvaluerScreen({ navigation, route }) {
   };
 
   const handleSubmit = async () => {
-    if (!commentaire.trim()) {
-      showToast('Veuillez laisser un commentaire.', 'warning');
+    if (!reservationId) {
+      showToast('Aucune réservation sélectionnée.', 'error');
       return;
     }
 
@@ -81,18 +81,24 @@ export default function EvaluerScreen({ navigation, route }) {
         .filter(Boolean)
         .join('\n\n');
 
-      await api.post('/evaluations/', {
-        service: serviceId,
-        reservation: reservationId,
+      // Le backend n'accepte les évaluations que via l'action de la réservation
+      // (POST /evaluations/ est volontairement refusé).
+      const res = await api.post(`/reservations/${reservationId}/evaluer/`, {
         note,
         commentaire: fullComment,
       });
 
-      showToast('Merci ! Votre avis a été publié.', 'success');
+      const points = res.data?.points_gagnes;
+      showToast(
+        points != null
+          ? `Merci ! Votre avis ${note}/5 a été publié. +${points} points fidélité 🎁`
+          : `Merci ! Votre avis ${note}/5 a été publié.`,
+        'success'
+      );
       navigation.goBack();
     } catch (err) {
       console.warn('[Evaluer] Error:', err);
-      showToast("Erreur lors de l'envoi de votre évaluation.", 'error');
+      showToast(err.response?.data?.error || "Erreur lors de l'envoi de votre évaluation.", 'error');
     } finally {
       setLoading(false);
     }

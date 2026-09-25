@@ -1,6 +1,10 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { WebView } from 'react-native-webview';
+
+// Échappe le texte fourni par les utilisateurs avant insertion dans le HTML de la carte
+const escapeHtml = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export default function InteractiveMap({
   center = { lat: 6.1256, lng: 1.2254 },
@@ -9,9 +13,17 @@ export default function InteractiveMap({
   userLocation = null,
   selectable = false,
   onLocationSelect = null,
+  onMarkerSelect = null,
   height = 320,
   style,
 }) {
+  const safeMarkers = markers.map((m) => ({
+    id: m.id,
+    lat: Number(m.lat),
+    lng: Number(m.lng),
+    title: escapeHtml(m.title),
+    snippet: escapeHtml(m.snippet),
+  }));
   const webViewRef = useRef(null);
 
   const htmlContent = `
@@ -44,7 +56,7 @@ export default function InteractiveMap({
           const map = L.map('map', {
             zoomControl: false,
             attributionControl: false
-          }).setView([${center.lat}, ${center.lng}], ${zoom});
+          }).setView([${Number(center.lat)}, ${Number(center.lng)}], ${Number(zoom)});
 
           L.control.zoom({ position: 'bottomright' }).addTo(map);
 
@@ -76,19 +88,18 @@ export default function InteractiveMap({
           });
 
           // Markers from props
-          const markersData = ${JSON.stringify(markers)};
+          const markersData = ${JSON.stringify(safeMarkers).replace(/</g, '\\u003c')};
           markersData.forEach(m => {
             if (m.lat && m.lng) {
               const marker = L.marker([m.lat, m.lng], { icon: defaultIcon }).addTo(map);
               if (m.title || m.snippet) {
                 marker.bindPopup(
                   '<strong style="color:#10b981;font-size:13px;">' + (m.title || '') + '</strong>' +
-                  (m.snippet ? '<br/><span style="font-size:11px;color:#94a3b8;">' + m.snippet + '</span>' : '') +
-                  (m.phone ? '<br/><span style="font-size:11px;color:#38bdf8;">📞 ' + m.phone + '</span>' : '')
+                  (m.snippet ? '<br/><span style="font-size:11px;color:#94a3b8;">' + m.snippet + '</span>' : '')
                 );
               }
               marker.on('click', () => {
-                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'marker_click', data: m }));
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'marker_click', id: m.id }));
               });
             }
           });
@@ -116,7 +127,7 @@ export default function InteractiveMap({
           ` : ''}
 
           // Center map when bounds exist
-          ${markers.length > 1 ? `
+          ${safeMarkers.length > 1 ? `
             const group = new L.featureGroup(markersData.filter(m => m.lat && m.lng).map(m => L.marker([m.lat, m.lng])));
             if (group.getLayers().length > 0) {
               map.fitBounds(group.getBounds().pad(0.15));
@@ -132,6 +143,8 @@ export default function InteractiveMap({
       const data = JSON.parse(event.nativeEvent.data);
       if (data.type === 'location_selected' && onLocationSelect) {
         onLocationSelect({ lat: data.lat, lng: data.lng });
+      } else if (data.type === 'marker_click' && onMarkerSelect) {
+        onMarkerSelect({ id: data.id });
       }
     } catch (e) {}
   };

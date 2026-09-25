@@ -137,7 +137,7 @@ class AdminViewSet(viewsets.ViewSet):
             })
         except Exception as e:
             logger.error(f"Admin stats error: {str(e)}")
-            return Response({'error': 'Erreur stats', 'detail': str(e)}, status=500)
+            return Response({'error': 'Erreur stats'}, status=500)
 
 
     # ── Admin: Tous les services (CRUD complet) ─
@@ -151,7 +151,7 @@ class AdminViewSet(viewsets.ViewSet):
             return Response(serializer.data)
         except Exception as e:
             logger.error(f"Error in admin all_services: {str(e)}", exc_info=True)
-            return Response({'error': 'Erreur serveur', 'detail': str(e)}, status=500)
+            return Response({'error': 'Erreur serveur'}, status=500)
 
     @action(detail=False, methods=['delete'], url_path='delete-service')
     def delete_service(self, request):
@@ -164,7 +164,7 @@ class AdminViewSet(viewsets.ViewSet):
         except Service.DoesNotExist:
             return Response({'error': 'Service introuvable'}, status=404)
         except Exception as e:
-            return Response({'error': str(e)}, status=500)
+            return Response({'error': 'Erreur interne. Consultez les journaux du serveur.'}, status=500)
 
     # ── Admin: Toutes les réservations (CRUD complet) ─
     @action(detail=False, methods=['get'], url_path='all_reservations')
@@ -329,7 +329,7 @@ class AdminViewSet(viewsets.ViewSet):
         except Compte.DoesNotExist:
             return Response({'error': 'Compte introuvable'}, status=404)
         except Exception as e:
-            return Response({'error': str(e)}, status=500)
+            return Response({'error': 'Erreur interne. Consultez les journaux du serveur.'}, status=500)
 
     @action(detail=False, methods=['get'], url_path='all_kyc')
     def all_kyc(self, request):
@@ -445,7 +445,7 @@ class AdminViewSet(viewsets.ViewSet):
             return Response({'error': 'Réservation en litige introuvable.'}, status=404)
         except Exception as e:
             logger.error(f"[resoudre_litige_rembourser] Erreur : {str(e)}", exc_info=True)
-            return Response({'error': str(e)}, status=500)
+            return Response({'error': 'Erreur interne. Consultez les journaux du serveur.'}, status=500)
 
     @action(detail=True, methods=['post'], url_path='resoudre-litige-liberer')
     def resoudre_litige_liberer(self, request, pk=None):
@@ -486,7 +486,7 @@ class AdminViewSet(viewsets.ViewSet):
             return Response({'error': 'Réservation en litige introuvable.'}, status=404)
         except Exception as e:
             logger.error(f"[resoudre_litige_liberer] Erreur : {str(e)}", exc_info=True)
-            return Response({'error': str(e)}, status=500)
+            return Response({'error': 'Erreur interne. Consultez les journaux du serveur.'}, status=500)
 
 
 # ── RETRAITS (Withdrawals) ───────────────────────────────────────
@@ -501,8 +501,13 @@ def rapport_pdf_admin(request):
         return Response({'error': 'Accès réservé aux admins'}, status=403)
 
     now = timezone.now()
-    mois = int(request.GET.get('mois', now.month))
-    annee = int(request.GET.get('annee', now.year))
+    try:
+        mois = int(request.GET.get('mois', now.month))
+        annee = int(request.GET.get('annee', now.year))
+    except (TypeError, ValueError):
+        return Response({'error': 'Paramètres mois/annee invalides.'}, status=400)
+    if not (1 <= mois <= 12 and 2020 <= annee <= now.year + 1):
+        return Response({'error': 'Période invalide.'}, status=400)
 
     # Données de base
     reservations_qs = Reservation.objects.filter(date_res__month=mois, date_res__year=annee)
@@ -807,8 +812,7 @@ def rapport_pdf_admin(request):
     except ImportError as e:
         return Response(
             {
-                'message': 'reportlab non installé (ou dépendance manquante). Installe : pip install reportlab',
-                'detail': str(e),
+                'message': 'reportlab non installé (ou dépendance manquante). Installe : pip install reportlab',
                 'data': {
                     'mois': mois_nom,
                     'annee': annee,
@@ -823,8 +827,7 @@ def rapport_pdf_admin(request):
     except Exception as e:
         return Response(
             {
-                'message': 'Erreur de génération PDF.',
-                'detail': str(e),
+                'message': 'Erreur de génération PDF.',
                 'data': {
                     'mois': mois_nom,
                     'annee': annee,

@@ -20,6 +20,18 @@ class Compte(AbstractUser):
         ('prestataire', 'Prestataire'),
     )
     type_compte = models.CharField(max_length=20, choices=CHOIX_TYPE)
+    # Numéro confirmé par un code reçu par SMS (remis à False si le numéro change)
+    telephone_verifie = models.BooleanField(default=False)
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get('update_fields')
+        if self.pk and (update_fields is None or 'telephone' in update_fields):
+            ancien = Compte.objects.filter(pk=self.pk).values_list('telephone', flat=True).first()
+            if ancien is not None and ancien != self.telephone:
+                self.telephone_verifie = False
+                if update_fields is not None:
+                    kwargs['update_fields'] = list(update_fields) + ['telephone_verifie']
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.username
@@ -537,3 +549,21 @@ class FCMDevice(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.device_type} ({self.token[:12]}...)"
+
+
+class CodeVerification(models.Model):
+    """Code à usage unique (OTP) : vérification du téléphone ou confirmation
+    d'un retrait. Seule l'empreinte HMAC du code est stockée."""
+    OBJETS = (('telephone', 'Vérification du téléphone'), ('retrait', 'Confirmation de retrait'))
+    user = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='codes_verification')
+    objet = models.CharField(max_length=20, choices=OBJETS)
+    empreinte = models.CharField(max_length=64)
+    expire_le = models.DateTimeField()
+    tentatives = models.PositiveSmallIntegerField(default=0)
+    utilise = models.BooleanField(default=False)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['user', 'objet', 'utilise'])]
+        verbose_name = "Code de vérification"
+        verbose_name_plural = "Codes de vérification"

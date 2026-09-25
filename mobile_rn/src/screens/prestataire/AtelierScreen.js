@@ -8,20 +8,18 @@ import {
   ScrollView,
   ActivityIndicator,
   Switch,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
 import Header from '../../components/Header';
 import InteractiveMap from '../../components/InteractiveMap';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { getCurrentPosition, reverseGeocode } from '../../utils/geo';
 
 const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const TYPES_LIEU = ['Atelier', 'Garage', 'Boutique / Salon', 'À domicile'];
-const VILLES_TOGO = ['Lomé', 'Kara', 'Kpalimé', 'Atakpamé', 'Sokodé', 'Tsévié', 'Dapaong'];
 const MOYENS_TRANSPORT = ['Moto', 'Voiture', 'À pied', 'Transport en commun'];
 
 export default function AtelierScreen({ navigation, route }) {
@@ -37,9 +35,8 @@ export default function AtelierScreen({ navigation, route }) {
   const [typeLieu, setTypeLieu] = useState('Atelier');
   const [nomAtelier, setNomAtelier] = useState('');
   const [adresseAtelier, setAdresseAtelier] = useState('');
-  const [ville, setVille] = useState('Lomé');
+  const [ville, setVille] = useState('');
   const [telephone, setTelephone] = useState('');
-  const [horaires, setHoraires] = useState('Lun - Sam : 08h00 - 18h30');
   const [selectedJours, setSelectedJours] = useState(['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']);
   const [moyenTransport, setMoyenTransport] = useState('Moto');
   const [experienceYears, setExperienceYears] = useState('');
@@ -59,7 +56,7 @@ export default function AtelierScreen({ navigation, route }) {
     try {
       const [profilRes, ateliersRes] = await Promise.all([
         api.get('/prestataire/profil/').catch(() => ({ data: {} })),
-        api.get('/ateliers/mes_ateliers/').catch(() => api.get('/ateliers/')),
+        api.get('/ateliers/mes_ateliers/').catch(() => ({ data: [] })),
       ]);
 
       const p = profilRes.data || {};
@@ -78,7 +75,6 @@ export default function AtelierScreen({ navigation, route }) {
         if (myAtelier.nom) setNomAtelier(myAtelier.nom);
         if (myAtelier.adresse) setAdresseAtelier(myAtelier.adresse);
         if (myAtelier.telephone) setTelephone(myAtelier.telephone);
-        if (myAtelier.horaires) setHoraires(myAtelier.horaires);
         if (myAtelier.latitude) setLatitude(parseFloat(myAtelier.latitude));
         if (myAtelier.longitude) setLongitude(parseFloat(myAtelier.longitude));
         if (myAtelier.est_actif !== undefined) setEstActif(myAtelier.est_actif);
@@ -90,22 +86,25 @@ export default function AtelierScreen({ navigation, route }) {
     }
   };
 
+  // Ville et adresse réelles déduites de la position (OpenStreetMap), modifiables ensuite
+  const appliquerPosition = async (lat, lng) => {
+    setLatitude(lat);
+    setLongitude(lng);
+    const lieu = await reverseGeocode(lat, lng);
+    if (lieu?.ville) setVille(lieu.ville);
+    if (lieu?.adresse && !adresseAtelier.trim()) setAdresseAtelier(lieu.adresse);
+  };
+
   const handleGetCurrentLocation = async () => {
     setLocating(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        showToast('Permission GPS refusée. Veuillez autoriser la localisation.', 'warning');
+      const pos = await getCurrentPosition();
+      if (!pos) {
+        showToast('Localisation refusée ou indisponible. Autorisez le GPS.', 'warning');
         return;
       }
-
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      setLatitude(loc.coords.latitude);
-      setLongitude(loc.coords.longitude);
+      await appliquerPosition(pos.lat, pos.lng);
       showToast('Position GPS détectée avec succès !', 'success');
-    } catch (e) {
-      console.warn('[Atelier] GPS error:', e);
-      showToast('Impossible de récupérer votre position GPS.', 'error');
     } finally {
       setLocating(false);
     }
@@ -125,15 +124,23 @@ export default function AtelierScreen({ navigation, route }) {
       return;
     }
 
+    if (!ville.trim()) {
+      showToast('Indiquez votre ville (ou utilisez « Mon GPS »).', 'warning');
+      return;
+    }
+    if (telephone.replace(/\D/g, '').length < 8) {
+      showToast("Numéro de téléphone de l'atelier invalide (8 chiffres minimum).", 'warning');
+      return;
+    }
+
     setSaving(true);
     try {
       const atelierPayload = {
         nom: nomAtelier.trim(),
-        adresse: adresseAtelier.trim() || `${ville}, Togo`,
+        adresse: adresseAtelier.trim() || ville.trim(),
         telephone: telephone.trim(),
-        horaires: horaires.trim(),
-        latitude: latitude,
-        longitude: longitude,
+        latitude: Number(latitude.toFixed(6)),
+        longitude: Number(longitude.toFixed(6)),
         est_actif: estActif,
       };
 
@@ -149,16 +156,18 @@ export default function AtelierScreen({ navigation, route }) {
         nom_atelier: nomAtelier.trim(),
         type_lieu: typeLieu,
         adresse: adresseAtelier.trim(),
-        ville: ville,
+        ville: ville.trim(),
         jours_travail: selectedJours,
         moyen_transport: moyenTransport,
-        annees_experience: experienceYears ? parseInt(experienceYears, 10) : undefined,
-      }).catch(() => {});
+        annees_experience: parseInt(experienceYears, 10) || 0,
+      });
 
       showToast('Atelier et localisation enregistrés avec succès !', 'success');
     } catch (err) {
-      console.warn('[Atelier] Save error:', err);
-      showToast('Erreur lors de la sauvegarde de votre atelier.', 'error');
+      const d = err.response?.data;
+      const detail =
+        d && typeof d === 'object' ? d.error || d.detail || Object.values(d).flat().find((v) => typeof v === 'string') : null;
+      showToast(detail || 'Erreur lors de la sauvegarde de votre atelier.', 'error');
     } finally {
       setSaving(false);
     }
@@ -252,30 +261,14 @@ export default function AtelierScreen({ navigation, route }) {
 
         {/* Ville & Adresse */}
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Ville</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-            {VILLES_TOGO.map((v) => (
-              <TouchableOpacity
-                key={v}
-                style={[
-                  styles.pill,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
-                  ville === v && { backgroundColor: '#10b981', borderColor: '#10b981' },
-                ]}
-                onPress={() => setVille(v)}
-              >
-                <Text
-                  style={[
-                    styles.pillText,
-                    { color: theme.textSub },
-                    ville === v && { color: '#ffffff', fontWeight: '800' },
-                  ]}
-                >
-                  {v}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Ville *</Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
+            placeholder="Remplie automatiquement avec « Mon GPS »"
+            placeholderTextColor={theme.textSub}
+            value={ville}
+            onChangeText={setVille}
+          />
         </View>
 
         <View style={styles.section}>
@@ -318,18 +311,13 @@ export default function AtelierScreen({ navigation, route }) {
               center={{ lat: latitude, lng: longitude }}
               zoom={15}
               selectable={true}
-              onLocationSelect={(loc) => {
-                setLatitude(loc.lat);
-                setLongitude(loc.lng);
-                showToast(`Position ajustée : ${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`, 'info');
-              }}
+              onLocationSelect={(loc) => appliquerPosition(loc.lat, loc.lng)}
               markers={[
                 {
                   lat: latitude,
                   lng: longitude,
                   title: nomAtelier || 'Votre atelier',
                   snippet: adresseAtelier || ville,
-                  phone: telephone,
                 },
               ]}
               height={260}
@@ -342,18 +330,6 @@ export default function AtelierScreen({ navigation, route }) {
               Coordonnées : {latitude.toFixed(5)}, {longitude.toFixed(5)}
             </Text>
           </View>
-        </View>
-
-        {/* Horaires d'ouverture */}
-        <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Horaires indicatifs</Text>
-          <TextInput
-            style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-            placeholder="Ex: Lun - Sam : 08h00 - 18h30"
-            placeholderTextColor={theme.textSub}
-            value={horaires}
-            onChangeText={setHoraires}
-          />
         </View>
 
         {/* Jours d'ouverture */}

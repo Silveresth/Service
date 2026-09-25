@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -21,56 +21,81 @@ import api from '../../api/axios';
 export default function AbonnementClientScreen({ navigation }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { user, updateUser } = useAuth();
-  const { showToast } = useNotification();
+  const { user, updateUser, fetchProfile } = useAuth();
+
+  // Statut d'abonnement à jour (un paiement Mobile Money a pu être validé entre-temps)
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+  const { showToast, showConfirm } = useNotification();
   const [selectedPlan, setSelectedPlan] = useState('drive');
+
+  // Abonnement actuel (fourni par CompteSerializer.client_abonnement)
+  const clientAbonnement = user?.client_abonnement || { type_abonnement: 'gratuit', date_expiration_abonnement: null };
+  const isDriveActive = clientAbonnement.type_abonnement === 'drive';
+  const dateExpiration = clientAbonnement.date_expiration_abonnement
+    ? new Date(clientAbonnement.date_expiration_abonnement).toLocaleDateString('fr-FR')
+    : null;
 
   // Modal de paiement
   const [showPayModal, setShowPayModal] = useState(false);
   const [telephone, setTelephone] = useState(user?.telephone || '');
-  const [network, setNetwork] = useState('TMONEY');
+  const [network, setNetwork] = useState('TMONEY'); // le backend normalise la casse
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubscribe = () => {
+  const subscribe = async (plan) => {
+    setSubmitting(true);
+    try {
+      const payload = { plan };
+      if (plan === 'drive') {
+        payload.phone_number = telephone.trim();
+        payload.network = network;
+      }
+      const res = await api.post('/comptes/souscrire_abonnement_client/', payload);
+      setShowPayModal(false);
+      if (res.data?.status === 'pending') {
+        showToast('Paiement initié ! Veuillez valider la transaction sur votre téléphone.', 'success');
+      } else {
+        updateUser(res.data);
+        showToast(
+          plan === 'gratuit'
+            ? 'Retour au plan Gratuit effectué.'
+            : 'Félicitations ! Votre Pack Drive est maintenant activé pour 30 jours.',
+          'success'
+        );
+      }
+      setTimeout(() => navigation.goBack(), 1500);
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Erreur de souscription.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubscribe = async () => {
     if (selectedPlan === 'free') {
-      showToast('La formule standard est gratuite.', 'info');
+      if (!isDriveActive) {
+        showToast('Vous êtes déjà sur le plan Gratuit.', 'info');
+        return;
+      }
+      const ok = await showConfirm('Résilier votre Pack Drive et repasser en Gratuit ?', 'Plan Gratuit');
+      if (ok) subscribe('gratuit');
+      return;
+    }
+    if (isDriveActive) {
+      // Déjà payé pour la période en cours : pas de double paiement
+      showToast(`Votre Pack Drive est déjà actif${dateExpiration ? ` jusqu'au ${dateExpiration}` : ''}.`, 'info');
       return;
     }
     setShowPayModal(true);
   };
 
-  const handleConfirmPayment = async () => {
+  const handleConfirmPayment = () => {
     if (!telephone.trim()) {
-      showToast('Veuillez indiquer votre numéro de téléphone.', 'warning');
+      showToast('Veuillez entrer votre numéro de téléphone.', 'warning');
       return;
     }
-
-    setSubmitting(true);
-    try {
-      const res = await api.post('/paiement/initier-abonnement/', {
-        plan: selectedPlan,
-        phone_number: telephone.trim(),
-        network: network,
-      });
-
-      if (res.data?.simulation || res.data?.already_paid) {
-        showToast(res.data.message || 'Pass Privilège activé avec succès !', 'success');
-        updateUser({
-          type_abonnement: selectedPlan,
-          date_expiration_abonnement: res.data.date_expiration_abonnement,
-        });
-        setShowPayModal(false);
-      } else {
-        showToast('Demande envoyée. Validez sur votre téléphone avec votre code USSD.', 'success');
-        setShowPayModal(false);
-      }
-    } catch (err) {
-      console.warn('[AbonnementClient] Error:', err);
-      const msg = err.response?.data?.error || err.response?.data?.detail || 'Erreur lors de la souscription.';
-      showToast(msg, 'error');
-    } finally {
-      setSubmitting(false);
-    }
+    subscribe('drive');
   };
 
   return (
@@ -94,7 +119,10 @@ export default function AbonnementClientScreen({ navigation }) {
           </View>
           <Text style={styles.bannerTitle}>Service Market Privilège</Text>
           <Text style={styles.bannerSub}>
-            Bénéficiez d'un accès illimité aux artisans certifiés avec dépannage prioritaire au Togo.
+            Plan actuel : {isDriveActive ? 'Pack Drive' : 'Gratuit'} — {isDriveActive ? '10' : '2'} réservations / jour
+            {isDriveActive && clientAbonnement.date_expiration_abonnement
+              ? `\nExpire le ${new Date(clientAbonnement.date_expiration_abonnement).toLocaleDateString('fr-FR')}`
+              : ''}
           </Text>
         </LinearGradient>
 
@@ -119,7 +147,7 @@ export default function AbonnementClientScreen({ navigation }) {
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMuted }]}>Recherche de prestataires</Text>
+              <Text style={[styles.perkText, { color: theme.textMuted }]}>Limite stricte de 2 réservations par jour</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
@@ -144,16 +172,16 @@ export default function AbonnementClientScreen({ navigation }) {
 
           <View style={styles.planHeader}>
             <View>
-              <Text style={[styles.planTitle, { color: theme.textMain }]}>Pass Privilège VIP</Text>
-              <Text style={{ color: theme.textMuted, fontSize: 13 }}>Dépannage express & réductions</Text>
+              <Text style={[styles.planTitle, { color: theme.textMain }]}>Pack DRIVE {isDriveActive ? '(actif)' : ''}</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 13 }}>Valable 30 jours</Text>
             </View>
-            <Text style={[styles.planPrice, { color: '#f59e0b' }]}>2 500 F / mois</Text>
+            <Text style={[styles.planPrice, { color: '#f59e0b' }]}>1 500 F / mois</Text>
           </View>
 
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Assistance prioritaire 7j/7</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>Jusqu'à 10 réservations de services par jour</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
@@ -182,7 +210,15 @@ export default function AbonnementClientScreen({ navigation }) {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Text style={styles.subscribeBtnText}>Souscrire avec T-Money / Flooz</Text>
+            <Text style={styles.subscribeBtnText}>
+              {selectedPlan === 'free'
+                ? isDriveActive
+                  ? 'Repasser en Gratuit'
+                  : 'Plan actuel'
+                : isDriveActive
+                ? `Pack Drive actif${dateExpiration ? ` jusqu'au ${dateExpiration}` : ''}`
+                : 'Souscrire avec T-Money / Flooz'}
+            </Text>
             <Ionicons name="arrow-forward" size={18} color="#ffffff" />
           </LinearGradient>
         </TouchableOpacity>
@@ -193,14 +229,14 @@ export default function AbonnementClientScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Pass Privilège Client</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Pack Drive Client</Text>
               <TouchableOpacity onPress={() => setShowPayModal(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
 
             <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
-              Formule : <Text style={{ color: '#f59e0b', fontWeight: '800' }}>Pass Privilège VIP (2 500 FCFA/mois)</Text>
+              Formule : <Text style={{ color: '#f59e0b', fontWeight: '800' }}>Pack Drive (1 500 FCFA / 30 jours)</Text>
             </Text>
 
             <Text style={[styles.inputLabel, { color: theme.textMain }]}>Réseau Mobile Money *</Text>
@@ -254,7 +290,7 @@ export default function AbonnementClientScreen({ navigation }) {
                 <ActivityIndicator color="#ffffff" />
               ) : (
                 <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
-                  Payer 2 500 FCFA
+                  Payer 1 500 FCFA
                 </Text>
               )}
             </TouchableOpacity>

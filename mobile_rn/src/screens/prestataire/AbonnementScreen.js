@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -18,24 +18,103 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 
+const PLAN_COST = { pro: 5000, prestige: 15000 };
+
 export default function AbonnementScreen({ navigation }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { user, updateUser } = useAuth();
-  const { showToast } = useNotification();
+  const { user } = useAuth();
+  const { showToast, showConfirm } = useNotification();
 
-  const currentPlan = user?.type_abonnement || 'standard';
-  const [selectedPlan, setSelectedPlan] = useState(currentPlan === 'prestige' ? 'prestige' : 'pro');
+  // Le plan, le solde et les abonnements déjà payés viennent de /prestataires/stats/
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedPlan, setSelectedPlan] = useState('pro'); // 'gratuit' | 'pro' | 'prestige'
 
-  // Modal de paiement
+  // Modal Mobile Money (abonnement)
   const [showPayModal, setShowPayModal] = useState(false);
   const [telephone, setTelephone] = useState(user?.telephone || '');
-  const [network, setNetwork] = useState('TMONEY');
+  const [network, setNetwork] = useState('FLOOZ');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubscribe = () => {
-    if (selectedPlan === 'standard') {
-      showToast('Le plan standard est gratuit par défaut.', 'info');
+  // Modal recharge du solde
+  const [showRecharge, setShowRecharge] = useState(false);
+  const [rechargeMontant, setRechargeMontant] = useState('');
+  const [rechargePhone, setRechargePhone] = useState(user?.telephone || '');
+  const [rechargeNetwork, setRechargeNetwork] = useState('FLOOZ');
+
+  const refreshProfile = useCallback(async () => {
+    try {
+      const res = await api.get('/prestataires/stats/');
+      setProfile(res.data);
+      return res.data;
+    } catch (e) {
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshProfile().then((p) => {
+      if (p?.type_abonnement === 'prestige') setSelectedPlan('prestige');
+    });
+  }, [refreshProfile]);
+
+  const currentPlan = profile?.type_abonnement || 'gratuit';
+  const solde = Number(profile?.solde || 0);
+
+  // Plan déjà payé et encore valide → réactivation sans frais
+  const isReactivationGratuite = (plan) => {
+    if (plan === 'gratuit') return false;
+    const exp = profile?.abonnements_payes?.[plan];
+    return !!exp && new Date(exp) > new Date();
+  };
+
+  // Gratuit, réactivation gratuite ou paiement par le solde
+  const activateViaSolde = async (plan) => {
+    setSubmitting(true);
+    try {
+      await api.post('/prestataires/souscrire_abonnement/', { plan });
+      await refreshProfile();
+      showToast(
+        plan === 'gratuit'
+          ? 'Repassé sur la formule Gratuite.'
+          : isReactivationGratuite(plan)
+          ? `Abonnement ${plan.toUpperCase()} réactivé sans frais !`
+          : `Abonnement ${plan.toUpperCase()} activé avec succès !`,
+        'success'
+      );
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Erreur de communication avec le serveur.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubscribe = async () => {
+    if (selectedPlan === currentPlan) {
+      showToast('Cette formule est déjà active.', 'info');
+      return;
+    }
+    if (selectedPlan === 'gratuit') {
+      const ok = await showConfirm(
+        'Repasser en Gratuit ? Vous pourrez réactiver sans frais votre formule payante tant qu’elle reste valide.',
+        'Formule Gratuite'
+      );
+      if (ok) activateViaSolde('gratuit');
+      return;
+    }
+    if (isReactivationGratuite(selectedPlan)) {
+      activateViaSolde(selectedPlan);
+      return;
+    }
+    if (solde >= PLAN_COST[selectedPlan]) {
+      const ok = await showConfirm(
+        `Payer ${PLAN_COST[selectedPlan].toLocaleString('fr-FR')} FCFA avec votre solde (${solde.toLocaleString('fr-FR')} FCFA) ?`,
+        `Activer ${selectedPlan.toUpperCase()}`
+      );
+      if (ok) activateViaSolde(selectedPlan);
       return;
     }
     setShowPayModal(true);
@@ -43,37 +122,81 @@ export default function AbonnementScreen({ navigation }) {
 
   const handleConfirmPayment = async () => {
     if (!telephone.trim()) {
-      showToast('Veuillez renseigner votre numéro de téléphone.', 'warning');
+      showToast('Entrez votre numéro de téléphone.', 'warning');
       return;
     }
-
     setSubmitting(true);
     try {
-      const res = await api.post('/paiement/initier-abonnement/', {
+      const res = await api.post('/paiement/abonnement/initier/', {
         plan: selectedPlan,
         phone_number: telephone.trim(),
-        network: network,
+        network,
       });
-
-      if (res.data?.simulation || res.data?.already_paid) {
-        showToast(res.data.message || `Abonnement ${selectedPlan.toUpperCase()} activé avec succès !`, 'success');
-        updateUser({
-          type_abonnement: selectedPlan,
-          date_expiration_abonnement: res.data.date_expiration_abonnement,
-        });
-        setShowPayModal(false);
+      setShowPayModal(false);
+      if (res.data?.already_paid || res.data?.type_abonnement) {
+        await refreshProfile();
+        showToast(res.data.message || `Abonnement ${selectedPlan.toUpperCase()} activé !`, 'success');
       } else {
-        showToast('Demande de paiement envoyée. Validez sur votre téléphone via votre code secret.', 'success');
-        setShowPayModal(false);
+        showToast('Paiement Mobile Money initié. Validez la demande sur votre téléphone.', 'success');
       }
     } catch (err) {
-      console.warn('[Abonnement] Error:', err);
-      const msg = err.response?.data?.error || err.response?.data?.detail || 'Erreur lors de la souscription.';
-      showToast(msg, 'error');
+      showToast(err.response?.data?.error || 'Erreur de paiement.', 'error');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const handleRecharge = async () => {
+    const montant = parseInt(rechargeMontant, 10);
+    if (!montant || montant <= 0) {
+      showToast('Entrez un montant valide.', 'warning');
+      return;
+    }
+    if (!rechargePhone.trim()) {
+      showToast('Entrez votre numéro.', 'warning');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.post('/paiement/recharge/initier/', {
+        montant,
+        phone_number: rechargePhone.trim(),
+        network: rechargeNetwork,
+      });
+      setShowRecharge(false);
+      if (res.data?.simulation) {
+        await refreshProfile();
+        showToast(`Votre compte a été rechargé de ${montant.toLocaleString('fr-FR')} FCFA !`, 'success');
+      } else {
+        showToast('Recharge initiée. Veuillez valider le paiement.', 'success');
+      }
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Erreur.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const actionLabel = () => {
+    if (selectedPlan === currentPlan) return 'Formule actuelle';
+    if (selectedPlan === 'gratuit') return 'Repasser en Gratuit';
+    if (isReactivationGratuite(selectedPlan)) return 'Réactiver sans frais';
+    if (solde >= PLAN_COST[selectedPlan]) return `Payer avec mon solde (${PLAN_COST[selectedPlan].toLocaleString('fr-FR')} F)`;
+    return 'Activer avec T-Money / Flooz';
+  };
+
+  const currentLabel = currentPlan === 'prestige' ? 'Prestige' : currentPlan === 'pro' ? 'Pro' : 'Standard';
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <Header title="Abonnement Prestataire" showBack navigation={navigation} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -84,6 +207,33 @@ export default function AbonnementScreen({ navigation }) {
       />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}>
+        {/* Plan actuel & solde */}
+        <View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border, marginBottom: 16 }]}>
+          <View style={styles.planHeader}>
+            <View>
+              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>PLAN ACTUEL</Text>
+              <Text style={[styles.planTitle, { color: theme.textMain }]}>{currentLabel}</Text>
+              {!!profile?.date_expiration_abonnement && (
+                <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
+                  Expire le {new Date(profile.date_expiration_abonnement).toLocaleDateString('fr-FR')}
+                </Text>
+              )}
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>SOLDE</Text>
+              <Text style={[styles.planPrice, { color: '#10b981' }]}>{solde.toLocaleString('fr-FR')} FCFA</Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            style={[styles.confirmPayBtn, { backgroundColor: '#10b981', marginTop: 0 }]}
+            onPress={() => {
+              setRechargeMontant('');
+              setShowRecharge(true);
+            }}
+          >
+            <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 14 }}>Recharger mon solde</Text>
+          </TouchableOpacity>
+        </View>
         {/* Banner */}
         <LinearGradient
           colors={['#059669', '#047857']}
@@ -105,14 +255,16 @@ export default function AbonnementScreen({ navigation }) {
           style={[
             styles.planCard,
             { backgroundColor: theme.card, borderColor: theme.border },
-            selectedPlan === 'standard' && { borderColor: theme.primary, borderWidth: 2 },
+            selectedPlan === 'gratuit' && { borderColor: theme.primary, borderWidth: 2 },
           ]}
-          onPress={() => setSelectedPlan('standard')}
+          onPress={() => setSelectedPlan('gratuit')}
           activeOpacity={0.8}
         >
           <View style={styles.planHeader}>
             <View>
-              <Text style={[styles.planTitle, { color: theme.textMain }]}>Formule Standard</Text>
+              <Text style={[styles.planTitle, { color: theme.textMain }]}>
+                Formule Standard {currentPlan === 'gratuit' ? '(actif)' : ''}
+              </Text>
               <Text style={{ color: theme.textMuted, fontSize: 13 }}>Idéal pour démarrer</Text>
             </View>
             <Text style={[styles.planPrice, { color: theme.textMain }]}>0 FCFA</Text>
@@ -121,11 +273,11 @@ export default function AbonnementScreen({ navigation }) {
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMuted }]}>Jusqu'à 3 prestations publiées</Text>
+              <Text style={[styles.perkText, { color: theme.textMuted }]}>Jusqu'à 3 réservations reçues par jour</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMuted }]}>Réception des demandes clients</Text>
+              <Text style={[styles.perkText, { color: theme.textMuted }]}>Commission plateforme de 10 %</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -146,8 +298,12 @@ export default function AbonnementScreen({ navigation }) {
 
           <View style={styles.planHeader}>
             <View>
-              <Text style={[styles.planTitle, { color: theme.textMain }]}>Formule PRO</Text>
-              <Text style={{ color: theme.textMuted, fontSize: 13 }}>Multipliez vos interventions</Text>
+              <Text style={[styles.planTitle, { color: theme.textMain }]}>
+                Formule PRO {currentPlan === 'pro' ? '(actif)' : ''}
+              </Text>
+              <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+                {isReactivationGratuite('pro') && currentPlan !== 'pro' ? 'Déjà payé — réactivation gratuite' : 'Multipliez vos interventions'}
+              </Text>
             </View>
             <Text style={[styles.planPrice, { color: '#10b981' }]}>5 000 F / mois</Text>
           </View>
@@ -155,7 +311,11 @@ export default function AbonnementScreen({ navigation }) {
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Services illimités</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>Jusqu'à 10 réservations reçues par jour</Text>
+            </View>
+            <View style={styles.perkRow}>
+              <Ionicons name="checkmark-circle" size={16} color="#10b981" />
+              <Text style={[styles.perkText, { color: theme.textMain }]}>Commission réduite à 3 %</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
@@ -184,8 +344,12 @@ export default function AbonnementScreen({ navigation }) {
 
           <View style={styles.planHeader}>
             <View>
-              <Text style={[styles.planTitle, { color: theme.textMain }]}>Formule PRESTIGE</Text>
-              <Text style={{ color: theme.textMuted, fontSize: 13 }}>Visibilité maximale garantie</Text>
+              <Text style={[styles.planTitle, { color: theme.textMain }]}>
+                Formule PRESTIGE {currentPlan === 'prestige' ? '(actif)' : ''}
+              </Text>
+              <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+                {isReactivationGratuite('prestige') && currentPlan !== 'prestige' ? 'Déjà payé — réactivation gratuite' : 'Visibilité maximale garantie'}
+              </Text>
             </View>
             <Text style={[styles.planPrice, { color: '#f59e0b' }]}>15 000 F / mois</Text>
           </View>
@@ -193,7 +357,11 @@ export default function AbonnementScreen({ navigation }) {
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>En tête de liste sur toute la plateforme</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>Réservations illimitées</Text>
+            </View>
+            <View style={styles.perkRow}>
+              <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
+              <Text style={[styles.perkText, { color: theme.textMain }]}>0 % de commission</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
@@ -211,6 +379,7 @@ export default function AbonnementScreen({ navigation }) {
           style={styles.subscribeBtn}
           onPress={handleSubscribe}
           activeOpacity={0.85}
+          disabled={submitting}
         >
           <LinearGradient
             colors={['#10b981', '#059669']}
@@ -218,10 +387,26 @@ export default function AbonnementScreen({ navigation }) {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Text style={styles.btnText}>Activer avec T-Money / Flooz</Text>
-            <Ionicons name="arrow-forward" size={18} color="#ffffff" />
+            {submitting ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <>
+                <Text style={styles.btnText}>{actionLabel()}</Text>
+                <Ionicons name="arrow-forward" size={18} color="#ffffff" />
+              </>
+            )}
           </LinearGradient>
         </TouchableOpacity>
+
+        {/* Paiement direct Mobile Money même si le solde suffit */}
+        {['pro', 'prestige'].includes(selectedPlan) &&
+          selectedPlan !== currentPlan &&
+          !isReactivationGratuite(selectedPlan) &&
+          solde >= PLAN_COST[selectedPlan] && (
+            <TouchableOpacity style={{ alignItems: 'center', marginTop: 14 }} onPress={() => setShowPayModal(true)}>
+              <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>Payer plutôt par Mobile Money</Text>
+            </TouchableOpacity>
+          )}
       </ScrollView>
 
       {/* Modal Paiement Mobile Money */}
@@ -292,6 +477,68 @@ export default function AbonnementScreen({ navigation }) {
                 <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
                   Payer {selectedPlan === 'prestige' ? '15 000' : '5 000'} FCFA
                 </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Recharge du solde */}
+      <Modal visible={showRecharge} transparent animationType="slide" onRequestClose={() => setShowRecharge(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Recharger mon solde</Text>
+              <TouchableOpacity onPress={() => setShowRecharge(false)}>
+                <Ionicons name="close" size={22} color={theme.textSub} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Montant (FCFA) *</Text>
+            <TextInput
+              style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
+              placeholder="Ex: 5000"
+              placeholderTextColor={theme.textSub}
+              keyboardType="numeric"
+              value={rechargeMontant}
+              onChangeText={setRechargeMontant}
+            />
+
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Réseau Mobile Money *</Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, marginBottom: 14 }}>
+              {[
+                { id: 'FLOOZ', label: 'Moov Flooz' },
+                { id: 'TMONEY', label: 'T-Money' },
+              ].map((n) => (
+                <TouchableOpacity
+                  key={n.id}
+                  style={[
+                    styles.moyenBtn,
+                    { backgroundColor: theme.surface, borderColor: theme.border },
+                    rechargeNetwork === n.id && { borderColor: theme.primary, backgroundColor: 'rgba(2,132,199,0.1)' },
+                  ]}
+                  onPress={() => setRechargeNetwork(n.id)}
+                >
+                  <Text style={{ fontWeight: '800', color: rechargeNetwork === n.id ? theme.primary : theme.textMain }}>{n.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Numéro de téléphone *</Text>
+            <TextInput
+              style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
+              placeholder="Ex: 90 00 00 00"
+              placeholderTextColor={theme.textSub}
+              keyboardType="phone-pad"
+              value={rechargePhone}
+              onChangeText={setRechargePhone}
+            />
+
+            <TouchableOpacity style={[styles.confirmPayBtn, { backgroundColor: '#10b981' }]} onPress={handleRecharge} disabled={submitting}>
+              {submitting ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>Recharger</Text>
               )}
             </TouchableOpacity>
           </View>

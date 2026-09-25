@@ -1,0 +1,313 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Vibration } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AudioModule } from 'expo-audio';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import api from '../../api/axios';
+
+const DELAI_SANS_REPONSE_MS = 45000;
+
+// URL WebSocket de signalisation (même hôte que l'API)
+const wsBase = () => {
+  const base = api.defaults.baseURL || 'https://apk-back.onrender.com/api/';
+  return base.replace(/^http/, 'ws').replace(/\/api\/?$/, '');
+};
+
+/* Page WebRTC exécutée dans la WebView : audio pair-à-pair chiffré (DTLS-SRTP).
+   La configuration est injectée en JSON (échappé) — aucune donnée utilisateur en HTML. */
+const buildCallHtml = (config) => `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width"></head>
+<body style="margin:0;background:#000"><audio id="remote" autoplay playsinline></audio>
+<script>
+const CFG = ${JSON.stringify(config).replace(/</g, '\\u003c')};
+const post = (m) => window.ReactNativeWebView.postMessage(JSON.stringify(m));
+let pc, ws, local, offerSent = false, ended = false;
+function end(reason){ if(ended) return; ended = true;
+  try{ ws && ws.readyState === 1 && ws.send(JSON.stringify({type:'hangup'})); }catch(e){}
+  try{ pc && pc.close(); }catch(e){} try{ local && local.getTracks().forEach(t=>t.stop()); }catch(e){}
+  try{ ws && ws.close(); }catch(e){} post({type:'ended', reason}); }
+window.hangup = () => end('local');
+window.setMuted = (m) => { local && local.getAudioTracks().forEach(t => t.enabled = !m); };
+async function makeOffer(){ if(offerSent) return; offerSent = true;
+  const o = await pc.createOffer(); await pc.setLocalDescription(o);
+  ws.send(JSON.stringify({type:'offer', data: pc.localDescription})); }
+(async () => {
+  if (CFG.refuse) {
+    ws = new WebSocket(CFG.wsUrl);
+    ws.onopen = () => { ws.send(JSON.stringify({type:'refuse'})); setTimeout(() => end('refused_local'), 300); };
+    ws.onerror = () => end('refused_local');
+    return;
+  }
+  try { local = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}, video:false}); }
+  catch(e){ post({type:'error', message:'Micro inaccessible : ' + e.message}); return; }
+  pc = new RTCPeerConnection({iceServers: CFG.iceServers});
+  local.getTracks().forEach(t => pc.addTrack(t, local));
+  pc.ontrack = (e) => { document.getElementById('remote').srcObject = e.streams[0]; };
+  pc.onicecandidate = (e) => { if(e.candidate && ws.readyState === 1) ws.send(JSON.stringify({type:'ice', data:e.candidate})); };
+  pc.onconnectionstatechange = () => { post({type:'state', state: pc.connectionState});
+    if(pc.connectionState === 'failed') end('failed'); };
+  ws = new WebSocket(CFG.wsUrl);
+  ws.onopen = () => { post({type:'state', state: 'signaling'}); ws.send(JSON.stringify({type:'ready'})); };
+  ws.onerror = () => post({type:'error', message:'Connexion au serveur d\\'appel impossible.'});
+  ws.onclose = () => { if(!ended && pc.connectionState !== 'connected') end('ws_closed'); };
+  ws.onmessage = async (ev) => { let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+    if((m.type === 'ready' || m.type === 'peer_joined') && CFG.isCaller) { makeOffer(); }
+    else if(m.type === 'offer' && !CFG.isCaller){ await pc.setRemoteDescription(m.data);
+      const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+      ws.send(JSON.stringify({type:'answer', data: pc.localDescription})); }
+    else if(m.type === 'answer' && CFG.isCaller){ await pc.setRemoteDescription(m.data); }
+    else if(m.type === 'ice' && m.data){ try { await pc.addIceCandidate(m.data); } catch(e){} }
+    else if(m.type === 'hangup' || m.type === 'peer_left'){ end('remote'); }
+    else if(m.type === 'refuse'){ end('refused'); } };
+})();
+</script></body></html>`;
+
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+/**
+ * Appel audio interne à l'application entre le client et le prestataire d'une réservation.
+ * params : { reservationId, correspondant, incoming }
+ */
+export default function CallScreen({ navigation, route }) {
+  const insets = useSafeAreaInsets();
+  const { reservationId, correspondant: nomParam, incoming, autoAnswer } = route.params || {};
+  const webRef = useRef(null);
+  const [config, setConfig] = useState(null);
+  const [etat, setEtat] = useState(incoming && !autoAnswer ? 'incoming' : 'preparing');
+  const [nom, setNom] = useState(nomParam || 'Correspondant');
+  const [muted, setMuted] = useState(false);
+  const [secondes, setSecondes] = useState(0);
+  const [erreur, setErreur] = useState('');
+
+  const fermer = () => {
+    Vibration.cancel();
+    if (navigation.canGoBack()) navigation.goBack();
+  };
+
+  // Préparation : micro + configuration serveur (+ sonnerie chez le destinataire si on appelle)
+  const demarrer = async ({ refuse = false } = {}) => {
+    Vibration.cancel();
+    try {
+      if (!refuse) {
+        const perm = await AudioModule.requestRecordingPermissionsAsync();
+        if (!perm.granted) {
+          setErreur("Autorisez l'accès au micro pour passer l'appel.");
+          setEtat('error');
+          return;
+        }
+      }
+      const token = await AsyncStorage.getItem('token');
+      // Refus : pas besoin de configuration ICE, on prévient simplement l'appelant
+      const res = refuse
+        ? { data: {} }
+        : await api.post(`/reservations/${reservationId}/appel/`, { sonner: !incoming });
+      if (res.data?.correspondant) setNom(res.data.correspondant);
+      setEtat(refuse ? 'ending' : incoming ? 'connecting' : 'ringing');
+      setConfig({
+        wsUrl: `${wsBase()}/ws/call/${reservationId}/?token=${encodeURIComponent(token || '')}`,
+        iceServers: res.data?.ice_servers || [],
+        isCaller: !incoming,
+        refuse,
+      });
+    } catch (e) {
+      setErreur(e.response?.data?.error || "Impossible de lancer l'appel.");
+      setEtat('error');
+    }
+  };
+
+  useEffect(() => {
+    if (incoming && autoAnswer) {
+      // « Répondre » depuis la notification : on décroche directement
+      demarrer();
+      return undefined;
+    }
+    if (incoming) {
+      Vibration.vibrate([0, 800, 600], true); // sonnerie
+      return () => Vibration.cancel();
+    }
+    demarrer();
+    return undefined;
+  }, []);
+
+  // Pas de réponse au bout de 45 s
+  useEffect(() => {
+    if (etat !== 'ringing' && etat !== 'incoming') return undefined;
+    const t = setTimeout(() => {
+      webRef.current?.injectJavaScript('window.hangup && window.hangup(); true;');
+      setErreur('Pas de réponse.');
+      setEtat('ended');
+    }, DELAI_SANS_REPONSE_MS);
+    return () => clearTimeout(t);
+  }, [etat]);
+
+  // Chronomètre de la communication
+  useEffect(() => {
+    if (etat !== 'connected') return undefined;
+    const i = setInterval(() => setSecondes((s) => s + 1), 1000);
+    return () => clearInterval(i);
+  }, [etat]);
+
+  // Fermeture automatique après la fin de l'appel
+  useEffect(() => {
+    if (etat !== 'ended') return undefined;
+    const t = setTimeout(fermer, 1800);
+    return () => clearTimeout(t);
+  }, [etat]);
+
+  const onMessage = (event) => {
+    let m;
+    try {
+      m = JSON.parse(event.nativeEvent.data);
+    } catch {
+      return;
+    }
+    if (m.type === 'state') {
+      if (m.state === 'connected') setEtat('connected');
+      else if (m.state === 'connecting' && etat !== 'connected') setEtat('connecting');
+    } else if (m.type === 'ended') {
+      setErreur(
+        { refused: 'Appel refusé.', failed: 'Connexion audio impossible (réseau).', remote: 'Appel terminé.' }[m.reason] || ''
+      );
+      setEtat('ended');
+    } else if (m.type === 'error') {
+      setErreur(m.message);
+      setEtat('error');
+    }
+  };
+
+  const raccrocher = () => {
+    Vibration.cancel();
+    if (config) webRef.current?.injectJavaScript('window.hangup && window.hangup(); true;');
+    setEtat('ended');
+  };
+
+  const basculerMicro = () => {
+    const next = !muted;
+    setMuted(next);
+    webRef.current?.injectJavaScript(`window.setMuted && window.setMuted(${next}); true;`);
+  };
+
+  const libelle = {
+    incoming: 'Appel entrant…',
+    preparing: 'Préparation…',
+    ringing: 'Sonnerie…',
+    connecting: 'Connexion…',
+    connected: fmt(secondes),
+    ending: 'Refus…',
+    ended: erreur || 'Appel terminé',
+    error: erreur,
+  }[etat];
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 40 }]}>
+      <View style={styles.badge}>
+        <Ionicons name="lock-closed" size={12} color="#10b981" />
+        <Text style={styles.badgeText}>APPEL INTERNE CHIFFRÉ</Text>
+      </View>
+
+      <View style={{ alignItems: 'center' }}>
+        <View style={styles.avatar}>
+          <Ionicons name="person" size={54} color="#ffffff" />
+        </View>
+        <Text style={styles.nom} numberOfLines={1}>
+          {nom}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          {['preparing', 'connecting', 'ringing'].includes(etat) && <ActivityIndicator size="small" color="#94a3b8" />}
+          <Text style={[styles.etat, etat === 'error' && { color: '#f87171' }]}>{libelle}</Text>
+        </View>
+      </View>
+
+      {etat === 'incoming' ? (
+        <View style={styles.controls}>
+          <TouchableOpacity
+            style={[styles.roundBtn, { backgroundColor: '#ef4444' }]}
+            onPress={() => demarrer({ refuse: true })}
+            accessibilityLabel="Refuser l'appel"
+          >
+            <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.roundBtn, { backgroundColor: '#10b981' }]}
+            onPress={() => demarrer()}
+            accessibilityLabel="Répondre"
+          >
+            <Ionicons name="call" size={30} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      ) : etat === 'ended' || etat === 'error' ? (
+        <View style={styles.controls}>
+          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#334155' }]} onPress={fermer} accessibilityLabel="Fermer">
+            <Ionicons name="close" size={30} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.controls}>
+          <TouchableOpacity
+            style={[styles.smallBtn, muted && { backgroundColor: '#f8fafc' }]}
+            onPress={basculerMicro}
+            accessibilityLabel={muted ? 'Réactiver le micro' : 'Couper le micro'}
+          >
+            <Ionicons name={muted ? 'mic-off' : 'mic'} size={24} color={muted ? '#0f172a' : '#fff'} />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#ef4444' }]} onPress={raccrocher} accessibilityLabel="Raccrocher">
+            <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Moteur WebRTC invisible */}
+      {!!config && (
+        <View style={{ width: 1, height: 1, opacity: 0 }}>
+          <WebView
+            ref={webRef}
+            source={{ html: buildCallHtml(config), baseUrl: 'https://localhost' }}
+            originWhitelist={['https://localhost']}
+            onMessage={onMessage}
+            javaScriptEnabled
+            mediaPlaybackRequiresUserAction={false}
+            allowsInlineMediaPlayback
+            mediaCapturePermissionGrantType="grant"
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0b1329', alignItems: 'center', justifyContent: 'space-between' },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: 'rgba(16,185,129,0.12)',
+  },
+  badgeText: { color: '#10b981', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  avatar: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: '#1e3a5f',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 4,
+    borderColor: 'rgba(56,189,248,0.3)',
+  },
+  nom: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 20, maxWidth: 300 },
+  etat: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 36 },
+  roundBtn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  smallBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

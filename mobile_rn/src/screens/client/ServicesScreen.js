@@ -6,14 +6,15 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image,
-  ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import Header from '../../components/Header';
+import SkeletonList from '../../components/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
+import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -33,12 +34,15 @@ export default function ServicesScreen({ navigation, route }) {
     }
   }, [route.params?.categoryId]);
 
+  const prestataireId = route.params?.prestataireId;
+
   const loadData = async () => {
     setLoading(true);
     try {
       const [cRes, sRes] = await Promise.all([
         api.get('/categories/'),
-        api.get('/services/'),
+        // Filtre serveur sur un prestataire (depuis la liste des ateliers)
+        api.get('/services/', { params: prestataireId ? { prestataire: prestataireId } : {} }),
       ]);
       setCategories(Array.isArray(cRes.data) ? cRes.data : []);
       const sList = sRes.data?.results || sRes.data || [];
@@ -52,7 +56,7 @@ export default function ServicesScreen({ navigation, route }) {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [prestataireId]);
 
   const filteredServices = useMemo(() => {
     return services.filter((svc) => {
@@ -67,9 +71,9 @@ export default function ServicesScreen({ navigation, route }) {
         const titleMatch = (svc.nom || svc.titre)?.toLowerCase().includes(q);
         const descMatch = svc.description?.toLowerCase().includes(q);
         const providerMatch =
-          svc.prestataire?.nom_complet?.toLowerCase().includes(q) ||
           svc.prestataire?.user?.username?.toLowerCase().includes(q) ||
-          svc.prestataire?.user?.first_name?.toLowerCase().includes(q);
+          svc.prestataire?.user?.first_name?.toLowerCase().includes(q) ||
+          svc.prestataire?.user?.last_name?.toLowerCase().includes(q);
         if (!titleMatch && !descMatch && !providerMatch) return false;
       }
 
@@ -80,7 +84,7 @@ export default function ServicesScreen({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Services"
+        title={route.params?.prestataireNom ? `Services · ${route.params.prestataireNom}` : 'Services'}
         showBack={true}
         navigation={navigation}
         onRefresh={loadData}
@@ -223,9 +227,7 @@ export default function ServicesScreen({ navigation, route }) {
 
         {/* Loading Spinner */}
         {loading && (
-          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color={theme.primary} />
-          </View>
+          <SkeletonList count={4} lines={2} media />
         )}
 
         {/* Empty State */}
@@ -244,7 +246,7 @@ export default function ServicesScreen({ navigation, route }) {
           <View style={styles.gridContainer}>
             {filteredServices.map((svc) => {
               const plan = svc.prestataire?.type_abonnement || 'standard';
-              const rating = parseFloat(svc.prestataire?.note_moyenne || 4.8).toFixed(1);
+              const rating = noteAffichee(svc.note_avg || svc.prestataire?.note_moyenne);
 
               return (
                 <TouchableOpacity
@@ -283,7 +285,7 @@ export default function ServicesScreen({ navigation, route }) {
                   </Text>
 
                   <Text style={[styles.gridProvider, { color: theme.textMuted }]} numberOfLines={1}>
-                    {svc.prestataire?.nom_complet || (svc.prestataire?.user ? `${svc.prestataire.user.first_name || ''} ${svc.prestataire.user.last_name || svc.prestataire.user.username}`.trim() : '') || 'Artisan'}
+                    {nomPrestataire(svc.prestataire)}
                   </Text>
 
                   <View style={styles.gridFooter}>
@@ -292,7 +294,7 @@ export default function ServicesScreen({ navigation, route }) {
                     </Text>
                     <View style={styles.gridRating}>
                       <Ionicons name="star" size={11} color="#f59e0b" />
-                      <Text style={styles.gridRatingText}>{rating}</Text>
+                      <Text style={styles.gridRatingText}>{rating || 'Nouveau'}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -305,7 +307,7 @@ export default function ServicesScreen({ navigation, route }) {
         {!loading && filteredServices.length > 0 && viewMode === 'list' && (
           <View style={styles.listContainer}>
             {filteredServices.map((svc) => {
-              const rating = parseFloat(svc.prestataire?.note_moyenne || 4.8).toFixed(1);
+              const rating = noteAffichee(svc.note_avg || svc.prestataire?.note_moyenne);
 
               return (
                 <TouchableOpacity
@@ -332,7 +334,7 @@ export default function ServicesScreen({ navigation, route }) {
                       {svc.nom || svc.titre}
                     </Text>
                     <Text style={[styles.listProvider, { color: theme.textMuted }]} numberOfLines={1}>
-                      {svc.prestataire?.nom_complet || (svc.prestataire?.user ? `${svc.prestataire.user.first_name || ''} ${svc.prestataire.user.last_name || svc.prestataire.user.username}`.trim() : '') || 'Artisan certifié'}
+                      {nomPrestataire(svc.prestataire)}
                     </Text>
                     <View style={styles.listFooter}>
                       <Text style={[styles.listPrice, { color: theme.primary }]}>
@@ -340,7 +342,7 @@ export default function ServicesScreen({ navigation, route }) {
                       </Text>
                       <View style={styles.gridRating}>
                         <Ionicons name="star" size={12} color="#f59e0b" />
-                        <Text style={styles.gridRatingText}>{rating}</Text>
+                        <Text style={styles.gridRatingText}>{rating || 'Nouveau'}</Text>
                       </View>
                     </View>
                   </View>

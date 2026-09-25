@@ -122,4 +122,245 @@ class ServiceMarketAPITests(APITestCase):
         response_res = self.client.post(reservation_url, reservation_data, format='json')
         self.assertEqual(response_res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response_res.data['statut'], 'en_attente')
+        # Le montant envoyé par le client est ignoré : c'est le prestataire qui fixe le prix
+        self.assertEqual(float(response_res.data['montant']), 0.0)
 
+
+class SecuritePaiementTests(APITestCase):
+    """Non-régression des failles corrigées (paiements, séquestre, données exposées)."""
+
+    def setUp(self):
+        from django.utils import timezone
+        self.categorie = Categorie.objects.create(nom="Plomberie", icone="wrench")
+        self.u_prest = Compte.objects.create_user(
+            username='prest', password='x-Str0ng-pass', type_compte='prestataire',
+            email='prest@example.com', telephone='90000001', adresse='A')
+        self.prest = Prestataire.objects.get(user=self.u_prest)
+        self.prest.numero_flooz = '97000000'
+        self.prest.save()
+        self.u_client = Compte.objects.create_user(
+            username='cli', password='x-Str0ng-pass', type_compte='client',
+            email='cli@example.com', telephone='90000002', adresse='B')
+        self.client_obj = Client.objects.get(user=self.u_client)
+        self.service = Service.objects.create(
+            prestataire=self.prest, nom='Fuite', categorie=self.categorie, description='d')
+        self.resa = Reservation.objects.create(
+            client=self.client_obj, service=self.service, montant=15000, prix_fixe=True,
+            confirmation=True, statut='en_attente_paiement', moyen_paiement='TMoney')
+        self.now = timezone.now()
+
+    def test_client_ne_peut_pas_modifier_le_prix(self):
+        self.client.force_authenticate(self.u_client)
+        r = self.client.patch(f'/api/reservations/{self.resa.id}/', {'montant': 1, 'notes': 'x'}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.resa.refresh_from_db()
+        self.assertEqual(float(self.resa.montant), 15000.0)
+
+    def test_prestataire_ne_peut_pas_modifier_son_solde_ni_son_kyc(self):
+        self.client.force_authenticate(self.u_prest)
+        self.client.patch('/api/prestataire/profil/',
+                          {'solde': 999999, 'statut_verification': 'verifie', 'type_abonnement': 'prestige'},
+                          format='json')
+        self.prest.refresh_from_db()
+        self.assertEqual(float(self.prest.solde), 0.0)
+        self.assertEqual(self.prest.statut_verification, 'non_verifie')
+        self.assertEqual(self.prest.type_abonnement, 'gratuit')
+
+    def test_profil_public_sans_donnees_sensibles(self):
+        r = self.client.get(f'/api/services/{self.service.id}/')
+        prest = r.data['prestataire']
+        for champ in ('solde', 'numero_flooz', 'numero_mix', 'document_identite', 'abonnements_payes'):
+            self.assertNotIn(champ, prest)
+        self.assertNotIn('telephone', prest['user'])
+        self.assertNotIn('email', prest['user'])
+
+    def test_retrait_non_modifiable_apres_creation(self):
+        from service.models import DemandeRetrait
+        retrait = DemandeRetrait.objects.create(prestataire=self.prest, montant=100, methode='flooz',
+                                                numero_paiement='97000000')
+        self.client.force_authenticate(self.u_prest)
+        r = self.client.patch(f'/api/retraits/{retrait.id}/', {'montant': 1000000}, format='json')
+        self.assertEqual(r.status_code, 405)
+
+    def test_callback_paygate_refuse_sans_bon_secret(self):
+        from django.test import override_settings
+        with override_settings(PAYGATE_CALLBACK_SECRET='secret-attendu'):
+            r = self.client.post('/api/paiement/callback/?secret=faux', {'identifier': 'X'}, format='json')
+        self.assertEqual(r.status_code, 403)
+
+    def test_callback_forge_ne_confirme_pas_le_paiement(self):
+        """Même avec le bon secret, un paiement n'est confirmé qu'après vérification auprès de PayGate."""
+        from unittest.mock import patch
+        from django.test import override_settings
+        from service.models import Paiement
+        p = Paiement.objects.create(reservation=self.resa, montant_total=15000, statut='pending',
+                                    transaction_ref='SMTEST1')
+        with override_settings(PAYGATE_CALLBACK_SECRET='s'), \
+                patch('service.views_split.payment.verifier_statut_paygate', return_value={'status': 2}):
+            self.client.post('/api/paiement/callback/?secret=s', {'identifier': 'SMTEST1', 'status': 0}, format='json')
+        p.refresh_from_db()
+        self.assertEqual(p.statut, 'pending')
+        with override_settings(PAYGATE_CALLBACK_SECRET='s'), \
+                patch('service.views_split.payment.verifier_statut_paygate', return_value={'status': 0, 'amount': 15000}):
+            self.client.post('/api/paiement/callback/?secret=s', {'identifier': 'SMTEST1'}, format='json')
+        p.refresh_from_db()
+        self.resa.refresh_from_db()
+        self.assertEqual(p.statut, 'confirme')
+        self.assertEqual(self.resa.statut, 'confirmee')
+
+    def test_montant_insuffisant_refuse(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+        from service.models import Paiement
+        p = Paiement.objects.create(reservation=self.resa, montant_total=15000, statut='pending',
+                                    transaction_ref='SMTEST2')
+        with override_settings(PAYGATE_CALLBACK_SECRET='s'), \
+                patch('service.views_split.payment.verifier_statut_paygate', return_value={'status': 0, 'amount': 100}):
+            self.client.post('/api/paiement/callback/?secret=s', {'identifier': 'SMTEST2'}, format='json')
+        p.refresh_from_db()
+        self.assertEqual(p.statut, 'echoue')
+
+    def test_pack_drive_actif_ne_peut_pas_etre_rachete(self):
+        from django.utils import timezone
+        self.client_obj.type_abonnement = 'drive'
+        self.client_obj.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=10)
+        self.client_obj.save()
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post('/api/comptes/souscrire_abonnement_client/',
+                             {'plan': 'drive', 'phone_number': '90000000', 'network': 'tmoney'}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('déjà actif', r.data['error'])
+
+    def test_evaluation_seulement_si_terminee(self):
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/evaluer/', {'note': 5}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_annulation_apres_paiement_passe_en_litige(self):
+        from service.models import Paiement
+        p = Paiement.objects.create(reservation=self.resa, montant_total=15000, statut='confirme',
+                                    methode='tmoney', transaction_ref='SMTEST3')
+        self.resa.paiement = p
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        self.client.force_authenticate(self.u_client)
+        r = self.client.patch(f'/api/reservations/{self.resa.id}/', {'statut': 'annulee'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.resa.refresh_from_db()
+        self.assertEqual(self.resa.statut, 'en_litige')
+
+    def test_avis_affiche_prenom_initiale(self):
+        from service.models import Evaluation
+        self.u_client.first_name, self.u_client.last_name = 'Koffi', 'Mensah'
+        self.u_client.save()
+        ev = Evaluation.objects.create(note=5, commentaire='Top')
+        self.resa.evaluation = ev
+        self.resa.save()
+        r = self.client.get(f'/api/evaluations/?service={self.service.id}')
+        self.assertEqual(r.data[0]['client'], 'Koffi M.')
+
+    def test_appel_reserve_aux_parties_de_la_reservation(self):
+        """Un tiers ne peut pas lancer d'appel sur une réservation qui n'est pas la sienne."""
+        intrus = Compte.objects.create_user(
+            username='intrus', password='x-Str0ng-pass', type_compte='client',
+            email='intrus@example.com', telephone='90000009', adresse='C')
+        Client.objects.get_or_create(user=intrus)
+        self.client.force_authenticate(intrus)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/appel/', {'sonner': False}, format='json')
+        self.assertIn(r.status_code, (403, 404))
+
+    def test_appel_autorise_renvoie_serveurs_ice(self):
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/appel/', {'sonner': False}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data['ice_servers'])
+
+    def test_appel_refuse_sur_reservation_terminee(self):
+        self.resa.statut = 'terminee'
+        self.resa.save()
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/appel/', {'sonner': False}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_liste_services_requetes_bornees(self):
+        """Pas de requêtes N+1 : le nombre de requêtes ne croît pas avec le nombre de services."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as avant:
+            self.client.get('/api/services/')
+        for i in range(5):
+            Service.objects.create(prestataire=self.prest, nom=f'S{i}', categorie=self.categorie, description='d')
+        with CaptureQueriesContext(connection) as apres:
+            self.client.get('/api/services/')
+        self.assertLessEqual(len(apres), len(avant) + 2)
+
+    # ── Double authentification des retraits (OTP) ──────────────────────
+    def _code_recu(self):
+        import re
+        from django.core import mail
+        return re.search(r'\b(\d{6})\b', mail.outbox[-1].body).group(1)
+
+    def test_retrait_exige_un_code_valide(self):
+        from django.test import override_settings
+        from service.models import DemandeRetrait
+        Prestataire.objects.filter(pk=self.prest.pk).update(solde=5000)
+        self.client.force_authenticate(self.u_prest)
+        donnees = {'montant': 1000, 'methode': 'flooz', 'numero_paiement': '97000000'}
+        with override_settings(SIMULATE_PAYMENTS=False, DEBUG=False):
+            r = self.client.post('/api/retraits/', donnees, format='json')
+            self.assertEqual(r.status_code, 400)  # sans code
+            r = self.client.post('/api/comptes/envoyer-code/', {'objet': 'retrait'}, format='json')
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.data['canal'], 'email')
+            code = self._code_recu()
+            faux = '000000' if code != '000000' else '111111'
+            r = self.client.post('/api/retraits/', {**donnees, 'code': faux}, format='json')
+            self.assertEqual(r.status_code, 400)
+            r = self.client.post('/api/retraits/', {**donnees, 'code': code}, format='json')
+            self.assertEqual(r.status_code, 201)
+            # Usage unique : le même code ne permet pas un second retrait
+            r = self.client.post('/api/retraits/', {**donnees, 'code': code}, format='json')
+            self.assertEqual(r.status_code, 400)
+        self.assertEqual(DemandeRetrait.objects.filter(prestataire=self.prest).count(), 1)
+        self.prest.refresh_from_db()
+        self.assertEqual(int(self.prest.solde), 4000)
+
+    def test_code_bloque_apres_cinq_essais(self):
+        from service.otp import envoyer_code, verifier_code, ErreurCode
+        envoyer_code(self.u_prest, 'retrait')
+        code = self._code_recu()
+        faux = '000000' if code != '000000' else '111111'
+        for _ in range(5):
+            with self.assertRaises(ErreurCode):
+                verifier_code(self.u_prest, 'retrait', faux)
+        with self.assertRaises(ErreurCode):
+            verifier_code(self.u_prest, 'retrait', code)  # même le bon code est refusé
+
+    def test_code_stocke_uniquement_sous_forme_d_empreinte(self):
+        from service.models import CodeVerification
+        from service.otp import envoyer_code
+        envoyer_code(self.u_prest, 'retrait')
+        code = self._code_recu()
+        self.assertNotIn(code, CodeVerification.objects.get(user=self.u_prest).empreinte)
+
+    def test_changement_de_numero_annule_la_verification(self):
+        Compte.objects.filter(pk=self.u_client.pk).update(telephone_verifie=True)
+        self.u_client.refresh_from_db()
+        self.u_client.telephone = '91111111'
+        self.u_client.save()
+        self.u_client.refresh_from_db()
+        self.assertFalse(self.u_client.telephone_verifie)
+
+    def test_releve_pdf(self):
+        self.client.force_authenticate(self.u_prest)
+        r = self.client.get('/api/paiements/releve-pdf/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(r.content.startswith(b'%PDF'))
+
+    def test_refus_appel_depuis_notification(self):
+        self.client.force_authenticate(self.u_prest)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/appel/refuser/', format='json')
+        self.assertEqual(r.status_code, 200)

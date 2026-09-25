@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,20 +9,26 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Image,
-  Dimensions,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
+import { getCurrentPosition, reverseGeocode } from '../../utils/geo';
+import {
+  useAudioRecorder,
+  useAudioRecorderState,
+  AudioModule,
+  RecordingPresets,
+  setAudioModeAsync,
+} from 'expo-audio';
 import Header from '../../components/Header';
+import InteractiveMap from '../../components/InteractiveMap';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const PROBLEMS_BY_CATEGORY = {
   plomberie: ['Fuite d\'eau', 'Robinet cassé', 'WC bouché', 'Chauffe-eau HS', 'Canalisation bouchée', 'Tuyau éclaté', 'Pression d\'eau faible'],
@@ -48,14 +54,14 @@ export default function BookingWizardScreen({ navigation, route }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { showToast } = useNotification();
+  const { showToast, showAlert } = useNotification();
 
   const [step, setStep] = useState(1); // 1: Planning, 2: Problème, 3: Localisation, 4: Médias, 5: Paiement
   const [service, setService] = useState(initialService || null);
   const [loadingService, setLoadingService] = useState(!initialService && !!serviceId);
 
-  // Step 1 - Planification
-  const [typeDemande, setTypeDemande] = useState('urgente'); // 'urgente' | 'programmee'
+  // Step 1 - Planification ('planifiee' = valeur attendue par le backend)
+  const [typeDemande, setTypeDemande] = useState('urgente'); // 'urgente' | 'planifiee'
   const [dateIntervention, setDateIntervention] = useState(new Date().toISOString().split('T')[0]);
   const [heureIntervention, setHeureIntervention] = useState('09:00');
 
@@ -64,19 +70,24 @@ export default function BookingWizardScreen({ navigation, route }) {
   const [description, setDescription] = useState('');
 
   // Step 3 - Localisation
-  const [lieu, setLieu] = useState('Lomé, Togo');
+  const [lieu, setLieu] = useState('');
   const [precisionsLieu, setPrecisionsLieu] = useState('');
   const [seDeplacer, setSeDeplacer] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [coords, setCoords] = useState({ lat: 6.1256, lng: 1.2254 }); // centre de carte initial
+  const [coordsChoisies, setCoordsChoisies] = useState(false); // vraie position choisie par le client ?
 
-  // Step 4 - Médias (Photos de la panne & Note vocale)
-  const [photos, setPhotos] = useState([]); // URIs
-  const [isRecording, setIsRecording] = useState(false);
+  // Step 4 - Médias (Photos, vidéo & note vocale réellement envoyées)
+  const [photos, setPhotos] = useState([]); // assets ImagePicker (max 5)
+  const [video, setVideo] = useState(null); // asset ImagePicker
+  const [voiceUri, setVoiceUri] = useState(null);
   const [voiceDuration, setVoiceDuration] = useState(0);
-  const recordTimerRef = useRef(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder);
+  const isRecording = recorderState.isRecording;
 
   // Step 5 - Paiement & Confirmation
-  const [moyenPaiement, setMoyenPaiement] = useState('TMoney'); // 'TMoney' | 'Flooz' | 'cash'
+  const [moyenPaiement, setMoyenPaiement] = useState('TMoney'); // 'TMoney' | 'Flooz' | 'Cash'
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -89,13 +100,6 @@ export default function BookingWizardScreen({ navigation, route }) {
     }
   }, [service, serviceId]);
 
-  // Nettoyage de l'intervalle d'enregistrement vocal au démontage
-  useEffect(() => {
-    return () => {
-      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
-    };
-  }, []);
-
   const problemOptions = getProblemsForCategory(service?.categorie?.nom || service?.nom || service?.titre);
 
 
@@ -105,21 +109,24 @@ export default function BookingWizardScreen({ navigation, route }) {
     );
   };
 
+  // Adresse lisible à partir des coordonnées (OpenStreetMap), comme la version Capacitor
+  const handleMapSelect = async ({ lat, lng }) => {
+    setCoords({ lat, lng });
+    setCoordsChoisies(true);
+    const lieuTrouve = await reverseGeocode(lat, lng);
+    setLieu(lieuTrouve?.adresse || `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+  };
+
   const handleFetchCurrentGps = async () => {
     setGpsLoading(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        showToast('Permission GPS refusée.', 'warning');
+      const pos = await getCurrentPosition();
+      if (!pos) {
+        showToast('Localisation indisponible. Déplacez le marqueur sur la carte.', 'warning');
         return;
       }
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      if (loc?.coords) {
-        setLieu(`Lomé (GPS: ${loc.coords.latitude.toFixed(4)}, ${loc.coords.longitude.toFixed(4)})`);
-        showToast('Position GPS détectée avec succès !', 'success');
-      }
-    } catch (e) {
-      showToast('Impossible d’acquérir la position GPS.', 'error');
+      await handleMapSelect(pos);
+      showToast('Position GPS détectée avec succès !', 'success');
     } finally {
       setGpsLoading(false);
     }
@@ -139,9 +146,8 @@ export default function BookingWizardScreen({ navigation, route }) {
       });
 
       if (!res.canceled && res.assets) {
-        const uris = res.assets.map((a) => a.uri);
-        setPhotos((prev) => [...prev, ...uris]);
-        showToast(`${uris.length} photo(s) ajoutée(s)`, 'success');
+        setPhotos((prev) => [...prev, ...res.assets].slice(0, 5));
+        showToast(`${res.assets.length} photo(s) ajoutée(s)`, 'success');
       }
     } catch (e) {
       showToast('Erreur lors de la sélection des photos.', 'error');
@@ -160,7 +166,7 @@ export default function BookingWizardScreen({ navigation, route }) {
       });
 
       if (!res.canceled && res.assets && res.assets[0]) {
-        setPhotos((prev) => [...prev, res.assets[0].uri]);
+        setPhotos((prev) => [...prev, res.assets[0]].slice(0, 5));
         showToast('Photo capturée avec succès', 'success');
       }
     } catch (e) {
@@ -172,29 +178,77 @@ export default function BookingWizardScreen({ navigation, route }) {
     setPhotos((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  // Voice recording simulation
-  const handleToggleVoice = () => {
-    if (isRecording) {
-      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
-      setIsRecording(false);
-      showToast(`Note vocale enregistrée (${voiceDuration}s)`, 'success');
-    } else {
-      setIsRecording(true);
+  const handlePickVideo = async (fromCamera) => {
+    try {
+      const perm = fromCamera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        showToast(fromCamera ? 'Permission caméra requise.' : 'Permission d’accès aux vidéos requise.', 'warning');
+        return;
+      }
+      const opts = { mediaTypes: ['videos'], videoMaxDuration: 30, quality: 0.7 };
+      const res = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+      if (!res.canceled && res.assets?.[0]) {
+        setVideo(res.assets[0]);
+        showToast('Vidéo ajoutée', 'success');
+      }
+    } catch (e) {
+      showToast('Erreur lors de la sélection de la vidéo.', 'error');
+    }
+  };
+
+  // Note vocale réelle (expo-audio)
+  const handleToggleVoice = async () => {
+    try {
+      if (isRecording) {
+        await recorder.stop();
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+        const secs = Math.floor((recorderState.durationMillis || 0) / 1000);
+        if (recorder.uri && secs >= 1) {
+          setVoiceUri(recorder.uri);
+          setVoiceDuration(secs);
+          showToast(`Note vocale enregistrée (${secs}s)`, 'success');
+        } else {
+          showToast('Enregistrement trop court.', 'warning');
+        }
+        return;
+      }
+      const perm = await AudioModule.requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        showToast("Autorisez l'accès au microphone dans les paramètres de l'application.", 'warning');
+        return;
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setVoiceUri(null);
       setVoiceDuration(0);
-      recordTimerRef.current = setInterval(() => {
-        setVoiceDuration((prev) => prev + 1);
-      }, 1000);
+    } catch (e) {
+      showToast("Le microphone n'est pas disponible.", 'error');
     }
   };
 
   const handleNext = () => {
     setErrorMsg('');
+    if (step === 1 && typeDemande === 'planifiee' && (!dateIntervention || !heureIntervention)) {
+      setErrorMsg("Spécifiez la date et l'heure.");
+      return;
+    }
+    if (step === 1 && typeDemande === 'planifiee' && Number.isNaN(new Date(`${dateIntervention}T${heureIntervention}:00`).getTime())) {
+      setErrorMsg('Date ou heure invalide (format AAAA-MM-JJ et HH:MM).');
+      return;
+    }
     if (step === 2 && !description.trim() && selectedProblems.length === 0) {
       setErrorMsg('Veuillez sélectionner ou décrire le problème rencontré.');
       return;
     }
-    if (step === 3 && !lieu.trim()) {
+    if (step === 3 && !seDeplacer && !lieu.trim()) {
       setErrorMsg("Veuillez indiquer l'adresse d'intervention.");
+      return;
+    }
+    if (step === 4 && isRecording) {
+      setErrorMsg("Arrêtez d'abord l'enregistrement vocal.");
       return;
     }
     if (step < 5) {
@@ -214,43 +268,78 @@ export default function BookingWizardScreen({ navigation, route }) {
     setSubmitting(true);
     setErrorMsg('');
 
+    const targetServiceId = service?.id || serviceId;
+    if (!targetServiceId) {
+      setErrorMsg('Service introuvable. Revenez à la fiche du service.');
+      setSubmitting(false);
+      return;
+    }
+
     try {
-      const fullDesc = [
-        selectedProblems.length > 0 ? `Pannes signalées: ${selectedProblems.join(', ')}` : '',
-        description.trim(),
-        photos.length > 0 ? `(${photos.length} photo(s) jointe(s))` : '',
-        voiceDuration > 0 ? `(Note vocale de ${voiceDuration}s)` : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const payload = {
-        service_id: service?.id || serviceId || 1,
-        type_demande: typeDemande,
-        date_debut: `${dateIntervention}T${heureIntervention}:00Z`,
-        lieu: precisionsLieu ? `${lieu} (${precisionsLieu})` : lieu,
-        client_se_deplace: seDeplacer,
-        moyen_paiement: moyenPaiement,
-        description: fullDesc,
-      };
-
-      await api.post('/reservations/reserver/', payload).catch(() =>
-        api.post('/reservations/', payload)
+      const formData = new FormData();
+      formData.append('service_id', String(targetServiceId));
+      formData.append('type_demande', typeDemande);
+      formData.append(
+        'date_debut',
+        typeDemande === 'planifiee'
+          ? new Date(`${dateIntervention}T${heureIntervention}:00`).toISOString()
+          : new Date().toISOString()
       );
+      const lieuFinal = seDeplacer ? 'Déplacement chez le prestataire' : lieu;
+      formData.append('lieu', precisionsLieu.trim() ? `${lieuFinal} (${precisionsLieu.trim()})` : lieuFinal);
+      formData.append('client_se_deplace', seDeplacer ? 'true' : 'false');
+      formData.append('notes', `${selectedProblems.join(', ')}${description.trim() ? `\n${description.trim()}` : ''}`);
+      // Coordonnées envoyées uniquement si le client a réellement indiqué sa position
+      if (!seDeplacer && coordsChoisies) {
+        formData.append('latitude', String(coords.lat.toFixed(6)));
+        formData.append('longitude', String(coords.lng.toFixed(6)));
+      }
+      formData.append('moyen_paiement', moyenPaiement);
+      photos.forEach((p, i) =>
+        formData.append('photos', { uri: p.uri, name: p.fileName || `photo_${i + 1}.jpg`, type: p.mimeType || 'image/jpeg' })
+      );
+      if (video) {
+        formData.append('video', { uri: video.uri, name: video.fileName || 'video.mp4', type: video.mimeType || 'video/mp4' });
+      }
+      if (voiceUri) {
+        formData.append('note_vocale', { uri: voiceUri, name: 'note_vocale.m4a', type: 'audio/m4a' });
+      }
 
-      showToast('Votre demande de réservation a été transmise avec succès !', 'success');
+      await api.post('/reservations/reserver/', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+
+      await showAlert(
+        'Votre demande a été enregistrée. Le prestataire va la consulter et vous confirmer dans les plus brefs délais.',
+        'Demande envoyée ! 🎉'
+      );
       navigation.navigate('Reservations');
     } catch (err) {
-      console.warn('[Booking] Submit error:', err);
-      setErrorMsg(
+      console.warn('[Booking] Submit error:', err?.message);
+      const msg =
+        err.response?.data?.error ||
         err.response?.data?.detail ||
-          err.response?.data?.error ||
-          'Erreur lors de la réservation. Veuillez réessayer.'
-      );
+        err.response?.data?.non_field_errors?.[0] ||
+        "Erreur lors de l'envoi. Vérifiez votre connexion.";
+      const low = String(msg).toLowerCase();
+      const isLimit = ['limit', 'quota', 'abonne', 'pack'].some((k) => low.includes(k));
+      if ((err.response?.status === 403 || err.response?.status === 400) && isLimit) {
+        await showAlert(`${msg}\n\nPassez au Pack Drive Client pour des réservations illimitées.`, 'Limite atteinte 🔒');
+        navigation.navigate('AbonnementClient');
+        return;
+      }
+      setErrorMsg(msg);
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (loadingService) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color={theme.primary} />
+        <Text style={{ color: theme.textMuted, marginTop: 12 }}>Chargement du service…</Text>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -350,22 +439,22 @@ export default function BookingWizardScreen({ navigation, route }) {
                   style={[
                     styles.typeChoiceBtn,
                     { backgroundColor: theme.surface, borderColor: theme.border },
-                    typeDemande === 'programmee' && {
+                    typeDemande === 'planifiee' && {
                       borderColor: theme.primary,
                       backgroundColor: 'rgba(2, 132, 199, 0.08)',
                     },
                   ]}
-                  onPress={() => setTypeDemande('programmee')}
+                  onPress={() => setTypeDemande('planifiee')}
                 >
                   <Ionicons
                     name="calendar"
                     size={22}
-                    color={typeDemande === 'programmee' ? theme.primary : theme.textSub}
+                    color={typeDemande === 'planifiee' ? theme.primary : theme.textSub}
                   />
                   <Text
                     style={[
                       styles.typeChoiceTitle,
-                      { color: typeDemande === 'programmee' ? theme.primary : theme.textMain },
+                      { color: typeDemande === 'planifiee' ? theme.primary : theme.textMain },
                     ]}
                   >
                     Sur Rendez-vous
@@ -377,7 +466,8 @@ export default function BookingWizardScreen({ navigation, route }) {
               </View>
             </View>
 
-            {/* Date & Heure */}
+            {/* Date & Heure (uniquement pour une demande planifiée) */}
+            {typeDemande === 'planifiee' && (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>Date et Heure souhaitées</Text>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
@@ -410,6 +500,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                 </View>
               </View>
             </View>
+            )}
           </View>
         )}
 
@@ -480,32 +571,56 @@ export default function BookingWizardScreen({ navigation, route }) {
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>Lieu de la prestation</Text>
 
-              {/* Bouton GPS Direct */}
-              <TouchableOpacity
-                style={[styles.gpsAutoBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                onPress={handleFetchCurrentGps}
-                disabled={gpsLoading}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="navigate" size={18} color={theme.primary} />
-                <Text style={[styles.gpsAutoText, { color: theme.primary }]}>
-                  {gpsLoading ? 'Localisation en cours...' : 'Utiliser ma position GPS actuelle'}
-                </Text>
-              </TouchableOpacity>
+              {!seDeplacer ? (
+                <>
+                  {/* Bouton GPS Direct */}
+                  <TouchableOpacity
+                    style={[styles.gpsAutoBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    onPress={handleFetchCurrentGps}
+                    disabled={gpsLoading}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="navigate" size={18} color={theme.primary} />
+                    <Text style={[styles.gpsAutoText, { color: theme.primary }]}>
+                      {gpsLoading ? 'Localisation en cours...' : 'Utiliser ma position GPS actuelle'}
+                    </Text>
+                  </TouchableOpacity>
 
-              <Text style={[styles.inputLabel, { color: theme.textSub, marginTop: 14 }]}>
-                Adresse ou Quartier à Lomé *
-              </Text>
-              <TextInput
-                style={[
-                  styles.inputBox,
-                  { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
-                ]}
-                placeholder="Ex: Tokoin Ramco, en face de la pharmacie"
-                placeholderTextColor={theme.textSub}
-                value={lieu}
-                onChangeText={setLieu}
-              />
+                  {/* Carte : touchez ou déplacez le marqueur pour choisir le lieu exact */}
+                  <InteractiveMap
+                    center={coords}
+                    zoom={15}
+                    selectable
+                    onLocationSelect={handleMapSelect}
+                    height={200}
+                    style={{ marginTop: 12 }}
+                  />
+                  <Text style={{ color: theme.textSub, fontSize: 11, textAlign: 'center', marginTop: 6 }}>
+                    Touchez la carte ou déplacez le marqueur pour préciser le lieu d'intervention
+                  </Text>
+
+                  <Text style={[styles.inputLabel, { color: theme.textSub, marginTop: 14 }]}>
+                    Adresse / Quartier *
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
+                    ]}
+                    placeholder="Ex: Tokoin Ramco, en face de la pharmacie"
+                    placeholderTextColor={theme.textSub}
+                    value={lieu}
+                    onChangeText={setLieu}
+                  />
+                </>
+              ) : (
+                <View style={[styles.errorBox, { backgroundColor: 'rgba(16,185,129,0.1)', marginTop: 12, marginBottom: 0 }]}>
+                  <Ionicons name="information-circle" size={18} color="#10b981" />
+                  <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '600', flex: 1 }}>
+                    Le prestataire vous communiquera son adresse après confirmation.
+                  </Text>
+                </View>
+              )}
 
               <Text style={[styles.inputLabel, { color: theme.textSub, marginTop: 12 }]}>
                 Précisions de repérage (Porte, étage, point de repère)
@@ -577,13 +692,13 @@ export default function BookingWizardScreen({ navigation, route }) {
               {/* Preview Attached Photos */}
               {photos.length > 0 && (
                 <View style={{ marginTop: 16 }}>
-                  <Text style={[styles.inputLabel, { color: theme.textSub, marginBottom: 8 }]}>
-                    Photos ajoutées ({photos.length}) :
+                  <Text style={[styles.inputLabel, { color: photos.length >= 5 ? '#ef4444' : theme.textSub, marginBottom: 8 }]}>
+                    {photos.length}/5 photos sélectionnées :
                   </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                    {photos.map((uri, idx) => (
+                    {photos.map((p, idx) => (
                       <View key={idx} style={styles.photoThumbWrapper}>
-                        <Image source={{ uri }} style={styles.photoThumb} />
+                        <Image source={{ uri: p.uri }} style={styles.photoThumb} />
                         <TouchableOpacity
                           style={styles.removePhotoBtn}
                           onPress={() => handleRemovePhoto(idx)}
@@ -593,6 +708,45 @@ export default function BookingWizardScreen({ navigation, route }) {
                       </View>
                     ))}
                   </ScrollView>
+                </View>
+              )}
+            </View>
+
+            {/* Vidéo */}
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Vidéo du problème</Text>
+              <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2, marginBottom: 12 }}>
+                Une vidéo de 30s max pour mieux expliquer le problème.
+              </Text>
+              {video ? (
+                <View style={[styles.voiceRecordBtn, { backgroundColor: 'rgba(16,185,129,0.08)', borderColor: 'rgba(16,185,129,0.3)' }]}>
+                  <Ionicons name="film" size={22} color="#10b981" />
+                  <Text style={[styles.voiceRecordText, { color: theme.textMain }]} numberOfLines={1}>
+                    {video.fileName || 'Vidéo sélectionnée'}
+                    {video.duration ? ` (${Math.round(video.duration / 1000)}s)` : ''}
+                  </Text>
+                  <TouchableOpacity onPress={() => setVideo(null)}>
+                    <Ionicons name="close-circle" size={22} color="#ef4444" />
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <TouchableOpacity
+                    style={[styles.mediaActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    onPress={() => handlePickVideo(true)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="videocam" size={20} color="#3b82f6" />
+                    <Text style={[styles.mediaActionText, { color: theme.textMain }]}>Filmer</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.mediaActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    onPress={() => handlePickVideo(false)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="film" size={20} color="#3b82f6" />
+                    <Text style={[styles.mediaActionText, { color: theme.textMain }]}>Galerie vidéos</Text>
+                  </TouchableOpacity>
                 </View>
               )}
             </View>
@@ -627,12 +781,24 @@ export default function BookingWizardScreen({ navigation, route }) {
                   ]}
                 >
                   {isRecording
-                    ? `Enregistrement... ${voiceDuration}s (Appuyer pour arrêter)`
-                    : voiceDuration > 0
+                    ? `Enregistrement... ${Math.floor((recorderState.durationMillis || 0) / 1000)}s (Appuyer pour arrêter)`
+                    : voiceUri
                     ? `Note vocale enregistrée (${voiceDuration}s) - Réenregistrer`
                     : 'Enregistrer une note vocale'}
                 </Text>
               </TouchableOpacity>
+              {!!voiceUri && !isRecording && (
+                <TouchableOpacity
+                  style={{ alignSelf: 'flex-end', marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  onPress={() => {
+                    setVoiceUri(null);
+                    setVoiceDuration(0);
+                  }}
+                >
+                  <Ionicons name="trash-outline" size={14} color="#ef4444" />
+                  <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '700' }}>Supprimer la note</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         )}
@@ -655,23 +821,30 @@ export default function BookingWizardScreen({ navigation, route }) {
 
 
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
-                <Text style={{ color: theme.textSub, fontSize: 13 }}>Date & Heure</Text>
+                <Text style={{ color: theme.textSub, fontSize: 13 }}>Type</Text>
                 <Text style={[styles.summaryVal, { color: theme.textMain }]}>
-                  {dateIntervention} à {heureIntervention}
+                  {typeDemande === 'urgente' ? '⚡ Urgente' : `📅 Planifiée — ${dateIntervention} à ${heureIntervention}`}
+                </Text>
+              </View>
+
+              <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
+                <Text style={{ color: theme.textSub, fontSize: 13 }}>Problèmes</Text>
+                <Text style={[styles.summaryVal, { color: theme.textMain }]} numberOfLines={2}>
+                  {selectedProblems.length > 0 ? selectedProblems.join(', ') : 'Description libre'}
                 </Text>
               </View>
 
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
                 <Text style={{ color: theme.textSub, fontSize: 13 }}>Lieu</Text>
-                <Text style={[styles.summaryVal, { color: theme.textMain }]} numberOfLines={1}>
-                  {lieu}
+                <Text style={[styles.summaryVal, { color: theme.textMain }]} numberOfLines={2}>
+                  {seDeplacer ? 'Déplacement chez le prestataire' : lieu}
                 </Text>
               </View>
 
               <View style={styles.summaryRow}>
                 <Text style={{ color: theme.textSub, fontSize: 13 }}>Fichiers joints</Text>
                 <Text style={[styles.summaryVal, { color: theme.primary }]}>
-                  {photos.length} photo(s) {voiceDuration > 0 ? '+ Note vocale' : ''}
+                  {photos.length} photo(s){video ? ', 1 vidéo' : ''}{voiceUri ? ', note vocale' : ''}
                 </Text>
               </View>
             </View>
@@ -687,7 +860,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                 {[
                   { id: 'TMoney', label: 'T-Money (Mixte / Mobile)', icon: 'phone-portrait' },
                   { id: 'Flooz', label: 'Moov Flooz', icon: 'phone-portrait' },
-                  { id: 'cash', label: 'Paiement en espèces à la livraison', icon: 'cash' },
+                  { id: 'Cash', label: 'Espèces (paiement en main propre)', icon: 'cash' },
                 ].map((m) => {
                   const isSelected = moyenPaiement === m.id;
                   return (

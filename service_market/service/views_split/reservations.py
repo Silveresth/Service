@@ -38,7 +38,8 @@ from .helpers import (
     enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
-    ChatbotRateThrottle
+    ChatbotRateThrottle,
+    AppelRateThrottle,
 )
 
 class ReservationViewSet(viewsets.ModelViewSet):
@@ -115,8 +116,12 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         from rest_framework import serializers
+        from rest_framework.exceptions import PermissionDenied
         from django.utils import timezone
-        
+
+        if getattr(self.request.user, 'type_compte', '') != 'client':
+            raise PermissionDenied('Passez en mode client pour réserver un service.')
+
         client, created = Client.objects.get_or_create(user=self.request.user)
         if created:
             logger.info(f"Created missing Client profile for user {self.request.user.username}")
@@ -152,7 +157,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     'error': f"Ce prestataire a atteint sa limite de réservations pour aujourd'hui ({prest_limit} réservations max)."
                 })
                 
-        reservation = serializer.save(client=client)
+        # Le prix est fixé ensuite par le prestataire (fixer_prix), jamais par le client
+        reservation = serializer.save(client=client, montant=0, statut='en_attente')
 
         # 🔔 Send native FCM push notification to the provider on new booking
         try:
@@ -173,11 +179,39 @@ class ReservationViewSet(viewsets.ModelViewSet):
             logger.error(f"FCM push failed for new reservation #{reservation.id}: {e}")
 
 
+    def _annuler(self, instance, auteur, message_autre_partie, destinataire):
+        """Annulation. Si le client a déjà payé par Mobile Money (fonds en
+        séquestre), on n'annule pas silencieusement : la réservation passe en
+        litige pour que l'administration rembourse le client."""
+        paiement = instance.paiement
+        deja_paye = (
+            paiement is not None and paiement.statut == 'confirme'
+            and not paiement.fonds_liberes and str(paiement.methode).lower() != 'cash'
+        )
+        if deja_paye:
+            instance.statut = 'en_litige'
+            instance.litige_motif = "Annulation après paiement — remboursement à traiter"
+            instance.litige_auteur = auteur
+            instance.date_litige = timezone.now()
+            instance.save()
+            from ..models import Administrateur
+            for admin_profile in Administrateur.objects.select_related('user'):
+                create_notification(admin_profile.user,
+                                    f"Résa #{instance.id} annulée après paiement : remboursement du client à traiter.",
+                                    'paiement')
+            create_notification(destinataire,
+                                f"La réservation '{instance.service.nom}' a été annulée après paiement. "
+                                "L'administration traite le remboursement.", 'reservation')
+        else:
+            instance.statut = 'annulee'
+            instance.save()
+            create_notification(destinataire, message_autre_partie, 'reservation')
+        return Response(ReservationSerializer(instance, context={'request': self.request}).data)
+
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
         new_data = request.data.copy()
         new_statut = new_data.pop('statut', None)
-        is_status_only = not new_data  # Only statut change if no other fields
 
         user = self.request.user
         current_role = getattr(user, 'type_compte', 'client')
@@ -208,14 +242,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if new_statut:
             if is_client_owner:
                 if instance.statut in ['en_attente', 'en_attente_paiement', 'confirmee'] and new_statut == 'annulee':
-                    instance.statut = 'annulee'
-                    instance.save()
-                    create_notification(
-                        instance.service.prestataire.user,
+                    return self._annuler(
+                        instance, 'client',
                         f"Le client {user.username} a annulé la réservation '{instance.service.nom}'.",
-                        'reservation'
+                        instance.service.prestataire.user,
                     )
-                    return Response(ReservationSerializer(instance).data)
                 elif instance.statut in ['confirmee', 'en_cours'] and new_statut == 'terminee':
                     if not (instance.prix_fixe or float(instance.montant) > 0):
                         return Response({'error': "Vous ne pouvez pas marquer cette prestation comme terminée tant que le prix n'a pas été fixé."}, status=400)
@@ -286,21 +317,17 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     )
                     return Response(ReservationSerializer(instance).data)
                 elif new_statut == 'annulee' and instance.statut in ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours']:
-                    instance.statut = 'annulee'
-                    instance.save()
-                    create_notification(
-                        instance.client.user,
+                    return self._annuler(
+                        instance, 'prestataire',
                         f"Le prestataire a annulé la réservation pour '{instance.service.nom}'.",
-                        'reservation'
+                        instance.client.user,
                     )
-                    return Response(ReservationSerializer(instance).data)
                 else:
                     return Response({'error': "Transition de statut non autorisée pour les prestataires"}, status=403)
 
-        # Non-status updates (rare) - only if owner
-        if is_status_only:
-            return Response({'error': 'Seuls les changements de statut sont autorisés via cette API'}, status=400)
-        return super().update(request, *args, **kwargs)
+        # SÉCURITÉ : aucune autre modification directe (prix, lieu, paiement…)
+        # n'est autorisée hors administrateurs ; tout passe par les actions dédiées.
+        return Response({'error': 'Seuls les changements de statut sont autorisés via cette API'}, status=400)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -333,6 +360,19 @@ class ReservationViewSet(viewsets.ModelViewSet):
       type_demande = request.data.get('type_demande', 'planifiee')
       client_se_deplace_raw = request.data.get('client_se_deplace', 'false')
       client_se_deplace = client_se_deplace_raw in [True, 'true', 'True', 1, '1']
+
+      if getattr(request.user, 'type_compte', '') != 'client':
+          return Response({'error': 'Passez en mode client pour réserver un service.'}, status=403)
+
+      # Validation des fichiers joints (type et taille)
+      from ..utils import fichier_media_valide
+      photos_envoyees = request.FILES.getlist('photos') or [request.FILES.get(f'photo_{i}') for i in range(1, 6)]
+      if not all(fichier_media_valide(p, ['image']) for p in photos_envoyees if p):
+          return Response({'error': 'Photo invalide (image de 10 Mo maximum).'}, status=400)
+      if not fichier_media_valide(request.FILES.get('video'), ['video']):
+          return Response({'error': 'Vidéo invalide (50 Mo maximum).'}, status=400)
+      if not fichier_media_valide(request.FILES.get('note_vocale') or request.FILES.get('audio'), ['audio', 'video']):
+          return Response({'error': 'Note vocale invalide (15 Mo maximum).'}, status=400)
 
       client, created = Client.objects.get_or_create(user=request.user)
       if created:
@@ -494,11 +534,12 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if reservation.prix_fixe:
             return Response({'error': 'Le prix a déjà été fixé'}, status=400)
             
-        montant = request.data.get('montant')
-        if not montant or float(montant) <= 0:
-            return Response({'error': 'Montant invalide'}, status=400)
-            
-        reservation.montant = float(montant)
+        from ..utils import valider_montant_fcfa
+        montant = valider_montant_fcfa(request.data.get('montant'))
+        if montant is None:
+            return Response({'error': 'Montant invalide (nombre entier entre 100 et 2 000 000 FCFA).'}, status=400)
+
+        reservation.montant = montant
         reservation.prix_fixe = True
         reservation.statut = 'en_attente_paiement'
         reservation.save()
@@ -553,6 +594,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
         
         if not contenu.strip() and not audio and not image:
             return Response({'error': 'Message vide'}, status=400)
+        from ..utils import fichier_media_valide
+        if not fichier_media_valide(image, ['image', 'video']) or not fichier_media_valide(audio, ['audio', 'video']):
+            return Response({'error': 'Fichier non autorisé ou trop volumineux.'}, status=400)
+        contenu = contenu[:4000]
 
         msg = Message.objects.create(
             reservation=reservation,
@@ -662,31 +707,86 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if reservation.client != client:
             return Response({'error': 'Vous ne pouvez pas évaluer cette réservation'}, status=403)
 
-        if reservation.statut not in ['confirmee', 'terminee']:
-            return Response({'error': 'Vous ne pouvez évaluer que les réservations confirmées ou terminées'}, status=400)
+        # On n'évalue qu'une prestation terminée : auparavant, évaluer une
+        # réservation « confirmée » la clôturait et libérait les fonds, en
+        # contournant les règles de fin de mission (ex. paiement en espèces).
+        if reservation.statut != 'terminee':
+            return Response({'error': 'Vous ne pouvez évaluer qu\'une prestation terminée.'}, status=400)
 
         if reservation.evaluation:
             return Response({'error': 'Vous avez déjà évalué ce service'}, status=400)
 
-        note = request.data.get('note')
-        commentaire = request.data.get('commentaire', '')
-
-        if not note or int(note) not in range(1, 6):
+        try:
+            note = int(request.data.get('note'))
+        except (TypeError, ValueError):
+            note = 0
+        if note not in range(1, 6):
             return Response({'error': 'Note invalide (1 à 5)'}, status=400)
+        commentaire = str(request.data.get('commentaire', ''))[:2000]
 
-        evaluation = Evaluation.objects.create(
-            note=int(note),
-            commentaire=commentaire,
-        )
+        evaluation = Evaluation.objects.create(note=note, commentaire=commentaire)
         reservation.evaluation = evaluation
-        reservation.statut = 'terminee'
-        reservation.save()
-        liberer_fonds_escrow(reservation)
+        reservation.save(update_fields=['evaluation'])
         return Response({
-            'message': 'Évaluation créée', 
-            'note': int(note),
+            'message': 'Évaluation créée',
+            'note': note,
             'evaluation_id': evaluation.id
         }, status=201)
+
+    @action(detail=True, methods=['post'], url_path='appel', permission_classes=[permissions.IsAuthenticated],
+            throttle_classes=[AppelRateThrottle])
+    def appel(self, request, pk=None):
+        """Démarre un appel audio interne (WebRTC) avec l'autre partie de la réservation.
+        Autorisé seulement après confirmation (aucun numéro n'est jamais divulgué).
+        Renvoie la configuration ICE ; sonne chez le destinataire (WebSocket + push)."""
+        from ..consumers import APPEL_STATUTS_AUTORISES
+        reservation = self.get_object()  # contrôle d'appartenance + rôle actif
+        if reservation.statut not in APPEL_STATUTS_AUTORISES:
+            return Response({'error': "L'appel est disponible une fois la réservation confirmée."}, status=400)
+
+        user = request.user
+        est_client = reservation.client.user_id == user.id
+        destinataire = reservation.service.prestataire.user if est_client else reservation.client.user
+        nom_appelant = user.get_full_name() or user.username
+
+        if request.data.get('sonner', True) not in (False, 'false', '0', 0):
+            try:
+                async_to_sync(get_channel_layer().group_send)(f"user_{destinataire.id}", {
+                    'type': 'incoming_call',
+                    'reservation_id': reservation.id,
+                    'caller_name': nom_appelant,
+                    'service_nom': reservation.service.nom,
+                })
+            except Exception as e:
+                logger.error(f"Appel résa #{reservation.id} : notification WS impossible : {e}")
+            import threading
+            threading.Thread(target=send_fcm_push, daemon=True, kwargs={
+                'user': destinataire,
+                'title': f"📞 Appel de {nom_appelant}",
+                'body': f"Au sujet de « {reservation.service.nom} ». Touchez pour répondre.",
+                'data': {'type': 'call', 'reservation_id': str(reservation.id), 'caller_name': nom_appelant},
+                'appel': True,
+            }).start()
+
+        return Response({
+            'reservation_id': reservation.id,
+            'ice_servers': settings.WEBRTC_ICE_SERVERS,
+            'correspondant': (destinataire.get_full_name() or destinataire.username),
+        })
+
+    @action(detail=True, methods=['post'], url_path='appel/refuser', permission_classes=[permissions.IsAuthenticated],
+            throttle_classes=[AppelRateThrottle])
+    def refuser_appel(self, request, pk=None):
+        """Refus d'un appel depuis la notification (sans ouvrir l'app) :
+        l'appelant est prévenu immédiatement via la signalisation."""
+        reservation = self.get_object()  # contrôle d'appartenance
+        try:
+            async_to_sync(get_channel_layer().group_send)(f"call_{reservation.id}", {
+                'type': 'call_relay', 'sender_channel': None, 'payload': {'type': 'refuse'},
+            })
+        except Exception as e:
+            logger.error(f"Refus d'appel résa #{reservation.id} impossible : {e}")
+        return Response({'ok': True})
 
     @action(detail=True, methods=['post'], url_path='declarer-litige', permission_classes=[permissions.IsAuthenticated])
     def declarer_litige(self, request, pk=None):
@@ -769,8 +869,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
             paiement = reservation.paiement
             if paiement:
                 paiement.statut = 'echoue'
-                paiement.notes_admin = f"Remboursé suite à litige. Notes admin: {notes}"
-                paiement.save()
+                paiement.save(update_fields=['statut'])
+                logger.info(f"Litige résa #{reservation.id} : remboursement client. Notes admin : {notes}")
                 
             reservation.statut = 'annulee'
             reservation.save()
@@ -1022,9 +1122,12 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
         best_by_service = calculate_matches(distance_max)
 
-        # Fallback if no matching prestataire in range: expand range (10,000 km)
+        # Aucun prestataire dans le rayon demandé : on propose les plus proches
+        # au-delà, en le signalant explicitement (hors_rayon) au lieu de le masquer.
+        hors_rayon = False
         if not best_by_service:
             best_by_service = calculate_matches(10000.0)
+            hors_rayon = bool(best_by_service)
 
         if not best_by_service:
             msg = 'Aucun prestataire trouvé à proximité'
@@ -1104,13 +1207,15 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
             return Response({
                 'top_matches': top_matches,
+                'hors_rayon': hors_rayon,
+                'distance_max': distance_max,
                 'debug': {
                     'filters': debug_used_filters,
                     'top_services': top_services_debug,
                 }
             })
 
-        return Response({'top_matches': top_matches})
+        return Response({'top_matches': top_matches, 'hors_rayon': hors_rayon, 'distance_max': distance_max})
 
     @action(detail=False, methods=['post'])
     def nlp_match(self, request):
@@ -1380,8 +1485,10 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
         best_by_service = calculate_matches(distance_max)
 
+        hors_rayon = False
         if not best_by_service:
             best_by_service = calculate_matches(10000.0)
+            hors_rayon = bool(best_by_service)
 
         top_matches = []
         if best_by_service:
@@ -1420,7 +1527,9 @@ class SmartMatchViewSet(viewsets.ViewSet):
         return Response({
             'query': query,
             'filters': parsed_filters,
-            'top_matches': top_matches
+            'top_matches': top_matches,
+            'hors_rayon': hors_rayon,
+            'distance_max': distance_max,
         })
 
     def _local_nlp_parse(self, query, existing_cats):

@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
 import api from '../api/axios';
 
@@ -60,8 +59,8 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     setLoading(true);
 
     try {
-      const res = await api.post('/chat/ai/', { message: textToSend }).catch(() => null);
-      let reply = res?.data?.reply || res?.data?.response;
+      const res = await api.post('/chatbot/', { message: textToSend }).catch(() => null);
+      let reply = res?.data?.reply || res?.data?.message;
 
       if (!reply) {
         // Local intelligent heuristic responses

@@ -7,7 +7,6 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Dimensions,
   Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,9 +14,11 @@ import { Ionicons } from '@expo/vector-icons';
 import Header from '../../components/Header';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
+import useExpressMatch from '../../hooks/useExpressMatch';
+import { getCurrentPosition, formatDistance } from '../../utils/geo';
 import api from '../../api/axios';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const getCategoryEmoji = (icone) => {
   if (!icone) return '💼';
@@ -41,6 +42,7 @@ export default function SmartMatchScreen({ navigation }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { showToast } = useNotification();
+  const { user } = useAuth();
 
   // Mode Selection: 'express' | 'guided'
   const [activeTab, setActiveTab] = useState('express');
@@ -50,23 +52,17 @@ export default function SmartMatchScreen({ navigation }) {
   const [distanceMax, setDistanceMax] = useState(25);
   const [nlpQuery, setNlpQuery] = useState('');
 
-  // Radar Express State
-  const [expressCategory, setExpressCategory] = useState(null);
-  const [expressStep, setExpressStep] = useState('select'); // select | radar | result
-  const [radarMatch, setRadarMatch] = useState(null);
+  // Radar Express réel (même moteur que l'accueil)
+  const express = useExpressMatch();
   const radarAnim = useRef(new Animated.Value(1)).current;
-  const expressTimerRef = useRef(null);
-
-  // Nettoyage du timer express au démontage
-  useEffect(() => {
-    return () => {
-      if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
-    };
-  }, []);
 
   // Guided Match State
+  const [mieuxNote, setMieuxNote] = useState(false);
   const [loading, setLoading] = useState(false);
   const [matches, setMatches] = useState(null);
+  const [matchMessage, setMatchMessage] = useState('');
+  const [horsRayon, setHorsRayon] = useState(false);
+  const [nlpFilters, setNlpFilters] = useState(null);
 
   useEffect(() => {
     api.get('/categories/')
@@ -76,7 +72,7 @@ export default function SmartMatchScreen({ navigation }) {
 
   // Radar Animation Loop
   useEffect(() => {
-    if (expressStep === 'radar') {
+    if (express.step === 'radar' || express.step === 'waiting') {
       const loop = Animated.loop(
         Animated.sequence([
           Animated.timing(radarAnim, { toValue: 1.4, duration: 800, useNativeDriver: true }),
@@ -86,27 +82,15 @@ export default function SmartMatchScreen({ navigation }) {
       loop.start();
       return () => loop.stop();
     }
-  }, [expressStep]);
+    return undefined;
+  }, [express.step]);
 
   const handleLaunchExpress = (cat) => {
-    setExpressCategory(cat);
-    setExpressStep('radar');
-
-    if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
-    expressTimerRef.current = setTimeout(async () => {
-      try {
-        const res = await api.get('/services/');
-        const list = Array.isArray(res.data) ? res.data : res.data?.results || [];
-        const filtered = list.filter(
-          (s) => String(s.categorie?.id || s.categorie) === String(cat.id)
-        );
-        const match = filtered.length > 0 ? filtered[0] : list[0];
-        setRadarMatch(match || null);
-      } catch (e) {
-        setRadarMatch(null);
-      }
-      setExpressStep('result');
-    }, 3200);
+    if (!user) {
+      navigation.navigate('Login');
+      return;
+    }
+    express.launch(cat);
   };
 
   const handleLaunchGuidedMatch = async () => {
@@ -117,44 +101,41 @@ export default function SmartMatchScreen({ navigation }) {
 
     setLoading(true);
     setMatches(null);
+    setMatchMessage('');
+    setHorsRayon(false);
+    setNlpFilters(null);
+
+    // Distances calculées depuis la position RÉELLE du client
+    const pos = await getCurrentPosition();
+    if (!pos) {
+      setLoading(false);
+      showToast('Activez la localisation pour trouver les artisans les plus proches.', 'warning');
+      return;
+    }
 
     try {
       let res;
       if (nlpQuery.trim()) {
-        res = await api.post('/smart-match/nlp/', { query: nlpQuery.trim() });
+        res = await api.post('/smart-match/nlp_match/', { query: nlpQuery.trim(), lat: pos.lat, lon: pos.lng });
+        setNlpFilters(res.data?.filters || null);
       } else {
         res = await api.post('/smart-match/match/', {
-          lat: 6.1375,
-          lon: 1.2125,
-          categories: selectedCat ? [String(selectedCat)] : [],
-          distance_max: distanceMax,
+          lat: pos.lat,
+          lon: pos.lng,
+          categories: selectedCat ? [selectedCat] : [],
+          distance_max: parseFloat(distanceMax),
+          mieux_note: mieuxNote,
         });
       }
-
-      const results = res.data?.top_matches || res.data?.results || [];
-      if (results.length === 0) {
-        const fallbackRes = await api.get('/services/');
-        const list = fallbackRes.data?.results || fallbackRes.data || [];
-        const filtered = selectedCat
-          ? list.filter((s) => String(s.categorie?.id || s.categorie) === String(selectedCat))
-          : list;
-        const mapped = filtered.slice(0, 5).map((s, idx) => ({
-          ...s,
-          match_score: 96 - idx * 4,
-          distance_km: (1.2 + idx * 1.5).toFixed(1),
-        }));
-        setMatches(mapped);
-      } else {
-        setMatches(results);
-      }
+      setMatches(res.data?.top_matches || []);
+      setMatchMessage(res.data?.message || '');
+      setHorsRayon(!!res.data?.hors_rayon);
     } catch (err) {
-      try {
-        const fallbackRes = await api.get('/services/');
-        const list = fallbackRes.data?.results || fallbackRes.data || [];
-        setMatches(list.slice(0, 4).map((s, idx) => ({ ...s, match_score: 93 - idx * 3 })));
-      } catch (e) {
-        showToast('Erreur lors de la recherche.', 'error');
-      }
+      setMatches(null);
+      showToast(
+        err.response?.data?.error || err.response?.data?.message || 'Erreur de connexion. Vérifiez votre réseau.',
+        'error'
+      );
     } finally {
       setLoading(false);
     }
@@ -223,7 +204,7 @@ export default function SmartMatchScreen({ navigation }) {
         {/* ============================================================ */}
         {activeTab === 'express' && (
           <View style={{ marginTop: 16 }}>
-            {expressStep === 'select' && (
+            {express.step === 'select' && (
               <View>
                 <View style={[styles.heroCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={[styles.heroIconBox, { backgroundColor: theme.surface }]}>
@@ -234,7 +215,7 @@ export default function SmartMatchScreen({ navigation }) {
                       Affectation automatique ultra-rapide
                     </Text>
                     <Text style={[styles.heroSub, { color: theme.textSub }]}>
-                      Choisissez la spécialité. L'algorithme contacte immédiatement l'artisan qualifié le plus proche de vous.
+                      Choisissez la spécialité : une demande urgente est envoyée à l'artisan le plus proche. Sans réponse sous 30 s, elle passe automatiquement au suivant.
                     </Text>
                   </View>
                 </View>
@@ -267,77 +248,100 @@ export default function SmartMatchScreen({ navigation }) {
               </View>
             )}
 
-            {expressStep === 'radar' && (
+            {(express.step === 'radar' || express.step === 'waiting') && (
               <View style={[styles.radarContainer, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Animated.View
                   style={[
                     styles.radarPulse,
                     {
-                      borderColor: theme.primary,
+                      borderColor: express.step === 'waiting' ? '#f59e0b' : theme.primary,
                       transform: [{ scale: radarAnim }],
                     },
                   ]}
                 />
-                <View style={[styles.radarCenterCircle, { backgroundColor: theme.primary }]}>
-                  <Ionicons name="radio" size={36} color="#ffffff" />
+                <View
+                  style={[
+                    styles.radarCenterCircle,
+                    { backgroundColor: express.step === 'waiting' ? '#f59e0b' : theme.primary },
+                  ]}
+                >
+                  {express.step === 'waiting' ? (
+                    <Text style={{ color: '#ffffff', fontSize: 26, fontWeight: '900' }}>{express.countdown}</Text>
+                  ) : (
+                    <Ionicons name="radio" size={36} color="#ffffff" />
+                  )}
                 </View>
                 <Text style={[styles.radarTitle, { color: theme.textMain, marginTop: 24 }]}>
-                  Recherche du meilleur artisan en cours...
+                  {express.step === 'waiting' ? 'En attente de confirmation…' : express.loadingText}
                 </Text>
                 <Text style={[styles.radarSubText, { color: theme.textSub }]}>
-                  Métier : {expressCategory?.nom} • Rayon : 5 km
+                  {express.step === 'waiting' && express.currentMatch
+                    ? `${express.currentMatch.prestataire} · ${express.currentMatch.nom} · ${formatDistance(express.currentMatch.distance)}`
+                    : `Métier : ${express.category?.nom || ''}`}
                 </Text>
+                {express.step === 'waiting' && (
+                  <>
+                    <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 6 }}>
+                      Artisan {express.currentIdx + 1} / {express.matches.length}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.btnOutline, { borderColor: theme.border, marginTop: 16, paddingHorizontal: 20 }]}
+                      onPress={express.reset}
+                    >
+                      <Text style={{ color: theme.textMuted, fontWeight: '700' }}>Annuler la demande</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
               </View>
             )}
 
-            {expressStep === 'result' && (
+            {express.step === 'success' && (
               <View style={[styles.resultCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <View style={styles.successIconBox}>
                   <Ionicons name="checkmark-circle" size={54} color="#10b981" />
                 </View>
-                <Text style={[styles.resultTitle, { color: theme.textMain }]}>
-                  Artisan disponible trouvé !
-                </Text>
-
-                {radarMatch ? (
-                  <View style={[styles.matchedProviderBox, { backgroundColor: theme.surface }]}>
-                    <Text style={[styles.matchedName, { color: theme.textMain }]}>
-                      {radarMatch.prestataire?.nom_complet || radarMatch.nom || radarMatch.titre || 'Artisan Certifié'}
-                    </Text>
-                    <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 2 }}>
-                      {radarMatch.nom || radarMatch.titre || 'Dépannage d’urgence'} • 📍 à 1.4 km
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={{ color: theme.textMuted, marginTop: 8 }}>
-                    Un artisan qualifié disponible à Lomé a été réservé pour vous.
+                <Text style={[styles.resultTitle, { color: theme.textMain }]}>Artisan confirmé !</Text>
+                <View style={[styles.matchedProviderBox, { backgroundColor: theme.surface }]}>
+                  <Text style={[styles.matchedName, { color: theme.textMain }]}>{express.currentMatch?.prestataire}</Text>
+                  <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 2 }}>
+                    {express.currentMatch?.nom} • 📍 {formatDistance(express.currentMatch?.distance)}
                   </Text>
-                )}
-
+                </View>
                 <View style={{ flexDirection: 'row', gap: 10, width: '100%', marginTop: 20 }}>
                   <TouchableOpacity
                     style={[styles.btnOutline, { borderColor: theme.border, flex: 1 }]}
-                    onPress={() => setExpressStep('select')}
+                    onPress={() => {
+                      express.reset();
+                      navigation.navigate('Reservations');
+                    }}
                   >
-                    <Text style={{ color: theme.textMuted, fontWeight: '700' }}>Autre métier</Text>
+                    <Text style={{ color: theme.textMuted, fontWeight: '700' }}>Mes réservations</Text>
                   </TouchableOpacity>
-
                   <TouchableOpacity
                     style={[styles.btnPrimary, { backgroundColor: theme.primary, flex: 1.5 }]}
                     onPress={() => {
-                      if (radarMatch) {
-                        navigation.navigate('BookingWizard', {
-                          serviceId: radarMatch.id,
-                          service: radarMatch,
-                        });
-                      } else {
-                        navigation.navigate('BookingWizard');
-                      }
+                      const id = express.bookingId;
+                      express.reset();
+                      navigation.navigate('Chat', { reservationId: id });
                     }}
                   >
-                    <Text style={{ color: '#ffffff', fontWeight: '800' }}>Confirmer</Text>
+                    <Text style={{ color: '#ffffff', fontWeight: '800' }}>Contacter l'artisan</Text>
                   </TouchableOpacity>
                 </View>
+              </View>
+            )}
+
+            {express.step === 'failure' && (
+              <View style={[styles.resultCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Ionicons name="sad-outline" size={50} color="#ef4444" />
+                <Text style={[styles.resultTitle, { color: theme.textMain }]}>Aucun artisan disponible</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 6 }}>{express.error}</Text>
+                <TouchableOpacity
+                  style={[styles.btnPrimary, { backgroundColor: theme.primary, marginTop: 20, alignSelf: 'stretch' }]}
+                  onPress={express.reset}
+                >
+                  <Text style={{ color: '#ffffff', fontWeight: '800' }}>Réessayer</Text>
+                </TouchableOpacity>
               </View>
             )}
           </View>
@@ -428,6 +432,21 @@ export default function SmartMatchScreen({ navigation }) {
               </View>
             </View>
 
+            {/* Priorité à la note (paramètre mieux_note du backend) */}
+            <TouchableOpacity
+              style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }]}
+              onPress={() => setMieuxNote((v) => !v)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name={mieuxNote ? 'checkbox' : 'square-outline'} size={20} color={mieuxNote ? theme.primary : theme.textSub} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.cardTitle, { color: theme.textMain }]}>Privilégier les mieux notés</Text>
+                <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2 }}>
+                  La note compte davantage que la distance dans le classement.
+                </Text>
+              </View>
+            </TouchableOpacity>
+
             {/* Match Action Button */}
             <TouchableOpacity
               style={[styles.btnPrimary, { backgroundColor: theme.primary, marginTop: 20, paddingVertical: 14 }]}
@@ -454,6 +473,29 @@ export default function SmartMatchScreen({ navigation }) {
                   {matches.length} Artisan{matches.length > 1 ? 's' : ''} trouvé{matches.length > 1 ? 's' : ''}
                 </Text>
 
+                {!!nlpFilters && (
+                  <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 4 }}>
+                    Compris :{' '}
+                    {[
+                      nlpFilters.categories?.length ? nlpFilters.categories.join(', ') : null,
+                      nlpFilters.budget_max ? `budget ≤ ${Number(nlpFilters.budget_max).toLocaleString('fr-FR')} F` : null,
+                      nlpFilters.distance_max ? `≤ ${nlpFilters.distance_max} km` : null,
+                      nlpFilters.mieux_note ? 'mieux notés' : null,
+                      nlpFilters.disponibilite ? 'disponibles maintenant' : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'recherche générale'}
+                  </Text>
+                )}
+
+                {horsRayon && matches.length > 0 && (
+                  <View style={[styles.card, { backgroundColor: 'rgba(245,158,11,0.1)', borderColor: 'rgba(245,158,11,0.3)', marginTop: 10 }]}>
+                    <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>
+                      Aucun artisan dans le rayon choisi : voici les plus proches disponibles.
+                    </Text>
+                  </View>
+                )}
+
                 {matches.length === 0 ? (
                   <View
                     style={[
@@ -472,22 +514,19 @@ export default function SmartMatchScreen({ navigation }) {
                       Aucun artisan correspondant
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
-                      Élargissez le rayon ou choisissez une autre catégorie.
+                      {matchMessage || 'Élargissez le rayon ou choisissez une autre catégorie.'}
                     </Text>
                   </View>
                 ) : (
                   <View style={{ gap: 12, marginTop: 12 }}>
                     {matches.map((item, idx) => {
-                      const score = item.match_score || Math.max(85, 98 - idx * 3);
-                      const providerName =
-                        item.prestataire?.nom_complet ||
-                        item.prestataire?.user?.username ||
-                        item.nom_complet ||
-                        'Artisan Expert';
+                      // Format backend top_matches : service_id, nom, prestataire (nom), similarity, distance, note_moyenne
+                      const score = Math.min(100, Math.max(0, Math.round((item.similarity || 0) * 100)));
+                      const providerName = typeof item.prestataire === 'string' ? item.prestataire : 'Artisan Expert';
 
                       return (
                         <View
-                          key={item.id || idx}
+                          key={item.service_id || idx}
                           style={[styles.matchCard, { backgroundColor: theme.card, borderColor: theme.border }]}
                         >
                           <View style={styles.matchCardTop}>
@@ -496,7 +535,9 @@ export default function SmartMatchScreen({ navigation }) {
                                 {item.nom || item.titre || item.specialite || 'Service sur-mesure'}
                               </Text>
                               <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
-                                {providerName} • 📍 {item.distance_km || '2.1'} km
+                                {providerName}
+                                {item.distance != null ? ` • 📍 ${formatDistance(Number(item.distance))}` : ''}
+                                {item.note_moyenne > 0 ? ` • ★ ${Number(item.note_moyenne).toFixed(1)}` : ''}
                               </Text>
                             </View>
                             <View style={[styles.scoreBadge, { backgroundColor: theme.surface }]}>
@@ -510,7 +551,7 @@ export default function SmartMatchScreen({ navigation }) {
                             </Text>
                             <TouchableOpacity
                               style={[styles.bookBtn, { backgroundColor: theme.primary }]}
-                              onPress={() => navigation.navigate('BookingWizard', { serviceId: item.id, service: item })}
+                              onPress={() => navigation.navigate('BookingWizard', { serviceId: item.service_id })}
                             >
                               <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12 }}>Réserver</Text>
                             </TouchableOpacity>

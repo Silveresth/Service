@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 
 export default function Header({
   title,
@@ -14,6 +15,7 @@ export default function Header({
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { unreadCount } = useAuth();
 
   const handleBack = () => {
     if (onBack) {
@@ -99,7 +101,7 @@ export default function Header({
               activeOpacity={0.7}
             >
               <Ionicons name="notifications-outline" size={19} color={theme.textMain} />
-              <View style={[styles.badgeDot, { borderColor: theme.headerBg }]} />
+              {unreadCount > 0 && <View style={[styles.badgeDot, { borderColor: theme.headerBg }]} />}
             </TouchableOpacity>
           </View>
         )}

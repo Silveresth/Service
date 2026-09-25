@@ -5,39 +5,26 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image,
   ActivityIndicator,
   Modal,
   RefreshControl,
   Dimensions,
   Animated,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Header from '../../components/Header';
+import useExpressMatch from '../../hooks/useExpressMatch';
+import GPSNavigationModal from '../../components/GPSNavigationModal';
+import { distanceKm, formatDistance, getCurrentPosition } from '../../utils/geo';
+import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-// Haversine distance calculator in KM
-function calculateDistanceKm(lat1, lon1, lat2, lon2) {
-  if (!lat1 || !lon1 || !lat2 || !lon2) return null;
-  const R = 6371; // Rayon Terre en km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
 
 const getCategoryEmoji = (icone) => {
   if (!icone) return '💼';
@@ -64,46 +51,27 @@ export default function HomeScreen({ navigation }) {
 
   const [services, setServices] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [ateliers, setAteliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
-  // User GPS Coordinates
-  const [userLocation, setUserLocation] = useState({ lat: 6.1375, lon: 1.2125 }); // Lomé center default
-  const [hasLocation, setHasLocation] = useState(false);
+  // Position GPS réelle de l'utilisateur (null tant qu'elle n'est pas connue)
+  const [userLocation, setUserLocation] = useState(null);
+  const [gpsDestination, setGpsDestination] = useState(null);
 
   // 2-in-1 Match Modal (Express & Guidé)
   const [matchModal, setMatchModal] = useState(false);
   const [matchTab, setMatchTab] = useState('express'); // 'express' | 'guided'
-  const [expressSelectedCat, setExpressSelectedCat] = useState(null);
-  const [expressStep, setExpressStep] = useState('select'); // 'select' | 'radar' | 'success'
-  const [expressCountdown, setExpressCountdown] = useState(30);
+  const express = useExpressMatch();
   const radarAnim = useRef(new Animated.Value(1)).current;
 
   // Category pagination (6 per view)
   const [catPage, setCatPage] = useState(0);
   const CAT_PER_PAGE = 6;
 
-  // Request GPS Location automatically on mount
   useEffect(() => {
-    async function initLocation() {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status === 'granted') {
-          const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          if (loc?.coords) {
-            setUserLocation({
-              lat: loc.coords.latitude,
-              lon: loc.coords.longitude,
-            });
-            setHasLocation(true);
-          }
-        }
-      } catch (e) {
-        // Fallback to Lomé center
-      }
-    }
-    initLocation();
+    getCurrentPosition({ withAddress: true }).then((pos) => pos && setUserLocation(pos));
   }, []);
 
   // Fetch Data
@@ -111,9 +79,10 @@ export default function HomeScreen({ navigation }) {
     if (isPull) setRefreshing(true);
 
     try {
-      const [sRes, cRes] = await Promise.all([
+      const [sRes, cRes, aRes] = await Promise.all([
         api.get('/services/'),
         api.get('/categories/'),
+        api.get('/ateliers/').catch(() => ({ data: [] })),
       ]);
 
       const sData = Array.isArray(sRes.data) ? sRes.data : sRes.data?.results || [];
@@ -121,6 +90,7 @@ export default function HomeScreen({ navigation }) {
 
       setServices(sData);
       setCategories(cData);
+      setAteliers(Array.isArray(aRes.data) ? aRes.data : aRes.data?.results || []);
       setIsOffline(false);
 
       await AsyncStorage.setItem('sm_cached_services', JSON.stringify(sData));
@@ -146,7 +116,7 @@ export default function HomeScreen({ navigation }) {
 
   // Radar Animation
   useEffect(() => {
-    if (expressStep === 'radar') {
+    if (express.step === 'radar') {
       const loop = Animated.loop(
         Animated.sequence([
           Animated.timing(radarAnim, { toValue: 1.35, duration: 750, useNativeDriver: true }),
@@ -156,62 +126,68 @@ export default function HomeScreen({ navigation }) {
       loop.start();
       return () => loop.stop();
     }
-  }, [expressStep]);
-
-  const expressTimerRef = useRef(null);
-
-  // Nettoyage du timer express au démontage
-  useEffect(() => {
-    return () => {
-      if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
-    };
-  }, []);
+    return undefined;
+  }, [express.step]);
 
   const launchExpressSearch = (cat) => {
-    setExpressSelectedCat(cat);
-    setExpressStep('radar');
-    setExpressCountdown(30);
-
-    if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
-    expressTimerRef.current = setTimeout(() => {
-      setExpressStep('success');
-    }, 3800);
+    if (!user) {
+      setMatchModal(false);
+      navigation.navigate('Login');
+      return;
+    }
+    express.launch(cat);
   };
 
-  // Compute Nearby Providers (Top 4 closest)
+  // Fermer la modale pendant l'attente annule la demande en cours
+  const closeMatchModal = () => {
+    express.reset();
+    setMatchModal(false);
+  };
+
+  /* Artisans à proximité : distance RÉELLE calculée depuis la position GPS de
+     l'utilisateur et les coordonnées de l'atelier du prestataire. Note et nombre
+     d'avis réels (aucune valeur par défaut inventée). */
   const nearbyProviders = React.useMemo(() => {
     if (!services.length) return [];
+    const atelierParPrestataire = new Map();
+    ateliers.forEach((a) => {
+      const pid = a.prestataire?.id;
+      if (pid && !atelierParPrestataire.has(pid)) atelierParPrestataire.set(pid, a);
+    });
 
     const map = new Map();
     services.forEach((s) => {
       const p = s.prestataire;
-      if (!p) return;
-      const pId = p.id || p.user?.id || s.id;
-      if (!map.has(pId)) {
-        // Calculate distance
-        const pLat = parseFloat(p.latitude || p.user?.latitude || 6.13 + (Math.random() - 0.5) * 0.05);
-        const pLon = parseFloat(p.longitude || p.user?.longitude || 1.22 + (Math.random() - 0.5) * 0.05);
-        const dist = calculateDistanceKm(userLocation.lat, userLocation.lon, pLat, pLon);
-
-        map.set(pId, {
-          id: pId,
-          serviceId: s.id,
-          nom: p.nom_complet || (p.user ? `${p.user.first_name || ''} ${p.user.last_name || p.user.username}`.trim() : '') || 'Artisan Qualifié',
-          metier: s.nom || s.titre || s.categorie?.nom || 'Prestataire de service',
-          note: parseFloat(p.note_moyenne || s.note_moyenne || 4.9).toFixed(1),
-          nbAvis: p.nombre_avis || 12,
-          distanceKm: dist ? dist.toFixed(1) : (1.2 + (map.size * 0.7)).toFixed(1),
-          photo: p.photo || p.user?.photo || s.image_url || s.image,
-
-          service: s,
-        });
+      if (!p?.id) return;
+      const entry = map.get(p.id);
+      if (entry) {
+        entry.nbAvis += s.nb_notes || 0;
+        return;
       }
+      const atelier = atelierParPrestataire.get(p.id);
+      const dist = atelier && userLocation
+        ? distanceKm(userLocation.lat, userLocation.lng, atelier.latitude, atelier.longitude)
+        : null;
+      map.set(p.id, {
+        id: p.id,
+        serviceId: s.id,
+        nom: `${p.user?.first_name || ''} ${p.user?.last_name || ''}`.trim() || p.user?.username || 'Artisan',
+        metier: s.categorie?.nom || s.nom || 'Prestataire de service',
+        note: p.note_moyenne ? Number(p.note_moyenne).toFixed(1) : null,
+        nbAvis: s.nb_notes || 0,
+        distanceKm: dist,
+        ville: p.ville || '',
+        photo: p.photo_url || s.image_url,
+        verifie: p.statut_verification === 'verifie',
+        atelier: atelier || null,
+        service: s,
+      });
     });
 
     return Array.from(map.values())
-      .sort((a, b) => parseFloat(a.distanceKm) - parseFloat(b.distanceKm))
+      .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
       .slice(0, 4);
-  }, [services, userLocation]);
+  }, [services, ateliers, userLocation]);
 
   const paginatedCategories = categories.slice(
     catPage * CAT_PER_PAGE,
@@ -254,7 +230,7 @@ export default function HomeScreen({ navigation }) {
                 Artisans à proximité
               </Text>
               <Text style={[styles.sectionSubtitle, { color: theme.textSub }]}>
-                {hasLocation ? 'Position GPS actuelle' : 'Autour de Lomé & environs'}
+                {userLocation ? (userLocation.ville ? `Autour de vous · ${userLocation.ville}` : 'Autour de votre position') : 'Activez la localisation pour voir les distances'}
               </Text>
             </View>
           </View>
@@ -288,9 +264,11 @@ export default function HomeScreen({ navigation }) {
                       <Ionicons name="person" size={20} color={theme.primary} />
                     </View>
                   )}
-                  <View style={styles.verifiedDot}>
-                    <Ionicons name="checkmark" size={10} color="#ffffff" />
-                  </View>
+                  {artisan.verifie && (
+                    <View style={styles.verifiedDot}>
+                      <Ionicons name="checkmark" size={10} color="#ffffff" />
+                    </View>
+                  )}
                 </View>
 
                 {/* Details */}
@@ -307,19 +285,48 @@ export default function HomeScreen({ navigation }) {
 
                   {/* Distance & Rating Row */}
                   <View style={styles.metaRow}>
-                    <View style={styles.distanceBadge}>
-                      <Ionicons name="navigate" size={11} color={theme.primary} />
-                      <Text style={[styles.distanceText, { color: theme.primary }]}>
-                        à {artisan.distanceKm} km
-                      </Text>
-                    </View>
+                    {artisan.distanceKm != null ? (
+                      <View style={styles.distanceBadge}>
+                        <Ionicons name="navigate" size={11} color={theme.primary} />
+                        <Text style={[styles.distanceText, { color: theme.primary }]}>
+                          à {formatDistance(artisan.distanceKm)}
+                        </Text>
+                      </View>
+                    ) : !!artisan.ville && (
+                      <View style={styles.distanceBadge}>
+                        <Ionicons name="location-outline" size={11} color={theme.textSub} />
+                        <Text style={[styles.distanceText, { color: theme.textSub }]}>{artisan.ville}</Text>
+                      </View>
+                    )}
 
                     <View style={styles.ratingBadge}>
                       <Ionicons name="star" size={11} color="#f59e0b" />
-                      <Text style={styles.ratingText}>{artisan.note}</Text>
+                      <Text style={styles.ratingText}>
+                        {artisan.note ? `${artisan.note} (${artisan.nbAvis})` : 'Nouveau'}
+                      </Text>
                     </View>
                   </View>
                 </View>
+
+                {/* Itinéraire GPS en direct dans l'app (si l'atelier est géolocalisé) */}
+                {!!artisan.atelier?.latitude && !!artisan.atelier?.longitude && (
+                  <TouchableOpacity
+                    style={[styles.gpsQuickBtn, { borderColor: '#10b981' }]}
+                    onPress={() =>
+                      setGpsDestination({
+                        latitude: artisan.atelier.latitude,
+                        longitude: artisan.atelier.longitude,
+                        nom: artisan.atelier.nom || artisan.nom,
+                        adresse: artisan.atelier.adresse,
+                        telephone: artisan.atelier.telephone,
+                      })
+                    }
+                    accessibilityLabel={`Itinéraire vers ${artisan.nom}`}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="navigate" size={16} color="#10b981" />
+                  </TouchableOpacity>
+                )}
 
                 {/* Direct Action Button */}
                 <TouchableOpacity
@@ -344,7 +351,7 @@ export default function HomeScreen({ navigation }) {
           style={[styles.matchHubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
           onPress={() => {
             setMatchTab('express');
-            setExpressStep('select');
+            express.reset();
             setMatchModal(true);
           }}
           activeOpacity={0.85}
@@ -413,9 +420,9 @@ export default function HomeScreen({ navigation }) {
             activeOpacity={0.7}
           >
             <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="map-outline" size={20} color="#f59e0b" />
+              <Ionicons name="apps-outline" size={20} color="#f59e0b" />
             </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Quartiers Lomé</Text>
+            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Secteurs d'activité</Text>
           </TouchableOpacity>
         </View>
 
@@ -475,9 +482,7 @@ export default function HomeScreen({ navigation }) {
 
         <View style={{ gap: 12 }}>
           {services.slice(0, 6).map((service) => {
-            const rating = parseFloat(
-              service.prestataire?.note_moyenne || service.note_moyenne || 4.8
-            ).toFixed(1);
+            const rating = noteAffichee(service.note_avg || service.prestataire?.note_moyenne);
 
             return (
               <TouchableOpacity
@@ -507,11 +512,11 @@ export default function HomeScreen({ navigation }) {
                   <View style={styles.providerRow}>
                     <Ionicons name="person-circle-outline" size={14} color={theme.textSub} />
                     <Text style={[styles.providerName, { color: theme.textMuted }]} numberOfLines={1}>
-                      {service.prestataire?.nom_complet || (service.prestataire?.user ? `${service.prestataire.user.first_name || ''} ${service.prestataire.user.last_name || service.prestataire.user.username}`.trim() : '') || 'Artisan vérifié'}
+                      {nomPrestataire(service.prestataire)}
                     </Text>
                     <View style={styles.ratingBadge}>
                       <Ionicons name="star" size={11} color="#f59e0b" />
-                      <Text style={styles.ratingText}>{rating}</Text>
+                      <Text style={styles.ratingText}>{rating || 'Nouveau'}</Text>
                     </View>
                   </View>
 
@@ -545,7 +550,7 @@ export default function HomeScreen({ navigation }) {
       {/* ============================================================ */}
       {/* 2-IN-1 MATCH MODAL (Express Radar + Guided Search) */}
       {/* ============================================================ */}
-      <Modal visible={matchModal} transparent animationType="slide">
+      <Modal visible={matchModal} transparent animationType="slide" onRequestClose={closeMatchModal}>
         <View style={styles.modalOverlay}>
           <View
             style={[
@@ -562,7 +567,7 @@ export default function HomeScreen({ navigation }) {
                 </Text>
               </View>
               <TouchableOpacity
-                onPress={() => setMatchModal(false)}
+                onPress={closeMatchModal}
                 style={[styles.closeBtn, { backgroundColor: theme.surface }]}
               >
                 <Ionicons name="close" size={20} color={theme.textMain} />
@@ -619,7 +624,7 @@ export default function HomeScreen({ navigation }) {
             {/* Mode 1: Express 30s */}
             {matchTab === 'express' && (
               <View style={{ marginTop: 14 }}>
-                {expressStep === 'select' && (
+                {express.step === 'select' && (
                   <View>
                     <Text style={[styles.stepInstruction, { color: theme.textMuted }]}>
                       Sélectionnez le métier recherché pour localiser l'artisan disponible le plus proche :
@@ -647,7 +652,7 @@ export default function HomeScreen({ navigation }) {
                   </View>
                 )}
 
-                {expressStep === 'radar' && (
+                {express.step === 'radar' && (
                   <View style={{ alignItems: 'center', paddingVertical: 28 }}>
                     <Animated.View
                       style={[
@@ -662,21 +667,60 @@ export default function HomeScreen({ navigation }) {
                       <Ionicons name="radio" size={28} color="#ffffff" />
                     </View>
                     <Text style={[styles.radarSearchTitle, { color: theme.textMain, marginTop: 16 }]}>
-                      Recherche dans un rayon de 5 km...
+                      {express.loadingText || 'Recherche en cours...'}
                     </Text>
                     <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 4 }}>
-                      Catégorie : {expressSelectedCat?.nom}
+                      Catégorie : {express.category?.nom}
                     </Text>
                   </View>
                 )}
 
-                {expressStep === 'success' && (
+                {express.step === 'waiting' && (
+                  <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+                    <View style={[styles.radarCenterDot, { backgroundColor: '#f59e0b' }]}>
+                      <Text style={{ color: '#ffffff', fontSize: 22, fontWeight: '900' }}>{express.countdown}</Text>
+                    </View>
+                    <Text style={[styles.radarSearchTitle, { color: theme.textMain, marginTop: 16 }]}>
+                      En attente de confirmation…
+                    </Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
+                      {express.currentMatch?.prestataire || 'Artisan'} —{' '}
+                      {express.currentMatch?.nom}
+                      {express.currentMatch?.distance != null
+                        ? ` (${Number(express.currentMatch.distance).toFixed(1)} km)`
+                        : ''}
+                    </Text>
+                    <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 6 }}>
+                      Prestataire {express.currentIdx + 1} / {express.matches.length}
+                    </Text>
+                  </View>
+                )}
+
+                {express.step === 'failure' && (
+                  <View style={{ alignItems: 'center', paddingVertical: 20 }}>
+                    <Ionicons name="sad-outline" size={48} color="#ef4444" />
+                    <Text style={[styles.modalTitle, { color: theme.textMain, marginTop: 8 }]}>
+                      Aucun artisan disponible
+                    </Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4, paddingHorizontal: 16 }}>
+                      {express.error}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.modalConfirmBtn, { backgroundColor: theme.primary, width: '100%', marginTop: 20 }]}
+                      onPress={() => express.reset()}
+                    >
+                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>Réessayer</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {express.step === 'success' && (
                   <View style={{ alignItems: 'center', paddingVertical: 20 }}>
                     <View style={styles.successIconCircle}>
                       <Ionicons name="checkmark-circle" size={48} color="#10b981" />
                     </View>
                     <Text style={[styles.modalTitle, { color: theme.textMain, marginTop: 8 }]}>
-                      Artisan disponible trouvé !
+                      Artisan confirmé !
                     </Text>
                     <Text
                       style={{
@@ -687,7 +731,8 @@ export default function HomeScreen({ navigation }) {
                         paddingHorizontal: 16,
                       }}
                     >
-                      Un artisan certifié à proximité de votre position est prêt à intervenir.
+                      {express.currentMatch?.prestataire || 'Un artisan'} a accepté votre demande express et
+                      arrive à votre position. Vous pouvez discuter avec lui dès maintenant.
                     </Text>
 
                     <TouchableOpacity
@@ -696,13 +741,25 @@ export default function HomeScreen({ navigation }) {
                         { backgroundColor: theme.primary, width: '100%', marginTop: 20 },
                       ]}
                       onPress={() => {
+                        const id = express.bookingId;
                         setMatchModal(false);
-                        navigation.navigate('BookingWizard');
+                        express.reset();
+                        navigation.navigate('Chat', { reservationId: id });
                       }}
                     >
                       <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
-                        Confirmer le rendez-vous
+                        Contacter l'artisan
                       </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ marginTop: 12 }}
+                      onPress={() => {
+                        setMatchModal(false);
+                        express.reset();
+                        navigation.navigate('Reservations');
+                      }}
+                    >
+                      <Text style={{ color: theme.primary, fontWeight: '700' }}>Voir mes réservations</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -750,6 +807,7 @@ export default function HomeScreen({ navigation }) {
           </View>
         </View>
       </Modal>
+      <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
     </View>
   );
 }
@@ -867,6 +925,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#f59e0b',
+  },
+  gpsQuickBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    backgroundColor: 'rgba(16,185,129,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
   },
   quickBookBtn: {
     paddingHorizontal: 14,

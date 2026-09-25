@@ -12,18 +12,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { signInWithGoogle } from '../../services/googleAuth';
 import api from '../../api/axios';
-
-const WEB_CLIENT_ID = '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com';
-const ANDROID_CLIENT_ID = '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com';
-
-WebBrowser.maybeCompleteAuthSession();
 
 export default function RegisterScreen({ navigation, route }) {
   const { theme } = useTheme();
@@ -40,7 +33,7 @@ export default function RegisterScreen({ navigation, route }) {
     username: '',
     email: '',
     telephone: '',
-    adresse: 'Lomé, Togo',
+    adresse: '',
     specialite: '',
     password: '',
     confirm_password: '',
@@ -51,30 +44,6 @@ export default function RegisterScreen({ navigation, route }) {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Google Auth via expo-auth-session
-  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
-    webClientId: WEB_CLIENT_ID,
-    androidClientId: ANDROID_CLIENT_ID,
-  });
-
-  // Traiter la réponse Google OAuth
-  useEffect(() => {
-    if (googleResponse?.type === 'success') {
-      const idToken = googleResponse.authentication?.idToken || googleResponse.params?.id_token;
-      if (idToken) {
-        handleGoogleAuthWithToken(idToken);
-      } else {
-        setError('Impossible de récupérer le token Google.');
-        setGoogleLoading(false);
-      }
-    } else if (googleResponse?.type === 'error') {
-      setError('Erreur lors de la connexion Google.');
-      setGoogleLoading(false);
-    } else if (googleResponse?.type === 'dismiss') {
-      setGoogleLoading(false);
-    }
-  }, [googleResponse]);
 
   const handleGoogleAuthWithToken = async (idToken) => {
     try {
@@ -113,9 +82,14 @@ export default function RegisterScreen({ navigation, route }) {
     setGoogleLoading(true);
     setError('');
     try {
-      await promptGoogleAsync();
+      const result = await signInWithGoogle();
+      if (result.cancelled) {
+        setGoogleLoading(false);
+        return;
+      }
+      await handleGoogleAuthWithToken(result.idToken);
     } catch (e) {
-      setError('Impossible de lancer la connexion Google.');
+      setError(e.message || 'Impossible de lancer la connexion Google.');
       setGoogleLoading(false);
     }
   };
@@ -148,7 +122,18 @@ export default function RegisterScreen({ navigation, route }) {
     });
   };
 
-  const handleNext = () => {
+  // Vérification serveur de disponibilité (username / email / téléphone).
+  // En cas d'erreur réseau on ne bloque pas : le backend revalide à l'inscription.
+  const checkAvailable = async (field, value) => {
+    try {
+      const res = await api.post('/auth/validate_field/', { field, value: value.trim() });
+      return res.data?.valid ? null : res.data?.error || 'Valeur déjà utilisée.';
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const handleNext = async () => {
     setError('');
 
     if (step === 1) {
@@ -173,17 +158,48 @@ export default function RegisterScreen({ navigation, route }) {
         setError("Le nom d'utilisateur est obligatoire.");
         return;
       }
+      setLoading(true);
+      const usernameErr = await checkAvailable('username', form.username);
+      setLoading(false);
+      if (usernameErr) {
+        setError(usernameErr);
+        return;
+      }
       setStep(3);
       return;
     }
 
     if (step === 3) {
+      if (!form.email.trim()) {
+        setError("L'adresse email est obligatoire.");
+        return;
+      }
+      if (!/\S+@\S+\.\S+/.test(form.email)) {
+        setError("Format de l'adresse email invalide.");
+        return;
+      }
       if (!form.telephone.trim()) {
         setError('Le numéro de téléphone est obligatoire.');
         return;
       }
-      if (!form.email.trim() || !form.email.includes('@')) {
-        setError('Une adresse email valide est obligatoire.');
+      if (form.telephone.replace(/\D/g, '').length < 8) {
+        setError('Le numéro de téléphone doit contenir au moins 8 chiffres.');
+        return;
+      }
+      if (!form.adresse.trim()) {
+        setError("L'adresse / quartier est obligatoire.");
+        return;
+      }
+      if (typeCompte === 'prestataire' && !form.specialite) {
+        setError('Veuillez sélectionner une spécialité.');
+        return;
+      }
+      setLoading(true);
+      const emailErr = await checkAvailable('email', form.email);
+      const telErr = emailErr ? null : await checkAvailable('telephone', form.telephone);
+      setLoading(false);
+      if (emailErr || telErr) {
+        setError(emailErr || telErr);
         return;
       }
       setStep(4);
@@ -191,8 +207,8 @@ export default function RegisterScreen({ navigation, route }) {
     }
 
     if (step === 4) {
-      if (!form.password || form.password.length < 6) {
-        setError('Le mot de passe doit comporter au moins 6 caractères.');
+      if (!form.password || form.password.length < 4) {
+        setError('Le mot de passe doit contenir au moins 4 caractères.');
         return;
       }
       if (form.password !== form.confirm_password) {
@@ -203,43 +219,78 @@ export default function RegisterScreen({ navigation, route }) {
     }
   };
 
+  // Connexion automatique juste après l'inscription (comme la version Capacitor)
+  const finishAfterRegister = async (username) => {
+    const loginRes = await api.post('/auth/login/', { username, password: form.password });
+    await login(loginRes.data);
+    if (typeCompte === 'prestataire') {
+      // Le prestataire complète d'abord son atelier (localisation GPS)
+      navigation.reset({ index: 1, routes: [{ name: 'MainTabs' }, { name: 'MonAtelier', params: { fromRegister: true } }] });
+    } else {
+      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
+    }
+  };
+
   const handleSubmit = async () => {
     setError('');
     setLoading(true);
+    const username = form.username.trim().substring(0, 30);
 
     try {
       const payload = {
-        username: form.username.trim(),
+        username,
         first_name: form.prenom.trim(),
         last_name: form.nom.trim(),
         email: form.email.trim().toLowerCase(),
         telephone: form.telephone.trim(),
         adresse: form.adresse.trim(),
         password: form.password,
-        confirm_password: form.confirm_password,
         type_compte: typeCompte,
       };
 
-      if (typeCompte === 'prestataire' && form.specialite) {
-        payload.categorie_id = form.specialite;
+      // Le backend attend "specialite" (texte) : on envoie le nom de la catégorie choisie
+      if (typeCompte === 'prestataire') {
+        const cat = categories.find((c) => String(c.id) === String(form.specialite));
+        payload.specialite = cat?.nom || String(form.specialite);
       }
 
       await api.post('/auth/register/', payload);
-      setLoading(false);
-      navigation.navigate('Login', { registered: true });
-    } catch (err) {
-      setLoading(false);
-      console.error('[Register] Error:', err);
-      const data = err.response?.data;
-      if (typeof data === 'string') {
-        setError(data);
-      } else if (data && typeof data === 'object') {
-        const firstKey = Object.keys(data)[0];
-        const val = data[firstKey];
-        setError(Array.isArray(val) ? `${firstKey}: ${val[0]}` : String(val));
-      } else {
-        setError("Une erreur est survenue lors de l'inscription.");
+      try {
+        await finishAfterRegister(username);
+      } catch (loginErr) {
+        navigation.navigate('Login', { registered: true });
       }
+    } catch (err) {
+      console.error('[Register] Error:', err?.response?.data || err?.message);
+
+      // Hors erreur de validation (400), le compte a pu être créé malgré un timeout / 502 :
+      // on tente une connexion directe.
+      if (err.response?.status !== 400) {
+        try {
+          await finishAfterRegister(username);
+          return;
+        } catch (retryErr) {}
+      }
+
+      const data = err.response?.data;
+      if (data && typeof data === 'object') {
+        const msg =
+          data.detail ||
+          data.message ||
+          data.non_field_errors?.[0] ||
+          data.username?.[0] ||
+          data.email?.[0] ||
+          data.telephone?.[0] ||
+          data.password?.[0] ||
+          data.specialite?.[0] ||
+          Object.values(data).flat()[0] ||
+          "Erreur lors de l'inscription. Veuillez réessayer.";
+        setError(String(msg));
+      } else {
+        setError("Erreur lors de l'inscription. Vérifiez votre connexion et réessayez.");
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -574,15 +625,22 @@ export default function RegisterScreen({ navigation, route }) {
         <TouchableOpacity
           onPress={handleNext}
           disabled={loading}
-          style={[styles.submitBtn, { backgroundColor: theme.primary }]}
+          style={[
+            styles.submitBtn,
+            { backgroundColor: theme.primary, shadowColor: theme.primary },
+            loading && { opacity: 0.75 },
+          ]}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={step === 4 ? "Finaliser l'inscription" : 'Continuer'}
         >
           {loading ? (
             <ActivityIndicator color="#ffffff" />
           ) : (
-            <Text style={styles.btnText}>
-              {step === 4 ? "Finaliser l'inscription" : 'Continuer'}
-            </Text>
+            <>
+              <Text style={styles.btnText}>{step === 4 ? "Finaliser l'inscription" : 'Continuer'}</Text>
+              <Ionicons name={step === 4 ? 'checkmark-circle' : 'arrow-forward'} size={20} color="#ffffff" />
+            </>
           )}
         </TouchableOpacity>
 
@@ -731,19 +789,24 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   submitBtn: {
-    borderRadius: 26,
-    overflow: 'hidden',
-    marginTop: 8,
-  },
-  gradientBtn: {
-    paddingVertical: 15,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    minHeight: 54,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    marginTop: 12,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 5,
   },
   btnText: {
     color: '#ffffff',
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   loginRow: {
     flexDirection: 'row',

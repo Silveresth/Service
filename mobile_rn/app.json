@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "tg.servicemarket.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Service Market a besoin de votre localisation pour vous proposer les artisans les plus proches et vous guider jusqu'aux ateliers.",
         "NSCameraUsageDescription": "Service Market a besoin de la caméra pour vous permettre de photographier les pannes.",
@@ -17,14 +18,22 @@
       }
     },
     "android": {
-      "package": "com.servicemarket.app",
+      "package": "tg.servicemarket.app",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE",
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#0b1329",
@@ -38,7 +47,26 @@
     },
     "plugins": [
       "expo-font",
-      "expo-web-browser"
-    ]
+      "expo-audio",
+      "expo-video",
+      "expo-asset",
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#10b981",
+          "defaultChannel": "default"
+        }
+      ],
+      "expo-image",
+      "expo-sharing",
+      "@sentry/react-native"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "a0607c29-1b6b-4669-b3e3-3285f3a223a0"
+      }
+    }
   }
 }

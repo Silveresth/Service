@@ -1,6 +1,5 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
 
 // URL par défaut pour la production et pour les tests
 const PRODUCTION_URL = 'https://apk-back.onrender.com/api/';

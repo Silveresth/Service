@@ -1,0 +1,63 @@
+{
+  "project_info": {
+    "project_number": "1011767823412",
+    "project_id": "servicemarket-011",
+    "storage_bucket": "servicemarket-011.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1011767823412:android:ec6b9832a585624233ce61",
+        "android_client_info": {
+          "package_name": "tg.servicemarket.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "tg.servicemarket.app",
+            "certificate_hash": "fcf3af95c32e20ebd95c8957b2ecf3ec038bf6a2"
+          }
+        },
+        {
+          "client_id": "1011767823412-7du8g4lm45oqo61cpmkor76l401ntevv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "tg.servicemarket.app",
+            "certificate_hash": "82c39acf196bdb732a46cd7be038db424b57ec80"
+          }
+        },
+        {
+          "client_id": "1011767823412-jbv2fn5km5hme4u54vst3gbfl8eru4rn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "tg.servicemarket.app",
+            "certificate_hash": "5d4a23d5318f324bdb52bd31f07545859f8871c7"
+          }
+        },
+        {
+          "client_id": "1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA2o0mDtpydrhZkGNd-hr9_qOIm3ciBaT4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1011767823412-1iqhtsgmjkn9npaatsv7013foq2l1qiv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

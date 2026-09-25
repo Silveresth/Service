@@ -317,6 +317,103 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return None, None
 
 
+APPEL_STATUTS_AUTORISES = ('en_attente_paiement', 'confirmee', 'en_cours', 'en_litige')
+APPEL_TYPES_RELAYES = ('offer', 'answer', 'ice', 'hangup', 'refuse', 'ready')
+APPEL_TAILLE_MAX = 20000  # une description SDP fait quelques Ko
+APPEL_MESSAGES_MAX = 400  # messages de signalisation par connexion
+
+
+class CallConsumer(AsyncWebsocketConsumer):
+    """Signalisation WebRTC d'un appel audio interne entre le client et le
+    prestataire d'une réservation. Le flux audio circule en pair-à-pair,
+    chiffré (DTLS-SRTP) ; le serveur ne relaie que la négociation. Aucun
+    numéro de téléphone n'est jamais échangé."""
+
+    async def connect(self):
+        self.reservation_id = self.scope['url_route']['kwargs']['reservation_id']
+        self.group_name = f"call_{self.reservation_id}"
+        self.user = await self.get_user_from_token()
+        if isinstance(self.user, AnonymousUser) or not await self.peut_appeler():
+            await self.close()
+            return
+        try:
+            await asyncio.wait_for(self.channel_layer.group_add(self.group_name, self.channel_name),
+                                   timeout=CHANNEL_LAYER_TIMEOUT)
+        except (asyncio.TimeoutError, Exception):
+            await self.close(code=1011)
+            return
+        await self.accept()
+        # Prévient l'autre participant qu'un pair vient de rejoindre
+        await self.channel_layer.group_send(self.group_name, {
+            'type': 'call_relay', 'sender_channel': self.channel_name,
+            'payload': {'type': 'peer_joined', 'user_id': self.user.id},
+        })
+
+    async def disconnect(self, close_code):
+        if hasattr(self, 'group_name'):
+            try:
+                await self.channel_layer.group_send(self.group_name, {
+                    'type': 'call_relay', 'sender_channel': self.channel_name,
+                    'payload': {'type': 'peer_left'},
+                })
+                await self.channel_layer.group_discard(self.group_name, self.channel_name)
+            except Exception:
+                pass
+
+    async def receive(self, text_data=None, bytes_data=None):
+        if not text_data or len(text_data) > APPEL_TAILLE_MAX:
+            return
+        # Anti-inondation : une négociation WebRTC n'échange que quelques dizaines de messages
+        self.nb_messages = getattr(self, 'nb_messages', 0) + 1
+        if self.nb_messages > APPEL_MESSAGES_MAX:
+            await self.close(code=4008)
+            return
+        try:
+            data = json.loads(text_data)
+        except ValueError:
+            return
+        if not isinstance(data, dict) or data.get('type') not in APPEL_TYPES_RELAYES:
+            return
+        payload = {'type': data['type']}
+        if 'data' in data:
+            if not isinstance(data['data'], dict):
+                return
+            payload['data'] = data['data']
+        await self.channel_layer.group_send(self.group_name, {
+            'type': 'call_relay', 'sender_channel': self.channel_name, 'payload': payload,
+        })
+
+    async def call_relay(self, event):
+        # On ne renvoie jamais un message à son propre émetteur
+        if event.get('sender_channel') == self.channel_name:
+            return
+        await self.send(text_data=json.dumps(event['payload']))
+
+    @database_sync_to_async
+    def peut_appeler(self):
+        try:
+            r = Reservation.objects.select_related('client__user', 'service__prestataire__user').get(id=self.reservation_id)
+        except Reservation.DoesNotExist:
+            return False
+        partie = self.user.id in (r.client.user_id, r.service.prestataire.user_id)
+        return partie and r.statut in APPEL_STATUTS_AUTORISES
+
+    @database_sync_to_async
+    def get_user_from_token(self):
+        return _utilisateur_depuis_jeton(self.scope)
+
+
+def _utilisateur_depuis_jeton(scope):
+    try:
+        from urllib.parse import parse_qs
+        token = parse_qs(scope.get('query_string', b'').decode()).get('token', [None])[0]
+        if token:
+            return Compte.objects.get(id=AccessToken(token)['user_id'], is_active=True)
+    except Exception:
+        pass
+    return AnonymousUser()
+
+
 class NotificationConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.user = await self.get_user_from_token()
@@ -386,19 +483,15 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'statut': event['statut'],
         }))
 
+    async def incoming_call(self, event):
+        """Appel entrant : l'app affiche l'écran de réponse."""
+        await self.send(text_data=json.dumps({
+            'type': 'incoming_call',
+            'reservation_id': event['reservation_id'],
+            'caller_name': event.get('caller_name', ''),
+            'service_nom': event.get('service_nom', ''),
+        }))
+
     @database_sync_to_async
     def get_user_from_token(self):
-        try:
-            query_string = self.scope.get('query_string', b'').decode()
-            token = None
-            for param in query_string.split('&'):
-                if param.startswith('token='):
-                    token = param.split('=')[1]
-                    break
-            if token:
-                access_token = AccessToken(token)
-                return Compte.objects.get(id=access_token['user_id'])
-            return AnonymousUser()
-        except (Exception, ObjectDoesNotExist) as e:
-            logger.error(f"Token invalid or user not found: {e}")
-            return AnonymousUser()
+        return _utilisateur_depuis_jeton(self.scope)

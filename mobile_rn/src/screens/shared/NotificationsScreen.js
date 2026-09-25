@@ -5,20 +5,20 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Header from '../../components/Header';
+import SkeletonList from '../../components/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
-import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
+import { useAuth } from '../../context/AuthContext';
 
 export default function NotificationsScreen({ navigation }) {
   const { theme } = useTheme();
+  const { refreshUnread } = useAuth();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
 
   const [notifs, setNotifs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,12 +47,14 @@ export default function NotificationsScreen({ navigation }) {
       await api.post('/notifications/lire_tout/');
     } catch (e) {}
     setNotifs((prev) => prev.map((n) => ({ ...n, lue: true, is_read: true })));
+    refreshUnread();
   };
 
   const handleNotifPress = async (notif) => {
     try {
       await api.patch(`/notifications/${notif.id}/`, { lue: true });
     } catch (e) {}
+    refreshUnread();
     setNotifs((prev) =>
       prev.map((n) => (n.id === notif.id ? { ...n, lue: true, is_read: true } : n))
     );
@@ -110,9 +112,7 @@ export default function NotificationsScreen({ navigation }) {
         </View>
 
         {loading ? (
-          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color={theme.primary} />
-          </View>
+          <SkeletonList count={6} lines={1} avatar />
         ) : notifs.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="notifications-off-outline" size={44} color={theme.textSub} />

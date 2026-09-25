@@ -228,19 +228,6 @@ export default function MonCompte() {
     if (user) setForm({ first_name: user.first_name || '', last_name: user.last_name || '', email: user.email || '', telephone: user.telephone || '', adresse: user.adresse || '' });
   }, [user]);
 
-  const handleClientSubscribe = async (plan) => {
-    setLoading(true);
-    try {
-      const res = await api.post('/comptes/souscrire_abonnement_client/', { plan });
-      updateUser(res.data);
-      notify(plan === 'drive' ? 'Pack Drive activé avec succès !' : 'Pack Drive résilié.');
-    } catch (err) {
-      notify(err.response?.data?.error || "Erreur de communication avec le serveur.", true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const isPrestataire = user.type_compte === 'prestataire';
 
   const toggleRole = async () => {
