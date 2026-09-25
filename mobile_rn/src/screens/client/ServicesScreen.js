@@ -64,13 +64,15 @@ export default function ServicesScreen({ navigation, route }) {
       // Search query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const titleMatch = svc.titre?.toLowerCase().includes(q);
+        const titleMatch = (svc.nom || svc.titre)?.toLowerCase().includes(q);
         const descMatch = svc.description?.toLowerCase().includes(q);
         const providerMatch =
           svc.prestataire?.nom_complet?.toLowerCase().includes(q) ||
-          svc.prestataire?.user?.username?.toLowerCase().includes(q);
+          svc.prestataire?.user?.username?.toLowerCase().includes(q) ||
+          svc.prestataire?.user?.first_name?.toLowerCase().includes(q);
         if (!titleMatch && !descMatch && !providerMatch) return false;
       }
+
       return true;
     });
   }, [services, activeCategory, searchQuery]);
@@ -257,8 +259,8 @@ export default function ServicesScreen({ navigation, route }) {
                   activeOpacity={0.8}
                 >
                   <View style={styles.gridImgWrap}>
-                    {svc.image ? (
-                      <Image source={{ uri: svc.image }} style={styles.gridImg} />
+                    {svc.image_url || svc.image ? (
+                      <Image source={{ uri: svc.image_url || svc.image }} style={styles.gridImg} />
                     ) : (
                       <View style={[styles.gridImgPlaceholder, { backgroundColor: theme.surface }]}>
                         <Ionicons name="construct-outline" size={24} color={theme.textSub} />
@@ -277,16 +279,16 @@ export default function ServicesScreen({ navigation, route }) {
                   </View>
 
                   <Text style={[styles.gridTitle, { color: theme.textMain }]} numberOfLines={1}>
-                    {svc.titre}
+                    {svc.nom || svc.titre}
                   </Text>
 
                   <Text style={[styles.gridProvider, { color: theme.textMuted }]} numberOfLines={1}>
-                    {svc.prestataire?.nom_complet || svc.prestataire?.user?.username || 'Artisan'}
+                    {svc.prestataire?.nom_complet || (svc.prestataire?.user ? `${svc.prestataire.user.first_name || ''} ${svc.prestataire.user.last_name || svc.prestataire.user.username}`.trim() : '') || 'Artisan'}
                   </Text>
 
                   <View style={styles.gridFooter}>
                     <Text style={[styles.gridPrice, { color: theme.primary }]}>
-                      {svc.prix ? `${Number(svc.prix).toLocaleString('fr-FR')} F` : 'Devis'}
+                      {typeof svc.prix === 'number' ? `${Number(svc.prix).toLocaleString('fr-FR')} F` : (svc.prix || 'Devis')}
                     </Text>
                     <View style={styles.gridRating}>
                       <Ionicons name="star" size={11} color="#f59e0b" />
@@ -316,8 +318,8 @@ export default function ServicesScreen({ navigation, route }) {
                   activeOpacity={0.8}
                 >
                   <View style={styles.listImgWrap}>
-                    {svc.image ? (
-                      <Image source={{ uri: svc.image }} style={styles.listImg} />
+                    {svc.image_url || svc.image ? (
+                      <Image source={{ uri: svc.image_url || svc.image }} style={styles.listImg} />
                     ) : (
                       <View style={[styles.gridImgPlaceholder, { backgroundColor: theme.surface }]}>
                         <Ionicons name="construct-outline" size={24} color={theme.textSub} />
@@ -327,14 +329,14 @@ export default function ServicesScreen({ navigation, route }) {
 
                   <View style={styles.listBody}>
                     <Text style={[styles.listTitle, { color: theme.textMain }]} numberOfLines={1}>
-                      {svc.titre}
+                      {svc.nom || svc.titre}
                     </Text>
                     <Text style={[styles.listProvider, { color: theme.textMuted }]} numberOfLines={1}>
-                      {svc.prestataire?.nom_complet || 'Artisan certifié'}
+                      {svc.prestataire?.nom_complet || (svc.prestataire?.user ? `${svc.prestataire.user.first_name || ''} ${svc.prestataire.user.last_name || svc.prestataire.user.username}`.trim() : '') || 'Artisan certifié'}
                     </Text>
                     <View style={styles.listFooter}>
                       <Text style={[styles.listPrice, { color: theme.primary }]}>
-                        {svc.prix ? `${Number(svc.prix).toLocaleString('fr-FR')} FCFA` : 'Sur devis'}
+                        {typeof svc.prix === 'number' ? `${Number(svc.prix).toLocaleString('fr-FR')} FCFA` : (svc.prix || 'Sur devis')}
                       </Text>
                       <View style={styles.gridRating}>
                         <Ionicons name="star" size={12} color="#f59e0b" />
@@ -347,6 +349,7 @@ export default function ServicesScreen({ navigation, route }) {
             })}
           </View>
         )}
+
       </ScrollView>
     </View>
   );

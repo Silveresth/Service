@@ -13,12 +13,22 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
+
+const WEB_CLIENT_ID = '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com';
+const ANDROID_CLIENT_ID = '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function RegisterScreen({ navigation, route }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { login } = useAuth();
 
   const [step, setStep] = useState(1); // 1: Type, 2: Identité, 3: Contact, 4: Sécurité
   const [typeCompte, setTypeCompte] = useState(route.params?.role || 'client');
@@ -39,7 +49,76 @@ export default function RegisterScreen({ navigation, route }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Google Auth via expo-auth-session
+  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
+    webClientId: WEB_CLIENT_ID,
+    androidClientId: ANDROID_CLIENT_ID,
+  });
+
+  // Traiter la réponse Google OAuth
+  useEffect(() => {
+    if (googleResponse?.type === 'success') {
+      const idToken = googleResponse.authentication?.idToken || googleResponse.params?.id_token;
+      if (idToken) {
+        handleGoogleAuthWithToken(idToken);
+      } else {
+        setError('Impossible de récupérer le token Google.');
+        setGoogleLoading(false);
+      }
+    } else if (googleResponse?.type === 'error') {
+      setError('Erreur lors de la connexion Google.');
+      setGoogleLoading(false);
+    } else if (googleResponse?.type === 'dismiss') {
+      setGoogleLoading(false);
+    }
+  }, [googleResponse]);
+
+  const handleGoogleAuthWithToken = async (idToken) => {
+    try {
+      const res = await api.post('/auth/google/', {
+        id_token: idToken,
+        type_compte: typeCompte,
+      });
+
+      if (res?.data?.access) {
+        await AsyncStorage.setItem('sm_login_method', 'google');
+        await login(res.data);
+
+        const isPrestataire =
+          res.data?.user?.type_compte === 'prestataire' ||
+          res.data?.user?.is_prestataire;
+
+        if (isPrestataire) {
+          navigation.replace('MainTabs', { screen: 'DashboardTab' });
+        } else {
+          navigation.replace('MainTabs', { screen: 'HomeTab' });
+        }
+      } else {
+        setError('Inscription Google temporairement indisponible.');
+      }
+    } catch (e) {
+      const detail =
+        e.response?.data?.error ||
+        "Impossible de s'inscrire avec Google.";
+      setError(detail);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleRegister = async () => {
+    setGoogleLoading(true);
+    setError('');
+    try {
+      await promptGoogleAsync();
+    } catch (e) {
+      setError('Impossible de lancer la connexion Google.');
+      setGoogleLoading(false);
+    }
+  };
 
   useEffect(() => {
     api.get('/categories/')
@@ -225,50 +304,78 @@ export default function RegisterScreen({ navigation, route }) {
 
         {/* STEP 1: Type de compte */}
         {step === 1 && (
-          <View style={styles.typeCardsContainer}>
-            <TouchableOpacity
-              style={[
-                styles.typeCard,
-                { backgroundColor: theme.card, borderColor: theme.border },
-                typeCompte === 'client' && { borderColor: theme.primary, borderWidth: 2 },
-              ]}
-              onPress={() => setTypeCompte('client')}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.typeIcon, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-                <Ionicons name="person" size={28} color="#10b981" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.typeTitle, { color: theme.textMain }]}>Client / Particulier</Text>
-                <Text style={[styles.typeDesc, { color: theme.textMuted }]}>
-                  Je cherche des artisans et services de qualité à domicile.
-                </Text>
-              </View>
-              {typeCompte === 'client' && (
-                <Ionicons name="checkmark-circle" size={22} color={theme.primary} />
-              )}
-            </TouchableOpacity>
+          <View>
+            <View style={styles.typeCardsContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.typeCard,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                  typeCompte === 'client' && { borderColor: theme.primary, borderWidth: 2 },
+                ]}
+                onPress={() => setTypeCompte('client')}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.typeIcon, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
+                  <Ionicons name="person" size={28} color="#10b981" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.typeTitle, { color: theme.textMain }]}>Client / Particulier</Text>
+                  <Text style={[styles.typeDesc, { color: theme.textMuted }]}>
+                    Je cherche des artisans et services de qualité à domicile.
+                  </Text>
+                </View>
+                {typeCompte === 'client' && (
+                  <Ionicons name="checkmark-circle" size={22} color={theme.primary} />
+                )}
+              </TouchableOpacity>
 
+              <TouchableOpacity
+                style={[
+                  styles.typeCard,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                  typeCompte === 'prestataire' && { borderColor: '#38bdf8', borderWidth: 2 },
+                ]}
+                onPress={() => setTypeCompte('prestataire')}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.typeIcon, { backgroundColor: 'rgba(56, 189, 248, 0.15)' }]}>
+                  <Ionicons name="construct" size={28} color="#38bdf8" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.typeTitle, { color: theme.textMain }]}>Artisan / Prestataire</Text>
+                  <Text style={[styles.typeDesc, { color: theme.textMuted }]}>
+                    Je propose mes compétences, reçois des clients et développe mon atelier.
+                  </Text>
+                </View>
+                {typeCompte === 'prestataire' && (
+                  <Ionicons name="checkmark-circle" size={22} color="#38bdf8" />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {/* Séparateur Google */}
+            <View style={styles.dividerRow}>
+              <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+              <Text style={[styles.dividerText, { color: theme.textSub }]}>OU VIA GOOGLE</Text>
+              <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+            </View>
+
+            {/* Google Register Button */}
             <TouchableOpacity
-              style={[
-                styles.typeCard,
-                { backgroundColor: theme.card, borderColor: theme.border },
-                typeCompte === 'prestataire' && { borderColor: '#38bdf8', borderWidth: 2 },
-              ]}
-              onPress={() => setTypeCompte('prestataire')}
+              style={[styles.googleBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              onPress={handleGoogleRegister}
+              disabled={googleLoading}
               activeOpacity={0.8}
             >
-              <View style={[styles.typeIcon, { backgroundColor: 'rgba(56, 189, 248, 0.15)' }]}>
-                <Ionicons name="construct" size={28} color="#38bdf8" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.typeTitle, { color: theme.textMain }]}>Artisan / Prestataire</Text>
-                <Text style={[styles.typeDesc, { color: theme.textMuted }]}>
-                  Je propose mes compétences, reçois des clients et développe mon atelier.
-                </Text>
-              </View>
-              {typeCompte === 'prestataire' && (
-                <Ionicons name="checkmark-circle" size={22} color="#38bdf8" />
+              {googleLoading ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <>
+                  <Ionicons name="logo-google" size={18} color="#ea4335" style={{ marginRight: 8 }} />
+                  <Text style={[styles.googleBtnText, { color: theme.textMain }]}>
+                    S'inscrire avec Google ({typeCompte === 'prestataire' ? 'Prestataire' : 'Client'})
+                  </Text>
+                </>
               )}
             </TouchableOpacity>
           </View>
@@ -643,5 +750,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 18,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 18,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    marginHorizontal: 12,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 1.5,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  googleBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

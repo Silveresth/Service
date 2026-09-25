@@ -86,6 +86,13 @@ export default function ChatScreen({ navigation, route }) {
     loadConversations();
   }, [route.params?.reservationId, route.params?.prestataireId]);
 
+  // Cleanup voice recording interval on unmount
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+    };
+  }, []);
+
   const openConversation = async (item) => {
     setActiveChat(item);
     setLoading(true);
@@ -105,7 +112,7 @@ export default function ChatScreen({ navigation, route }) {
           {
             id: 'init-1',
             expediteur: 'system',
-            contenu: `Discussion ouverte pour la prestation « ${item.service?.titre || 'Service'} ». Échangez en direct en toute sécurité.`,
+            contenu: `Discussion ouverte pour la prestation « ${item.service?.nom || item.service?.titre || 'Service'} ». Échangez en direct en toute sécurité.`,
             type: 'system',
             date_envoi: new Date().toISOString(),
           },
@@ -224,7 +231,7 @@ export default function ChatScreen({ navigation, route }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Header
-        title={activeChat ? (activeChat.service?.titre || 'Discussion') : 'Messages & Chat'}
+        title={activeChat ? (activeChat.service?.nom || activeChat.service?.titre || 'Discussion') : 'Messages & Chat'}
         showBack={!!activeChat}
         onBack={() => setActiveChat(null)}
         navigation={navigation}
@@ -302,7 +309,7 @@ export default function ChatScreen({ navigation, route }) {
                       </View>
 
                       <Text style={[styles.chatService, { color: theme.primary }]} numberOfLines={1}>
-                        {c.service?.titre || 'Mission de dépannage'}
+                        {c.service?.nom || c.service?.titre || 'Mission de dépannage'}
                       </Text>
 
                       <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>

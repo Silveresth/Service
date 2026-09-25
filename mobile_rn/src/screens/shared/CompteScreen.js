@@ -44,6 +44,9 @@ export default function CompteScreen({ navigation }) {
   // Themes Modal
   const [showThemeModal, setShowThemeModal] = useState(false);
 
+  // Legal Modal
+  const [showLegalModal, setShowLegalModal] = useState(false);
+
   useEffect(() => {
     if (user) {
       setForm({
@@ -325,6 +328,21 @@ export default function CompteScreen({ navigation }) {
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
           </TouchableOpacity>
+
+          {/* Legal & CGU shortcut */}
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => setShowLegalModal(true)}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
+              <Ionicons name="shield-checkmark" size={18} color="#10b981" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>Informations Légales & CGU</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 12 }}>Confidentialité, mentions & conformité</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
+          </TouchableOpacity>
         </View>
 
         {/* Logout Button */}
@@ -409,6 +427,84 @@ export default function CompteScreen({ navigation }) {
                 ))}
               </ScrollView>
             )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Legal & CGU Modal */}
+      <Modal visible={showLegalModal} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.themeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Informations Légales</Text>
+              <TouchableOpacity onPress={() => setShowLegalModal(false)}>
+                <Ionicons name="close" size={22} color={theme.textSub} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 420 }}>
+              <View style={{ gap: 14, paddingVertical: 6 }}>
+                <View style={[styles.legalSection, { backgroundColor: theme.surface }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <Ionicons name="shield-checkmark" size={18} color="#10b981" />
+                    <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 14 }}>
+                      Politique de confidentialité
+                    </Text>
+                  </View>
+                  <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 18 }}>
+                    Service Market collecte et traite vos données personnelles (nom, email, téléphone, localisation)
+                    conformément au RGPD et à la loi togolaise sur la protection des données. Vos informations ne sont
+                    jamais revendues à des tiers. Elles sont utilisées uniquement pour le fonctionnement de la plateforme,
+                    la mise en relation client-prestataire, et l'amélioration de nos services.
+                  </Text>
+                </View>
+
+                <View style={[styles.legalSection, { backgroundColor: theme.surface }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <Ionicons name="document-text" size={18} color="#38bdf8" />
+                    <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 14 }}>
+                      Conditions Générales d'Utilisation
+                    </Text>
+                  </View>
+                  <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 18 }}>
+                    En utilisant Service Market, vous acceptez les présentes CGU. La plateforme agit en tant
+                    qu'intermédiaire entre clients et prestataires de services. Le paiement sécurisé via escrow
+                    (Flooz / T-Money / PayGate) garantit la protection des fonds jusqu'à validation de la prestation.
+                    Tout litige peut être déclaré via l'application et sera traité par notre équipe dans un délai de 72h.
+                  </Text>
+                </View>
+
+                <View style={[styles.legalSection, { backgroundColor: theme.surface }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <Ionicons name="business" size={18} color="#f59e0b" />
+                    <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 14 }}>
+                      Mentions légales
+                    </Text>
+                  </View>
+                  <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 18 }}>
+                    Service Market — Plateforme de services à domicile{'\n'}
+                    Siège social : Lomé, Togo{'\n'}
+                    Contact : contact@servicemarket.tg{'\n'}
+                    Hébergement : OVH / Render — France{'\n'}
+                    Directeur de la publication : Service Market SARL
+                  </Text>
+                </View>
+
+                <View style={[styles.legalSection, { backgroundColor: theme.surface }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <Ionicons name="lock-closed" size={18} color="#a855f7" />
+                    <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 14 }}>
+                      Sécurité & Paiements
+                    </Text>
+                  </View>
+                  <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 18 }}>
+                    Toutes les transactions passent par un système escrow sécurisé. Les fonds sont retenus jusqu'à
+                    la confirmation de la prestation par le client. Les prestataires peuvent retirer leurs gains via
+                    T-Money ou Flooz. La plateforme utilise le chiffrement TLS pour toutes les communications.
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -580,5 +676,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
     gap: 10,
+  },
+  legalSection: {
+    borderRadius: 16,
+    padding: 14,
   },
 });

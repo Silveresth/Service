@@ -1,0 +1,158 @@
+import React, { useRef, useEffect } from 'react';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { WebView } from 'react-native-webview';
+
+export default function InteractiveMap({
+  center = { lat: 6.1256, lng: 1.2254 },
+  zoom = 13,
+  markers = [],
+  userLocation = null,
+  selectable = false,
+  onLocationSelect = null,
+  height = 320,
+  style,
+}) {
+  const webViewRef = useRef(null);
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        <style>
+          html, body, #map {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #0b1329;
+          }
+          .custom-popup .leaflet-popup-content-wrapper {
+            background: #132040;
+            color: #f8fafc;
+            border-radius: 12px;
+            border: 1px solid #23386b;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          }
+          .custom-popup .leaflet-popup-tip {
+            background: #132040;
+          }
+        </style>
+      </head>
+      <body>
+        <div id="map"></div>
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script>
+          const map = L.map('map', {
+            zoomControl: false,
+            attributionControl: false
+          }).setView([${center.lat}, ${center.lng}], ${zoom});
+
+          L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19
+          }).addTo(map);
+
+          const defaultIcon = L.divIcon({
+            className: 'custom-pin',
+            html: '<div style="background:#10b981;width:28px;height:28px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:bold;">📍</div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 28],
+            popupAnchor: [0, -28]
+          });
+
+          const userIcon = L.divIcon({
+            className: 'user-pin',
+            html: '<div style="background:#38bdf8;width:24px;height:24px;border-radius:50%;border:3px solid white;box-shadow:0 0 12px #38bdf8;display:flex;align-items:center;justify-content:center;"></div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+
+          const activeIcon = L.divIcon({
+            className: 'selected-pin',
+            html: '<div style="background:#f59e0b;width:32px;height:32px;border-radius:50%;border:3px solid white;box-shadow:0 0 15px rgba(245,158,11,0.6);display:flex;align-items:center;justify-content:center;color:white;font-size:14px;font-weight:bold;">📍</div>',
+            iconSize: [32, 32],
+            iconAnchor: [16, 32],
+            popupAnchor: [0, -32]
+          });
+
+          // Markers from props
+          const markersData = ${JSON.stringify(markers)};
+          markersData.forEach(m => {
+            if (m.lat && m.lng) {
+              const marker = L.marker([m.lat, m.lng], { icon: defaultIcon }).addTo(map);
+              if (m.title || m.snippet) {
+                marker.bindPopup(
+                  '<strong style="color:#10b981;font-size:13px;">' + (m.title || '') + '</strong>' +
+                  (m.snippet ? '<br/><span style="font-size:11px;color:#94a3b8;">' + m.snippet + '</span>' : '') +
+                  (m.phone ? '<br/><span style="font-size:11px;color:#38bdf8;">📞 ' + m.phone + '</span>' : '')
+                );
+              }
+              marker.on('click', () => {
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'marker_click', data: m }));
+              });
+            }
+          });
+
+          // User Location
+          ${userLocation ? `
+            L.marker([${userLocation.lat}, ${userLocation.lng}], { icon: userIcon })
+              .addTo(map)
+              .bindPopup('<strong style="color:#38bdf8;">Votre position</strong>');
+          ` : ''}
+
+          // Selectable point
+          ${selectable ? `
+            let selectedMarker = L.marker([${center.lat}, ${center.lng}], { icon: activeIcon, draggable: true }).addTo(map);
+            
+            selectedMarker.on('dragend', function (e) {
+              const pos = selectedMarker.getLatLng();
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'location_selected', lat: pos.lat, lng: pos.lng }));
+            });
+
+            map.on('click', function(e) {
+              selectedMarker.setLatLng(e.latlng);
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'location_selected', lat: e.latlng.lat, lng: e.latlng.lng }));
+            });
+          ` : ''}
+
+          // Center map when bounds exist
+          ${markers.length > 1 ? `
+            const group = new L.featureGroup(markersData.filter(m => m.lat && m.lng).map(m => L.marker([m.lat, m.lng])));
+            if (group.getLayers().length > 0) {
+              map.fitBounds(group.getBounds().pad(0.15));
+            }
+          ` : ''}
+        </script>
+      </body>
+    </html>
+  `;
+
+  const handleMessage = (event) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'location_selected' && onLocationSelect) {
+        onLocationSelect({ lat: data.lat, lng: data.lng });
+      }
+    } catch (e) {}
+  };
+
+  return (
+    <View style={[{ height, width: '100%', borderRadius: 16, overflow: 'hidden' }, style]}>
+      <WebView
+        ref={webViewRef}
+        originWhitelist={['*']}
+        source={{ html: htmlContent }}
+        style={{ flex: 1, backgroundColor: '#0b1329' }}
+        onMessage={handleMessage}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
+        startInLoadingState={true}
+        renderLoading={() => (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0b1329', alignItems: 'center', justifyContent: 'center' }]}>
+            <ActivityIndicator size="small" color="#10b981" />
+          </View>
+        )}
+      />
+    </View>
+  );
+}

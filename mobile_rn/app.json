@@ -1,17 +1,33 @@
 {
   "expo": {
-    "name": "mobile_rn",
-    "slug": "mobile_rn",
+    "name": "Service Market",
+    "slug": "servicemarket",
+    "scheme": "servicemarket",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Service Market a besoin de votre localisation pour vous proposer les artisans les plus proches et vous guider jusqu'aux ateliers.",
+        "NSCameraUsageDescription": "Service Market a besoin de la caméra pour vous permettre de photographier les pannes.",
+        "NSPhotoLibraryUsageDescription": "Service Market a besoin d'accéder à vos photos pour joindre des images aux demandes de service.",
+        "NSMicrophoneUsageDescription": "Service Market a besoin du micro pour envoyer des notes vocales descriptives."
+      }
     },
     "android": {
+      "package": "com.servicemarket.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "RECORD_AUDIO"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0b1329",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -21,7 +37,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ]
   }
 }

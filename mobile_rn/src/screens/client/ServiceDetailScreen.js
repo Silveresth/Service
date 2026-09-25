@@ -155,7 +155,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title={service.titre}
+        title={service.nom || service.titre}
         showBack={true}
         navigation={navigation}
         rightAction={
@@ -183,8 +183,8 @@ export default function ServiceDetailScreen({ navigation, route }) {
       <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
         {/* Hero Image */}
         <View style={styles.imageBanner}>
-          {service.image ? (
-            <Image source={{ uri: service.image }} style={styles.bannerImage} resizeMode="cover" />
+          {service.image_url || service.image ? (
+            <Image source={{ uri: service.image_url || service.image }} style={styles.bannerImage} resizeMode="cover" />
           ) : (
             <View style={[styles.bannerPlaceholder, { backgroundColor: theme.surface }]}>
               <Ionicons name="construct" size={54} color={theme.textSub} />
@@ -198,15 +198,16 @@ export default function ServiceDetailScreen({ navigation, route }) {
           >
             <View>
               <Text style={styles.overlayCategory}>{service.categorie?.nom || 'Prestation'}</Text>
-              <Text style={styles.overlayTitle}>{service.titre}</Text>
+              <Text style={styles.overlayTitle}>{service.nom || service.titre}</Text>
             </View>
             <View style={styles.overlayPriceBadge}>
               <Text style={styles.overlayPrice}>
-                {service.prix ? `${Number(service.prix).toLocaleString('fr-FR')} FCFA` : 'Sur devis'}
+                {typeof service.prix === 'number' ? `${Number(service.prix).toLocaleString('fr-FR')} FCFA` : (service.prix || 'Sur devis')}
               </Text>
             </View>
           </LinearGradient>
         </View>
+
 
         {/* Tab Selector */}
         <View style={[styles.tabBar, { borderBottomColor: theme.border }]}>

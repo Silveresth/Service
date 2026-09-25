@@ -29,11 +29,11 @@ export default function AjouterServiceScreen({ navigation, route }) {
   const { showToast } = useNotification();
 
   const [categories, setCategories] = useState([]);
-  const [titre, setTitre] = useState(service?.titre || '');
+  const [titre, setTitre] = useState(service?.nom || service?.titre || '');
   const [selectedCat, setSelectedCat] = useState(service?.categorie?.id || service?.categorie || '');
   const [prix, setPrix] = useState(service?.prix ? String(service.prix) : '');
   const [description, setDescription] = useState(service?.description || '');
-  const [imageUri, setImageUri] = useState(service?.image || null);
+  const [imageUri, setImageUri] = useState(service?.image_url || service?.image || null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -84,6 +84,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
     setLoading(true);
     try {
       const formData = new FormData();
+      formData.append('nom', titre.trim());
       formData.append('titre', titre.trim());
       formData.append('categorie_id', String(selectedCat));
       if (prix) formData.append('prix', prix.trim());

@@ -55,6 +55,14 @@ export default function SmartMatchScreen({ navigation }) {
   const [expressStep, setExpressStep] = useState('select'); // select | radar | result
   const [radarMatch, setRadarMatch] = useState(null);
   const radarAnim = useRef(new Animated.Value(1)).current;
+  const expressTimerRef = useRef(null);
+
+  // Nettoyage du timer express au démontage
+  useEffect(() => {
+    return () => {
+      if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
+    };
+  }, []);
 
   // Guided Match State
   const [loading, setLoading] = useState(false);
@@ -84,8 +92,8 @@ export default function SmartMatchScreen({ navigation }) {
     setExpressCategory(cat);
     setExpressStep('radar');
 
-    // Fetch real nearby provider for this category
-    setTimeout(async () => {
+    if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
+    expressTimerRef.current = setTimeout(async () => {
       try {
         const res = await api.get('/services/');
         const list = Array.isArray(res.data) ? res.data : res.data?.results || [];
@@ -294,10 +302,10 @@ export default function SmartMatchScreen({ navigation }) {
                 {radarMatch ? (
                   <View style={[styles.matchedProviderBox, { backgroundColor: theme.surface }]}>
                     <Text style={[styles.matchedName, { color: theme.textMain }]}>
-                      {radarMatch.prestataire?.nom_complet || radarMatch.titre || 'Artisan Certifié'}
+                      {radarMatch.prestataire?.nom_complet || radarMatch.nom || radarMatch.titre || 'Artisan Certifié'}
                     </Text>
                     <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 2 }}>
-                      {radarMatch.titre || 'Dépannage d’urgence'} • 📍 à 1.4 km
+                      {radarMatch.nom || radarMatch.titre || 'Dépannage d’urgence'} • 📍 à 1.4 km
                     </Text>
                   </View>
                 ) : (
@@ -485,7 +493,7 @@ export default function SmartMatchScreen({ navigation }) {
                           <View style={styles.matchCardTop}>
                             <View style={{ flex: 1 }}>
                               <Text style={[styles.matchServiceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                                {item.titre || item.specialite || 'Service sur-mesure'}
+                                {item.nom || item.titre || item.specialite || 'Service sur-mesure'}
                               </Text>
                               <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
                                 {providerName} • 📍 {item.distance_km || '2.1'} km
@@ -498,7 +506,7 @@ export default function SmartMatchScreen({ navigation }) {
 
                           <View style={[styles.matchCardFooter, { borderTopColor: theme.border }]}>
                             <Text style={[styles.priceText, { color: theme.primary }]}>
-                              {item.prix ? `${Number(item.prix).toLocaleString('fr-FR')} FCFA` : 'Sur devis'}
+                              {typeof item.prix === 'number' ? `${item.prix.toLocaleString('fr-FR')} FCFA` : (item.prix || 'Sur devis')}
                             </Text>
                             <TouchableOpacity
                               style={[styles.bookBtn, { backgroundColor: theme.primary }]}

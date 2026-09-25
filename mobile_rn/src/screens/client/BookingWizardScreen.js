@@ -89,7 +89,15 @@ export default function BookingWizardScreen({ navigation, route }) {
     }
   }, [service, serviceId]);
 
-  const problemOptions = getProblemsForCategory(service?.categorie?.nom || service?.titre);
+  // Nettoyage de l'intervalle d'enregistrement vocal au démontage
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+    };
+  }, []);
+
+  const problemOptions = getProblemsForCategory(service?.categorie?.nom || service?.nom || service?.titre);
+
 
   const toggleProblem = (p) => {
     setSelectedProblems((prev) =>
@@ -266,9 +274,10 @@ export default function BookingWizardScreen({ navigation, route }) {
               {step === 5 && '5. Mode de paiement & Validation'}
             </Text>
             <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2 }}>
-              {service?.titre || 'Service sélectionné'}
+              {service?.nom || service?.titre || 'Service sélectionné'}
             </Text>
           </View>
+
           <View style={[styles.stepPill, { backgroundColor: theme.surface }]}>
             <Text style={[styles.stepBadge, { color: theme.primary }]}>Étape {step} / 5</Text>
           </View>
@@ -640,9 +649,10 @@ export default function BookingWizardScreen({ navigation, route }) {
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
                 <Text style={{ color: theme.textSub, fontSize: 13 }}>Prestation</Text>
                 <Text style={[styles.summaryVal, { color: theme.textMain }]}>
-                  {service?.titre || 'Dépannage'}
+                  {service?.nom || service?.titre || 'Dépannage'}
                 </Text>
               </View>
+
 
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
                 <Text style={{ color: theme.textSub, fontSize: 13 }}>Date & Heure</Text>

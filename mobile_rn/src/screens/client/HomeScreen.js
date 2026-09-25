@@ -158,12 +158,22 @@ export default function HomeScreen({ navigation }) {
     }
   }, [expressStep]);
 
+  const expressTimerRef = useRef(null);
+
+  // Nettoyage du timer express au démontage
+  useEffect(() => {
+    return () => {
+      if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
+    };
+  }, []);
+
   const launchExpressSearch = (cat) => {
     setExpressSelectedCat(cat);
     setExpressStep('radar');
     setExpressCountdown(30);
 
-    setTimeout(() => {
+    if (expressTimerRef.current) clearTimeout(expressTimerRef.current);
+    expressTimerRef.current = setTimeout(() => {
       setExpressStep('success');
     }, 3800);
   };
@@ -186,12 +196,13 @@ export default function HomeScreen({ navigation }) {
         map.set(pId, {
           id: pId,
           serviceId: s.id,
-          nom: p.nom_complet || p.user?.username || 'Artisan Qualifié',
-          metier: s.titre || s.categorie?.nom || 'Prestataire de service',
+          nom: p.nom_complet || (p.user ? `${p.user.first_name || ''} ${p.user.last_name || p.user.username}`.trim() : '') || 'Artisan Qualifié',
+          metier: s.nom || s.titre || s.categorie?.nom || 'Prestataire de service',
           note: parseFloat(p.note_moyenne || s.note_moyenne || 4.9).toFixed(1),
           nbAvis: p.nombre_avis || 12,
           distanceKm: dist ? dist.toFixed(1) : (1.2 + (map.size * 0.7)).toFixed(1),
-          photo: p.photo || p.user?.photo || s.image,
+          photo: p.photo || p.user?.photo || s.image_url || s.image,
+
           service: s,
         });
       }
@@ -479,8 +490,8 @@ export default function HomeScreen({ navigation }) {
                 activeOpacity={0.8}
               >
                 <View style={styles.serviceImgWrapper}>
-                  {service.image ? (
-                    <Image source={{ uri: service.image }} style={styles.serviceImg} />
+                  {service.image_url || service.image ? (
+                    <Image source={{ uri: service.image_url || service.image }} style={styles.serviceImg} />
                   ) : (
                     <View style={[styles.serviceImgPlaceholder, { backgroundColor: theme.surface }]}>
                       <Ionicons name="construct-outline" size={28} color={theme.textSub} />
@@ -490,13 +501,13 @@ export default function HomeScreen({ navigation }) {
 
                 <View style={styles.serviceBody}>
                   <Text style={[styles.serviceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                    {service.titre}
+                    {service.nom || service.titre}
                   </Text>
 
                   <View style={styles.providerRow}>
                     <Ionicons name="person-circle-outline" size={14} color={theme.textSub} />
                     <Text style={[styles.providerName, { color: theme.textMuted }]} numberOfLines={1}>
-                      {service.prestataire?.nom_complet || 'Artisan vérifié'}
+                      {service.prestataire?.nom_complet || (service.prestataire?.user ? `${service.prestataire.user.first_name || ''} ${service.prestataire.user.last_name || service.prestataire.user.username}`.trim() : '') || 'Artisan vérifié'}
                     </Text>
                     <View style={styles.ratingBadge}>
                       <Ionicons name="star" size={11} color="#f59e0b" />
@@ -506,10 +517,11 @@ export default function HomeScreen({ navigation }) {
 
                   <View style={styles.serviceFooter}>
                     <Text style={[styles.priceText, { color: theme.primary }]}>
-                      {service.prix
+                      {typeof service.prix === 'number'
                         ? `${Number(service.prix).toLocaleString('fr-FR')} FCFA`
-                        : 'Sur devis'}
+                        : (service.prix || 'Sur devis')}
                     </Text>
+
 
                     <TouchableOpacity
                       style={[styles.bookBtn, { backgroundColor: theme.primary }]}

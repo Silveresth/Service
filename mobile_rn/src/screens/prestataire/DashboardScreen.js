@@ -99,8 +99,8 @@ export default function DashboardScreen({ navigation }) {
     try {
       await api.post('/retraits/', {
         montant,
-        moyen_paiement: moyenRetrait,
-        numero: numeroRetrait.trim(),
+        methode: moyenRetrait,
+        numero_paiement: numeroRetrait.trim(),
       });
       showToast('Demande de retrait enregistrée avec succès !', 'success');
       setShowRetrait(false);
@@ -108,7 +108,8 @@ export default function DashboardScreen({ navigation }) {
       setNumeroRetrait('');
       loadData();
     } catch (err) {
-      showToast('Erreur lors du traitement du retrait.', 'error');
+      const msg = err.response?.data?.error || err.response?.data?.detail || err.response?.data?.montant?.[0] || 'Erreur lors du traitement du retrait.';
+      showToast(typeof msg === 'string' ? msg : 'Erreur lors du traitement du retrait.', 'error');
     } finally {
       setRetraitLoading(false);
     }
@@ -325,7 +326,7 @@ export default function DashboardScreen({ navigation }) {
                 <View style={styles.bookingTopRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.bookingTitle, { color: theme.textMain }]}>
-                      {b.service?.titre || 'Demande d’intervention'}
+                      {b.service?.nom || b.service?.titre || 'Demande d’intervention'}
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
                       Client : {b.client?.nom_complet || b.client?.user?.username || 'Client'}
@@ -384,7 +385,7 @@ export default function DashboardScreen({ navigation }) {
                   <View style={styles.bookingTopRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.bookingTitle, { color: theme.textMain }]}>
-                        {b.service?.titre || 'Mission'}
+                        {b.service?.nom || b.service?.titre || 'Mission'}
                       </Text>
                       <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
                         Client : {b.client?.nom_complet || 'Client'}
@@ -400,7 +401,7 @@ export default function DashboardScreen({ navigation }) {
                   <View style={[styles.bookingActionsRow, { borderTopColor: theme.border }]}>
                     <TouchableOpacity
                       style={[styles.chatBtn, { backgroundColor: theme.surface }]}
-                      onPress={() => navigation.navigate('Chat', { prestataireId: b.prestataire?.id })}
+                      onPress={() => navigation.navigate('Chat', { reservationId: b.id })}
                     >
                       <Ionicons name="chatbubbles" size={15} color={theme.textMain} />
                       <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 12 }}>Message</Text>

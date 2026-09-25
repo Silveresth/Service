@@ -14,9 +14,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
+
+// Google OAuth Client IDs (mêmes que la version Capacitor)
+const WEB_CLIENT_ID = '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googleusercontent.com';
+const ANDROID_CLIENT_ID = '1011767823412-1mdeue1ge577b2hqib9jj3fcpqv8nbc4.apps.googleusercontent.com';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen({ navigation, route }) {
   const { theme } = useTheme();
@@ -37,6 +45,30 @@ export default function LoginScreen({ navigation, route }) {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotError, setForgotError] = useState('');
+
+  // Google Auth via expo-auth-session
+  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useAuthRequest({
+    webClientId: WEB_CLIENT_ID,
+    androidClientId: ANDROID_CLIENT_ID,
+  });
+
+  // Traiter la réponse Google OAuth
+  useEffect(() => {
+    if (googleResponse?.type === 'success') {
+      const idToken = googleResponse.authentication?.idToken || googleResponse.params?.id_token;
+      if (idToken) {
+        handleGoogleAuthWithToken(idToken);
+      } else {
+        setError('Impossible de récupérer le token Google.');
+        setGoogleLoading(false);
+      }
+    } else if (googleResponse?.type === 'error') {
+      setError('Erreur lors de la connexion Google.');
+      setGoogleLoading(false);
+    } else if (googleResponse?.type === 'dismiss') {
+      setGoogleLoading(false);
+    }
+  }, [googleResponse]);
 
   useEffect(() => {
     if (route.params?.registered) {
@@ -83,35 +115,47 @@ export default function LoginScreen({ navigation, route }) {
     }
   };
 
+  // Envoyer le token Google au backend
+  const handleGoogleAuthWithToken = async (idToken) => {
+    try {
+      const res = await api.post('/auth/google/', {
+        id_token: idToken,
+        type_compte: 'client',
+      });
+
+      if (res?.data?.access) {
+        await AsyncStorage.setItem('sm_login_method', 'google');
+        await login(res.data);
+
+        const isPrestataire =
+          res.data?.user?.type_compte === 'prestataire' ||
+          res.data?.user?.is_prestataire;
+
+        if (isPrestataire) {
+          navigation.replace('MainTabs', { screen: 'DashboardTab' });
+        } else {
+          navigation.replace('MainTabs', { screen: 'HomeTab' });
+        }
+      } else {
+        setError('Authentification Google temporairement indisponible.');
+      }
+    } catch (e) {
+      const detail =
+        e.response?.data?.error ||
+        'Impossible de se connecter avec Google.';
+      setError(detail);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     setError('');
     try {
-      // Direct mock / OAuth token resolution
-      const res = await api.post('/auth/google/', {
-        id_token: 'google_mobile_oauth_token_client',
-      }).catch(() => null);
-
-      if (res?.data?.access) {
-        await login(res.data);
-        navigation.replace('MainTabs', { screen: 'HomeTab' });
-      } else {
-        // Friendly fallback for demo if Google OAuth client ID is not configured on server
-        const fallbackRes = await api.post('/auth/login/', {
-          username: 'client_demo',
-          password: 'password123',
-        }).catch(() => null);
-
-        if (fallbackRes?.data?.access) {
-          await login(fallbackRes.data);
-          navigation.replace('MainTabs', { screen: 'HomeTab' });
-        } else {
-          setError('Authentification Google temporairement indisponible.');
-        }
-      }
+      await promptGoogleAsync();
     } catch (e) {
-      setError('Impossible de se connecter avec Google.');
-    } finally {
+      setError('Impossible de lancer la connexion Google.');
       setGoogleLoading(false);
     }
   };

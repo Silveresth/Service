@@ -129,8 +129,8 @@ export default function MesServicesScreen({ navigation }) {
               >
                 <View style={styles.cardTop}>
                   <View style={styles.imgWrap}>
-                    {svc.image ? (
-                      <Image source={{ uri: svc.image }} style={styles.img} />
+                    {(svc.image_url || svc.image) ? (
+                      <Image source={{ uri: svc.image_url || svc.image }} style={styles.img} />
                     ) : (
                       <View style={[styles.imgPlaceholder, { backgroundColor: theme.surface }]}>
                         <Ionicons name="construct" size={22} color={theme.textSub} />
@@ -140,13 +140,13 @@ export default function MesServicesScreen({ navigation }) {
 
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.serviceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                      {svc.titre}
+                      {svc.nom || svc.titre}
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
                       {svc.categorie?.nom || 'Général'}
                     </Text>
                     <Text style={[styles.servicePrice, { color: theme.primary, marginTop: 4 }]}>
-                      {svc.prix ? `${Number(svc.prix).toLocaleString('fr-FR')} FCFA` : 'Sur devis'}
+                      {typeof svc.prix === 'number' ? `${svc.prix.toLocaleString('fr-FR')} FCFA` : (svc.prix || 'Sur devis')}
                     </Text>
                   </View>
                 </View>

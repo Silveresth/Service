@@ -228,7 +228,7 @@ export default function ReservationsScreen({ navigation }) {
                   <View style={styles.resCardHeader}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.resServiceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                        {item.service?.titre || 'Prestation sur-mesure'}
+                        {item.service?.nom || item.service?.titre || 'Prestation sur-mesure'}
                       </Text>
                       <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
                         {user?.type_compte === 'prestataire' ? `Client : ${otherParty}` : `Artisan : ${otherParty}`}
@@ -255,9 +255,10 @@ export default function ReservationsScreen({ navigation }) {
 
                   <View style={[styles.resCardFooter, { borderTopColor: theme.border }]}>
                     <Text style={[styles.priceText, { color: theme.primary }]}>
-                      {item.prix || item.service?.prix
-                        ? `${Number(item.prix || item.service?.prix).toLocaleString('fr-FR')} FCFA`
-                        : 'Sur devis'}
+                      {(() => {
+                        const p = item.prix || item.service?.prix;
+                        return typeof p === 'number' ? `${p.toLocaleString('fr-FR')} FCFA` : (p || 'Sur devis');
+                      })()}
                     </Text>
 
                     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -341,12 +342,13 @@ export default function ReservationsScreen({ navigation }) {
                   <View style={[styles.detailBox, { backgroundColor: theme.surface }]}>
                     <Text style={{ color: theme.textSub, fontSize: 11, fontWeight: '700' }}>PRESTATION</Text>
                     <Text style={[styles.detailValueTitle, { color: theme.textMain }]}>
-                      {selectedBooking.service?.titre || 'Service de dépannage'}
+                      {selectedBooking.service?.nom || selectedBooking.service?.titre || 'Service de dépannage'}
                     </Text>
                     <Text style={{ color: theme.primary, fontSize: 14, fontWeight: '800', marginTop: 4 }}>
-                      {selectedBooking.prix || selectedBooking.service?.prix
-                        ? `${Number(selectedBooking.prix || selectedBooking.service?.prix).toLocaleString('fr-FR')} FCFA`
-                        : 'Sur devis'}
+                      {(() => {
+                        const p = selectedBooking.prix || selectedBooking.service?.prix;
+                        return typeof p === 'number' ? `${p.toLocaleString('fr-FR')} FCFA` : (p || 'Sur devis');
+                      })()}
                     </Text>
                   </View>
 
