@@ -201,16 +201,20 @@ from django.http import HttpResponse
 from django.utils import timezone
 import datetime
 
-@api_view(['GET'])
+@api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@throttle_classes([ChatbotRateThrottle])
 def chatbot_view(request):
     """
     Chatbot IA (Ollama / Groq) qui a accès aux données des prestataires et services 
     pour aider les clients à trouver les meilleures options, avec un fallback de simulation.
     """
-    user_message = request.data.get('message')
+    user_message = request.data.get('message') if request.method == 'POST' else request.query_params.get('message')
+    if not user_message and request.method == 'POST':
+        user_message = request.query_params.get('message')
     if not user_message:
         return Response({'error': 'Message requis'}, status=400)
+
 
     # 1. Collecter les données de la plateforme de manière optimisée (contexte pour l'IA)
     try:

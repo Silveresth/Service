@@ -197,11 +197,15 @@ class DemandeRetrait(models.Model):
         return f"Retrait {self.montant} FCFA - {self.prestataire.user.username} ({self.statut})"
 
     def get_phone_for_method(self, method):
-        if method == 'flooz':
-            return self.numero_flooz
-        elif method == 'tmoney':
-            return self.numero_mix
+        if self.numero_paiement:
+            return self.numero_paiement
+        if self.prestataire:
+            if method == 'flooz':
+                return self.prestataire.numero_flooz
+            elif method == 'tmoney':
+                return self.prestataire.numero_mix
         return None
+
 
 class Administrateur(models.Model):
     user = models.OneToOneField(Compte, on_delete=models.CASCADE, related_name='admin_profile')
