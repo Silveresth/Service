@@ -12,7 +12,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SplashScreen from 'expo-splash-screen';
 import { wrapApp } from './src/services/monitoring';
+
+// Garde le splash natif affiché pendant le chargement initial (session, onboarding)
+SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions?.({ duration: 250, fade: true });
 
 // Providers
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
@@ -23,7 +28,6 @@ import { NotificationProvider } from './src/context/NotificationContext';
 import RootNavigator from './src/navigation/RootNavigator';
 
 // Components
-import SplashScreen from './src/components/SplashScreen';
 import Onboarding from './src/components/Onboarding';
 import ChatbotModal from './src/components/ChatbotModal';
 
@@ -101,39 +105,35 @@ function DraggableChatbotButton({ onPress, theme }) {
 
 function AppContent() {
   const { theme } = useTheme();
-  const { loading: authLoading } = useAuth();
+  const { authChecked } = useAuth();
 
-  const [showSplash, setShowSplash] = useState(true);
+  const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showChatbot, setShowChatbot] = useState(false);
+  const [delaiDepasse, setDelaiDepasse] = useState(false);
+  const ready = onboardingChecked && (authChecked || delaiDepasse);
 
   useEffect(() => {
-    async function checkOnboarded() {
-      try {
-        const onboarded = await AsyncStorage.getItem('servicemarket_onboarded');
-        if (!onboarded) {
-          setShowOnboarding(true);
-        }
-      } catch (e) {}
-    }
-    checkOnboarded();
-
-    // Safety timeout to avoid hanging splash screen
-    const timer = setTimeout(() => {
-      setShowSplash(false);
-    }, 2800);
-
+    AsyncStorage.getItem('servicemarket_onboarded')
+      .then((onboarded) => setShowOnboarding(!onboarded))
+      .catch(() => {})
+      .finally(() => setOnboardingChecked(true));
+    // Serveur lent (démarrage à froid) : l'app s'affiche quand même, le profil arrive ensuite
+    const timer = setTimeout(() => setDelaiDepasse(true), 3000);
     return () => clearTimeout(timer);
   }, []);
+
+  // Le splash natif (logo) reste affiché jusqu'à ce que l'app soit prête : un seul écran, sans flash
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
 
   const handleFinishOnboarding = async () => {
     await AsyncStorage.setItem('servicemarket_onboarded', 'true');
     setShowOnboarding(false);
   };
 
-  if (showSplash) {
-    return <SplashScreen onDone={() => setShowSplash(false)} loading={authLoading} />;
-  }
+  if (!ready) return null;
 
   if (showOnboarding) {
     return <Onboarding onFinish={handleFinishOnboarding} />;
