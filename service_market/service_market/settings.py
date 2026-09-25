@@ -27,13 +27,26 @@ else:
 # On n'autorise plus TOUTES les origines (CORS_ALLOW_ALL_ORIGINS) car
 # combiné à CORS_ALLOW_CREDENTIALS=True, ça permettait à n'importe quel
 # site web de faire des requêtes authentifiées vers cette API.
+def _origine(valeur):
+    """Normalise une origine saisie dans Render : ajoute https:// si le schéma
+    manque (« servicemarket.onrender.com ») et retire le chemin / slash final.
+    Django (CSRF) et django-cors-headers refusent de démarrer sans schéma."""
+    valeur = (valeur or '').strip().rstrip('/')
+    if not valeur:
+        return ''
+    if '://' not in valeur:
+        valeur = f'https://{valeur}'
+    schema, reste = valeur.split('://', 1)
+    return f"{schema}://{reste.split('/', 1)[0]}"
+
+
 CORS_ALLOWED_ORIGINS = [
-    o.strip() for o in config(
+    _origine(o) for o in config(
         'CORS_ALLOWED_ORIGINS',
         default='https://servicemarket.tg,https://www.servicemarket.tg'
-    ).split(',') if o.strip()
+    ).split(',') if _origine(o)
 ]
-FRONTEND_URL = config('FRONTEND_URL', default='https://apk-back.onrender.com').rstrip('/')
+FRONTEND_URL = _origine(config('FRONTEND_URL', default='https://apk-back.onrender.com'))
 if FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
     CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
 # Schémas des apps mobiles (Capacitor / WebView). L'ancien motif
@@ -514,7 +527,7 @@ CSRF_TRUSTED_ORIGINS = [
 
 _extra_csrf = config('CSRF_TRUSTED_ORIGINS', default='')
 if _extra_csrf:
-    CSRF_TRUSTED_ORIGINS += [o.strip() for o in _extra_csrf.split(',') if o.strip()]
+    CSRF_TRUSTED_ORIGINS += [_origine(o) for o in _extra_csrf.split(',') if _origine(o)]
 
 from datetime import timedelta
  
