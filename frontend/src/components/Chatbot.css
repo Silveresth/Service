@@ -828,10 +828,20 @@
 }
 
 
-/* Logo de la marque dans les avatars de l'assistant */
-.cb-logo { background: #ffffff !important; overflow: hidden; }
-.cb-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
-.cb-toggle-icon-wrap.cb-logo { padding: 0; }
+/* Logo rond de l'assistant (emblème sur disque blanc) */
+.cb-logo {
+  background: transparent !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 2px 8px rgba(2, 132, 199, 0.25);
+}
+.cb-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; display: block; }
+.cb-toggle-icon-wrap.cb-logo { width: 38px; height: 38px; flex-shrink: 0; }
+.cb-header-avatar.cb-logo { width: 44px; height: 44px; }
+.cb-header-avatar.cb-logo .cb-avatar-ring { border-radius: 50%; }
+.cb-bot-avatar.cb-logo { width: 28px; height: 28px; box-shadow: 0 0 0 1px var(--border-light); }
+.cb-welcome-icon.cb-logo { width: 52px; height: 52px; }
+.cb-toggle { padding: 8px 20px 8px 8px; }
 
 /* Mise en forme des réponses */
 .cb-p { margin: 0 0 6px; }

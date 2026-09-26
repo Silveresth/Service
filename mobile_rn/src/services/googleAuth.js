@@ -1,9 +1,7 @@
-import {
-  GoogleSignin,
-  statusCodes,
-  isSuccessResponse,
-  isErrorWithCode,
-} from '@react-native-google-signin/google-signin';
+import { isExpoGo } from '../utils/environnement';
+
+// Module natif absent d'Expo Go : chargé seulement dans l'APK / development build
+const google = () => (isExpoGo ? null : require('@react-native-google-signin/google-signin'));
 
 // Client ID OAuth « Web » du projet Firebase servicemarket-011 : le jeton
 // d'identité (idToken) est émis pour cette audience, vérifiée par le backend.
@@ -13,9 +11,13 @@ const WEB_CLIENT_ID = '1011767823412-9bp177ucmrk0atmoqq200o592p3n0cga.apps.googl
 
 let configured = false;
 function ensureConfigured() {
-  if (configured) return;
-  GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
-  configured = true;
+  const g = google();
+  if (!g) throw new Error('La connexion Google n’est pas disponible dans Expo Go : utilisez l’APK.');
+  if (!configured) {
+    g.GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
+    configured = true;
+  }
+  return g;
 }
 
 /**
@@ -24,7 +26,7 @@ function ensureConfigured() {
  * annule, ou lève une Error avec un message lisible.
  */
 export async function signInWithGoogle() {
-  ensureConfigured();
+  const { GoogleSignin, statusCodes, isSuccessResponse, isErrorWithCode } = ensureConfigured();
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     // Toujours proposer le choix du compte (et non reconnecter le dernier)
@@ -54,8 +56,9 @@ export async function signInWithGoogle() {
 }
 
 export async function signOutGoogle() {
+  if (isExpoGo) return;
   try {
-    ensureConfigured();
+    const { GoogleSignin } = ensureConfigured();
     await GoogleSignin.signOut();
   } catch (e) {}
 }
