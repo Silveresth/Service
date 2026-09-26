@@ -363,6 +363,8 @@ class Paiement(models.Model):
     class Meta:
         verbose_name = "Paiement"
         verbose_name_plural = "Paiements"
+        # Recherche par identifiant PayGate (callback / suivi) sans parcourir toute la table
+        indexes = [models.Index(fields=['transaction_ref']), models.Index(fields=['statut'])]
 
     def __str__(self):
         return f"Paiement {self.id} (Resa #{self.reservation_id})"
@@ -424,6 +426,7 @@ class Reservation(models.Model):
 
     class Meta:
         ordering = ['-date_res']
+        indexes = [models.Index(fields=['statut']), models.Index(fields=['service', 'statut'])]
 
     def __str__(self):
         return f"Réservation {self.id} - {self.service.nom}"
@@ -461,6 +464,7 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', 'lue'])]  # badge « non lues »
 
     def __str__(self):
         return f"Notif {self.id} - {self.user.username}"

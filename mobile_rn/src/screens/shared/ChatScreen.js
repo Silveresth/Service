@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   FlatList,
   Linking,
+  AppState,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -101,6 +102,7 @@ export default function ChatScreen({ navigation, route }) {
   const [lightboxMedia, setLightboxMedia] = useState(null);
 
   const pollRef = useRef(null);
+  const dernierIdRef = useRef(null);
   const flatListRef = useRef(null);
   const openedParamRef = useRef(null);
 
@@ -141,10 +143,18 @@ export default function ChatScreen({ navigation, route }) {
       setLoadingMsgs(true);
     }
     try {
-      const res = await api.get(`/reservations/${resId}/messages/`);
+      // Rafraîchissement : uniquement les messages plus récents que le dernier reçu
+      const dernierId = initialLoad ? null : dernierIdRef.current;
+      const res = await api.get(`/reservations/${resId}/messages/`, { params: dernierId ? { apres: dernierId } : {} });
       const data = extractList(res.data);
-      // Conserver les messages locaux encore en cours d'envoi
-      setMessages((prev) => [...data, ...prev.filter((m) => m._pending)]);
+      setMessages((prev) => {
+        const confirmes = dernierId ? prev.filter((m) => !m._pending) : [];
+        const connus = new Set(confirmes.map((m) => m.id));
+        const fusion = [...confirmes, ...data.filter((m) => !connus.has(m.id))];
+        dernierIdRef.current = fusion.reduce((max, m) => (typeof m.id === 'number' && m.id > max ? m.id : max), 0) || null;
+        // Conserver les messages locaux encore en cours d'envoi
+        return [...fusion, ...prev.filter((m) => m._pending)];
+      });
     } catch (err) {
       if (initialLoad) {
         setChatError(apiError(err, 'Impossible de charger les messages.'));
@@ -162,7 +172,8 @@ export default function ChatScreen({ navigation, route }) {
       setInputText('');
       fetchMessages(res.id, true);
       if (pollRef.current) clearInterval(pollRef.current);
-      pollRef.current = setInterval(() => fetchMessages(res.id, false), 5000);
+      // Pas de requête quand l'app est en arrière-plan (batterie, data mobile, charge serveur)
+      pollRef.current = setInterval(() => AppState.currentState === 'active' && fetchMessages(res.id, false), 5000);
     },
     [fetchMessages]
   );
@@ -212,7 +223,7 @@ export default function ChatScreen({ navigation, route }) {
     ]);
     try {
       const res = await api.post(`/reservations/${activeRes.id}/messages/`, { contenu: text });
-      setMessages((prev) => prev.map((m) => (m.id === tempId ? res.data : m)));
+      setMessages((prev) => prev.filter((m) => m.id !== res.data?.id).map((m) => (m.id === tempId ? res.data : m)));
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setInputText(text);
@@ -245,7 +256,7 @@ export default function ChatScreen({ navigation, route }) {
       const res = await api.post(`/reservations/${activeRes.id}/messages/`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setMessages((prev) => prev.map((m) => (m.id === tempId ? res.data : m)));
+      setMessages((prev) => prev.filter((m) => m.id !== res.data?.id).map((m) => (m.id === tempId ? res.data : m)));
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setChatError(apiError(err, "Erreur lors de l'envoi du fichier."));

@@ -86,8 +86,6 @@ def create_notification(user, message, notif_type='systeme'):
     # 1. Dispatch WS notification for active connections
     send_notification_ws(user.id, message, notif_type)
 
-    import threading
-
     def send_external_notifications():
         # 2. Send native FCM push notification
         try:
@@ -131,7 +129,8 @@ def create_notification(user, message, notif_type='systeme'):
 
 
 
-    threading.Thread(target=send_external_notifications, daemon=True).start()
+    from .taches import lancer
+    lancer(send_external_notifications)
     return notif
 
 

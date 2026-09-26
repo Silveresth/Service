@@ -57,13 +57,14 @@ class AuthViewSet(viewsets.ViewSet):
         
         username = login_input
         if login_input:
-            from django.db.models import Q
-            try:
-                compte = Compte.objects.filter(Q(username__iexact=login_input) | Q(telephone=login_input)).first()
-                if compte:
-                    username = compte.username
-            except Exception:
-                pass
+            login_input = str(login_input).strip()
+            # Nom d'utilisateur (insensible à la casse) en priorité, puis téléphone
+            # uniquement s'il désigne UN SEUL compte (sinon : mauvais compte possible).
+            comptes = list(Compte.objects.filter(username__iexact=login_input).values_list('username', flat=True)[:2])
+            if not comptes:
+                comptes = list(Compte.objects.filter(telephone=login_input).values_list('username', flat=True)[:2])
+            if len(comptes) == 1:
+                username = comptes[0]
 
         user = authenticate(
             username=username,
@@ -329,8 +330,8 @@ class AuthViewSet(viewsets.ViewSet):
         if not (uid and token and password):
             return Response({'error': 'uid, token et password sont requis.'}, status=400)
 
-        if len(password) < 8:
-            return Response({'error': 'Le mot de passe doit contenir au moins 8 caractères.'}, status=400)
+        if len(password) < 8 or len(password) > 128:
+            return Response({'error': 'Le mot de passe doit contenir entre 8 et 128 caractères.'}, status=400)
 
         try:
             from django.utils.encoding import force_str
@@ -345,9 +346,23 @@ class AuthViewSet(viewsets.ViewSet):
         if not default_token_generator.check_token(user, token):
             return Response({'error': 'Ce lien de réinitialisation a expiré ou est invalide.'}, status=400)
 
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(password, user=user)
+        except DjangoValidationError as e:
+            return Response({'error': ' '.join(e.messages)}, status=400)
+
         user.set_password(password)
         user.save()
-        logger.info(f"[PasswordReset] Mot de passe réinitialisé pour {user.username}")
+        # Déconnexion de toutes les sessions existantes (compte possiblement compromis)
+        try:
+            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+            for jeton in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=jeton)
+        except Exception as e:
+            logger.error(f"[PasswordReset] Révocation des sessions impossible : {e}")
+        logger.info(f"[PasswordReset] Mot de passe réinitialisé (utilisateur {user.pk})")
         return Response({'success': 'Votre mot de passe a été réinitialisé avec succès. Vous pouvez maintenant vous connecter.'})
 
 

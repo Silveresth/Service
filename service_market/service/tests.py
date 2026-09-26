@@ -8,6 +8,8 @@ User = get_user_model()
 
 class ServiceMarketAPITests(APITestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # compteurs de limitation de débit remis à zéro entre les tests
         # Create a category
         self.category = Categorie.objects.create(nom="Plomberie", icone="wrench")
         
@@ -130,6 +132,8 @@ class SecuritePaiementTests(APITestCase):
     """Non-régression des failles corrigées (paiements, séquestre, données exposées)."""
 
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # compteurs de limitation de débit remis à zéro entre les tests
         from django.utils import timezone
         self.categorie = Categorie.objects.create(nom="Plomberie", icone="wrench")
         self.u_prest = Compte.objects.create_user(
@@ -364,3 +368,51 @@ class SecuritePaiementTests(APITestCase):
         self.client.force_authenticate(self.u_prest)
         r = self.client.post(f'/api/reservations/{self.resa.id}/appel/refuser/', format='json')
         self.assertEqual(r.status_code, 200)
+
+    # ── Audit : comptes, chat, fidélité ─────────────────────────────────
+    def _inscription(self, **surcharge):
+        from unittest.mock import patch
+        donnees = {'username': 'nouveau', 'email': 'nouveau@example.com', 'first_name': 'A', 'last_name': 'B',
+                   'telephone': '93000000', 'adresse': 'Lomé', 'password': 'Un-Mot2Passe-Solide'}
+        donnees.update(surcharge)
+        with patch('service.serializers.check_email_existence', return_value=(True, '')):
+            return self.client.post('/api/auth/register_client/', donnees, format='json')
+
+    def test_mot_de_passe_faible_refuse(self):
+        r = self._inscription(password='1')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('password', r.data)
+
+    def test_doublons_insensibles_a_la_casse_refuses(self):
+        self.assertEqual(self._inscription(username='CLI').status_code, 400)      # « cli » existe
+        self.assertEqual(self._inscription(email='CLI@EXAMPLE.COM').status_code, 400)
+        self.assertEqual(self._inscription(telephone='90000002').status_code, 400)  # numéro déjà pris
+        self.assertEqual(self._inscription().status_code, 201)
+
+    def test_chat_ne_divulgue_pas_les_coordonnees(self):
+        from service.models import Message
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        Message.objects.create(reservation=self.resa, sender=self.u_client, contenu='Bonjour')
+        self.client.force_authenticate(self.u_prest)
+        r = self.client.get(f'/api/reservations/{self.resa.id}/messages/')
+        self.assertEqual(r.status_code, 200)
+        expediteur = r.data[0]['sender']
+        for champ in ('email', 'telephone', 'adresse'):
+            self.assertNotIn(champ, expediteur)
+
+    def test_chat_rafraichissement_incremental(self):
+        from service.models import Message
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        m1 = Message.objects.create(reservation=self.resa, sender=self.u_client, contenu='1')
+        Message.objects.create(reservation=self.resa, sender=self.u_client, contenu='2')
+        self.client.force_authenticate(self.u_prest)
+        r = self.client.get(f'/api/reservations/{self.resa.id}/messages/?apres={m1.id}')
+        self.assertEqual([m['contenu'] for m in r.data], ['2'])
+
+    def test_points_fidelite_non_gonflables_par_services(self):
+        from service.views_split.misc import points_fidelite_prestataire
+        for i in range(12):
+            Service.objects.create(prestataire=self.prest, nom=f'X{i}', categorie=self.categorie, description='d')
+        self.assertLess(points_fidelite_prestataire(self.prest), 50)

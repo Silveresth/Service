@@ -153,7 +153,10 @@ def liberer_fonds_escrow(reservation):
         # La réduction de 10% est prise du solde admin pour compléter ce que reçoit le prestataire
         promo_discount = 0.0
         if getattr(reservation, 'code_promo_applique', False):
-            promo_discount = round(prix * 0.10, 2)
+            # Plafonnée à la commission : le code annule des frais, il ne doit jamais
+            # faire verser au prestataire plus que ce que le client a payé
+            # (Prestige = 0 % de commission → avant, +10 % offerts par la plateforme).
+            promo_discount = min(round(prix * 0.10, 2), frais)
             # Le prestataire reçoit sa part normale + la ristourne de 10% financée par l'admin
             montant_prestataire = round(montant_prestataire + promo_discount, 2)
 

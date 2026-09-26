@@ -207,8 +207,12 @@ export default function RegisterScreen({ navigation, route }) {
     }
 
     if (step === 4) {
-      if (!form.password || form.password.length < 4) {
-        setError('Le mot de passe doit contenir au moins 4 caractères.');
+      if (!form.password || form.password.length < 8) {
+        setError('Le mot de passe doit contenir au moins 8 caractères.');
+        return;
+      }
+      if (/^\d+$/.test(form.password)) {
+        setError('Le mot de passe ne peut pas être composé uniquement de chiffres.');
         return;
       }
       if (form.password !== form.confirm_password) {

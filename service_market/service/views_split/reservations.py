@@ -31,6 +31,7 @@ from ..serializers import (
     MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer
 )
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
+from ..taches import lancer
 from .helpers import (
     expirer_abonnement_si_necessaire,
     expirer_abonnement_client_si_necessaire,
@@ -165,7 +166,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
             prestataire_user = reservation.service.prestataire.user
             client_name = self.request.user.get_full_name() or self.request.user.username
             service_name = reservation.service.nom
-            send_fcm_push(
+            lancer(  # en arrière-plan : ne ralentit plus la création de la réservation
+                send_fcm_push,
                 user=prestataire_user,
                 title="🛎️ Nouvelle réservation !",
                 body=f"{client_name} vient de réserver votre service « {service_name} ».",
@@ -583,7 +585,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
 
         if request.method == 'GET':
-            msgs = Message.objects.filter(reservation=reservation).select_related('sender')
+            msgs = Message.objects.filter(reservation=reservation).select_related('sender', 'reservation').order_by('id')
+            # Rafraîchissement incrémental : ?apres=<id> ne renvoie que les nouveaux messages
+            apres = request.query_params.get('apres')
+            if apres and str(apres).isdigit():
+                msgs = msgs.filter(id__gt=int(apres))
             serializer = MessageSerializer(msgs, many=True, context={'request': request})
             return Response(serializer.data)
 
@@ -680,7 +686,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
             else:
                 preview = 'Nouveau message'
 
-            send_fcm_push(
+            lancer(  # en arrière-plan : l'envoi du message n'attend plus Firebase
+                send_fcm_push,
                 user=recipient_user,
                 title=f'💬 {sender_name}',
                 body=preview,
@@ -1291,7 +1298,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
                 "Content-Type": "application/json"
             }
             payload = {
-                "model": "llama3-70b-8192",
+                "model": "llama-3.3-70b-versatile",
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": query}

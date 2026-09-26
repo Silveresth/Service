@@ -41,6 +41,17 @@ from .helpers import (
     ChatbotRateThrottle
 )
 
+def points_fidelite_prestataire(prest):
+    """Points = 15 par client DISTINCT ayant eu une prestation terminée
+    + 5 par service (plafonné à 4 services). Avant, 10 services créés en une
+    minute suffisaient à débloquer le code promo, et un faux client pouvait
+    enchaîner des prestations « terminées » pour gonfler les points."""
+    clients_distincts = (Reservation.objects.filter(service__prestataire=prest, statut='terminee')
+                         .values('client').distinct().count())
+    services_count = min(Service.objects.filter(prestataire=prest).count(), 4)
+    return clients_distincts * 15 + services_count * 5
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def mes_points_fidelite(request):
@@ -54,9 +65,7 @@ def mes_points_fidelite(request):
             return Response({'error': 'Profil prestataire introuvable'}, status=404)
 
         # Calcul dynamique basé uniquement sur les réservations terminées et les services créés
-        total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
-        services_count = Service.objects.filter(prestataire=prest).count()
-        points = (total_reservations * 15) + (services_count * 5)
+        points = points_fidelite_prestataire(prest)
 
         if points < 50:
             niveau = 'bronze'
@@ -162,22 +171,28 @@ def appliquer_code_promo(request):
         return Response({'error': 'Code promo invalide.'}, status=400)
 
     # Vérifier les points
-    total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
-    services_count = Service.objects.filter(prestataire=prest).count()
-    points = (total_reservations * 15) + (services_count * 5)
+    points = points_fidelite_prestataire(prest)
     if points < 50:
         return Response({'error': 'Vous n\'avez pas encore assez de points pour ce code promo (min. 50 points).'}, status=403)
 
+    reservation = None
     if reservation_id:
         try:
-            reservation = Reservation.objects.get(id=reservation_id, service__prestataire=prest)
-        except Reservation.DoesNotExist:
-            return Response({'error': 'Réservation introuvable.'}, status=404)
-        reservation.code_promo_applique = True
-        reservation.save(update_fields=['code_promo_applique'])
+            # Uniquement une réservation encore en cours (fonds pas encore libérés)
+            reservation = Reservation.objects.get(
+                id=reservation_id, service__prestataire=prest,
+                statut__in=['en_attente_paiement', 'confirmee', 'en_cours'])
+        except (Reservation.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Réservation introuvable ou déjà terminée.'}, status=404)
 
-    prest.code_promo_utilise = True
-    prest.save(update_fields=['code_promo_utilise'])
+    from django.db import transaction
+    with transaction.atomic():
+        # Consommation atomique : deux requêtes simultanées ne peuvent pas utiliser le code deux fois
+        if not Prestataire.objects.filter(pk=prest.pk, code_promo_utilise=False).update(code_promo_utilise=True):
+            return Response({'error': 'Votre code promo a déjà été utilisé.'}, status=400)
+        if reservation:
+            reservation.code_promo_applique = True
+            reservation.save(update_fields=['code_promo_applique'])
 
     # Notifier le prestataire
     create_notification(
@@ -214,31 +229,38 @@ def chatbot_view(request):
         user_message = request.query_params.get('message')
     if not user_message:
         return Response({'error': 'Message requis'}, status=400)
+    # Limite la taille (coût de l'API IA et abus)
+    user_message = str(user_message)[:1000]
 
 
-    # 1. Collecter les données de la plateforme de manière optimisée (contexte pour l'IA)
+    # 1. Contexte de la plateforme pour l'IA : mis en cache 5 min (avant, TOUS les
+    #    prestataires et services étaient rechargés à chaque message, avec une
+    #    boucle quadratique, alors que seuls 5 000 caractères étaient utilisés).
     try:
-        from django.db.models import Avg
-        
-        # Évite le problème N+1 en annotant la note moyenne directement dans la requête principale
-        prestataires = Prestataire.objects.select_related('user').annotate(
-            avg_note=Avg('services__reservations__evaluation__note')
-        )
-        services = Service.objects.select_related('prestataire__user', 'categorie').all()
+        from django.core.cache import cache
+        context_data = cache.get('chatbot_contexte')
+        if context_data is None:
+            from django.db.models import Avg, Prefetch
+            prestataires = (Prestataire.objects.select_related('user')
+                            .filter(user__is_active=True, user__is_staff=False)
+                            .annotate(avg_note=Avg('services__reservations__evaluation__note'))
+                            .prefetch_related(Prefetch('services', queryset=Service.objects.only(
+                                'id', 'nom', 'prix', 'description', 'prestataire_id')))
+                            .order_by('-avg_note')[:60])
 
-        context_data = "Voici les prestataires et services actuellement disponibles sur Service Market Togo :\n\n"
-
-        for p in prestataires:
-            p_services = [s for s in services if s.prestataire_id == p.id]
-            avg_note = p.avg_note
-
-            context_data += f"PRESTATAIRE: {p.user.get_full_name() or p.user.username} (ID prestataire: {p.id})\n"
-            context_data += f"- Spécialité: {p.specialite}\n"
-            context_data += f"- Note moyenne: {round(avg_note, 1) if avg_note is not None else 'Nouveau (pas encore de notes)'}/5\n"
-            context_data += f"- Services proposés:\n"
-            for s in p_services:
-                context_data += f"  * {s.nom} (ID service: {s.id}) : {s.prix} FCFA (Description: {s.description[:50]}...)\n"
-            context_data += "\n"
+            context_data = "Voici les prestataires et services actuellement disponibles sur Service Market Togo :\n\n"
+            for p in prestataires:
+                avg_note = p.avg_note
+                context_data += f"PRESTATAIRE: {p.user.get_full_name() or p.user.username} (ID prestataire: {p.id})\n"
+                context_data += f"- Spécialité: {p.specialite}\n"
+                context_data += f"- Note moyenne: {round(avg_note, 1) if avg_note is not None else 'Nouveau (pas encore de notes)'}/5\n"
+                context_data += "- Services proposés:\n"
+                for s in list(p.services.all())[:5]:
+                    context_data += f"  * {s.nom} (ID service: {s.id}) : {s.prix} FCFA (Description: {(s.description or '')[:50]}...)\n"
+                context_data += "\n"
+                if len(context_data) > 6000:
+                    break
+            cache.set('chatbot_contexte', context_data, 300)
 
         # System Prompt
         system_prompt = (
@@ -328,7 +350,7 @@ def chatbot_view(request):
                 "Content-Type": "application/json"
             }
             payload = {
-                "model": "llama3-70b-8192",
+                "model": "llama-3.3-70b-versatile",
                 "messages": [
                     {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
                     {"role": "user", "content": user_message}
@@ -515,6 +537,9 @@ def chatbot_view(request):
 
             # 3. Match categories
             from service.models import Categorie
+            # Données pour le mode simulation (requêtes faites seulement si aucune IA n'a répondu)
+            services = Service.objects.select_related('prestataire__user', 'categorie')[:500]
+            prestataires = Prestataire.objects.select_related('user').filter(user__is_active=True)[:300]
             categories_list = Categorie.objects.all()
             matching_categories = []
             for c in categories_list:
@@ -572,7 +597,7 @@ def chatbot_view(request):
             matching_ateliers = []
             if any(w in user_msg_norm for w in ["atelier", "carte", "map", "geoloc", "adresse", "localisation", "situer"]):
                 from service.models import Atelier
-                matching_ateliers = list(Atelier.objects.select_related('prestataire__user').all())
+                matching_ateliers = list(Atelier.objects.filter(est_actif=True).select_related('prestataire__user')[:20])
 
             # Generate reply
             reply = ""
