@@ -22,16 +22,58 @@ const buildCallHtml = (config) => `<!DOCTYPE html><html><head><meta name="viewpo
 <script>
 const CFG = ${JSON.stringify(config).replace(/</g, '\\u003c')};
 const post = (m) => window.ReactNativeWebView.postMessage(JSON.stringify(m));
-let pc, ws, local, offerSent = false, ended = false;
+let pc, ws, local, offerSent = false, ended = false, connecte = false;
+let file = Promise.resolve();          // messages traités strictement dans l'ordre
+let icesEnAttente = [];                // candidats reçus avant la description distante
+let minuteurCoupure = null, minuteurDepart = null;
+const envoyer = (m) => { try { ws && ws.readyState === 1 && ws.send(JSON.stringify(m)); } catch(e){} };
 function end(reason){ if(ended) return; ended = true;
-  try{ ws && ws.readyState === 1 && ws.send(JSON.stringify({type:'hangup'})); }catch(e){}
+  clearTimeout(minuteurCoupure); clearTimeout(minuteurDepart);
+  if (reason !== 'remote' && reason !== 'refused') envoyer({type:'hangup'});
   try{ pc && pc.close(); }catch(e){} try{ local && local.getTracks().forEach(t=>t.stop()); }catch(e){}
   try{ ws && ws.close(); }catch(e){} post({type:'ended', reason}); }
 window.hangup = () => end('local');
 window.setMuted = (m) => { local && local.getAudioTracks().forEach(t => t.enabled = !m); };
-async function makeOffer(){ if(offerSent) return; offerSent = true;
-  const o = await pc.createOffer(); await pc.setLocalDescription(o);
-  ws.send(JSON.stringify({type:'offer', data: pc.localDescription})); }
+async function makeOffer(iceRestart){
+  if(offerSent && !iceRestart) return; offerSent = true;
+  const o = await pc.createOffer({offerToReceiveAudio: true, iceRestart: !!iceRestart});
+  await pc.setLocalDescription(o);
+  envoyer({type:'offer', data: pc.localDescription}); }
+async function viderIces(){
+  const liste = icesEnAttente; icesEnAttente = [];
+  for (const c of liste) { try { await pc.addIceCandidate(c); } catch(e){} } }
+async function traiter(m){
+  if(ended) return;
+  if((m.type === 'ready' || m.type === 'peer_joined') && CFG.isCaller){
+    post({type:'state', state:'connecting'}); await makeOffer(false); }
+  else if(m.type === 'peer_joined'){ post({type:'state', state:'connecting'}); }
+  else if(m.type === 'offer' && !CFG.isCaller){
+    await pc.setRemoteDescription(m.data); await viderIces();
+    const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+    envoyer({type:'answer', data: pc.localDescription}); }
+  else if(m.type === 'answer' && CFG.isCaller){
+    if(pc.signalingState === 'have-local-offer'){ await pc.setRemoteDescription(m.data); await viderIces(); } }
+  else if(m.type === 'ice' && m.data){
+    if(pc.remoteDescription && pc.remoteDescription.type){ try { await pc.addIceCandidate(m.data); } catch(e){} }
+    else icesEnAttente.push(m.data); }
+  else if(m.type === 'hangup'){ end('remote'); }
+  else if(m.type === 'peer_left'){
+    // Coupure réseau passagère de l'autre côté : on lui laisse le temps de revenir
+    if(!connecte) return;
+    clearTimeout(minuteurDepart); minuteurDepart = setTimeout(() => end('remote'), 15000); }
+  else if(m.type === 'refuse'){ end('refused'); } }
+function ouvrirSignalisation(){
+  ws = new WebSocket(CFG.wsUrl);
+  ws.onopen = () => { post({type:'state', state: 'signaling'}); envoyer({type:'ready'}); };
+  ws.onerror = () => {};
+  ws.onclose = () => {
+    if(ended) return;
+    // Signalisation perdue : on se reconnecte (l'audio pair-à-pair continue s'il est établi)
+    setTimeout(() => { if(!ended) ouvrirSignalisation(); }, 1500); };
+  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+    if(m.type === 'peer_joined' || m.type === 'ready') clearTimeout(minuteurDepart);
+    file = file.then(() => traiter(m)).catch((e) => post({type:'log', message: String(e && e.message || e)})); };
+}
 (async () => {
   if (CFG.refuse) {
     ws = new WebSocket(CFG.wsUrl);
@@ -41,25 +83,24 @@ async function makeOffer(){ if(offerSent) return; offerSent = true;
   }
   try { local = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}, video:false}); }
   catch(e){ post({type:'error', message:'Micro inaccessible : ' + e.message}); return; }
-  pc = new RTCPeerConnection({iceServers: CFG.iceServers});
+  pc = new RTCPeerConnection({iceServers: CFG.iceServers, iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle'});
   local.getTracks().forEach(t => pc.addTrack(t, local));
-  pc.ontrack = (e) => { document.getElementById('remote').srcObject = e.streams[0]; };
-  pc.onicecandidate = (e) => { if(e.candidate && ws.readyState === 1) ws.send(JSON.stringify({type:'ice', data:e.candidate})); };
-  pc.onconnectionstatechange = () => { post({type:'state', state: pc.connectionState});
-    if(pc.connectionState === 'failed') end('failed'); };
-  ws = new WebSocket(CFG.wsUrl);
-  ws.onopen = () => { post({type:'state', state: 'signaling'}); ws.send(JSON.stringify({type:'ready'})); };
-  ws.onerror = () => post({type:'error', message:'Connexion au serveur d\\'appel impossible.'});
-  ws.onclose = () => { if(!ended && pc.connectionState !== 'connected') end('ws_closed'); };
-  ws.onmessage = async (ev) => { let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
-    if((m.type === 'ready' || m.type === 'peer_joined') && CFG.isCaller) { makeOffer(); }
-    else if(m.type === 'offer' && !CFG.isCaller){ await pc.setRemoteDescription(m.data);
-      const a = await pc.createAnswer(); await pc.setLocalDescription(a);
-      ws.send(JSON.stringify({type:'answer', data: pc.localDescription})); }
-    else if(m.type === 'answer' && CFG.isCaller){ await pc.setRemoteDescription(m.data); }
-    else if(m.type === 'ice' && m.data){ try { await pc.addIceCandidate(m.data); } catch(e){} }
-    else if(m.type === 'hangup' || m.type === 'peer_left'){ end('remote'); }
-    else if(m.type === 'refuse'){ end('refused'); } };
+  pc.ontrack = (e) => { const a = document.getElementById('remote'); a.srcObject = e.streams[0]; a.play && a.play().catch(()=>{}); };
+  pc.onicecandidate = (e) => { if(e.candidate) envoyer({type:'ice', data:e.candidate}); };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState; post({type:'state', state: s});
+    if(s === 'connected'){ connecte = true; clearTimeout(minuteurCoupure); }
+    else if(s === 'disconnected'){
+      // Perte réseau (changement Wi-Fi / 4G…) : relance ICE puis abandon au bout de 20 s
+      clearTimeout(minuteurCoupure);
+      minuteurCoupure = setTimeout(() => { if(pc.connectionState !== 'connected') end('failed'); }, 20000);
+      if(CFG.isCaller) setTimeout(() => { if(!ended && pc.connectionState !== 'connected') makeOffer(true).catch(()=>{}); }, 2500); }
+    else if(s === 'failed'){
+      if(CFG.isCaller && !minuteurCoupure){ makeOffer(true).catch(()=>{});
+        minuteurCoupure = setTimeout(() => { if(pc.connectionState !== 'connected') end('failed'); }, 15000); }
+      else if(!CFG.isCaller && !minuteurCoupure){
+        minuteurCoupure = setTimeout(() => { if(pc.connectionState !== 'connected') end('failed'); }, 15000); } } };
+  ouvrirSignalisation();
 })();
 </script></body></html>`;
 
@@ -164,7 +205,10 @@ export default function CallScreen({ navigation, route }) {
     }
     if (m.type === 'state') {
       if (m.state === 'connected') setEtat('connected');
-      else if (m.state === 'connecting' && etat !== 'connected') setEtat('connecting');
+      else if (m.state === 'connecting') setEtat((e) => (e === 'ringing' || e === 'preparing' ? 'connecting' : e));
+      else if (m.state === 'disconnected' || m.state === 'failed') {
+        setEtat((e) => (e === 'connected' || e === 'reconnecting' ? 'reconnecting' : e));
+      }
     } else if (m.type === 'ended') {
       setErreur(
         { refused: 'Appel refusé.', failed: 'Connexion audio impossible (réseau).', remote: 'Appel terminé.' }[m.reason] || ''
@@ -193,6 +237,7 @@ export default function CallScreen({ navigation, route }) {
     preparing: 'Préparation…',
     ringing: 'Sonnerie…',
     connecting: 'Connexion…',
+    reconnecting: 'Reconnexion…',
     connected: fmt(secondes),
     ending: 'Refus…',
     ended: erreur || 'Appel terminé',
@@ -214,7 +259,7 @@ export default function CallScreen({ navigation, route }) {
           {nom}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-          {['preparing', 'connecting', 'ringing'].includes(etat) && <ActivityIndicator size="small" color="#94a3b8" />}
+          {['preparing', 'connecting', 'ringing', 'reconnecting'].includes(etat) && <ActivityIndicator size="small" color="#94a3b8" />}
           <Text style={[styles.etat, etat === 'error' && { color: '#f87171' }]}>{libelle}</Text>
         </View>
       </View>

@@ -15,6 +15,9 @@ import SkeletonList from '../../components/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
 import { nomPrestataire, noteAffichee } from '../../utils/reservation';
+import { distanceKm, getCurrentPosition } from '../../utils/geo';
+import NearbyCard from '../../components/NearbyCard';
+import GPSNavigationModal from '../../components/GPSNavigationModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -26,7 +29,14 @@ export default function ServicesScreen({ navigation, route }) {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState(route.params?.categoryId || 'all');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const [viewMode, setViewMode] = useState('proximite'); // 'proximite' | 'grid'
+  const [ateliers, setAteliers] = useState([]);
+  const [userLocation, setUserLocation] = useState(null);
+  const [gpsDestination, setGpsDestination] = useState(null);
+
+  useEffect(() => {
+    getCurrentPosition({ withAddress: true }).then((pos) => pos && setUserLocation(pos));
+  }, []);
 
   useEffect(() => {
     if (route.params?.categoryId) {
@@ -39,11 +49,14 @@ export default function ServicesScreen({ navigation, route }) {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [cRes, sRes] = await Promise.all([
+      const [cRes, sRes, aRes] = await Promise.all([
         api.get('/categories/'),
         // Filtre serveur sur un prestataire (depuis la liste des ateliers)
         api.get('/services/', { params: prestataireId ? { prestataire: prestataireId } : {} }),
+        api.get('/ateliers/', { params: prestataireId ? { prestataire: prestataireId } : {} }).catch(() => ({ data: [] })),
       ]);
+      const aList = aRes.data?.results || aRes.data || [];
+      setAteliers(Array.isArray(aList) ? aList : []);
       setCategories(Array.isArray(cRes.data) ? cRes.data : []);
       const sList = sRes.data?.results || sRes.data || [];
       setServices(Array.isArray(sList) ? sList : []);
@@ -81,6 +94,25 @@ export default function ServicesScreen({ navigation, route }) {
     });
   }, [services, activeCategory, searchQuery]);
 
+  const servicesProches = useMemo(() => {
+    const atelierParPrestataire = new Map();
+    ateliers.forEach((a) => {
+      const pid = a.prestataire?.id;
+      if (pid && !atelierParPrestataire.has(pid)) atelierParPrestataire.set(pid, a);
+    });
+    return filteredServices
+      .map((svc) => {
+        const atelier = atelierParPrestataire.get(svc.prestataire?.id) || null;
+        const dist =
+          atelier && userLocation ? distanceKm(userLocation.lat, userLocation.lng, atelier.latitude, atelier.longitude) : null;
+        return { svc, atelier, dist };
+      })
+      .sort((a, b) => {
+        if ((a.dist ?? Infinity) !== (b.dist ?? Infinity)) return (a.dist ?? Infinity) - (b.dist ?? Infinity);
+        return (Number(b.svc.note_avg) || 0) - (Number(a.svc.note_avg) || 0);
+      });
+  }, [filteredServices, ateliers, userLocation]);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
@@ -117,30 +149,22 @@ export default function ServicesScreen({ navigation, route }) {
           {/* Grid / List Switcher */}
           <View style={[styles.viewSwitch, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <TouchableOpacity
-              style={[
-                styles.viewBtn,
-                viewMode === 'grid' && { backgroundColor: theme.primary },
-              ]}
-              onPress={() => setViewMode('grid')}
+              style={[styles.viewBtn, viewMode === 'proximite' && { backgroundColor: theme.primary }]}
+              onPress={() => setViewMode('proximite')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: viewMode === 'proximite' }}
+              accessibilityLabel="Afficher les services à proximité"
             >
-              <Ionicons
-                name="grid"
-                size={16}
-                color={viewMode === 'grid' ? '#ffffff' : theme.textSub}
-              />
+              <Ionicons name="navigate" size={16} color={viewMode === 'proximite' ? '#ffffff' : theme.textSub} />
             </TouchableOpacity>
             <TouchableOpacity
-              style={[
-                styles.viewBtn,
-                viewMode === 'list' && { backgroundColor: theme.primary },
-              ]}
-              onPress={() => setViewMode('list')}
+              style={[styles.viewBtn, viewMode === 'grid' && { backgroundColor: theme.primary }]}
+              onPress={() => setViewMode('grid')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: viewMode === 'grid' }}
+              accessibilityLabel="Afficher sous forme de cartes"
             >
-              <Ionicons
-                name="list"
-                size={16}
-                color={viewMode === 'list' ? '#ffffff' : theme.textSub}
-              />
+              <Ionicons name="grid" size={16} color={viewMode === 'grid' ? '#ffffff' : theme.textSub} />
             </TouchableOpacity>
           </View>
         </View>
@@ -225,6 +249,26 @@ export default function ServicesScreen({ navigation, route }) {
           )}
         </View>
 
+        {viewMode === 'proximite' && !loading && (
+          <View style={styles.locRow}>
+            <Ionicons name="location" size={13} color={theme.primary} />
+            <Text style={{ color: theme.textSub, fontSize: 12, flex: 1 }} numberOfLines={1}>
+              {userLocation
+                ? userLocation.ville
+                  ? `Triés par distance · autour de vous à ${userLocation.ville}`
+                  : 'Triés par distance depuis votre position'
+                : 'Activez la localisation pour trier par distance'}
+            </Text>
+            {!userLocation && (
+              <TouchableOpacity
+                onPress={() => getCurrentPosition({ withAddress: true }).then((pos) => pos && setUserLocation(pos))}
+              >
+                <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '800' }}>Activer</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
         {/* Loading Spinner */}
         {loading && (
           <SkeletonList count={4} lines={2} media />
@@ -303,56 +347,45 @@ export default function ServicesScreen({ navigation, route }) {
           </View>
         )}
 
-        {/* LIST VIEW */}
-        {!loading && filteredServices.length > 0 && viewMode === 'list' && (
+        {/* VUE « À PROXIMITÉ » (par défaut) : même présentation que l'accueil */}
+        {!loading && filteredServices.length > 0 && viewMode === 'proximite' && (
           <View style={styles.listContainer}>
-            {filteredServices.map((svc) => {
-              const rating = noteAffichee(svc.note_avg || svc.prestataire?.note_moyenne);
-
+            {servicesProches.map(({ svc, atelier, dist }) => {
+              const p = svc.prestataire || {};
               return (
-                <TouchableOpacity
+                <NearbyCard
                   key={svc.id}
-                  style={[
-                    styles.listCard,
-                    { backgroundColor: theme.card, borderColor: theme.border },
-                  ]}
+                  title={svc.nom || svc.titre}
+                  subtitle={[nomPrestataire(p), svc.categorie?.nom].filter(Boolean).join(' · ')}
+                  photo={svc.image_url || svc.image || p.photo_url}
+                  verifie={p.statut_verification === 'verifie'}
+                  distanceKm={dist}
+                  ville={p.ville}
+                  note={noteAffichee(svc.note_avg || p.note_moyenne)}
+                  nbAvis={svc.nb_notes}
                   onPress={() => navigation.navigate('ServiceDetail', { id: svc.id })}
-                  activeOpacity={0.8}
-                >
-                  <View style={styles.listImgWrap}>
-                    {svc.image_url || svc.image ? (
-                      <Image source={{ uri: svc.image_url || svc.image }} style={styles.listImg} />
-                    ) : (
-                      <View style={[styles.gridImgPlaceholder, { backgroundColor: theme.surface }]}>
-                        <Ionicons name="construct-outline" size={24} color={theme.textSub} />
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={styles.listBody}>
-                    <Text style={[styles.listTitle, { color: theme.textMain }]} numberOfLines={1}>
-                      {svc.nom || svc.titre}
-                    </Text>
-                    <Text style={[styles.listProvider, { color: theme.textMuted }]} numberOfLines={1}>
-                      {nomPrestataire(svc.prestataire)}
-                    </Text>
-                    <View style={styles.listFooter}>
-                      <Text style={[styles.listPrice, { color: theme.primary }]}>
-                        {typeof svc.prix === 'number' ? `${Number(svc.prix).toLocaleString('fr-FR')} FCFA` : (svc.prix || 'Sur devis')}
-                      </Text>
-                      <View style={styles.gridRating}>
-                        <Ionicons name="star" size={12} color="#f59e0b" />
-                        <Text style={styles.gridRatingText}>{rating || 'Nouveau'}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                  onGps={
+                    atelier?.latitude && atelier?.longitude
+                      ? () =>
+                          setGpsDestination({
+                            latitude: atelier.latitude,
+                            longitude: atelier.longitude,
+                            nom: atelier.nom || nomPrestataire(p),
+                            adresse: atelier.adresse,
+                            telephone: atelier.telephone,
+                          })
+                      : undefined
+                  }
+                  onBook={() => navigation.navigate('BookingWizard', { serviceId: svc.id, service: svc })}
+                />
               );
             })}
           </View>
         )}
 
       </ScrollView>
+
+      <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
     </View>
   );
 }
@@ -502,45 +535,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   listContainer: {
-    gap: 12,
+    gap: 10,
   },
-  listCard: {
-    flexDirection: 'row',
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 12,
-    gap: 12,
-  },
-  listImgWrap: {
-    width: 76,
-    height: 76,
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  listImg: {
-    width: '100%',
-    height: '100%',
-  },
-  listBody: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  listTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  listProvider: {
-    fontSize: 12,
-    marginBottom: 8,
-  },
-  listFooter: {
+  locRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  listPrice: {
-    fontSize: 14,
-    fontWeight: '800',
+    gap: 6,
+    marginTop: -6,
+    marginBottom: 12,
   },
 });

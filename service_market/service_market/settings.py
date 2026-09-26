@@ -176,6 +176,10 @@ if _turn_urls:
         'username': config('TURN_USERNAME', default=''),
         'credential': config('TURN_CREDENTIAL', default=''),
     })
+# Alternative plus simple : compte Metered (offre gratuite) → identifiants TURN
+# temporaires récupérés automatiquement (voir service.utils.serveurs_ice).
+METERED_DOMAIN = config('METERED_DOMAIN', default='')      # ex. "servicemarket.metered.live"
+METERED_API_KEY = config('METERED_API_KEY', default='')
 
 # ─── SMS (Twilio principal → Semoa fallback réseau Togo) ──────────────────────
 # Ces variables étaient utilisées par service/utils_notifications.py via

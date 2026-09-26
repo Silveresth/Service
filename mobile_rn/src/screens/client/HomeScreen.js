@@ -18,7 +18,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Header from '../../components/Header';
 import useExpressMatch from '../../hooks/useExpressMatch';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
-import { distanceKm, formatDistance, getCurrentPosition } from '../../utils/geo';
+import { distanceKm, getCurrentPosition } from '../../utils/geo';
+import NearbyCard from '../../components/NearbyCard';
 import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -246,102 +247,31 @@ export default function HomeScreen({ navigation }) {
         ) : (
           <View style={{ gap: 10, marginBottom: 20 }}>
             {nearbyProviders.map((artisan) => (
-              <TouchableOpacity
+              <NearbyCard
                 key={artisan.id}
-                style={[
-                  styles.nearbyCard,
-                  { backgroundColor: theme.card, borderColor: theme.border },
-                ]}
+                title={artisan.nom}
+                subtitle={artisan.metier}
+                photo={artisan.photo}
+                verifie={artisan.verifie}
+                distanceKm={artisan.distanceKm}
+                ville={artisan.ville}
+                note={artisan.note}
+                nbAvis={artisan.nbAvis}
                 onPress={() => navigation.navigate('ServiceDetail', { id: artisan.serviceId })}
-                activeOpacity={0.75}
-              >
-                {/* Avatar / Photo */}
-                <View style={styles.nearbyAvatarBox}>
-                  {artisan.photo ? (
-                    <Image source={{ uri: artisan.photo }} style={styles.nearbyAvatar} />
-                  ) : (
-                    <View style={[styles.nearbyAvatarFallback, { backgroundColor: theme.surface }]}>
-                      <Ionicons name="person" size={20} color={theme.primary} />
-                    </View>
-                  )}
-                  {artisan.verifie && (
-                    <View style={styles.verifiedDot}>
-                      <Ionicons name="checkmark" size={10} color="#ffffff" />
-                    </View>
-                  )}
-                </View>
-
-                {/* Details */}
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={[styles.artisanName, { color: theme.textMain }]} numberOfLines={1}>
-                      {artisan.nom}
-                    </Text>
-                  </View>
-
-                  <Text style={[styles.artisanJob, { color: theme.textMuted }]} numberOfLines={1}>
-                    {artisan.metier}
-                  </Text>
-
-                  {/* Distance & Rating Row */}
-                  <View style={styles.metaRow}>
-                    {artisan.distanceKm != null ? (
-                      <View style={styles.distanceBadge}>
-                        <Ionicons name="navigate" size={11} color={theme.primary} />
-                        <Text style={[styles.distanceText, { color: theme.primary }]}>
-                          à {formatDistance(artisan.distanceKm)}
-                        </Text>
-                      </View>
-                    ) : !!artisan.ville && (
-                      <View style={styles.distanceBadge}>
-                        <Ionicons name="location-outline" size={11} color={theme.textSub} />
-                        <Text style={[styles.distanceText, { color: theme.textSub }]}>{artisan.ville}</Text>
-                      </View>
-                    )}
-
-                    <View style={styles.ratingBadge}>
-                      <Ionicons name="star" size={11} color="#f59e0b" />
-                      <Text style={styles.ratingText}>
-                        {artisan.note ? `${artisan.note} (${artisan.nbAvis})` : 'Nouveau'}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Itinéraire GPS en direct dans l'app (si l'atelier est géolocalisé) */}
-                {!!artisan.atelier?.latitude && !!artisan.atelier?.longitude && (
-                  <TouchableOpacity
-                    style={[styles.gpsQuickBtn, { borderColor: '#10b981' }]}
-                    onPress={() =>
-                      setGpsDestination({
-                        latitude: artisan.atelier.latitude,
-                        longitude: artisan.atelier.longitude,
-                        nom: artisan.atelier.nom || artisan.nom,
-                        adresse: artisan.atelier.adresse,
-                        telephone: artisan.atelier.telephone,
-                      })
-                    }
-                    accessibilityLabel={`Itinéraire vers ${artisan.nom}`}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="navigate" size={16} color="#10b981" />
-                  </TouchableOpacity>
-                )}
-
-                {/* Direct Action Button */}
-                <TouchableOpacity
-                  style={[styles.quickBookBtn, { backgroundColor: theme.primary }]}
-                  onPress={() =>
-                    navigation.navigate('BookingWizard', {
-                      serviceId: artisan.serviceId,
-                      service: artisan.service,
-                    })
-                  }
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.quickBookBtnText}>Réserver</Text>
-                </TouchableOpacity>
-              </TouchableOpacity>
+                onGps={
+                  artisan.atelier?.latitude && artisan.atelier?.longitude
+                    ? () =>
+                        setGpsDestination({
+                          latitude: artisan.atelier.latitude,
+                          longitude: artisan.atelier.longitude,
+                          nom: artisan.atelier.nom || artisan.nom,
+                          adresse: artisan.atelier.adresse,
+                          telephone: artisan.atelier.telephone,
+                        })
+                    : undefined
+                }
+                onBook={() => navigation.navigate('BookingWizard', { serviceId: artisan.serviceId, service: artisan.service })}
+              />
             ))}
           </View>
         )}
@@ -856,66 +786,7 @@ const styles = StyleSheet.create({
   seeAllText: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  nearbyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  nearbyAvatarBox: {
-    position: 'relative',
-    marginRight: 12,
-  },
-  nearbyAvatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-  },
-  nearbyAvatarFallback: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  verifiedDot: {
-    position: 'absolute',
-    bottom: -1,
-    right: -1,
-    backgroundColor: '#10b981',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#ffffff',
-  },
-  artisanName: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  artisanJob: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  distanceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  distanceText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
+  },
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -925,27 +796,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#f59e0b',
-  },
-  gpsQuickBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    backgroundColor: 'rgba(16,185,129,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 8,
-  },
-  quickBookBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  quickBookBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '800',
-  },
+  },
   matchHubCard: {
     flexDirection: 'row',
     alignItems: 'center',

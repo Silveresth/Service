@@ -740,6 +740,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         Autorisé seulement après confirmation (aucun numéro n'est jamais divulgué).
         Renvoie la configuration ICE ; sonne chez le destinataire (WebSocket + push)."""
         from ..consumers import APPEL_STATUTS_AUTORISES
+        from ..utils import serveurs_ice
         reservation = self.get_object()  # contrôle d'appartenance + rôle actif
         if reservation.statut not in APPEL_STATUTS_AUTORISES:
             return Response({'error': "L'appel est disponible une fois la réservation confirmée."}, status=400)
@@ -770,7 +771,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
         return Response({
             'reservation_id': reservation.id,
-            'ice_servers': settings.WEBRTC_ICE_SERVERS,
+            'ice_servers': serveurs_ice(),
             'correspondant': (destinataire.get_full_name() or destinataire.username),
         })
 

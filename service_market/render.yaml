@@ -81,6 +81,11 @@ services:
         sync: false
       - key: TURN_CREDENTIAL
         sync: false
+      # ...ou plus simple : compte Metered gratuit (identifiants TURN automatiques)
+      - key: METERED_DOMAIN
+        sync: false
+      - key: METERED_API_KEY
+        sync: false
       # Suivi des erreurs (optionnel)
       - key: SENTRY_DSN
         sync: false
