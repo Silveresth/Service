@@ -833,8 +833,8 @@ export function CarteAteliers() {
             <div className="at-list-wrap">
               {ateliersFiltres.length === 0 ? (
                 <div className="at-empty">
-                  <div style={{ fontSize: '2rem', marginBottom: 10 }}>📍</div>
-                  <p style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.9rem', margin: '0 0 6px', fontFamily: "'Outfit',sans-serif" }}>
+                  <div style={{ fontSize: '2rem', marginBottom: 10 }}></div>
+                  <p style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.9rem', margin: '0 0 6px', fontFamily: "'Outfit',sans-serif" }}>
                     Aucun atelier trouvé
                   </p>
                   <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0 }}>
@@ -1310,11 +1310,11 @@ export function AjouterAtelier() {
                     <div style={{ display: 'flex', gap: 14 }}>
                       <div style={{ flex: 1 }}>
                         <label className="atf-field-label">Latitude</label>
-                        <input type="number" readOnly value={form.latitude} className="atf-input" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.latitude} className="atf-input" style={{ background: 'var(--bg-tertiary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                       <div style={{ flex: 1 }}>
                         <label className="atf-field-label">Longitude</label>
-                        <input type="number" readOnly value={form.longitude} className="atf-input" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.longitude} className="atf-input" style={{ background: 'var(--bg-tertiary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                     </div>
                   </div>
@@ -1324,7 +1324,7 @@ export function AjouterAtelier() {
                     <label className="atf-field-label">
                       <i className="bi bi-map" style={{ color: '#0284c7' }} /> Cliquez sur la carte pour positionner l'atelier
                     </label>
-                    <div id="map-ajouter" style={{ height: 280, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #e2e8f0' }} />
+                    <div id="map-ajouter" style={{ height: 280, borderRadius: 16, overflow: 'hidden', border: '1.5px solid var(--border-light)' }} />
                     {form.latitude && form.longitude && (
                       <div style={{ marginTop: 8, fontSize: '0.8rem', color: '#16a34a', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                         <i className="bi bi-check-circle-fill" /> Position sélectionnée : {form.latitude}, {form.longitude}
@@ -1350,13 +1350,13 @@ export function AjouterAtelier() {
                       onClick={() => setForm(p => ({ ...p, est_actif: !p.est_actif }))}
                       style={{ width: 44, height: 24, borderRadius: 12, background: form.est_actif ? '#16a34a' : '#cbd5e1', position: 'relative', flexShrink: 0, cursor: 'pointer', transition: 'background 0.2s' }}
                     >
-                      <div style={{ position: 'absolute', top: 3, left: form.est_actif ? 22 : 3, width: 18, height: 18, borderRadius: '50%', background: 'white', transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.2)' }} />
+                      <div style={{ position: 'absolute', top: 3, left: form.est_actif ? 22 : 3, width: 18, height: 18, borderRadius: '50%', background: 'var(--bg-secondary)', transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.2)' }} />
                     </div>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: '0.88rem', color: form.est_actif ? '#15803d' : '#374151' }}>
                         {form.est_actif ? '✓ Atelier actif' : 'Atelier inactif'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
                         {form.est_actif ? 'Visible par les clients sur la carte' : 'Masqué de la carte clients'}
                       </div>
                     </div>
@@ -1385,13 +1385,13 @@ export function AjouterAtelier() {
                   <i className="bi bi-info-circle-fill" style={{ color: '#0284c7' }} />
                   Trouver les coordonnées GPS
                 </div>
-                <ol style={{ paddingLeft: 18, lineHeight: 2.1, fontSize: '0.84rem', color: '#475569', marginBottom: 20 }}>
+                <ol style={{ paddingLeft: 18, lineHeight: 2.1, fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 20 }}>
                   <li>Ouvrez <strong>Google Maps</strong></li>
                   <li>Naviguez vers l'emplacement</li>
                   <li>Appuyez longtemps sur le point</li>
                   <li>Copiez les coordonnées</li>
                 </ol>
-                <div style={{ fontWeight: 800, color: '#0c2340', marginBottom: 12, fontSize: '0.88rem' }}>Villes principales du Togo</div>
+                <div style={{ fontWeight: 800, color: 'var(--text-dark)', marginBottom: 12, fontSize: '0.88rem' }}>Villes principales du Togo</div>
                 {VILLES.map(([v, c]) => (
                   <div
                     key={v}
@@ -1401,8 +1401,8 @@ export function AjouterAtelier() {
                       setForm(p => ({ ...p, latitude: lat, longitude: lng }));
                     }}
                   >
-                    <span style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.84rem', cursor: 'pointer' }}>{v}</span>
-                    <span style={{ color: '#64748b', fontFamily: 'monospace', fontSize: '0.75rem' }}>{c}</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.84rem', cursor: 'pointer' }}>{v}</span>
+                    <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{c}</span>
                   </div>
                 ))}
                 <div style={{ marginTop: 12, fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>

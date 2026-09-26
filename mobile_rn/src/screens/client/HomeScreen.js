@@ -20,30 +20,14 @@ import useExpressMatch from '../../hooks/useExpressMatch';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { distanceKm, getCurrentPosition } from '../../utils/geo';
 import NearbyCard from '../../components/NearbyCard';
+import { CategoryIcon } from '../../utils/categories';
 import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-const getCategoryEmoji = (icone) => {
-  if (!icone) return '💼';
-  const icon = icone.toLowerCase();
-  if (icon.includes('scissors') || icon.includes('cut') || icon.includes('coiff')) return '✂️';
-  if (icon.includes('camera') || icon.includes('photo')) return '📷';
-  if (icon.includes('car') || icon.includes('auto')) return '🚗';
-  if (icon.includes('tools') || icon.includes('bricolage') || icon.includes('plomb')) return '🔧';
-  if (icon.includes('house') || icon.includes('paint') || icon.includes('menage')) return '🧹';
-  if (icon.includes('heart') || icon.includes('health') || icon.includes('soin')) return '❤️';
-  if (icon.includes('book') || icon.includes('education') || icon.includes('cours')) return '📚';
-  if (icon.includes('laptop') || icon.includes('code') || icon.includes('tech')) return '💻';
-  if (icon.includes('brush') || icon.includes('design')) return '🎨';
-  if (icon.includes('chef') || icon.includes('food') || icon.includes('cuis')) return '🍳';
-  if (icon.includes('electr')) return '⚡';
-  if (icon.includes('flower') || icon.includes('jardin')) return '🌸';
-  return '💼';
-};
+const CAT_PAGE_WIDTH = SCREEN_WIDTH - 32; // largeur utile (marges de 16 px)
 
 export default function HomeScreen({ navigation }) {
   const { theme } = useTheme();
@@ -69,6 +53,8 @@ export default function HomeScreen({ navigation }) {
 
   // Category pagination (6 per view)
   const [catPage, setCatPage] = useState(0);
+  const catScrollRef = useRef(null);
+  const catTouchRef = useRef(0);
   const CAT_PER_PAGE = 6;
 
   useEffect(() => {
@@ -190,11 +176,26 @@ export default function HomeScreen({ navigation }) {
       .slice(0, 4);
   }, [services, ateliers, userLocation]);
 
-  const paginatedCategories = categories.slice(
-    catPage * CAT_PER_PAGE,
-    (catPage + 1) * CAT_PER_PAGE
-  );
-  const totalCatPages = Math.ceil(categories.length / CAT_PER_PAGE);
+  const categoryPages = React.useMemo(() => {
+    const pages = [];
+    for (let i = 0; i < categories.length; i += CAT_PER_PAGE) pages.push(categories.slice(i, i + CAT_PER_PAGE));
+    return pages;
+  }, [categories]);
+  const totalCatPages = categoryPages.length;
+
+  // Défilement automatique toutes les 5 s, suspendu 8 s après une interaction de l'utilisateur
+  useEffect(() => {
+    if (totalCatPages < 2) return undefined;
+    const t = setInterval(() => {
+      if (Date.now() - catTouchRef.current < 8000) return;
+      setCatPage((p) => {
+        const suivante = (p + 1) % totalCatPages;
+        catScrollRef.current?.scrollTo({ x: suivante * CAT_PAGE_WIDTH, animated: true });
+        return suivante;
+      });
+    }, 5000);
+    return () => clearInterval(t);
+  }, [totalCatPages]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -364,7 +365,12 @@ export default function HomeScreen({ navigation }) {
               {Array.from({ length: totalCatPages }).map((_, idx) => (
                 <TouchableOpacity
                   key={idx}
-                  onPress={() => setCatPage(idx)}
+                  onPress={() => {
+                    setCatPage(idx);
+                    catScrollRef.current?.scrollTo({ x: idx * CAT_PAGE_WIDTH, animated: true });
+                  }}
+                  accessibilityLabel={`Page ${idx + 1} des catégories`}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   style={[
                     styles.catDot,
                     {
@@ -378,29 +384,38 @@ export default function HomeScreen({ navigation }) {
           )}
         </View>
 
-        <View style={styles.categoriesGrid}>
-          {paginatedCategories.map((cat) => (
-            <TouchableOpacity
-              key={cat.id}
-              style={[
-                styles.categoryCard,
-                { backgroundColor: theme.card, borderColor: theme.border },
-              ]}
-              onPress={() =>
-                navigation.navigate('Services', {
-                  categoryId: cat.id,
-                  categoryName: cat.nom,
-                })
-              }
-              activeOpacity={0.7}
-            >
-              <Text style={styles.categoryEmoji}>{getCategoryEmoji(cat.icone || cat.nom)}</Text>
-              <Text style={[styles.categoryName, { color: theme.textMain }]} numberOfLines={1}>
-                {cat.nom}
-              </Text>
-            </TouchableOpacity>
+        {/* Carrousel : pages de 6 catégories, balayage gauche/droite + défilement automatique */}
+        <ScrollView
+          ref={catScrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(e) => setCatPage(Math.round(e.nativeEvent.contentOffset.x / CAT_PAGE_WIDTH))}
+          onTouchStart={() => (catTouchRef.current = Date.now())}
+          style={{ marginBottom: 20 }}
+        >
+          {categoryPages.map((page, pageIdx) => (
+            <View key={pageIdx} style={[styles.categoriesGrid, { width: CAT_PAGE_WIDTH }]}>
+              {page.map((cat) => (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.categoryCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+                  onPress={() => navigation.navigate('Services', { categoryId: cat.id, categoryName: cat.nom })}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={cat.nom}
+                >
+                  <View style={[styles.categoryIconWrap, { backgroundColor: theme.surface }]}>
+                    <CategoryIcon nom={cat.nom} size={22} color={theme.primary} />
+                  </View>
+                  <Text style={[styles.categoryName, { color: theme.textMain }]} numberOfLines={1}>
+                    {cat.nom}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           ))}
-        </View>
+        </ScrollView>
 
         {/* 5. POPULAR SERVICES CATALOG */}
         <View style={[styles.sectionHeaderRow, { marginTop: 14 }]}>
@@ -570,7 +585,7 @@ export default function HomeScreen({ navigation }) {
                             ]}
                             onPress={() => launchExpressSearch(c)}
                           >
-                            <Text style={{ fontSize: 18 }}>{getCategoryEmoji(c.icone || c.nom)}</Text>
+                            <CategoryIcon nom={c.nom} size={20} color={theme.primary} />
                             <Text style={[styles.expressCatName, { color: theme.textMain }]}>
                               {c.nom}
                             </Text>
@@ -786,7 +801,7 @@ const styles = StyleSheet.create({
   seeAllText: {
     fontSize: 13,
     fontWeight: '700',
-  },
+  },
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -796,7 +811,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#f59e0b',
-  },
+  },
   matchHubCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -888,19 +903,23 @@ const styles = StyleSheet.create({
   categoriesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignContent: 'flex-start',
     gap: 10,
-    marginBottom: 20,
   },
   categoryCard: {
-    width: (SCREEN_WIDTH - 52) / 3,
+    width: (CAT_PAGE_WIDTH - 20) / 3,
     alignItems: 'center',
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
     gap: 6,
   },
-  categoryEmoji: {
-    fontSize: 22,
+  categoryIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   categoryName: {
     fontSize: 11,

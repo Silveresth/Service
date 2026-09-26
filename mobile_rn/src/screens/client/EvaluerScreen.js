@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { isCash } from '../../utils/reservation';
 
 const CRITERIA = [
   'Ponctualité irréprochable',
@@ -35,6 +36,21 @@ export default function EvaluerScreen({ navigation, route }) {
   const [commentaire, setCommentaire] = useState('');
   const [selectedTags, setSelectedTags] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [reservation, setReservation] = useState(null);
+  const [montantPaye, setMontantPaye] = useState('');
+
+  // Paiement en espèces : le client confirme le montant réellement payé
+  useEffect(() => {
+    if (!reservationId) return;
+    api
+      .get(`/reservations/${reservationId}/`)
+      .then((res) => {
+        setReservation(res.data);
+        if (Number(res.data?.montant) > 0) setMontantPaye(String(Math.round(Number(res.data.montant))));
+      })
+      .catch(() => {});
+  }, [reservationId]);
+  const especes = isCash(reservation?.moyen_paiement);
 
   // Security guard: Prestataire cannot evaluate his own service
   if (user?.type_compte === 'prestataire') {
@@ -86,12 +102,13 @@ export default function EvaluerScreen({ navigation, route }) {
       const res = await api.post(`/reservations/${reservationId}/evaluer/`, {
         note,
         commentaire: fullComment,
+        ...(especes && /^\d+$/.test(montantPaye.replace(/\s/g, '')) ? { montant_paye: montantPaye.replace(/\s/g, '') } : {}),
       });
 
       const points = res.data?.points_gagnes;
       showToast(
         points != null
-          ? `Merci ! Votre avis ${note}/5 a été publié. +${points} points fidélité 🎁`
+          ? `Merci ! Votre avis ${note}/5 a été publié. +${points} points fidélité `
           : `Merci ! Votre avis ${note}/5 a été publié.`,
         'success'
       );
@@ -132,11 +149,11 @@ export default function EvaluerScreen({ navigation, route }) {
           </View>
 
           <Text style={[styles.noteLabel, { color: theme.primary }]}>
-            {note === 5 && '⭐️ Prestation Exceptionnelle'}
-            {note === 4 && '👍 Très bien'}
-            {note === 3 && '👌 Satisfaisant'}
-            {note === 2 && '⚠️ Décevant'}
-            {note === 1 && '❌ Insatisfaisant'}
+            {note === 5 && 'Prestation Exceptionnelle'}
+            {note === 4 && 'Très bien'}
+            {note === 3 && 'Satisfaisant'}
+            {note === 2 && 'Décevant'}
+            {note === 1 && 'Insatisfaisant'}
           </Text>
         </View>
 
@@ -187,6 +204,28 @@ export default function EvaluerScreen({ navigation, route }) {
             onChangeText={setCommentaire}
           />
         </View>
+
+        {especes && (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+            <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>Montant payé en espèces</Text>
+            <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 10, lineHeight: 17 }}>
+              Confirmez le montant que vous avez réellement remis à l’artisan. Cette information reste confidentielle
+              et garantit la protection de votre prestation par Service Market.
+            </Text>
+            <View style={[styles.montantRow, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>
+              <TextInput
+                style={{ flex: 1, color: theme.textMain, fontSize: 16, fontWeight: '700', height: 46 }}
+                keyboardType="number-pad"
+                value={montantPaye}
+                onChangeText={(v) => setMontantPaye(v.replace(/[^\d]/g, ''))}
+                placeholder="Ex : 15000"
+                placeholderTextColor={theme.textSub}
+                accessibilityLabel="Montant payé en espèces, en francs CFA"
+              />
+              <Text style={{ color: theme.textSub, fontWeight: '700' }}>FCFA</Text>
+            </View>
+          </View>
+        )}
 
         {/* Submit Button */}
         <TouchableOpacity
@@ -271,6 +310,14 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+  montantRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    gap: 8,
   },
   commentInput: {
     borderWidth: 1.5,

@@ -8,23 +8,23 @@ export default function NotFound() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: '#f8fafc',
+      background: 'var(--bg-tertiary)',
       padding: '40px 20px',
       textAlign: 'center'
     }}>
       <div style={{
-        background: 'white',
+        background: 'var(--bg-secondary)',
         borderRadius: 24,
         padding: '48px 32px',
         maxWidth: 500,
         boxShadow: '0 10px 30px rgba(0,0,0,0.03)',
-        border: '1px solid #e2e8f0'
+        border: '1px solid var(--border-light)'
       }}>
         <div style={{
           width: 72,
           height: 72,
           borderRadius: 20,
-          background: '#f1f5f9',
+          background: 'var(--bg-tertiary)',
           color: '#0284c7',
           display: 'flex',
           alignItems: 'center',
@@ -34,10 +34,10 @@ export default function NotFound() {
         }}>
           <i className="bi bi-compass" />
         </div>
-        <h1 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: '#0f172a', fontSize: '2rem', margin: '0 0 10px' }}>
+        <h1 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '2rem', margin: '0 0 10px' }}>
           Page non trouvée
         </h1>
-        <p style={{ color: '#64748b', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
           La page que vous recherchez n'existe pas, a été déplacée ou son adresse a été modifiée.
         </p>
         <Link

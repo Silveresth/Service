@@ -529,7 +529,7 @@ export default function MonAbonnementClient() {
           {/* GRATUIT */}
           <div className={`sub-card ${!isDriveActive ? 'sub-card-active' : ''}`}>
             {!isDriveActive && (
-              <span className="sub-badge-pop" style={{ background: '#f1f5f9', color: '#475569' }}>
+              <span className="sub-badge-pop" style={{ background: 'var(--bg-tertiary)', color: 'var(--text-muted)' }}>
                 Actuel
               </span>
             )}

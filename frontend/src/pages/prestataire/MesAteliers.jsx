@@ -618,7 +618,7 @@ export default function MesAteliers() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#f8fafc' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--bg-tertiary)' }}>
         <i className="bi bi-hourglass-split" style={{ fontSize: '3rem', color: '#0284c7', animation: 'spinRing 1.5s linear infinite' }} />
       </div>
     );
@@ -671,7 +671,7 @@ export default function MesAteliers() {
               </div>
             </div>
             <div className="ma-kpi-card">
-              <div className="ma-kpi-icon" style={{ background: '#f8fafc', color: '#64748b' }}>
+              <div className="ma-kpi-icon" style={{ background: 'var(--bg-tertiary)', color: 'var(--text-muted)' }}>
                 <i className="bi bi-eye-slash" />
               </div>
               <div>
@@ -804,7 +804,7 @@ export default function MesAteliers() {
               <h5 className="ma-map-title">
                 <i className="bi bi-map-fill" style={{ color: '#0284c7' }} /> Vos ateliers sur la carte
               </h5>
-              <div style={{ height: 360, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #e2e8f0' }}>
+              <div style={{ height: 360, borderRadius: 16, overflow: 'hidden', border: '1.5px solid var(--border-light)' }}>
                 <GoogleMapAteliers 
                   ateliers={filteredAteliers} 
                   selectedAtelier={null} 

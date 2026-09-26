@@ -30,6 +30,7 @@ from ..serializers import (
     EvaluationSerializer, CategorieSerializer, AtelierSerializer, PrestataireSerializer,
     MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer
 )
+from ..serializers import apercu_message
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
 from ..taches import lancer
 from .helpers import (
@@ -161,7 +162,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         # Le prix est fixé ensuite par le prestataire (fixer_prix), jamais par le client
         reservation = serializer.save(client=client, montant=0, statut='en_attente')
 
-        # 🔔 Send native FCM push notification to the provider on new booking
+        # Send native FCM push notification to the provider on new booking
         try:
             prestataire_user = reservation.service.prestataire.user
             client_name = self.request.user.get_full_name() or self.request.user.username
@@ -169,7 +170,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             lancer(  # en arrière-plan : ne ralentit plus la création de la réservation
                 send_fcm_push,
                 user=prestataire_user,
-                title="🛎️ Nouvelle réservation !",
+                title="Nouvelle réservation !",
                 body=f"{client_name} vient de réserver votre service « {service_name} ».",
                 data={
                     'type': 'reservation',
@@ -566,18 +567,13 @@ class ReservationViewSet(viewsets.ModelViewSet):
             is_client = reservation.client == client
         except Client.DoesNotExist:
             pass
-        # BUG CORRIGE : l'attribut inverse du OneToOneField Prestataire->Compte
-        # s'appelle 'prestataire_profile' (voir related_name dans models.py),
-        # pas 'prestataire'. hasattr(request.user, 'prestataire') renvoyait
-        # donc TOUJOURS False, ce qui bloquait systematiquement l'acces au
-        # chat cote prestataire (message "Chat indisponible") meme quand la
-        # reservation etait bien confirmee et payee.
+        # Profil prestataire : related_name 'prestataire_profile' sur Compte.
         is_prestataire = hasattr(request.user, 'prestataire_profile') and reservation.service.prestataire.user == request.user
 
         if not (is_client or is_prestataire or request.user.is_staff or request.user.is_superuser or getattr(request.user, 'type_compte', None) == 'admin'):
             return Response({'error': 'Accès refusé'}, status=403)
 
-        # Le chat est désormais toujours disponible, sans restriction sur le statut de la réservation.
+        # Lecture du chat autorisée quel que soit le statut de la réservation.
 
         # Chat fermé aux nouveaux messages si la réservation est terminée ou annulée
         if request.method == 'POST' and reservation.statut in ['terminee', 'annulee']:
@@ -585,11 +581,23 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
 
         if request.method == 'GET':
-            msgs = Message.objects.filter(reservation=reservation).select_related('sender', 'reservation').order_by('id')
+            msgs = (Message.objects.filter(reservation=reservation)
+                    .select_related('sender', 'reservation', 'reply_to__sender').order_by('id'))
             # Rafraîchissement incrémental : ?apres=<id> ne renvoie que les nouveaux messages
             apres = request.query_params.get('apres')
             if apres and str(apres).isdigit():
                 msgs = msgs.filter(id__gt=int(apres))
+            # Accusés de lecture : les messages reçus sont marqués lus à l'ouverture
+            if is_client or is_prestataire:
+                non_lus = Message.objects.filter(reservation=reservation, lu=False).exclude(sender=request.user)
+                if non_lus.update(lu=True):
+                    try:
+                        from channels.layers import get_channel_layer
+                        from asgiref.sync import async_to_sync
+                        async_to_sync(get_channel_layer().group_send)(
+                            f"chat_{reservation.id}", {'type': 'chat_read_receipt', 'reader_id': request.user.id})
+                    except Exception:
+                        pass
             serializer = MessageSerializer(msgs, many=True, context={'request': request})
             return Response(serializer.data)
 
@@ -605,12 +613,19 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Fichier non autorisé ou trop volumineux.'}, status=400)
         contenu = contenu[:4000]
 
+        # Réponse à un message : uniquement un message de la même conversation
+        reply_to = None
+        reply_id = request.data.get('reply_to')
+        if reply_id and str(reply_id).isdigit():
+            reply_to = Message.objects.filter(pk=int(reply_id), reservation=reservation).first()
+
         msg = Message.objects.create(
             reservation=reservation,
             sender=request.user,
             contenu=contenu,
             audio=audio,
-            image=image
+            image=image,
+            reply_to=reply_to,
         )
 
         # Determine the recipient
@@ -656,6 +671,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
                         'image_url': image_url,
                         'audio_url': audio_url,
                         'lu': msg.lu,
+                        'reponse_a': apercu_message(reply_to),
                     }
                 )
 
@@ -673,23 +689,23 @@ class ReservationViewSet(viewsets.ModelViewSet):
         except Exception as e:
             logger.error(f"Error broadcasting message #{msg.id} to channels: {e}")
 
-        # 🔔 Send FCM push to the OTHER party (like WhatsApp)
+        # Notification push à l'autre partie
         try:
             sender = request.user
             sender_name = sender.get_full_name() or sender.username
             if contenu.strip():
                 preview = contenu[:60] + ('…' if len(contenu) > 60 else '')
             elif audio:
-                preview = '🎤 Note vocale'
+                preview = 'Message vocal'
             elif image:
-                preview = '📷 Photo/Vidéo'
+                preview = 'Photo'
             else:
                 preview = 'Nouveau message'
 
             lancer(  # en arrière-plan : l'envoi du message n'attend plus Firebase
                 send_fcm_push,
                 user=recipient_user,
-                title=f'💬 {sender_name}',
+                title=sender_name,
                 body=preview,
                 data={
                     'type': 'message',
@@ -701,6 +717,31 @@ class ReservationViewSet(viewsets.ModelViewSet):
             logger.error(f"FCM push failed for message #{msg.id}: {e}")
 
         return Response(MessageSerializer(msg, context={'request': request}).data, status=201)
+
+    @action(detail=True, methods=['post'], url_path='messages/supprimer', permission_classes=[permissions.IsAuthenticated])
+    def supprimer_message(self, request, pk=None):
+        """Supprimer pour tout le monde : son propre message, dans l'heure qui suit l'envoi."""
+        reservation = self.get_object()
+        message_id = request.data.get('message_id')
+        if not str(message_id or '').isdigit():
+            return Response({'error': 'Message introuvable.'}, status=404)
+        msg = Message.objects.filter(pk=int(message_id), reservation=reservation, sender=request.user).first()
+        if not msg:
+            return Response({'error': 'Vous ne pouvez supprimer que vos propres messages.'}, status=403)
+        from datetime import timedelta
+        if timezone.now() - msg.date_envoi > timedelta(hours=1):
+            return Response({'error': "Un message ne peut plus être supprimé plus d'une heure après son envoi."}, status=400)
+        msg.supprime = True
+        msg.contenu = ''
+        msg.save(update_fields=['supprime', 'contenu'])
+        try:
+            from channels.layers import get_channel_layer
+            from asgiref.sync import async_to_sync
+            async_to_sync(get_channel_layer().group_send)(
+                f"chat_{reservation.id}", {'type': 'chat_message_deleted', 'id': msg.id})
+        except Exception as e:
+            logger.error(f"Suppression du message {msg.id} non diffusée : {e}")
+        return Response({'ok': True, 'id': msg.id})
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def evaluer(self, request, pk=None):
@@ -714,9 +755,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if reservation.client != client:
             return Response({'error': 'Vous ne pouvez pas évaluer cette réservation'}, status=403)
 
-        # On n'évalue qu'une prestation terminée : auparavant, évaluer une
-        # réservation « confirmée » la clôturait et libérait les fonds, en
-        # contournant les règles de fin de mission (ex. paiement en espèces).
+        # Évaluation possible uniquement après la fin de la prestation.
         if reservation.statut != 'terminee':
             return Response({'error': 'Vous ne pouvez évaluer qu\'une prestation terminée.'}, status=400)
 
@@ -731,9 +770,39 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Note invalide (1 à 5)'}, status=400)
         commentaire = str(request.data.get('commentaire', ''))[:2000]
 
+        # Paiement en espèces : le client confirme le montant réellement payé
+        champs = ['evaluation']
+        montant_paye = request.data.get('montant_paye')
+        est_especes = str(reservation.moyen_paiement or '').lower() in ('cash', 'espèces', 'especes', 'espece')
+        if est_especes and montant_paye not in (None, ''):
+            try:
+                montant_paye = int(str(montant_paye).replace(' ', ''))
+            except (TypeError, ValueError):
+                return Response({'error': 'Montant payé invalide.'}, status=400)
+            if not (0 < montant_paye <= 5_000_000):
+                return Response({'error': 'Montant payé invalide.'}, status=400)
+            reservation.montant_declare_client = montant_paye
+            champs.append('montant_declare_client')
+            prix_fixe = float(reservation.montant or 0)
+            ecart = montant_paye - prix_fixe
+            if ecart >= max(500, prix_fixe * 0.05):
+                reservation.ecart_prix_signale = True
+                champs.append('ecart_prix_signale')
+                from .helpers import taux_commission
+                taux = taux_commission(reservation.service.prestataire)
+                manque = round(ecart * taux)
+                from django.contrib.auth import get_user_model
+                for admin in get_user_model().objects.filter(is_staff=True):
+                    create_notification(
+                        admin,
+                        f"Écart de prix (espèces) sur la réservation #{reservation.id} : prix déclaré "
+                        f"{int(prix_fixe)} FCFA, payé selon le client {montant_paye} FCFA. "
+                        f"Commission non perçue estimée : {manque} FCFA.",
+                        'paiement')
+
         evaluation = Evaluation.objects.create(note=note, commentaire=commentaire)
         reservation.evaluation = evaluation
-        reservation.save(update_fields=['evaluation'])
+        reservation.save(update_fields=champs)
         return Response({
             'message': 'Évaluation créée',
             'note': note,
@@ -770,7 +839,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             import threading
             threading.Thread(target=send_fcm_push, daemon=True, kwargs={
                 'user': destinataire,
-                'title': f"📞 Appel de {nom_appelant}",
+                'title': f"Appel de {nom_appelant}",
                 'body': f"Au sujet de « {reservation.service.nom} ». Touchez pour répondre.",
                 'data': {'type': 'call', 'reservation_id': str(reservation.id), 'caller_name': nom_appelant},
                 'appel': True,
@@ -919,10 +988,7 @@ class EvaluationViewSet(viewsets.ModelViewSet):
         if service_id:
             qs = qs.filter(reservation__service_id=service_id)
 
-        # Filtre optionnel par prestataire (utilisé par la page profil prestataire).
-        # AVANT : ce paramètre était totalement ignoré, donc /evaluations/?prestataire=<id>
-        # renvoyait TOUTES les évaluations de la plateforme, peu importe le prestataire
-        # demandé — chaque page profil affichait donc les mêmes avis/note pour tout le monde.
+        # Filtre optionnel par prestataire (page profil prestataire).
         prestataire_id = self.request.query_params.get('prestataire')
         if prestataire_id:
             qs = qs.filter(reservation__service__prestataire_id=prestataire_id)
@@ -955,11 +1021,7 @@ class EvaluationViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def mes_evaluations(self, request):
-        # Avant : retournait self.get_queryset(), c'est-à-dire TOUTES les
-        # évaluations de la plateforme, peu importe l'utilisateur connecté.
-        # On filtre maintenant réellement sur les évaluations qui concernent
-        # l'utilisateur courant (en tant que client qui a évalué, ou
-        # prestataire qui a été évalué).
+        # Évaluations qui concernent l'utilisateur connecté (données ou reçues).
         user = request.user
         if hasattr(user, 'prestataire_profile'):
             evaluations = Evaluation.objects.filter(
@@ -1003,16 +1065,23 @@ class SmartMatchViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['post'])
     def match(self, request):
         data = request.data
-        client_lat = float(data.get('lat', 6.125))
-        client_lon = float(data.get('lon', 1.232))
+        try:
+            client_lat = float(data.get('lat', 6.125))
+            client_lon = float(data.get('lon', 1.232))
+        except (TypeError, ValueError):
+            return Response({'error': 'Position GPS invalide.'}, status=400)
+        if not (-90 <= client_lat <= 90 and -180 <= client_lon <= 180):
+            return Response({'error': 'Position GPS invalide.'}, status=400)
         budget_max = data.get('budget_max', 20000)
         categories = data.get('categories', [])
+        if not isinstance(categories, (list, tuple)):
+            categories = [categories]
 
-        # Distance filter
+        # Rayon choisi librement par le client (1 à 200 km)
         distance_max = data.get('distance_max', 20.0)
         try:
-            distance_max = float(distance_max)
-        except Exception:
+            distance_max = min(max(float(distance_max), 1.0), 200.0)
+        except (TypeError, ValueError):
             distance_max = 20.0
 
         mieux_note = bool(data.get('mieux_note', False))
@@ -1043,10 +1112,11 @@ class SmartMatchViewSet(viewsets.ViewSet):
         services = Service.objects.filter(disponibilite=True).select_related('prestataire', 'categorie')
 
         # Categories normalization
+        # Les catégories peuvent arriver sous forme d'identifiants (nombres) ou de noms
         categories_norm = [
-            (c or '').strip().lower()
+            str(c).strip().lower()
             for c in (categories or [])
-            if (c or '').strip()
+            if c is not None and str(c).strip() and not str(c).strip().isdigit()
         ]
 
         def normalize_accents(text):
@@ -1075,6 +1145,29 @@ class SmartMatchViewSet(viewsets.ViewSet):
             'client_lon': client_lon,
         }
 
+        # Statistiques calculées une seule fois par prestataire (et non plus à chaque service)
+        from django.db.models import Avg as _Avg, Count as _Count, Q as _Q
+        note_globale = Evaluation.objects.aggregate(m=_Avg('note'))['m']
+        note_globale = float(note_globale) if note_globale is not None else 3.5
+        stats_cache = {}
+
+        def stats_prestataire(prestataire_id):
+            if prestataire_id not in stats_cache:
+                st = Reservation.objects.filter(service__prestataire_id=prestataire_id).aggregate(
+                    total=_Count('id'),
+                    terminees=_Count('id', filter=_Q(statut='terminee')),
+                    note=_Avg('evaluation__note'),
+                )
+                stats_cache[prestataire_id] = (
+                    float(st['note']) if st['note'] is not None else note_globale,
+                    (st['terminees'] / st['total']) if st['total'] else 1.0,
+                )
+            return stats_cache[prestataire_id]
+
+        services_par_prestataire = {}
+        for s in services:
+            services_par_prestataire.setdefault(s.prestataire_id, []).append(s)
+
         def calculate_matches(d_max):
             matches_dict = {}
             # Filter ateliers in DB using the distance calculated in DB
@@ -1087,7 +1180,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
                 if distance_km <= 0:
                     distance_km = 0.01
 
-                prest_services = services.filter(prestataire=prestataire)
+                prest_services = services_par_prestataire.get(prestataire.id, [])
 
                 if categories_ids_clean or categories_norm_clean:
                     prest_services = [
@@ -1097,21 +1190,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
                     ]
 
                 for service in prest_services:
-                    # Note moyenne of the prestataire (0..5)
-                    avg = Evaluation.objects.filter(reservation__service__prestataire=prestataire).aggregate(_avg=Sum('note'))['_avg']
-                    nb = Evaluation.objects.filter(reservation__service__prestataire=prestataire).count()
-
-                    if nb and avg is not None:
-                        note_avg = float(avg) / float(nb)
-                    else:
-                        global_avg = Evaluation.objects.aggregate(_ga=Sum('note'))['_ga']
-                        global_nb = Evaluation.objects.count()
-                        note_avg = (float(global_avg) / float(global_nb)) if (global_nb and global_avg is not None) else 3.5
-
-                    # Completion rate of the prestataire (0..1)
-                    total_res = Reservation.objects.filter(service__prestataire=prestataire).count()
-                    completed_res = Reservation.objects.filter(service__prestataire=prestataire, statut='terminee').count()
-                    completion_rate = float(completed_res) / float(total_res) if total_res > 0 else 1.0
+                    note_avg, completion_rate = stats_prestataire(prestataire.id)
 
                     # Weighted score formula: Score = (Note moyenne × 0.4) + (Taux de complétion × 0.3) - (Distance en km × 0.3)
                     final_score = (note_avg * 0.4) + (completion_rate * 0.3) - (distance_km * 0.3)
@@ -1357,16 +1436,28 @@ class SmartMatchViewSet(viewsets.ViewSet):
             parsed_filters = self._local_nlp_parse(query, existing_cats)
 
         # 2. Exécuter le matching à partir des filtres extraits
-        categories = parsed_filters.get('categories', [])
+        categories = parsed_filters.get('categories') or []
+        if not isinstance(categories, (list, tuple)):
+            categories = [categories]
+        # Catégorie choisie dans l'application : prioritaire sur l'interprétation du texte
+        categories_client = request.data.get('categories') or []
+        if isinstance(categories_client, (list, tuple)) and categories_client:
+            categories = list(categories) + list(categories_client)
         budget_max = parsed_filters.get('budget_max')
-        distance_max = parsed_filters.get('distance_max', 20.0)
+        # Rayon réglé par le client (curseur) prioritaire sur celui déduit du texte
+        distance_max = request.data.get('distance_max') or parsed_filters.get('distance_max') or 20.0
         mieux_note = bool(parsed_filters.get('mieux_note', False))
         disponibilite = parsed_filters.get('disponibilite')
 
         try:
-            distance_max = float(distance_max) if distance_max is not None else 20.0
-        except Exception:
+            distance_max = min(max(float(distance_max), 1.0), 200.0)
+        except (TypeError, ValueError):
             distance_max = 20.0
+        try:
+            client_lat, client_lon = float(client_lat), float(client_lon)
+        except (TypeError, ValueError):
+            return Response({'error': 'Position GPS invalide.'}, status=400)
+        parsed_filters['distance_max'] = distance_max
 
         def normalize_accents(text):
             if not text:
@@ -1375,8 +1466,11 @@ class SmartMatchViewSet(viewsets.ViewSet):
             normalized = unicodedata.normalize('NFKD', str(text))
             return "".join([c for c in normalized if not unicodedata.combining(c)]).strip().lower()
 
-        categories_norm_clean = [normalize_accents(c) for c in categories if (c or '').strip()]
-        
+        categories_norm_clean = [
+            normalize_accents(c) for c in categories
+            if c is not None and str(c).strip() and not str(c).strip().isdigit()
+        ]
+
         categories_ids_clean = set()
         for cat in Categorie.objects.all():
             cat_name_norm = normalize_accents(cat.nom)
@@ -1394,6 +1488,21 @@ class SmartMatchViewSet(viewsets.ViewSet):
         
         if disponibilite is True:
             ateliers = ateliers.filter(prestataire__statut_activite='disponible')
+
+        services_par_prestataire = {}
+        for s in services:
+            services_par_prestataire.setdefault(s.prestataire_id, []).append(s)
+
+        # Notes moyennes calculées en une requête (au lieu de 3 requêtes par service)
+        from django.db.models import Avg as _Avg
+        note_globale = Evaluation.objects.aggregate(m=_Avg('note'))['m']
+        note_globale = float(note_globale) if note_globale is not None else 3.5
+        notes_services = {
+            row['service_id']: float(row['m'])
+            for row in Reservation.objects.filter(evaluation__isnull=False)
+            .values('service_id').annotate(m=_Avg('evaluation__note'))
+            if row['m'] is not None
+        }
 
         # Extract significant words from user query for text relevance scoring
         query_words = [w for w in normalize_accents(query).split() if len(w) >= 3 and w not in ["les", "des", "une", "pour", "dans", "avec", "chez", "sur", "par", "bon"]]
@@ -1415,7 +1524,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
                     continue
 
                 distance_score = max(0.0, 1.0 - (distance_km / (d_max or 1.0)))
-                prest_services = services.filter(prestataire=prestataire)
+                prest_services = services_par_prestataire.get(prestataire.id, [])
 
                 if categories_ids_clean or categories_norm_clean:
                     prest_services = [
@@ -1450,15 +1559,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
                                 match_count += 1
                         text_score = match_count / len(query_words)
 
-                    avg = Evaluation.objects.filter(reservation__service=service).aggregate(_avg=Sum('note'))['_avg']
-                    nb = Evaluation.objects.filter(reservation__service=service).count()
-
-                    if nb and avg is not None:
-                        note_avg = float(avg) / float(nb)
-                    else:
-                        global_avg = Evaluation.objects.aggregate(_ga=Sum('note'))['_ga']
-                        global_nb = Evaluation.objects.count()
-                        note_avg = (float(global_avg) / float(global_nb)) if (global_nb and global_avg is not None) else 3.5
+                    note_avg = notes_services.get(service.id, note_globale)
 
                     note_score = max(0.0, min(note_avg / 5.0, 1.0))
                     prix_score = prix_norm

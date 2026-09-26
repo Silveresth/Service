@@ -137,7 +137,7 @@ export default function AdminAllSignalements() {
                           <span className="badge bg-danger" style={{ fontSize: '0.72rem', padding: '4px 8px' }}>{r.motif}</span>
                         </td>
                         <td>
-                          <div style={{ maxWidth: 320, fontSize: '0.82rem', color: '#475569', wordBreak: 'break-word', lineHeight: 1.4 }}>
+                          <div style={{ maxWidth: 320, fontSize: '0.82rem', color: 'var(--text-muted)', wordBreak: 'break-word', lineHeight: 1.4 }}>
                             {r.justification}
                           </div>
                         </td>

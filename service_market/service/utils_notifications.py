@@ -45,13 +45,13 @@ def _send_sms_twilio(telephone, message):
         to_number = _normalize_phone(telephone)
         sms_body = message[:157] + '…' if len(message) > 160 else message
         TwilioClient(sid, token).messages.create(body=sms_body, from_=from_number, to=to_number)
-        logger.info(f"📲 [SMS Twilio] Envoyé au {to_number}")
+        logger.info(f"[SMS Twilio] Envoyé au {to_number}")
         return True
     except ImportError:
-        logger.warning("📦 twilio non installé. Installer avec : pip install twilio")
+        logger.warning("twilio non installé. Installer avec : pip install twilio")
         return False
     except Exception as e:
-        logger.error(f"📲 [SMS Twilio] Échec : {e}")
+        logger.error(f"[SMS Twilio] Échec : {e}")
         return False
 
 
@@ -73,10 +73,10 @@ def _send_sms_semoa(telephone, message):
             timeout=10
         )
         resp.raise_for_status()
-        logger.info(f"📲 [SMS Semoa] Envoyé au {to_number}")
+        logger.info(f"[SMS Semoa] Envoyé au {to_number}")
         return True
     except Exception as e:
-        logger.error(f"📲 [SMS Semoa] Échec : {e}")
+        logger.error(f"[SMS Semoa] Échec : {e}")
         return False
 
 
@@ -107,7 +107,7 @@ def create_notification(user, message, notif_type='systeme'):
                 body = (
                     f"Bonjour {user.first_name or user.username},\n\n"
                     f"Vous avez reçu une nouvelle notification sur Service Market :\n"
-                    f"👉 {message}\n\n"
+                    f"{message}\n\n"
                     f"Pour répondre ou en savoir plus, connectez-vous à la plateforme.\n\n"
                     f"L'équipe Service Market"
                 )

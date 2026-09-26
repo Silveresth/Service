@@ -18,9 +18,15 @@
   --bg-trust-box:      #f0fdf4;
   --border-trust-box:  #bbf7d0;
   --text-trust-box:    #166534;
-  --bg-warn-box:       #fffgfa;
+  --bg-warn-box:       #fffbeb;
   --border-warn-box:   #fef3c7;
   --text-warn-box:     #9a3412;
+  /* Surfaces communes (utilisées par de nombreux composants, jamais définies jusqu'ici :
+     le mode sombre retombait donc sur des fonds blancs) */
+  --bg-primary:        #f1f5f9;
+  --bg-secondary:      #ffffff;
+  --bg-tertiary:       #f8fafc;
+  --border-light:      #e2e8f0;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -70,6 +76,10 @@ body {
   --bg-warn-box:       rgba(217, 119, 6, 0.15);
   --border-warn-box:   rgba(245, 158, 11, 0.25);
   --text-warn-box:     #fbbf24;
+  --bg-primary:        #090d16;
+  --bg-secondary:      #0f172a;
+  --bg-tertiary:       #1e293b;
+  --border-light:      #1e293b;
 }
 
 :root[data-theme="dark"] body {

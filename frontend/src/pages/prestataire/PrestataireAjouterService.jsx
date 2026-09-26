@@ -488,7 +488,7 @@ export default function PrestataireAjouterService() {
 
                 <div style={{ marginTop: 24, borderTop: '1px solid #f1f5f9', paddingTop: 18 }}>
                   <label className="pas-label" style={{ fontWeight: 700 }}>Galerie de photos du service (Optionnel)</label>
-                  <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '4px 0 12px' }}>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '4px 0 12px' }}>
                     Ajoutez d'autres photos sous différents angles pour mieux présenter votre réalisation.
                   </p>
                   
@@ -497,7 +497,7 @@ export default function PrestataireAjouterService() {
                     <div onClick={() => document.getElementById('pas-gallery-input').click()} style={{
                       width: 80, height: 80, border: '2px dashed #cbd5e1', borderRadius: 12,
                       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                      cursor: 'pointer', color: '#64748b'
+                      cursor: 'pointer', color: 'var(--text-muted)'
                     }}>
                       <input type="file" id="pas-gallery-input" hidden multiple accept="image/*" onChange={handleMultipleImages} />
                       <i className="bi bi-plus-lg" style={{ fontSize: '1.4rem' }} />
@@ -506,7 +506,7 @@ export default function PrestataireAjouterService() {
 
                     {/* Existing uploaded gallery images */}
                     {existingGallery.map(img => (
-                      <div key={img.id} style={{ position: 'relative', width: 80, height: 80, borderRadius: 12, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                      <div key={img.id} style={{ position: 'relative', width: 80, height: 80, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border-light)' }}>
                         <img src={img.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         <button type="button" onClick={() => removeExistingGalleryImage(img.id)} style={{
                           position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: '50%',
@@ -520,7 +520,7 @@ export default function PrestataireAjouterService() {
 
                     {/* New selected files */}
                     {galleryFiles.map((file, idx) => (
-                      <div key={idx} style={{ position: 'relative', width: 80, height: 80, borderRadius: 12, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                      <div key={idx} style={{ position: 'relative', width: 80, height: 80, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border-light)' }}>
                         <img src={URL.createObjectURL(file)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         <button type="button" onClick={() => removeGalleryFile(idx)} style={{
                           position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: '50%',

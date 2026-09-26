@@ -146,7 +146,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
   if (!service) {
     return (
       <View style={[styles.centerLoading, { backgroundColor: theme.bg }]}>
-        <Text style={{ fontSize: 44, marginBottom: 12 }}>⚠️</Text>
+        <Ionicons name="alert-circle-outline" size={44} color={theme.textSub} style={{ marginBottom: 12 }} />
         <Text style={[styles.errorTitle, { color: theme.textMain }]}>Service introuvable</Text>
         <TouchableOpacity
           style={[styles.backBtn, { backgroundColor: theme.primary, marginTop: 16 }]}

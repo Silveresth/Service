@@ -1,35 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Animated,
-  PanResponder,
-  Dimensions,
-} from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Animated, PanResponder, Dimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 import { wrapApp } from './src/services/monitoring';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { NotificationProvider } from './src/context/NotificationContext';
+import RootNavigator from './src/navigation/RootNavigator';
+import Onboarding from './src/components/Onboarding';
+import ChatbotModal from './src/components/ChatbotModal';
+import ChatbotAvatar from './src/components/ChatbotAvatar';
 
 // Garde le splash natif affiché pendant le chargement initial (session, onboarding)
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions?.({ duration: 250, fade: true });
-
-// Providers
-import { ThemeProvider, useTheme } from './src/context/ThemeContext';
-import { AuthProvider, useAuth } from './src/context/AuthContext';
-import { NotificationProvider } from './src/context/NotificationContext';
-
-// Navigation
-import RootNavigator from './src/navigation/RootNavigator';
-
-// Components
-import Onboarding from './src/components/Onboarding';
-import ChatbotModal from './src/components/ChatbotModal';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -86,18 +72,17 @@ function DraggableChatbotButton({ onPress, theme }) {
       {...panResponder.panHandlers}
     >
       <TouchableOpacity
-        style={[styles.floatingChatbotBtn, { backgroundColor: theme.primary }]}
+        style={styles.floatingChatbotBtn}
         onPress={() => {
           if (!isDragging.current) {
             onPress();
           }
         }}
         activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Ouvrir l’assistant Service Market"
       >
-        <View style={styles.botIconContent}>
-          <Text style={styles.botBrandText}>SM</Text>
-          <Ionicons name="sparkles" size={11} color="#ffffff" style={styles.sparkleIcon} />
-        </View>
+        <ChatbotAvatar size={58} enLigne />
       </TouchableOpacity>
     </Animated.View>
   );
@@ -183,33 +168,15 @@ const styles = StyleSheet.create({
     zIndex: 9999,
   },
   floatingChatbotBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: '#0b1329',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.3,
     shadowRadius: 10,
     elevation: 10,
-    borderWidth: 2,
-    borderColor: '#ffffff',
-  },
-  botIconContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  botBrandText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  sparkleIcon: {
-    position: 'absolute',
-    top: -6,
-    right: -10,
   },
 });

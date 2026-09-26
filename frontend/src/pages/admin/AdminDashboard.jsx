@@ -162,10 +162,10 @@ export default function AdminDashboard() {
 
       // ── KPI cards ─────────────────────────────────────────────
       const kpis = [
-        { label: 'Utilisateurs',   value: stats.total_comptes,       icon: '👥', color: '#0284c7', bg: '#e0f2fe' },
-        { label: 'Services actifs', value: stats.total_services,      icon: '💼', color: '#10b981', bg: '#d1fae5' },
-        { label: 'Réservations',    value: stats.total_reservations,  icon: '📅', color: '#f59e0b', bg: '#fef3c7' },
-        { label: 'Prestataires',    value: stats.total_prestataires,  icon: '🏆', color: '#8b5cf6', bg: '#ede9fe' },
+        { label: 'Utilisateurs',   value: stats.total_comptes, color: '#0284c7', bg: '#e0f2fe' },
+        { label: 'Services actifs', value: stats.total_services, color: '#10b981', bg: '#d1fae5' },
+        { label: 'Réservations',    value: stats.total_reservations, color: '#f59e0b', bg: '#fef3c7' },
+        { label: 'Prestataires',    value: stats.total_prestataires, color: '#8b5cf6', bg: '#ede9fe' },
       ];
       const cardW = (contentW - 12) / 4;
       const cardY = 76;
@@ -181,7 +181,8 @@ export default function AdminDashboard() {
         // Icon bg
         setFill(k.bg); doc.roundedRect(x + 5, cardY + 7, 12, 12, 2, 2, 'F');
         // Icon
-        doc.setFontSize(8); doc.text(k.icon, x + 11, cardY + 15, { align: 'center' });
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); setTextCol(k.color);
+        doc.text(k.label[0], x + 11, cardY + 15, { align: 'center' });
         // Value
         doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
         setTextCol('#0c2340');
@@ -677,10 +678,10 @@ export default function AdminDashboard() {
 
       // ── Numérotation pages ────────────────────────────────────
       doc.save(`rapport_SM_${annee}_${String(mois).padStart(2,'0')}.pdf`);
-      setPdfMsg('✅ Rapport téléchargé !');
+      setPdfMsg('Rapport téléchargé !');
     } catch(e) {
       console.error(e);
-      setPdfMsg('❌ Erreur lors de la génération du PDF.');
+      setPdfMsg('Erreur lors de la génération du PDF.');
     } finally {
       setPdfLoading(false);
     }
@@ -708,7 +709,7 @@ export default function AdminDashboard() {
     <div className="admin-page">
       <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', minHeight:'60vh', gap:16 }}>
         <div className="admin-loading-spinner"></div>
-        <p style={{ color:'#64748b', fontWeight:500 }}>Chargement du dashboard…</p>
+        <p style={{ color: 'var(--text-muted)', fontWeight:500 }}>Chargement du dashboard…</p>
       </div>
     </div>
   );
@@ -734,7 +735,7 @@ export default function AdminDashboard() {
         <div className="adash-hero">
           <div className="adash-hero-inner">
             <div>
-              <h1>⚡ Dashboard Admin</h1>
+              <h1>Dashboard Admin</h1>
               <p>Vue d'ensemble en temps réel — Service Market Togo</p>
             </div>
             <div className="adash-hero-btns">
@@ -915,7 +916,7 @@ export default function AdminDashboard() {
         <div className="adash-section" style={{ marginTop:28 }}>
           <div className="adash-section-title"><i className="bi bi-file-earmark-pdf-fill"></i>Rapport mensuel</div>
           <div className="adash-pdf">
-            <div className="adash-pdf-icon">📊</div>
+            <div className="adash-pdf-icon"></div>
             <div style={{ flex:1 }}>
               <div className="adash-pdf-title">Télécharger le rapport PDF</div>
               <div className="adash-pdf-sub">Statistiques complètes, revenus et activité de la plateforme</div>
@@ -998,7 +999,7 @@ export default function AdminDashboard() {
                       <tr key={s.id}>
                         <td style={{ fontWeight:700 }}>{s.nom}</td>
                         <td style={{ color:'#0284c7', fontWeight:700 }}>{Number(s.prix).toLocaleString()} F</td>
-                        <td style={{ fontSize:'.8rem', color:'#64748b' }}>
+                        <td style={{ fontSize:'.8rem', color: 'var(--text-muted)' }}>
                           {(`${s.prestataire?.user?.first_name||''} ${s.prestataire?.user?.last_name||''}`).trim() || s.prestataire?.user?.username || '—'}
                         </td>
                       </tr>

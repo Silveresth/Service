@@ -285,7 +285,7 @@ export default function Reserver() {
     <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f0f8ff' }}>
       <style>{`.rv-spinner{width:44px;height:44px;border-radius:50%;border:4px solid #e0f2fe;border-top-color:#0284c7;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}`}</style>
       <div className="rv-spinner"></div>
-      <p style={{ color: '#64748b', fontWeight: 600 }}>Chargement de la réservation…</p>
+      <p style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Chargement de la réservation…</p>
     </div>
   );
 
@@ -478,7 +478,7 @@ export default function Reserver() {
       <div className="rv-page" style={{ background: '#f0f8ff', minHeight: '75vh', paddingBottom: 80 }}>
         <div className="container" style={{ paddingTop: 36 }}>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 28, fontSize: '0.85rem', color: '#64748b', fontWeight: 500 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 28, fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>
             <Link to="/" style={{ color: '#0284c7', textDecoration: 'none' }}>Accueil</Link>
             <i className="bi bi-chevron-right" style={{ fontSize: '0.7rem' }} />
             <Link to="/services" style={{ color: '#0284c7', textDecoration: 'none' }}>Services</Link>
@@ -555,8 +555,8 @@ export default function Reserver() {
 
                   {etape === 'type' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
-                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 20 }}>Type de demande</h4>
-                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 24 }}>Avez-vous besoin d'une intervention immédiate ou souhaitez-vous la planifier ?</p>
+                      <h4 style={{ fontWeight: 800, color: 'var(--text-dark)', marginBottom: 20 }}>Type de demande</h4>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: 24 }}>Avez-vous besoin d'une intervention immédiate ou souhaitez-vous la planifier ?</p>
                       
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>
                         <div className={`custom-radio ${typeDemande === 'urgente' ? 'active' : ''}`} onClick={() => setTypeDemande('urgente')}>
@@ -564,8 +564,8 @@ export default function Reserver() {
                             <i className="bi bi-lightning-charge-fill" />
                           </div>
                           <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Intervention urgente</div>
-                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Dès que possible</div>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-dark)' }}>Intervention urgente</div>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Dès que possible</div>
                           </div>
                           <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${typeDemande === 'urgente' ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {typeDemande === 'urgente' && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
@@ -577,8 +577,8 @@ export default function Reserver() {
                             <i className="bi bi-calendar-event-fill" />
                           </div>
                           <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Intervention programmée</div>
-                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Choisissez une date et heure</div>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-dark)' }}>Intervention programmée</div>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Choisissez une date et heure</div>
                           </div>
                           <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${typeDemande === 'programmee' ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {typeDemande === 'programmee' && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
@@ -586,8 +586,8 @@ export default function Reserver() {
                         </div>
                       </div>
 
-                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 20 }}>Mode de déplacement</h4>
-                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 24 }}>Qui doit se déplacer pour effectuer ou recevoir ce service ?</p>
+                      <h4 style={{ fontWeight: 800, color: 'var(--text-dark)', marginBottom: 20 }}>Mode de déplacement</h4>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: 24 }}>Qui doit se déplacer pour effectuer ou recevoir ce service ?</p>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                         <div className={`custom-radio ${!clientSeDeplace ? 'active' : ''}`} onClick={() => setClientSeDeplace(false)}>
@@ -595,8 +595,8 @@ export default function Reserver() {
                             <i className="bi bi-truck" />
                           </div>
                           <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Le prestataire se déplace chez moi</div>
-                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Le prestataire se rendra à l'adresse que vous indiquerez</div>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-dark)' }}>Le prestataire se déplace chez moi</div>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Le prestataire se rendra à l'adresse que vous indiquerez</div>
                           </div>
                           <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${!clientSeDeplace ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {!clientSeDeplace && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
@@ -608,8 +608,8 @@ export default function Reserver() {
                             <i className="bi bi-shop" />
                           </div>
                           <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0c2340' }}>Je me déplacerai chez le prestataire</div>
-                            <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Vous vous déplacerez dans l'atelier/boutique du prestataire</div>
+                            <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-dark)' }}>Je me déplacerai chez le prestataire</div>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Vous vous déplacerez dans l'atelier/boutique du prestataire</div>
                           </div>
                           <div style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${clientSeDeplace ? '#0284c7' : '#cbd5e1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {clientSeDeplace && <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7' }} />}
@@ -737,7 +737,7 @@ export default function Reserver() {
                       )}
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
-                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
                         <button disabled={!selDate || !selHeure} onClick={handleNext} style={{ 
@@ -762,8 +762,8 @@ export default function Reserver() {
 
                   {etape === 'probleme' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
-                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 8 }}>Sélectionnez votre problème</h4>
-                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>Aidez-nous à mieux comprendre votre besoin.</p>
+                      <h4 style={{ fontWeight: 800, color: 'var(--text-dark)', marginBottom: 8 }}>Sélectionnez votre problème</h4>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: 20 }}>Aidez-nous à mieux comprendre votre besoin.</p>
 
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
                         {currentProblems.map(prob => {
@@ -782,7 +782,7 @@ export default function Reserver() {
                       </div>
 
                       <div>
-                        <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: '#0c2340', marginBottom: 8 }}>Description (Optionnel)</label>
+                        <label style={{ display: 'block', fontWeight: 800, fontSize: '0.85rem', color: 'var(--text-dark)', marginBottom: 8 }}>Description (Optionnel)</label>
                         <textarea rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Décrivez votre problème en détail..."
                           style={{ width: '100%', padding: '14px', border: '1.5px solid #cbd5e1', borderRadius: 14, outline: 'none', resize: 'vertical', fontSize: '0.9rem', fontFamily: 'inherit' }}
                           onFocus={e => e.target.style.borderColor = '#0284c7'} onBlur={e => e.target.style.borderColor = '#cbd5e1'} />
@@ -792,7 +792,7 @@ export default function Reserver() {
                         <button onClick={() => {
                           if (typeDemande === 'urgente') setEtape('type');
                           else setEtape('calendrier');
-                        }} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        }} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
                         <button onClick={handleNext} disabled={selectedProblems.length === 0 && !description.trim()} style={{ padding: '13px 32px', borderRadius: 14, border: 'none', background: (selectedProblems.length === 0 && !description.trim()) ? '#e2e8f0' : 'linear-gradient(135deg,#0c2340,#0284c7)', color: (selectedProblems.length === 0 && !description.trim()) ? '#94a3b8' : '#fff', fontWeight: 800, fontSize: '0.92rem', cursor: (selectedProblems.length === 0 && !description.trim()) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -821,14 +821,14 @@ export default function Reserver() {
 
                           <div style={{ display: 'flex', gap: 12, marginBottom: '12px' }}>
                             <div style={{ flex: 1 }}>
-                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: '#64748b', marginBottom: 4 }}>Latitude</label>
+                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: 4 }}>Latitude</label>
                               <input type="text" readOnly value={latitude} placeholder="Non détectée" 
-                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: '#334155' }} />
+                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: 'var(--bg-tertiary)', cursor: 'not-allowed', fontSize: '0.85rem', color: 'var(--text-dark)' }} />
                             </div>
                             <div style={{ flex: 1 }}>
-                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: '#64748b', marginBottom: 4 }}>Longitude</label>
+                              <label style={{ display: 'block', fontWeight: 700, fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: 4 }}>Longitude</label>
                               <input type="text" readOnly value={longitude} placeholder="Non détectée"
-                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: '#f1f5f9', cursor: 'not-allowed', fontSize: '0.85rem', color: '#334155' }} />
+                                style={{ width: '100%', padding: '10px 12px', border: '1.5px solid #cbd5e1', borderRadius: '10px', background: 'var(--bg-tertiary)', cursor: 'not-allowed', fontSize: '0.85rem', color: 'var(--text-dark)' }} />
                             </div>
                           </div>
 
@@ -847,7 +847,7 @@ export default function Reserver() {
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
-                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
                         <button disabled={!lieu.trim() || !latitude || !longitude} onClick={handleNext} style={{ 
@@ -872,8 +872,8 @@ export default function Reserver() {
 
                   {etape === 'medias' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
-                      <h4 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 8 }}>Ajouter des photos (Optionnel)</h4>
-                      <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: 20 }}>Ajoutez jusqu'à 3 photos pour montrer le problème.</p>
+                      <h4 style={{ fontWeight: 800, color: 'var(--text-dark)', marginBottom: 8 }}>Ajouter des photos (Optionnel)</h4>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: 20 }}>Ajoutez jusqu'à 3 photos pour montrer le problème.</p>
                       
                       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
                         {photos.map((file, idx) => (
@@ -883,7 +883,7 @@ export default function Reserver() {
                           </div>
                         ))}
                         {photos.length < 3 && (
-                          <div onClick={() => photoInputRef.current?.click()} style={{ width: 100, height: 100, borderRadius: 12, border: '2px dashed #cbd5e1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#f8fafc', color: '#64748b', transition: 'all 0.2s' }}>
+                          <div onClick={() => photoInputRef.current?.click()} style={{ width: 100, height: 100, borderRadius: 12, border: '2px dashed #cbd5e1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', transition: 'all 0.2s' }}>
                             <i className="bi bi-camera-fill" style={{ fontSize: '1.5rem', marginBottom: 4 }} />
                             <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Ajouter</span>
                           </div>
@@ -892,7 +892,7 @@ export default function Reserver() {
                       <input type="file" ref={photoInputRef} style={{ display: 'none' }} accept="image/*" multiple onChange={handlePhotosSelected} />
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 28, borderTop: '1.5px solid #f1f5f9', paddingTop: 20 }}>
-                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button onClick={handleBack} style={{ padding: '13px 24px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
                         <button onClick={handleNext} style={{ padding: '13px 32px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: '#fff', fontWeight: 800, fontSize: '0.92rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -904,7 +904,7 @@ export default function Reserver() {
 
                   {etape === 'recap' && (
                     <div style={{ animation: 'fadeUp .4s ease' }}>
-                      <div className="rv-card-inner" style={{ background: '#f8fafc', borderRadius: 16, padding: '20px 22px', border: '1px solid #e2e8f0', marginBottom: 24 }}>
+                      <div className="rv-card-inner" style={{ background: 'var(--bg-tertiary)', borderRadius: 16, padding: '20px 22px', border: '1px solid var(--border-light)', marginBottom: 24 }}>
                         {[
                           ['Service', service.nom],
                           ['Type de demande', typeDemande === 'urgente' ? 'Urgente' : 'Programmée'],
@@ -913,18 +913,18 @@ export default function Reserver() {
                           ['Lieu de prestation', lieu],
                         ].map(([k, v]) => (
                           <div key={k} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontSize: '0.9rem' }}>
-                            <span style={{ color: '#64748b', fontWeight: 500 }}>{k}</span>
-                            <span style={{ fontWeight: 700, color: '#0c2340', maxWidth: 240, textAlign: 'right', wordBreak: 'break-word' }}>{v}</span>
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{k}</span>
+                            <span style={{ fontWeight: 700, color: 'var(--text-dark)', maxWidth: 240, textAlign: 'right', wordBreak: 'break-word' }}>{v}</span>
                           </div>
                         ))}
                         <div style={{ height: 1.5, background: '#e2e8f0', margin: '14px 0' }} />
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', marginBottom: 20 }}>
-                          <span style={{ color: '#64748b', fontWeight: 500 }}>Montant estimé</span>
-                          <span style={{ fontWeight: 700, color: '#0c2340' }}>{prix.toLocaleString()} FCFA</span>
+                          <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Montant estimé</span>
+                          <span style={{ fontWeight: 700, color: 'var(--text-dark)' }}>{prix.toLocaleString()} FCFA</span>
                         </div>
                         
                         <div style={{ marginBottom: 16 }}>
-                          <span style={{ color: '#64748b', fontWeight: 700, display: 'block', marginBottom: 12 }}>Moyen de paiement</span>
+                          <span style={{ color: 'var(--text-muted)', fontWeight: 700, display: 'block', marginBottom: 12 }}>Moyen de paiement</span>
                           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                             {[
                               { id: 'tmoney', label: 'TMoney' },
@@ -951,7 +951,7 @@ export default function Reserver() {
                       </div>
 
                       <div style={{ display: 'flex', gap: 12 }}>
-                        <button onClick={() => setEtape('details')} style={{ padding: '13px 20px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: '#fff', color: '#64748b', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
+                        <button onClick={() => setEtape('details')} style={{ padding: '13px 20px', borderRadius: 14, border: '1.5px solid #cbd5e1', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.2s' }} onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'} onMouseLeave={e => e.currentTarget.style.borderColor = '#cbd5e1'}>
                           <i className="bi bi-arrow-left" /> Retour
                         </button>
                         <button disabled={submitting} onClick={envoyer} style={{ flex: 1, padding: '14px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: '#fff', fontWeight: 800, fontSize: '0.98rem', cursor: submitting ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 8px 24px rgba(2,132,199,0.3)', opacity: submitting ? 0.75 : 1 }}>

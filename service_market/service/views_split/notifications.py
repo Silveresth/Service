@@ -115,7 +115,7 @@ class FCMViewSet(viewsets.ViewSet):
     def test_push(self, request):
         """Diagnostic : envoie une notification de test aux appareils du demandeur
         et renvoie le bilan (appareils enregistrés, envois, cause d'échec)."""
-        bilan = send_fcm_push(request.user, "Service Market", "✅ Notifications push opérationnelles",
+        bilan = send_fcm_push(request.user, "Service Market", "Notifications push opérationnelles",
                               {'type': 'test'}) or {}
         return Response(bilan)
 

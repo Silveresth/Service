@@ -126,6 +126,11 @@ class ChatbotRateThrottle(ScopedRateThrottle):
 
 # ── Auth ─────────────────────────────────────────────────────────
 
+def taux_commission(prestataire):
+    """Commission de la plateforme selon le forfait : Gratuit 10 %, Pro 3 %, Prestige 0 %."""
+    return {'pro': 0.03, 'prestige': 0.0}.get(getattr(prestataire, 'type_abonnement', ''), 0.10)
+
+
 def liberer_fonds_escrow(reservation):
     """Crédite le solde du prestataire (si paiement Mobile) ou déduit la commission de son solde virtuel (si paiement en Espèces)."""
     from django.db import transaction
@@ -153,9 +158,8 @@ def liberer_fonds_escrow(reservation):
         # La réduction de 10% est prise du solde admin pour compléter ce que reçoit le prestataire
         promo_discount = 0.0
         if getattr(reservation, 'code_promo_applique', False):
-            # Plafonnée à la commission : le code annule des frais, il ne doit jamais
-            # faire verser au prestataire plus que ce que le client a payé
-            # (Prestige = 0 % de commission → avant, +10 % offerts par la plateforme).
+            # Plafonnée à la commission : le code annule des frais, le prestataire
+            # ne reçoit jamais plus que le montant payé par le client.
             promo_discount = min(round(prix * 0.10, 2), frais)
             # Le prestataire reçoit sa part normale + la ristourne de 10% financée par l'admin
             montant_prestataire = round(montant_prestataire + promo_discount, 2)

@@ -208,18 +208,6 @@ export default function DashboardScreen({ navigation }) {
     }
   };
 
-  const handleDemarrer = async (r) => {
-    setActionLoading(`start-${r.id}`);
-    try {
-      await api.patch(`/reservations/${r.id}/`, { statut: 'en_cours' });
-      replaceReservation(r.id, { statut: 'en_cours' });
-      showToast('Mission démarrée !', 'success');
-    } catch (e) {
-      showToast(apiError(e, 'Impossible de démarrer la mission.'), 'error');
-    } finally {
-      setActionLoading(null);
-    }
-  };
 
   const handleTerminer = async (r) => {
     const ok = await showConfirm('Marquer la mission comme terminée ?', 'Terminer');
@@ -460,7 +448,7 @@ export default function DashboardScreen({ navigation }) {
     if (!photos.length && !video && !audio) return null;
     return (
       <View style={[styles.mediaBox, { backgroundColor: theme.surface }]}>
-        <Text style={{ color: theme.textSub, fontSize: 11, fontWeight: '700', marginBottom: 8 }}>📎 FICHIERS DU CLIENT</Text>
+        <Text style={{ color: theme.textSub, fontSize: 11, fontWeight: '700', marginBottom: 8 }}>FICHIERS DU CLIENT</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {photos.map((url, idx) => (
             <TouchableOpacity key={idx} onPress={() => setLightboxMedia({ url, type: 'image' })}>
@@ -527,10 +515,10 @@ export default function DashboardScreen({ navigation }) {
     <View style={[styles.bookingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <CardHeader r={r} badgeLabel={r.service?.nom || 'Prestation'} badgeColor="#f59e0b" right={r.date_debut ? fmtShort(r.date_debut) : null} />
       <View style={{ gap: 3, marginTop: 4 }}>
-        {!!r.lieu && <Text style={{ color: theme.textMuted, fontSize: 12 }}>📍 {r.lieu}</Text>}
-        {!!r.moyen_paiement && <Text style={{ color: theme.textMuted, fontSize: 12 }}>💳 {r.moyen_paiement}</Text>}
+        {!!r.lieu && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.lieu}</Text>}
+        {!!r.moyen_paiement && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.moyen_paiement}</Text>}
         {r.client_se_deplace && (
-          <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>🚶 Le client vient à l'atelier</Text>
+          <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>Le client vient à l'atelier</Text>
         )}
         {!!r.notes && (
           <Text style={[styles.descBox, { backgroundColor: theme.surface, color: theme.textMain }]}>« {r.notes} »</Text>
@@ -555,7 +543,7 @@ export default function DashboardScreen({ navigation }) {
           right={r.prix_fixe ? fmtMontant(r.montant) : 'Prix à fixer'}
         />
         <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 4 }}>
-          🕒 {!r.prix_fixe ? 'Réservation confirmée. Fixez le prix final pour le client.' : 'En attente du paiement client…'}
+          {!r.prix_fixe ? 'Réservation confirmée. Fixez le prix final pour le client.' : 'En attente du paiement client…'}
         </Text>
         <View style={[styles.bookingActionsRow, { borderTopColor: theme.border }]}>
           <SmallBtn label="Contacter" icon="chatbubbles" color="#38bdf8" filled={false} onPress={() => navigation.navigate('Chat', { reservationId: r.id })} />
@@ -576,24 +564,21 @@ export default function DashboardScreen({ navigation }) {
       <View style={[styles.bookingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <CardHeader
           r={r}
-          badgeLabel={isConfirmee ? '✅ Confirmée' : '🛠 En cours'}
+          badgeLabel={isConfirmee ? 'Confirmée' : 'En cours'}
           badgeColor={isConfirmee ? '#38bdf8' : '#a855f7'}
           right={fmtMontant(r.montant)}
         />
         <View style={{ gap: 3, marginTop: 4 }}>
           {!!r.service?.nom && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.service.nom}</Text>}
-          {!!r.lieu && <Text style={{ color: theme.textMuted, fontSize: 12 }}>📍 {r.lieu}</Text>}
+          {!!r.lieu && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.lieu}</Text>}
           {r.client_se_deplace && (
-            <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>🚶 Le client vient à l'atelier</Text>
+            <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>Le client vient à l'atelier</Text>
           )}
         </View>
         {renderMedia(r)}
         <View style={[styles.bookingActionsRow, { borderTopColor: theme.border }]}>
           <SmallBtn label="Contacter" icon="chatbubbles" color="#38bdf8" filled={false} onPress={() => navigation.navigate('Chat', { reservationId: r.id })} />
           {!r.prix_fixe && <SmallBtn label="Fixer Prix" icon="pricetag" color="#10b981" filled={false} onPress={() => openQuote(r)} />}
-          {isConfirmee && (
-            <SmallBtn label="Commencer la mission" icon="play" color="#a855f7" wide onPress={() => handleDemarrer(r)} loadingKey={`start-${r.id}`} />
-          )}
           {hasGps && <SmallBtn label="Intervenir" icon="compass" color="#0284c7" onPress={() => handleIntervenir(r)} />}
           {/* Terminer : réservé au prestataire uniquement pour les paiements en espèces */}
           {isCash(r.moyen_paiement) && (
@@ -641,7 +626,7 @@ export default function DashboardScreen({ navigation }) {
         <View style={[styles.profileStrip, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Text style={[styles.profileTitle, { color: theme.textMain }]}>
-              Bonjour, {user?.first_name || user?.username} 👋
+              Bonjour, {user?.first_name || user?.username} 
             </Text>
             {typeAbo === 'pro' && (
               <View style={[styles.aboPill, { backgroundColor: '#22c55e' }]}>
@@ -650,7 +635,7 @@ export default function DashboardScreen({ navigation }) {
             )}
             {typeAbo === 'prestige' && (
               <View style={[styles.aboPill, { backgroundColor: '#d97706' }]}>
-                <Text style={styles.aboPillText}>✦ PRESTIGE</Text>
+                <Text style={styles.aboPillText}>PRESTIGE</Text>
               </View>
             )}
           </View>
@@ -796,14 +781,14 @@ export default function DashboardScreen({ navigation }) {
               ) : (
                 <>
                   {pendingReq.length > 0 && (
-                    <Text style={[styles.sectionLabel, { color: '#f59e0b' }]}>⏳ NOUVELLES DEMANDES ({pendingReq.length})</Text>
+                    <Text style={[styles.sectionLabel, { color: '#f59e0b' }]}>NOUVELLES DEMANDES ({pendingReq.length})</Text>
                   )}
                   {pendingReq.map((r) => (
                     <DemandeCard key={r.id} r={r} />
                   ))}
                   {waitPayReq.length > 0 && (
                     <Text style={[styles.sectionLabel, { color: '#3b82f6', marginTop: 4 }]}>
-                      💳 EN ATTENTE DE PAIEMENT CLIENT ({waitPayReq.length})
+                      EN ATTENTE DE PAIEMENT CLIENT ({waitPayReq.length})
                     </Text>
                   )}
                   {waitPayReq.map((r) => (

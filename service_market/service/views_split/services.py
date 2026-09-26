@@ -786,8 +786,8 @@ class AtelierViewSet(viewsets.ModelViewSet):
         from django.db.models import Q
         from django.utils import timezone
         now = timezone.now()
-        # Modification / suppression : le propriétaire accède toujours à ses
-        # ateliers (avant, un prestataire non vérifié ne pouvait pas modifier le sien : 404).
+        # Modification / suppression : le propriétaire accède toujours à ses ateliers,
+        # même si son profil n'est pas encore vérifié.
         if self.action not in ['list', 'retrieve'] and self.request.user.is_authenticated:
             if self.request.user.is_staff:
                 return Atelier.objects.all()

@@ -12,7 +12,10 @@ import {
   FlatList,
   Linking,
   AppState,
+  Modal,
+  Pressable,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -59,6 +62,22 @@ const formatTime = (dateStr) => {
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 };
 
+// Séparateur de date entre les messages (Aujourd'hui, Hier, 12 septembre…)
+const libelleJour = (dateStr) => {
+  const d = new Date(dateStr);
+  const auj = new Date();
+  const hier = new Date();
+  hier.setDate(auj.getDate() - 1);
+  if (d.toDateString() === auj.toDateString()) return "Aujourd'hui";
+  if (d.toDateString() === hier.toDateString()) return 'Hier';
+  return d.toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(d.getFullYear() !== auj.getFullYear() ? { year: 'numeric' } : {}),
+  });
+};
+
 const formatSeconds = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 const isVideoUrl = (url) => {
@@ -89,7 +108,7 @@ export default function ChatScreen({ navigation, route }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { showToast } = useNotification();
+  const { showToast, showConfirm } = useNotification();
 
   const [reservations, setReservations] = useState([]);
   const [loadingRes, setLoadingRes] = useState(true);
@@ -100,6 +119,8 @@ export default function ChatScreen({ navigation, route }) {
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState(null);
+  const [replyTo, setReplyTo] = useState(null); // message auquel on répond
+  const [menuMessage, setMenuMessage] = useState(null); // message dont le menu (appui long) est ouvert
 
   const pollRef = useRef(null);
   const dernierIdRef = useRef(null);
@@ -137,14 +158,15 @@ export default function ChatScreen({ navigation, route }) {
 
   /* ── Messages ───────────────────────────────────────────────────────── */
   // initialLoad = true → spinner + erreurs ; false → rafraîchissement silencieux
-  const fetchMessages = useCallback(async (resId, initialLoad = false) => {
+  // complet = true : resynchronisation totale (accusés de lecture, messages supprimés)
+  const fetchMessages = useCallback(async (resId, initialLoad = false, complet = false) => {
     if (initialLoad) {
       setChatError('');
       setLoadingMsgs(true);
     }
     try {
       // Rafraîchissement : uniquement les messages plus récents que le dernier reçu
-      const dernierId = initialLoad ? null : dernierIdRef.current;
+      const dernierId = initialLoad || complet ? null : dernierIdRef.current;
       const res = await api.get(`/reservations/${resId}/messages/`, { params: dernierId ? { apres: dernierId } : {} });
       const data = extractList(res.data);
       setMessages((prev) => {
@@ -172,8 +194,15 @@ export default function ChatScreen({ navigation, route }) {
       setInputText('');
       fetchMessages(res.id, true);
       if (pollRef.current) clearInterval(pollRef.current);
-      // Pas de requête quand l'app est en arrière-plan (batterie, data mobile, charge serveur)
-      pollRef.current = setInterval(() => AppState.currentState === 'active' && fetchMessages(res.id, false), 5000);
+      setReplyTo(null);
+      // Pas de requête quand l'app est en arrière-plan (batterie, data mobile, charge serveur).
+      // Toutes les 30 s : resynchronisation complète (lu / supprimé).
+      let tour = 0;
+      pollRef.current = setInterval(() => {
+        if (AppState.currentState !== 'active') return;
+        tour += 1;
+        fetchMessages(res.id, false, tour % 6 === 0);
+      }, 5000);
     },
     [fetchMessages]
   );
@@ -211,31 +240,87 @@ export default function ChatScreen({ navigation, route }) {
   );
 
   /* ── Envoi texte ────────────────────────────────────────────────────── */
+  const apercuReponse = (m) =>
+    m
+      ? {
+          id: m.id,
+          sender_id: m.sender?.id,
+          sender_nom: isMyMessage(m) ? 'Vous' : m.sender?.first_name || m.sender?.username || '',
+          apercu: m.contenu || (m.audio_url ? 'Message vocal' : m.image_url ? 'Photo' : ''),
+        }
+      : null;
+
   const handleSend = async () => {
     const text = inputText.trim();
     if (!text || !activeRes || sending) return;
+    const cible = replyTo;
     setInputText('');
+    setReplyTo(null);
     setSending(true);
     const tempId = `temp-${Date.now()}`;
     setMessages((prev) => [
       ...prev,
-      { id: tempId, contenu: text, sender: { id: user?.id, username: user?.username }, date_envoi: new Date().toISOString(), _pending: true },
+      {
+        id: tempId,
+        contenu: text,
+        sender: { id: user?.id, username: user?.username },
+        date_envoi: new Date().toISOString(),
+        reponse_a: apercuReponse(cible),
+        _pending: true,
+      },
     ]);
     try {
-      const res = await api.post(`/reservations/${activeRes.id}/messages/`, { contenu: text });
+      const res = await api.post(`/reservations/${activeRes.id}/messages/`, {
+        contenu: text,
+        ...(cible ? { reply_to: cible.id } : {}),
+      });
       setMessages((prev) => prev.filter((m) => m.id !== res.data?.id).map((m) => (m.id === tempId ? res.data : m)));
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setInputText(text);
+      setReplyTo(cible);
       setChatError(apiError(err, "Erreur lors de l'envoi."));
     } finally {
       setSending(false);
     }
   };
 
+  /* ── Actions sur un message (appui long) ────────────────────────────── */
+  const peutSupprimer = (m) =>
+    m && isMyMessage(m) && !m._pending && !m.supprime && Date.now() - new Date(m.date_envoi).getTime() < 3600 * 1000;
+
+  const copierMessage = async (m) => {
+    setMenuMessage(null);
+    if (m?.contenu) {
+      await Clipboard.setStringAsync(m.contenu);
+      showToast('Message copié.', 'success');
+    }
+  };
+
+  const supprimerMessage = async (m) => {
+    setMenuMessage(null);
+    const ok = await showConfirm('Supprimer ce message pour tout le monde ?', 'Supprimer');
+    if (!ok) return;
+    try {
+      await api.post(`/reservations/${activeRes.id}/messages/supprimer/`, { message_id: m.id });
+      setMessages((prev) =>
+        prev.map((x) => (x.id === m.id ? { ...x, supprime: true, contenu: '', image_url: null, audio_url: null } : x))
+      );
+    } catch (err) {
+      showToast(apiError(err, 'Suppression impossible.'), 'error');
+    }
+  };
+
+  const allerAuMessage = (id) => {
+    const index = messages.findIndex((m) => m.id === id);
+    if (index >= 0) flatListRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.3 });
+  };
+
   /* ── Envoi média (image, vidéo, audio) ──────────────────────────────── */
   const sendMedia = async ({ uri, field, name, type }) => {
     if (!activeRes || sending) return;
+    const cible = replyTo;
+    setReplyTo(null);
     setSending(true);
     const tempId = `temp-${Date.now()}`;
     setMessages((prev) => [
@@ -245,6 +330,7 @@ export default function ChatScreen({ navigation, route }) {
         contenu: '',
         sender: { id: user?.id, username: user?.username },
         date_envoi: new Date().toISOString(),
+        reponse_a: apercuReponse(cible),
         _pending: true,
         ...(field === 'audio' ? { audio_url: uri } : { image_url: uri, _isVideo: type?.startsWith('video') }),
       },
@@ -253,6 +339,7 @@ export default function ChatScreen({ navigation, route }) {
       const formData = new FormData();
       formData.append(field, { uri, name, type });
       formData.append('contenu', '');
+      if (cible) formData.append('reply_to', String(cible.id));
       const res = await api.post(`/reservations/${activeRes.id}/messages/`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -350,7 +437,7 @@ export default function ChatScreen({ navigation, route }) {
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <Header title="Messages" showBack={false} navigation={navigation} />
         <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border, margin: 16 }]}>
-          <Text style={{ fontSize: 40 }}>💬</Text>
+          <Ionicons name="chatbubbles-outline" size={44} color={theme.textSub} />
           <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Connexion requise</Text>
           <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
             Connectez-vous pour accéder à vos messages.
@@ -431,22 +518,41 @@ export default function ChatScreen({ navigation, route }) {
             onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
             ListEmptyComponent={
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
-                <Text style={{ fontSize: 36 }}>✉️</Text>
+                <Ionicons name="mail-open-outline" size={40} color={theme.textSub} />
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 8 }}>
                   Aucun message pour le moment.{'\n'}Envoyez le premier !
                 </Text>
               </View>
             }
-            renderItem={({ item }) => {
+            onScrollToIndexFailed={({ index }) =>
+              setTimeout(() => flatListRef.current?.scrollToIndex({ index, animated: true }), 250)
+            }
+            renderItem={({ item, index }) => {
               const mine = isMyMessage(item);
-              const text = item.contenu || item.message || '';
-              const audioSrc = getMediaUrl(item.audio_url);
-              const imageSrc = getMediaUrl(item.image_url);
+              const text = item.supprime ? '' : item.contenu || item.message || '';
+              const audioSrc = item.supprime ? null : getMediaUrl(item.audio_url);
+              const imageSrc = item.supprime ? null : getMediaUrl(item.image_url);
               const isVideo = !!imageSrc && (item._isVideo || isVideoUrl(imageSrc));
+              const precedent = messages[index - 1];
+              const nouveauJour =
+                !!item.date_envoi &&
+                (!precedent?.date_envoi || new Date(precedent.date_envoi).toDateString() !== new Date(item.date_envoi).toDateString());
+              const cite = item.reponse_a;
 
               return (
+                <View>
+                  {nouveauJour && (
+                    <View style={styles.dayRow}>
+                      <Text style={[styles.dayLabel, { backgroundColor: theme.surface, color: theme.textSub }]}>
+                        {libelleJour(item.date_envoi)}
+                      </Text>
+                    </View>
+                  )}
                 <View style={[styles.messageRow, mine ? styles.messageRowMe : styles.messageRowOther]}>
-                  <View
+                  <Pressable
+                    onLongPress={() => !item._pending && setMenuMessage(item)}
+                    delayLongPress={300}
+                    accessibilityHint="Appui long pour répondre, copier ou supprimer"
                     style={[
                       styles.bubble,
                       { opacity: item._pending ? 0.7 : 1 },
@@ -459,6 +565,31 @@ export default function ChatScreen({ navigation, route }) {
                       <Text style={{ fontSize: 11, color: '#38bdf8', fontWeight: '700', marginBottom: 3 }}>
                         {item.sender?.first_name || item.sender?.username || partnerName}
                       </Text>
+                    )}
+                    {!!cite && (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => allerAuMessage(cite.id)}
+                        style={[
+                          styles.citation,
+                          { backgroundColor: mine ? 'rgba(0,0,0,0.15)' : theme.surface, borderLeftColor: mine ? '#ffffff' : theme.primary },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: mine ? '#ffffff' : theme.primary }} numberOfLines={1}>
+                          {cite.sender_id === user?.id ? 'Vous' : cite.sender_nom}
+                        </Text>
+                        <Text style={{ fontSize: 12, color: mine ? 'rgba(255,255,255,0.85)' : theme.textMuted }} numberOfLines={2}>
+                          {cite.apercu}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {item.supprime && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <Ionicons name="ban-outline" size={14} color={mine ? 'rgba(255,255,255,0.8)' : theme.textSub} />
+                        <Text style={{ fontStyle: 'italic', fontSize: 13, color: mine ? 'rgba(255,255,255,0.8)' : theme.textSub }}>
+                          Ce message a été supprimé
+                        </Text>
+                      </View>
                     )}
                     {!!text && (
                       <LinkedText
@@ -495,14 +626,69 @@ export default function ChatScreen({ navigation, route }) {
                         {formatTime(item.date_envoi)}
                       </Text>
                       {mine && (
-                        <Ionicons name={item._pending ? 'time-outline' : 'checkmark-done'} size={12} color="rgba(255,255,255,0.85)" />
+                        <Ionicons
+                          name={item._pending ? 'time-outline' : item.lu ? 'checkmark-done' : 'checkmark'}
+                          size={13}
+                          color={item.lu ? '#bae6fd' : 'rgba(255,255,255,0.75)'}
+                          accessibilityLabel={item._pending ? 'Envoi en cours' : item.lu ? 'Lu' : 'Envoyé'}
+                        />
                       )}
                     </View>
-                  </View>
+                  </Pressable>
+                </View>
                 </View>
               );
             }}
           />
+        )}
+
+        {/* Menu d'un message (appui long) */}
+        <Modal visible={!!menuMessage} transparent animationType="fade" onRequestClose={() => setMenuMessage(null)}>
+          <Pressable style={styles.menuOverlay} onPress={() => setMenuMessage(null)}>
+            <View style={[styles.menuCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              {!menuMessage?.supprime && (
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => {
+                    setReplyTo(menuMessage);
+                    setMenuMessage(null);
+                  }}
+                >
+                  <Ionicons name="arrow-undo-outline" size={20} color={theme.textMain} />
+                  <Text style={[styles.menuText, { color: theme.textMain }]}>Répondre</Text>
+                </TouchableOpacity>
+              )}
+              {!!menuMessage?.contenu && !menuMessage?.supprime && (
+                <TouchableOpacity style={styles.menuItem} onPress={() => copierMessage(menuMessage)}>
+                  <Ionicons name="copy-outline" size={20} color={theme.textMain} />
+                  <Text style={[styles.menuText, { color: theme.textMain }]}>Copier</Text>
+                </TouchableOpacity>
+              )}
+              {peutSupprimer(menuMessage) && (
+                <TouchableOpacity style={styles.menuItem} onPress={() => supprimerMessage(menuMessage)}>
+                  <Ionicons name="trash-outline" size={20} color="#ef4444" />
+                  <Text style={[styles.menuText, { color: '#ef4444' }]}>Supprimer pour tout le monde</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </Pressable>
+        </Modal>
+
+        {/* Réponse en cours de rédaction */}
+        {!!replyTo && (
+          <View style={[styles.replyBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+            <View style={[styles.replyBarQuote, { borderLeftColor: theme.primary }]}>
+              <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '800' }}>
+                Réponse à {isMyMessage(replyTo) ? 'vous-même' : replyTo.sender?.first_name || replyTo.sender?.username || partnerName}
+              </Text>
+              <Text style={{ color: theme.textMuted, fontSize: 12 }} numberOfLines={1}>
+                {replyTo.contenu || (replyTo.audio_url ? 'Message vocal' : replyTo.image_url ? 'Photo' : '')}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={() => setReplyTo(null)} accessibilityLabel="Annuler la réponse" style={{ padding: 6 }}>
+              <Ionicons name="close" size={20} color={theme.textSub} />
+            </TouchableOpacity>
+          </View>
         )}
 
         {/* Zone de saisie */}
@@ -649,7 +835,7 @@ export default function ChatScreen({ navigation, route }) {
                       </View>
                     </View>
                     {!allowed && (
-                      <Text style={{ color: '#f59e0b', fontSize: 11, marginTop: 3 }}>🔒 Chat disponible après confirmation</Text>
+                      <Text style={{ color: '#f59e0b', fontSize: 11, marginTop: 3 }}>Chat disponible après confirmation</Text>
                     )}
                   </View>
                 </TouchableOpacity>
@@ -663,6 +849,15 @@ export default function ChatScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  dayRow: { alignItems: 'center', marginVertical: 10 },
+  dayLabel: { fontSize: 11, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
+  citation: { borderLeftWidth: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 6 },
+  menuOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 40 },
+  menuCard: { borderRadius: 16, borderWidth: 1, paddingVertical: 6 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 18 },
+  menuText: { fontSize: 15, fontWeight: '600' },
+  replyBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, gap: 8 },
+  replyBarQuote: { flex: 1, borderLeftWidth: 3, paddingLeft: 8 },
   inboxHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   callHeaderBtn: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { fontSize: 17, fontWeight: '800' },

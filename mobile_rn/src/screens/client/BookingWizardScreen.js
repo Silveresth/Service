@@ -309,7 +309,7 @@ export default function BookingWizardScreen({ navigation, route }) {
 
       await showAlert(
         'Votre demande a été enregistrée. Le prestataire va la consulter et vous confirmer dans les plus brefs délais.',
-        'Demande envoyée ! 🎉'
+        'Demande envoyée ! '
       );
       navigation.navigate('Reservations');
     } catch (err) {
@@ -322,7 +322,7 @@ export default function BookingWizardScreen({ navigation, route }) {
       const low = String(msg).toLowerCase();
       const isLimit = ['limit', 'quota', 'abonne', 'pack'].some((k) => low.includes(k));
       if ((err.response?.status === 403 || err.response?.status === 400) && isLimit) {
-        await showAlert(`${msg}\n\nPassez au Pack Drive Client pour des réservations illimitées.`, 'Limite atteinte 🔒');
+        await showAlert(`${msg}\n\nPassez au Pack Drive Client pour des réservations illimitées.`, 'Limite atteinte ');
         navigation.navigate('AbonnementClient');
         return;
       }
@@ -823,7 +823,7 @@ export default function BookingWizardScreen({ navigation, route }) {
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
                 <Text style={{ color: theme.textSub, fontSize: 13 }}>Type</Text>
                 <Text style={[styles.summaryVal, { color: theme.textMain }]}>
-                  {typeDemande === 'urgente' ? '⚡ Urgente' : `📅 Planifiée — ${dateIntervention} à ${heureIntervention}`}
+                  {typeDemande === 'urgente' ? 'Urgente' : `Planifiée — ${dateIntervention} à ${heureIntervention}`}
                 </Text>
               </View>
 

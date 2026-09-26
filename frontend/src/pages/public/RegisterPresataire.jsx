@@ -644,7 +644,7 @@ export default function RegisterPrestataire() {
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 6px' }}>
                   <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
-                  <span style={{ color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ou s'inscrire avec</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ou s'inscrire avec</span>
                   <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
                 </div>
 
@@ -671,7 +671,7 @@ export default function RegisterPrestataire() {
                       onChange={set('specialite')}
                       style={{ background: 'transparent', color: '#f1f5f9' }}
                     >
-                      <option value="" style={{ background: '#0b1219', color: '#475569' }}>
+                      <option value="" style={{ background: '#0b1219', color: 'var(--text-muted)' }}>
                         {categoriesLoading ? 'Chargement...' : 'Choisir une spécialité...'}
                       </option>
                       {(categories || []).map(c => (

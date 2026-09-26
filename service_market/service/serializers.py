@@ -53,7 +53,7 @@ class ValidationInscriptionMixin:
       la connexion, insensible à la casse, aurait ouvert le mauvais compte) ;
     - numéro de téléphone unique (la connexion par téléphone doit être non ambiguë) ;
     - mot de passe soumis aux validateurs Django (8 caractères min., pas trop courant,
-      pas entièrement numérique, différent du nom) : avant, « 1 » était accepté."""
+      pas entièrement numérique, différent du nom)."""
 
     def validate_username(self, value):
         value = value.strip()
@@ -242,8 +242,7 @@ class PrestataireSerializer(serializers.ModelSerializer):
 
     def _stats(self, obj):
         """Statistiques du prestataire calculées en UNE requête, mémorisées pour
-        toute la réponse (le contexte est partagé par les sérialiseurs imbriqués).
-        Avant : ~6 requêtes par élément dans les listes de services/ateliers (N+1)."""
+        toute la réponse (le contexte est partagé par les sérialiseurs imbriqués)."""
         cache = self.context.setdefault('_stats_prestataires', {}) if isinstance(self.context, dict) else {}
         if obj.pk in cache:
             return cache[obj.pk]
@@ -356,8 +355,7 @@ class PublicCompteSerializer(serializers.ModelSerializer):
 class PublicPrestataireSerializer(PrestataireSerializer):
     """Profil prestataire exposé publiquement (listes de services, ateliers,
     favoris, page profil). Exclut le solde, les numéros Mobile Money, les
-    documents KYC et l'historique d'abonnement, qui fuyaient auparavant
-    dans chaque réponse publique."""
+    documents KYC et l'historique d'abonnement."""
     user = PublicCompteSerializer(read_only=True)
 
     class Meta(PrestataireSerializer.Meta):
@@ -453,8 +451,7 @@ class ServiceSerializer(serializers.ModelSerializer):
     prix = serializers.SerializerMethodField()
 
     def get_prix(self, obj):
-        # Cohérence UI : le tarif est désormais communiqué sous forme de libellé
-        # "Prix sur devis" (le montant numérique du champ Service.prix n'est plus exposé).
+        # Le tarif est affiché sous forme de libellé (« Prix sur devis »).
         return "Prix sur devis"
 
     class Meta:
@@ -624,13 +621,29 @@ class EvaluationSerializer(serializers.ModelSerializer):
 
 # ── Message ──────────────────────────────────────────────────────
 class ExpediteurSerializer(serializers.ModelSerializer):
-    """Identité minimale de l'expéditeur d'un message. Avant, le profil complet
-    (email, téléphone, adresse) était envoyé avec CHAQUE message, ce qui
-    contournait le masquage des numéros dans le chat avant confirmation."""
+    """Identité minimale de l'expéditeur d'un message (pas d'email, de téléphone ni d'adresse)."""
     class Meta:
         model = Compte
         fields = ['id', 'username', 'first_name', 'last_name', 'photo_profil', 'type_compte']
         read_only_fields = fields
+
+
+def apercu_message(msg):
+    """Résumé d'un message cité (réponse) : auteur + début du texte ou type de média."""
+    if msg is None:
+        return None
+    if msg.supprime:
+        texte, genre = 'Message supprimé', 'supprime'
+    elif msg.contenu:
+        texte, genre = msg.contenu[:140], 'texte'
+    elif msg.image:
+        texte, genre = 'Photo', 'image'
+    elif msg.audio:
+        texte, genre = 'Message vocal', 'audio'
+    else:
+        texte, genre = '', 'texte'
+    auteur = msg.sender.first_name or msg.sender.username
+    return {'id': msg.id, 'sender_id': msg.sender_id, 'sender_nom': auteur, 'apercu': texte, 'type': genre}
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -638,11 +651,16 @@ class MessageSerializer(serializers.ModelSerializer):
     message = serializers.CharField(source='contenu', read_only=True)
     image_url = serializers.SerializerMethodField()
     audio_url = serializers.SerializerMethodField()
+    reponse_a = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
-        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'audio', 'audio_url', 'date_envoi', 'lu']
-        read_only_fields = ['id', 'date_envoi']
+        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'audio', 'audio_url',
+                  'date_envoi', 'lu', 'reply_to', 'reponse_a', 'supprime']
+        read_only_fields = ['id', 'date_envoi', 'supprime']
+
+    def get_reponse_a(self, obj):
+        return apercu_message(obj.reply_to) if obj.reply_to_id else None
 
     def get_image_url(self, obj):
         if obj.image:
@@ -662,6 +680,10 @@ class MessageSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
+        if instance.supprime:
+            # Contenu et médias effacés pour tout le monde
+            ret.update({'contenu': '', 'message': '', 'image': None, 'image_url': None, 'audio': None, 'audio_url': None})
+            return ret
         reservation = instance.reservation
         request = self.context.get('request')
         user = request.user if request else None
@@ -762,14 +784,12 @@ class ReservationSerializer(serializers.ModelSerializer):
                   'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
                   'prestataire_latitude', 'prestataire_longitude', 'prestataire_adresse',
                   'photo_1_url', 'photo_2_url', 'photo_3_url', 'photo_4_url', 'photo_5_url',
-                  'video_url', 'audio_url']
-        # SÉCURITÉ : statut, montant et champs financiers/litige ne changent que
-        # via les actions dédiées (confirmer, fixer_prix, paiement, litige…).
-        # Avant, un client pouvait faire PATCH {"montant": 1} après la fixation
-        # du prix, ou créer une réservation directement « confirmee ».
+                  'video_url', 'audio_url', 'montant_declare_client', 'ecart_prix_signale']
+        # Statut, montant et champs financiers / litige ne changent que via les
+        # actions dédiées (confirmer, fixer_prix, paiement, litige…).
         read_only_fields = ['id', 'date_res', 'confirmation', 'statut', 'montant', 'prix_fixe',
                             'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
-                            'latitude_live', 'longitude_live']
+                            'latitude_live', 'longitude_live', 'montant_declare_client', 'ecart_prix_signale']
 
     def get_paiement_id(self, obj):
         return obj.paiement.id if obj.paiement else None

@@ -278,12 +278,12 @@ class AuthViewSet(viewsets.ViewSet):
             frontend_url = getattr(dj_settings, 'FRONTEND_URL', 'https://apk-back.onrender.com')
             reset_link   = f"{frontend_url}/#/reset-password/{uid}/{token}/"
 
-            subject = "🔑 Service Market – Réinitialisation de votre mot de passe"
+            subject = "Service Market – Réinitialisation de votre mot de passe"
             body = (
                 f"Bonjour {user.first_name or user.username},\n\n"
                 f"Vous avez demandé la réinitialisation de votre mot de passe Service Market.\n\n"
                 f"Cliquez sur le lien ci-dessous pour choisir un nouveau mot de passe (lien valable 1 heure) :\n"
-                f"👉 {reset_link}\n\n"
+                f"{reset_link}\n\n"
                 f"Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.\n\n"
                 f"L'équipe Service Market"
             )
@@ -449,12 +449,8 @@ class CompteViewSet(viewsets.ModelViewSet):
         return super().get_object()
 
     def get_permissions(self):
-        # Lecture (list/retrieve) : avant, ouverte à tout le monde (AllowAny via
-        # IsAuthenticatedOrReadOnly), ce qui exposait publiquement l'email, le
-        # téléphone et l'adresse de tous les comptes. Le frontend n'utilise
-        # jamais cette liste complète en dehors de l'admin (/admin/all_comptes/),
-        # donc on la réserve aux admins. /comptes/me/ passe par get_object et
-        # reste donc accessible à tout utilisateur connecté pour son propre profil.
+        # Liste complète des comptes réservée aux administrateurs ;
+        # /comptes/me/ reste accessible à chaque utilisateur pour son propre profil.
         if self.action == 'list':
             return [permissions.IsAdminUser()]
         return [permissions.IsAuthenticated()]

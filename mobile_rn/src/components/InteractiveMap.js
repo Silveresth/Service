@@ -66,7 +66,7 @@ export default function InteractiveMap({
 
           const defaultIcon = L.divIcon({
             className: 'custom-pin',
-            html: '<div style="background:#10b981;width:28px;height:28px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:bold;">📍</div>',
+            html: '<div style="background:#10b981;width:28px;height:28px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:bold;"></div>',
             iconSize: [28, 28],
             iconAnchor: [14, 28],
             popupAnchor: [0, -28]
@@ -81,7 +81,7 @@ export default function InteractiveMap({
 
           const activeIcon = L.divIcon({
             className: 'selected-pin',
-            html: '<div style="background:#f59e0b;width:32px;height:32px;border-radius:50%;border:3px solid white;box-shadow:0 0 15px rgba(245,158,11,0.6);display:flex;align-items:center;justify-content:center;color:white;font-size:14px;font-weight:bold;">📍</div>',
+            html: '<div style="background:#f59e0b;width:32px;height:32px;border-radius:50%;border:3px solid white;box-shadow:0 0 15px rgba(245,158,11,0.6);display:flex;align-items:center;justify-content:center;color:white;font-size:14px;font-weight:bold;"></div>',
             iconSize: [32, 32],
             iconAnchor: [16, 32],
             popupAnchor: [0, -32]

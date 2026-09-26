@@ -18,25 +18,8 @@ import { useAuth } from '../../context/AuthContext';
 import useExpressMatch from '../../hooks/useExpressMatch';
 import { getCurrentPosition, formatDistance } from '../../utils/geo';
 import api from '../../api/axios';
-
-
-const getCategoryEmoji = (icone) => {
-  if (!icone) return '💼';
-  const icon = icone.toLowerCase();
-  if (icon.includes('scissors') || icon.includes('cut') || icon.includes('coiff')) return '✂️';
-  if (icon.includes('camera') || icon.includes('photo')) return '📷';
-  if (icon.includes('car') || icon.includes('auto')) return '🚗';
-  if (icon.includes('tools') || icon.includes('bricolage') || icon.includes('plomb')) return '🔧';
-  if (icon.includes('house') || icon.includes('paint') || icon.includes('menage')) return '🧹';
-  if (icon.includes('heart') || icon.includes('health') || icon.includes('soin')) return '❤️';
-  if (icon.includes('book') || icon.includes('education') || icon.includes('cours')) return '📚';
-  if (icon.includes('laptop') || icon.includes('code') || icon.includes('tech')) return '💻';
-  if (icon.includes('brush') || icon.includes('design')) return '🎨';
-  if (icon.includes('chef') || icon.includes('food') || icon.includes('cuis')) return '🍳';
-  if (icon.includes('electr')) return '⚡';
-  if (icon.includes('flower') || icon.includes('jardin')) return '🌸';
-  return '💼';
-};
+import RangeSlider from '../../components/RangeSlider';
+import { CategoryIcon } from '../../utils/categories';
 
 export default function SmartMatchScreen({ navigation }) {
   const { theme } = useTheme();
@@ -116,7 +99,13 @@ export default function SmartMatchScreen({ navigation }) {
     try {
       let res;
       if (nlpQuery.trim()) {
-        res = await api.post('/smart-match/nlp_match/', { query: nlpQuery.trim(), lat: pos.lat, lon: pos.lng });
+        res = await api.post('/smart-match/nlp_match/', {
+          query: nlpQuery.trim(),
+          lat: pos.lat,
+          lon: pos.lng,
+          distance_max: distanceMax,
+          categories: selectedCat ? [selectedCat] : [],
+        });
         setNlpFilters(res.data?.filters || null);
       } else {
         res = await api.post('/smart-match/match/', {
@@ -132,10 +121,14 @@ export default function SmartMatchScreen({ navigation }) {
       setHorsRayon(!!res.data?.hors_rayon);
     } catch (err) {
       setMatches(null);
-      showToast(
-        err.response?.data?.error || err.response?.data?.message || 'Erreur de connexion. Vérifiez votre réseau.',
-        'error'
-      );
+      // « Réseau » seulement s'il n'y a vraiment pas de réponse du serveur
+      const d = err.response?.data;
+      const message =
+        (d && typeof d === 'object' && (d.error || d.message)) ||
+        (err.response
+          ? 'La recherche n’a pas pu aboutir. Réessayez dans un instant.'
+          : 'Connexion impossible. Vérifiez votre réseau.');
+      showToast(message, 'error');
     } finally {
       setLoading(false);
     }
@@ -236,7 +229,7 @@ export default function SmartMatchScreen({ navigation }) {
                       activeOpacity={0.7}
                     >
                       <View style={[styles.catRowIcon, { backgroundColor: theme.surface }]}>
-                        <Text style={{ fontSize: 20 }}>{getCategoryEmoji(c.icone || c.nom)}</Text>
+                        <CategoryIcon nom={c.nom} size={20} color={theme.primary} />
                       </View>
                       <Text style={[styles.catRowName, { color: theme.textMain }]}>{c.nom}</Text>
                       <View style={[styles.catRowArrow, { backgroundColor: theme.surface }]}>
@@ -304,7 +297,7 @@ export default function SmartMatchScreen({ navigation }) {
                 <View style={[styles.matchedProviderBox, { backgroundColor: theme.surface }]}>
                   <Text style={[styles.matchedName, { color: theme.textMain }]}>{express.currentMatch?.prestataire}</Text>
                   <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 2 }}>
-                    {express.currentMatch?.nom} • 📍 {formatDistance(express.currentMatch?.distance)}
+                    {express.currentMatch?.nom} • {formatDistance(express.currentMatch?.distance)}
                   </Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 10, width: '100%', marginTop: 20 }}>
@@ -407,6 +400,7 @@ export default function SmartMatchScreen({ navigation }) {
             {/* Distance Range */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>Rayon maximal de recherche</Text>
+              <RangeSlider value={distanceMax} onChange={setDistanceMax} min={1} max={100} unit="km" />
               <View style={styles.distanceRow}>
                 {[5, 10, 25, 50].map((d) => (
                   <TouchableOpacity
@@ -414,17 +408,11 @@ export default function SmartMatchScreen({ navigation }) {
                     style={[
                       styles.distancePill,
                       { backgroundColor: theme.surface, borderColor: theme.border },
-                      distanceMax === d && { backgroundColor: theme.primary, borderColor: theme.primary },
+                      distanceMax === d && { borderColor: theme.primary },
                     ]}
                     onPress={() => setDistanceMax(d)}
                   >
-                    <Text
-                      style={[
-                        styles.distanceText,
-                        { color: theme.textMain },
-                        distanceMax === d && { color: '#ffffff', fontWeight: '800' },
-                      ]}
-                    >
+                    <Text style={[styles.distanceText, { color: distanceMax === d ? theme.primary : theme.textSub }]}>
                       {d} km
                     </Text>
                   </TouchableOpacity>
@@ -536,7 +524,7 @@ export default function SmartMatchScreen({ navigation }) {
                               </Text>
                               <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
                                 {providerName}
-                                {item.distance != null ? ` • 📍 ${formatDistance(Number(item.distance))}` : ''}
+                                {item.distance != null ? ` • ${formatDistance(Number(item.distance))}` : ''}
                                 {item.note_moyenne > 0 ? ` • ★ ${Number(item.note_moyenne).toFixed(1)}` : ''}
                               </Text>
                             </View>

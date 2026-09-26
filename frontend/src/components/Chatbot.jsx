@@ -4,27 +4,30 @@ import api from '../api/axios';
 import './Chatbot.css';
 
 const QUICK_ACTIONS = [
-  { icon: '🔧', label: 'Plombier', query: '🔧 Plombier' },
-  { icon: '⚡', label: 'Électricien', query: '⚡ Électricien' },
-  { icon: '🔨', label: 'Menuisier', query: '🔨 Menuisier' },
-  { icon: '🧹', label: 'Ménage', query: '🧹 Ménage' },
-  { icon: '🖥️', label: 'Informatique', query: '🖥️ Informatique' },
-  { icon: '🚗', label: 'Mécanicien', query: '🚗 Mécanicien' },
-  { icon: '🏠', label: 'Réservation', query: 'Comment réserver un service ?' },
-  { icon: '💰', label: 'Tarifs', query: 'Quels sont les tarifs ?' },
+  { icon: 'bi-wrench-adjustable', label: 'Plombier', query: 'Je cherche un plombier' },
+  { icon: 'bi-lightning-charge', label: 'Électricien', query: 'Je cherche un électricien' },
+  { icon: 'bi-hammer', label: 'Menuisier', query: 'Je cherche un menuisier' },
+  { icon: 'bi-stars', label: 'Ménage', query: 'Je cherche un service de ménage' },
+  { icon: 'bi-laptop', label: 'Informatique', query: 'Je cherche un technicien informatique' },
+  { icon: 'bi-car-front', label: 'Mécanicien', query: 'Je cherche un mécanicien' },
+  { icon: 'bi-calendar-check', label: 'Réservation', query: 'Comment réserver un service ?' },
+  { icon: 'bi-cash-coin', label: 'Tarifs', query: 'Quels sont les tarifs ?' },
 ];
 
 const WELCOME_MSG = {
   role: 'assistant',
-  content: 'Bonjour ! Je suis **SM-Assistant** 🤖\n\nJe peux vous aider à trouver le bon prestataire, vous renseigner sur les services, ou vous guider dans votre réservation.\n\nQue puis-je faire pour vous ?',
+  content: 'Je peux vous aider à trouver le bon artisan, estimer un tarif ou vous guider dans votre réservation.',
   isWelcome: true,
 };
 
 const MOOD_LABELS = [
-  { key: 'urgent', icon: '🚨', label: 'Urgent' },
-  { key: 'casual', icon: '😊', label: 'Normal' },
-  { key: 'professional', icon: '💼', label: 'Pro' },
+  { key: 'urgent', icon: 'bi-exclamation-octagon', label: 'Urgent' },
+  { key: 'casual', icon: 'bi-chat', label: 'Normal' },
+  { key: 'professional', icon: 'bi-briefcase', label: 'Pro' },
 ];
+
+const LOGO = '/logo192.png';
+const PICTOS = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 
 const renderFormatting = (text) => {
   const parts = text.split('**');
@@ -41,7 +44,7 @@ const renderFormatting = (text) => {
   });
 };
 
-const renderMessageContent = (content) => {
+const renderInline = (content) => {
   if (!content) return null;
   const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
   const parts = [];
@@ -67,6 +70,31 @@ const renderMessageContent = (content) => {
   if (textAfter) parts.push(...renderFormatting(textAfter));
 
   return parts.length > 0 ? parts : renderFormatting(content);
+};
+
+const renderMessageContent = (content) => {
+  if (!content) return null;
+  const lignes = String(content).replace(PICTOS, '').split('\n');
+  const blocs = [];
+  let liste = null;
+  lignes.forEach((brute) => {
+    const ligne = brute.trim();
+    const puce = ligne.match(/^[-*•]\s+(.*)$/);
+    const numero = ligne.match(/^\d+[.)]\s+(.*)$/);
+    if (puce || numero) {
+      const type = puce ? 'ul' : 'ol';
+      if (!liste || liste.type !== type) { liste = { type, items: [] }; blocs.push(liste); }
+      liste.items.push((puce || numero)[1]);
+      return;
+    }
+    liste = null;
+    if (ligne) blocs.push({ type: 'p', texte: ligne.replace(/^#{1,4}\s+/, '') });
+  });
+  return blocs.map((b, i) => {
+    if (b.type === 'p') return <p key={i} className="cb-p">{renderInline(b.texte)}</p>;
+    const Liste = b.type;
+    return <Liste key={i} className="cb-list">{b.items.map((it, j) => <li key={j}>{renderInline(it)}</li>)}</Liste>;
+  });
 };
 
 export default function Chatbot() {
@@ -234,7 +262,7 @@ export default function Chatbot() {
       setMessages(prev => [...prev, { role: 'assistant', content: reply, time: getTime() }]);
     } catch (error) {
       let errorMsg = 'Désolé, je rencontre une erreur technique. Veuillez réessayer.';
-      if (error.response?.status === 401) errorMsg = '🔒 Veuillez vous connecter pour utiliser le chatbot.';
+      if (error.response?.status === 401) errorMsg = "Connectez-vous pour utiliser l'assistant.";
       else if (error.response?.data?.error) errorMsg = error.response.data.error;
       setMessages(prev => [...prev, { role: 'assistant', content: errorMsg, isError: true, time: getTime() }]);
     } finally {
@@ -292,11 +320,11 @@ export default function Chatbot() {
           onTouchStart={(e) => { onDragStart(e.touches[0].clientX, e.touches[0].clientY); }}
           style={{ cursor: 'grab', userSelect: 'none' }}
         >
-          <div className="cb-toggle-icon-wrap">
-            <i className="bi bi-chat-dots-fill" />
+          <div className="cb-toggle-icon-wrap cb-logo">
+            <img src={LOGO} alt="" />
             <div className="cb-toggle-ping" />
           </div>
-          <span className="cb-label">SM-Assistant</span>
+          <span className="cb-label">Assistant</span>
         </button>
       )}
 
@@ -311,16 +339,16 @@ export default function Chatbot() {
             <div className="cb-header-orb" />
             <div className="cb-header-orb cb-header-orb--2" />
 
-            <div className="cb-header-avatar">
-              <i className="bi bi-robot" />
+            <div className="cb-header-avatar cb-logo">
+              <img src={LOGO} alt="" />
               <span className="cb-avatar-ring" />
             </div>
 
             <div className="cb-header-info">
-              <h3 className="cb-header-title">SM-Assistant</h3>
+              <h3 className="cb-header-title">Assistant Service Market</h3>
               <div className="cb-header-sub">
                 <span className="cb-header-dot" />
-                Disponible 24h/24
+                En ligne
               </div>
             </div>
 
@@ -333,7 +361,7 @@ export default function Chatbot() {
                   title="Ton de la conversation"
                   aria-label="Changer le ton"
                 >
-                  {MOOD_LABELS.find(m => m.key === mood)?.icon}
+                  <i className={`bi ${MOOD_LABELS.find(m => m.key === mood)?.icon}`} />
                 </button>
                 {showMoodPicker && (
                   <div className="cb-mood-picker">
@@ -343,7 +371,7 @@ export default function Chatbot() {
                         className={`cb-mood-option ${mood === m.key ? 'active' : ''}`}
                         onClick={() => { setMood(m.key); setShowMoodPicker(false); }}
                       >
-                        <span>{m.icon}</span>
+                        <i className={`bi ${m.icon}`} />
                         <span>{m.label}</span>
                       </button>
                     ))}
@@ -373,11 +401,11 @@ export default function Chatbot() {
             {messages.map((msg, idx) =>
               msg.isWelcome ? (
                 <div key={idx} className="cb-welcome">
-                  <div className="cb-welcome-icon">
-                    <i className="bi bi-stars" />
+                  <div className="cb-welcome-icon cb-logo">
+                    <img src={LOGO} alt="" />
                   </div>
-                  <h4>Bienvenue 👋</h4>
-                  <p>{renderMessageContent(msg.content)}</p>
+                  <h4>Bonjour</h4>
+                  <div>{renderMessageContent(msg.content)}</div>
                 </div>
               ) : msg.isError ? (
                 <div key={idx} className="cb-error">
@@ -387,8 +415,8 @@ export default function Chatbot() {
               ) : (
                 <div key={idx} className={`cb-bubble-wrap ${msg.role}`}>
                   {msg.role === 'assistant' && (
-                    <div className="cb-bot-avatar">
-                      <i className="bi bi-robot" />
+                    <div className="cb-bot-avatar cb-logo">
+                      <img src={LOGO} alt="" />
                     </div>
                   )}
                   <div className={`cb-bubble ${msg.role}`}>
@@ -411,7 +439,7 @@ export default function Chatbot() {
                       onClick={() => handleQuickAction(action)}
                       style={{ animationDelay: `${i * 0.05}s` }}
                     >
-                      <span className="cb-quick-icon">{action.icon}</span>
+                      <i className={`bi ${action.icon} cb-quick-icon`} />
                       <span>{action.label}</span>
                     </button>
                   ))}
@@ -422,14 +450,14 @@ export default function Chatbot() {
             {/* Typing indicator */}
             {loading && (
               <div className="cb-bubble-wrap assistant">
-                <div className="cb-bot-avatar">
-                  <i className="bi bi-robot" />
+                <div className="cb-bot-avatar cb-logo">
+                  <img src={LOGO} alt="" />
                 </div>
                 <div className="cb-typing">
                   <span className="cb-typing-dot" />
                   <span className="cb-typing-dot" />
                   <span className="cb-typing-dot" />
-                  <span className="cb-typing-label">En train d'analyser…</span>
+                  <span className="cb-typing-label">L’assistant écrit…</span>
                 </div>
               </div>
             )}
@@ -446,8 +474,8 @@ export default function Chatbot() {
 
           {/* ── INPUT ZONE ── */}
           <div className="cb-input-zone" style={{
-            background: 'white',
-            borderTop: '1px solid #f1f5f9',
+            background: 'var(--bg-secondary)',
+            borderTop: '1px solid var(--border-light)',
             padding: '12px 16px',
             borderBottomLeftRadius: '24px',
             borderBottomRightRadius: '24px',
@@ -455,8 +483,8 @@ export default function Chatbot() {
           }}>
             {/* Mood indicator */}
             {mood !== 'casual' && (
-              <div className="cb-mood-indicator" style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '8px', fontWeight: 600 }}>
-                {MOOD_LABELS.find(m => m.key === mood)?.icon} Mode {MOOD_LABELS.find(m => m.key === mood)?.label}
+              <div className="cb-mood-indicator" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '8px', fontWeight: 600 }}>
+                <i className={`bi ${MOOD_LABELS.find(m => m.key === mood)?.icon}`} /> Mode {MOOD_LABELS.find(m => m.key === mood)?.label}
               </div>
             )}
 
@@ -464,10 +492,10 @@ export default function Chatbot() {
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
-              background: '#f8fafc',
+              background: 'var(--bg-tertiary)',
               borderRadius: '24px',
               padding: '6px 6px 6px 14px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--border-light)',
               boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)',
               transition: 'all 0.3s ease'
             }}>
@@ -502,7 +530,7 @@ export default function Chatbot() {
                 <textarea
                   ref={inputRef}
                   className="cb-input-field"
-                  placeholder={isListening ? '🎤 Je vous écoute...' : 'Posez votre question...'}
+                  placeholder={isListening ? 'Je vous écoute…' : 'Posez votre question…'}
                   value={message}
                   onChange={handleMessageChange}
                   onKeyDown={handleKeyDown}
@@ -515,7 +543,7 @@ export default function Chatbot() {
                     border: 'none',
                     outline: 'none',
                     resize: 'none',
-                    color: '#1e293b',
+                    color: 'var(--text-dark)',
                     fontSize: '0.95rem',
                     fontFamily: 'inherit',
                     padding: '8px 0',
@@ -577,7 +605,7 @@ export default function Chatbot() {
               padding: '0 4px',
               fontWeight: 500
             }}>
-              <span>✨ Propulsé par IA • Service Market</span>
+              <span>Assistant Service Market</span>
               {!isMobile && <span>Entrée pour envoyer</span>}
             </div>
           </div>

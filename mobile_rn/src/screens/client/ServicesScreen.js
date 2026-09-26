@@ -277,7 +277,7 @@ export default function ServicesScreen({ navigation, route }) {
         {/* Empty State */}
         {!loading && filteredServices.length === 0 && (
           <View style={styles.emptyContainer}>
-            <Text style={{ fontSize: 44, marginBottom: 10 }}>🔍</Text>
+            <Ionicons name="search-outline" size={44} color={theme.textSub} style={{ marginBottom: 10 }} />
             <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucun résultat</Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
               Essayez avec un autre mot-clé ou catégorie

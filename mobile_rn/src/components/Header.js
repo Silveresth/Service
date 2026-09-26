@@ -99,9 +99,14 @@ export default function Header({
               style={[styles.iconButton, { backgroundColor: theme.card, borderColor: theme.border }]}
               onPress={handleNotifications}
               activeOpacity={0.7}
+              accessibilityLabel={unreadCount > 0 ? `${unreadCount} notification(s) non lue(s)` : 'Notifications'}
             >
               <Ionicons name="notifications-outline" size={19} color={theme.textMain} />
-              {unreadCount > 0 && <View style={[styles.badgeDot, { borderColor: theme.headerBg }]} />}
+              {unreadCount > 0 && (
+                <View style={[styles.badgeCount, { borderColor: theme.headerBg }]}>
+                  <Text style={styles.badgeCountText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+                </View>
+              )}
             </TouchableOpacity>
           </View>
         )}
@@ -172,14 +177,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  badgeDot: {
+  badgeCount: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: -6,
+    right: -6,
+    minWidth: 19,
+    height: 19,
+    paddingHorizontal: 4,
+    borderRadius: 10,
     backgroundColor: '#ef4444',
-    borderWidth: 1.5,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeCountText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
   },
 });

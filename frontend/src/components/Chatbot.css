@@ -826,3 +826,15 @@
     animation: none !important;
   }
 }
+
+
+/* Logo de la marque dans les avatars de l'assistant */
+.cb-logo { background: #ffffff !important; overflow: hidden; }
+.cb-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.cb-toggle-icon-wrap.cb-logo { padding: 0; }
+
+/* Mise en forme des réponses */
+.cb-p { margin: 0 0 6px; }
+.cb-p:last-child { margin-bottom: 0; }
+.cb-list { margin: 2px 0 6px 18px; padding: 0; }
+.cb-list li { margin: 2px 0; }

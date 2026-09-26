@@ -215,71 +215,39 @@ if SIMULATE_PAYMENTS and not DEBUG:
 # ─── CHANNELS (WebSocket) ─────────────────────────────────────────────────────
 ASGI_APPLICATION = 'service_market.asgi.application'
 
-# BUG CORRIGE : en production (DEBUG=False), le code forcait toujours
-# RedisChannelLayer, meme en l'absence de tout service Redis sur Render
-# (aucune variable REDIS_URL definie, aucun add-on Redis dans render.yaml).
-# Resultat : chaque connexion WebSocket tentait de joindre
-# redis://127.0.0.1:6379 (inexistant sur Render) -> group_add/group_send
-# echouaient -> exceptions non gerees dans le consumer -> fermeture immediate
-# de la connexion -> d'ou les coupures / "interruptions hors ligne" constantes.
-#
-# Fix : on n'utilise Redis que si REDIS_URL est reellement configure.
-# Sinon on retombe sur InMemoryChannelLayer, qui fonctionne tres bien tant
-# que l'app tourne avec un seul worker (cas du plan gratuit Render, un seul
-# process gunicorn/uvicorn). Si vous scalez un jour a plusieurs workers/
-# dynos, il faudra provisionner un vrai Redis et definir REDIS_URL.
+# ─── Temps réel (Django Channels) ────────────────────────────────────────────
+# Par défaut : InMemoryChannelLayer, adapté à un seul processus serveur.
+# Plusieurs instances : USE_REDIS_CHANNEL_LAYER=1 et REDIS_URL (ou REDIS_URL_1..3,
+# la première instance qui répond est retenue au démarrage).
+USE_REDIS_CHANNEL_LAYER = config('USE_REDIS_CHANNEL_LAYER', default=False, cast=bool)
+
+
 def _pick_healthy_redis_url():
-    """
-    Bascule (failover) entre plusieurs instances Redis Free de Render
-    (chacune plafonnée à 50 connexions). On essaie REDIS_URL_1, REDIS_URL_2,
-    REDIS_URL_3 dans l'ordre (puis REDIS_URL pour compat rétroactive) et on
-    retient la première qui répond à un PING.
-
-    IMPORTANT — ce choix n'est fait qu'UNE SEULE FOIS, au démarrage du
-    processus Django, jamais à chaque connexion WebSocket individuelle.
-    Les groupes de discussion ("chat_<reservation_id>") sont stockés DANS
-    Redis : si le client et le prestataire d'une même conversation étaient
-    basculés vers deux instances différentes en cours de route, ils ne se
-    verraient plus du tout l'un l'autre — on recréerait exactement le bug
-    d'origine (messages livrés à un seul côté). En choisissant une fois au
-    démarrage, tous les WebSocket gérés par ce processus restent cohérents
-    entre eux pendant toute sa durée de vie. Comme Render redémarre déjà
-    souvent le service gratuit (spin-down d'inactivité, redéploiements),
-    cette bascule se réévalue naturellement à chaque redémarrage.
-
-    Limite connue : si l'instance choisie au démarrage se remplit APRÈS
-    coup (en cours de vie du processus), on ne re-bascule pas tant que le
-    processus ne redémarre pas. C'est un compromis volontaire pour éviter
-    le split-brain décrit ci-dessus plutôt qu'une bascule "live" risquée.
-    """
+    """Première instance Redis joignable parmi REDIS_URL_1..3 puis REDIS_URL.
+    Le choix est fait une fois au démarrage pour que toutes les connexions
+    WebSocket d'un même processus partagent la même instance."""
     logger = logging.getLogger(__name__)
     candidates = [
         config('REDIS_URL_1', default=''),
         config('REDIS_URL_2', default=''),
         config('REDIS_URL_3', default=''),
-        config('REDIS_URL', default=''),  # compat rétroactive
+        config('REDIS_URL', default=''),
     ]
     candidates = [c.strip() for c in candidates if c.strip()]
-
     if not candidates:
         return ''
 
-    import redis as _redis_sync  # déjà présent comme dépendance de channels_redis
+    import redis as _redis_sync
     import re
 
     for raw_url in candidates:
-        # Nettoyage robuste au cas où l'utilisateur copie-colle toute la commande upstash / redis-cli
+        # Accepte une commande redis-cli complète collée par erreur
         match = re.search(r'(rediss?://[^\s]+)', raw_url)
-        if match:
-            url = match.group(1)
-        else:
-            url = raw_url
-
-        # Si l'URL contient '--tls' ou 'upstash' et utilise redis://, on force rediss:// (TLS)
+        url = match.group(1) if match else raw_url
         if ('--tls' in raw_url or 'upstash' in url) and url.startswith('redis://'):
             url = url.replace('redis://', 'rediss://', 1)
 
-        safe_label = url.split('@')[-1]  # masque les identifiants dans les logs
+        safe_label = url.split('@')[-1]  # sans identifiants dans les journaux
         kwargs = {'socket_connect_timeout': 3, 'socket_timeout': 3}
         if url.startswith('rediss://'):
             kwargs['ssl_cert_reqs'] = None
@@ -287,79 +255,34 @@ def _pick_healthy_redis_url():
             client = _redis_sync.from_url(url, **kwargs)
             client.ping()
             client.close()
-            logger.info(f"[Redis failover] Instance cleanée et retenue au démarrage : {safe_label}")
+            logger.info(f"[Redis] Instance retenue : {safe_label}")
             return url
         except Exception as e:
-            logger.warning(f"[Redis failover] Instance indisponible ({safe_label}), tentative suivante : {e}")
-            continue
+            logger.warning(f"[Redis] Instance indisponible ({safe_label}) : {e}")
 
-    logger.error("[Redis failover] Aucune des instances Redis n'est disponible, repli sur InMemoryChannelLayer")
+    logger.error("[Redis] Aucune instance disponible, repli sur InMemoryChannelLayer")
     return ''
 
 
-REDIS_URL = _pick_healthy_redis_url()
+REDIS_URL = _pick_healthy_redis_url() if USE_REDIS_CHANNEL_LAYER else ''
 
-if REDIS_URL:
-    _redis_host_config = {"address": REDIS_URL}
-    # Render (comme Heroku) sert ses instances Redis "externes" en TLS
-    # (rediss://) avec un certificat auto-signé. Sans ssl_cert_reqs=None,
-    # la poignée de main TLS échoue silencieusement / traîne en longueur,
-    # ce qui bloquait le worker unique pendant plusieurs minutes à chaque
-    # tentative de connexion (d'où les longues coupures observées).
-    # -> Si vous utilisez l'URL EXTERNE (rediss://...), c'est nécessaire.
-    # -> Si vous utilisez l'URL INTERNE (redis://..., même région/workspace
-    #    que ce service web), pas besoin de TLS et c'est plus rapide/fiable :
-    #    c'est l'option recommandée entre deux services Render.
-    if REDIS_URL.startswith('rediss://'):
-        _redis_host_config['ssl_cert_reqs'] = None
-
-    # Timeouts courts (kwargs redis-py transmis tels quels) : si Redis est
-    # injoignable ou lent à répondre, on échoue en quelques secondes plutôt
-    # que de laisser le worker bloqué en attente pendant plusieurs minutes.
-    _redis_host_config['socket_connect_timeout'] = 5
-    _redis_host_config['socket_timeout'] = 5
-
-    # Le plan Free de Render Key Value (Redis) plafonne à 50 connexions
-    # simultanées. À chaque redémarrage/redéploiement du service web (cold
-    # start, spin-down d'inactivité), l'ancien processus peut laisser des
-    # connexions "zombies" côté Redis quelques instants avant que celui-ci ne
-    # les détecte et les libère. Accumulées au fil des redémarrages, elles
-    # finissent par saturer les 50 connexions -> les nouvelles connexions
-    # WebSocket sont alors refusées par Redis, ce qui reproduit exactement les
-    # symptômes observés (messages livrés à un seul côté, "connexion en
-    # cours" en boucle, coupures asymétriques).
-    #
-    # Deux garde-fous pour limiter la casse en attendant un plan payant (plus
-    # de connexions) si le trafic le justifie :
-    #
-    # 1) max_connections : plafonne le pool ouvert par CE processus Django.
-    #    Sans cela, un seul processus qui fuit peut à lui seul consommer les
-    #    50 connexions disponibles. Avec un seul worker (cas du plan Free),
-    #    quelques connexions suffisent largement pour tout le chat.
-    _redis_host_config['max_connections'] = 10
-
-    # 2) health_check_interval : redis-py envoie un PING périodique sur les
-    #    connexions inactives du pool. Une connexion qui ne répond plus (ex.
-    #    coupure réseau silencieuse côté Render) est détectée et recyclée au
-    #    lieu de rester ouverte indéfiniment côté client comme une connexion
-    #    "morte" qui compte quand même dans le quota des 50.
-    _redis_host_config['health_check_interval'] = 30
-
-# En raison des instabilités et des limitations strictes (timeouts/quotas) de l'instance Redis d'Upstash,
-# qui bloquaient le thread ASGI unique de Render et causaient des écrans noirs/deconnexions gelées,
-# on force l'utilisation de InMemoryChannelLayer.
-# Comme Render tourne sur un seul worker gratuit, InMemoryChannelLayer est 100% stable et performant.
 CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels.layers.InMemoryChannelLayer',
     },
 }
 
-# Plusieurs instances (scaling horizontal) : InMemoryChannelLayer ne partage pas
-# les messages entre processus (chat, notifications et signalisation des appels).
-# Activer explicitement Redis avec USE_REDIS_CHANNEL_LAYER=1 + REDIS_URL (Redis
-# stable et payant recommandé ; voir plus haut les problèmes rencontrés avec Upstash).
-if config('USE_REDIS_CHANNEL_LAYER', default=False, cast=bool) and REDIS_URL:
+if REDIS_URL:
+    _redis_host_config = {
+        'address': REDIS_URL,
+        'socket_connect_timeout': 5,
+        'socket_timeout': 5,
+        'max_connections': 10,          # plan gratuit Render : 50 connexions au total
+        'health_check_interval': 30,    # recycle les connexions mortes
+    }
+    if REDIS_URL.startswith('rediss://'):
+        # URL externe Render (TLS, certificat auto-signé). L'URL interne redis:// est préférable.
+        _redis_host_config['ssl_cert_reqs'] = None
     CHANNEL_LAYERS = {
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',

@@ -4,7 +4,6 @@ export default function Footer() {
   return (
     <footer className="footer-custom">
       <div className="container">
-        {/* ✅ FIX: footer-grid au lieu de .row/.col-* mal supportées */}
         <div className="footer-grid">
 
           {/* About */}

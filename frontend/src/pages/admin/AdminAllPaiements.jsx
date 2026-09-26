@@ -118,7 +118,7 @@ export default function AdminAllPaiements() {
               placeholder="Rechercher par référence, service, client, prestataire..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              style={{ width: '100%', padding: '10px 14px 10px 36px', border: '1.5px solid #e5e7eb', borderRadius: 10, fontSize: '0.9rem', outline: 'none' }}
+              style={{ width: '100%', padding: '10px 14px 10px 36px', border: '1.5px solid var(--border-light)', borderRadius: 10, fontSize: '0.9rem', outline: 'none' }}
             />
           </div>
         </div>

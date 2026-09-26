@@ -309,7 +309,7 @@ export default function AteliersScreen({ navigation }) {
 
             {filteredAteliers.length === 0 ? (
               <View style={styles.emptyCenter}>
-                <Text style={{ fontSize: 42, marginBottom: 12 }}>📍</Text>
+                <Ionicons name="storefront-outline" size={42} color={theme.textSub} style={{ marginBottom: 12 }} />
                 <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucun atelier trouvé</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 6 }}>
                   Essayez de changer les filtres de ville ou votre recherche.

@@ -88,25 +88,6 @@ export async function registerForPushNotifications() {
   }
 }
 
-/** Diagnostic complet : enregistrement de l'appareil puis envoi réel d'une notification de test. */
-export async function testPushNotifications() {
-  const reg = await registerForPushNotifications();
-  if (reg.error) return { ok: false, message: reg.error };
-  try {
-    const res = await api.post('/fcm/test/');
-    const b = res.data || {};
-    if (b.envoyes > 0) return { ok: true, message: 'Notification envoyée : elle doit apparaître dans quelques secondes.' };
-    return { ok: false, message: b.raison || (b.erreurs || []).join('\n') || "Le serveur n'a pas pu envoyer la notification." };
-  } catch (e) {
-    return {
-      ok: false,
-      message: e?.response?.status === 404
-        ? "Le serveur n'est pas à jour : déployez la dernière version du backend."
-        : e?.message || 'Serveur injoignable.',
-    };
-  }
-}
-
 /** À la déconnexion : l'appareil ne reçoit plus les notifications du compte. */
 export async function unregisterPushNotifications() {
   try {

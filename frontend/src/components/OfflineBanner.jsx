@@ -12,7 +12,7 @@ export default function OfflineBanner() {
       boxShadow: '0 4px 20px rgba(0,0,0,.3)', fontSize: '.88rem', fontWeight: 600,
       maxWidth: '90vw', whiteSpace: 'nowrap'
     }}>
-      <span>📶</span>
+      <i className="bi bi-wifi-off" aria-hidden="true" />
       Mode hors-ligne — Contenu en cache disponible
     </div>
   );

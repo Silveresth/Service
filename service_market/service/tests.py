@@ -450,3 +450,80 @@ class SecuritePaiementTests(APITestCase):
             res = envoyer_code(self.u_client, 'reset')
         self.assertEqual(res['canal'], 'whatsapp')
         self.assertTrue(wa.called)
+
+    # ── Recherche guidée ─────────────────────────────────────────────────
+    def _atelier(self):
+        from service.models import Atelier
+        return Atelier.objects.create(prestataire=self.prest, nom='Atelier', adresse='Lomé', latitude=6.13,
+                                      longitude=1.22, telephone='90000001', est_actif=True)
+
+    def test_recherche_guidee_par_categorie_sans_description(self):
+        """Avant : l'identifiant numérique de catégorie faisait planter le serveur (« erreur réseau »)."""
+        self._atelier()
+        r = self.client.post('/api/smart-match/match/', {
+            'lat': 6.125, 'lon': 1.232, 'categories': [self.categorie.id], 'distance_max': 37}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(any(m['service_id'] == self.service.id for m in r.data['top_matches']))
+
+    def test_recherche_guidee_texte_avec_rayon_du_client(self):
+        self._atelier()
+        r = self.client.post('/api/smart-match/nlp_match/', {
+            'query': 'fuite plomberie', 'lat': 6.125, 'lon': 1.232, 'distance_max': 12,
+            'categories': [self.categorie.id]}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data['filters']['distance_max'], 12.0)
+
+    # ── Espèces : contrôle du prix déclaré ──────────────────────────────
+    def test_ecart_de_prix_especes_signale(self):
+        from service.models import Notification
+        admin = Compte.objects.create_user(username='adm', password='x-Str0ng-pass', type_compte='client',
+                                           email='adm@example.com', telephone='90000077', adresse='C', is_staff=True)
+        self.resa.moyen_paiement = 'cash'
+        self.resa.statut = 'terminee'
+        self.resa.montant = 10000
+        self.resa.save()
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/evaluer/',
+                             {'note': 4, 'commentaire': 'ok', 'montant_paye': 25000}, format='json')
+        self.assertEqual(r.status_code, 201)
+        self.resa.refresh_from_db()
+        self.assertTrue(self.resa.ecart_prix_signale)
+        self.assertEqual(int(self.resa.montant_declare_client), 25000)
+        self.assertTrue(Notification.objects.filter(user=admin, message__contains=f'#{self.resa.id}').exists())
+
+    def test_montant_conforme_non_signale(self):
+        self.resa.moyen_paiement = 'cash'
+        self.resa.statut = 'terminee'
+        self.resa.montant = 10000
+        self.resa.save()
+        self.client.force_authenticate(self.u_client)
+        self.client.post(f'/api/reservations/{self.resa.id}/evaluer/',
+                         {'note': 5, 'commentaire': 'ok', 'montant_paye': 10000}, format='json')
+        self.resa.refresh_from_db()
+        self.assertFalse(self.resa.ecart_prix_signale)
+
+    # ── Chat : réponse à un message, suppression ────────────────────────
+    def test_reponse_et_suppression_de_message(self):
+        from service.models import Message
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        m1 = Message.objects.create(reservation=self.resa, sender=self.u_prest, contenu='Je passe à 10h')
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/messages/',
+                             {'contenu': 'Parfait', 'reply_to': m1.id}, format='json')
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data['reponse_a']['id'], m1.id)
+        self.assertEqual(r.data['reponse_a']['apercu'], 'Je passe à 10h')
+        # On ne peut pas supprimer le message d'un autre
+        r2 = self.client.post(f'/api/reservations/{self.resa.id}/messages/supprimer/', {'message_id': m1.id}, format='json')
+        self.assertEqual(r2.status_code, 403)
+        # On peut supprimer le sien
+        r3 = self.client.post(f'/api/reservations/{self.resa.id}/messages/supprimer/', {'message_id': r.data['id']}, format='json')
+        self.assertEqual(r3.status_code, 200)
+        r4 = self.client.get(f'/api/reservations/{self.resa.id}/messages/')
+        supprime = next(m for m in r4.data if m['id'] == r.data['id'])
+        self.assertTrue(supprime['supprime'])
+        self.assertEqual(supprime['contenu'], '')
+        # Les messages reçus sont marqués lus à l'ouverture
+        m1.refresh_from_db()
+        self.assertTrue(m1.lu)

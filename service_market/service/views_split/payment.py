@@ -148,8 +148,8 @@ def _creer_paiement_en_attente(**champs):
 # ── Retraits ────────────────────────────────────────────────────────────────
 class DemandeRetraitViewSet(viewsets.ModelViewSet):
     """Lecture + création pour le prestataire ; validation/rejet par un admin.
-    PUT/PATCH/DELETE sont désactivés : auparavant un prestataire pouvait
-    modifier le montant d'une demande après que son solde ait été débité."""
+    PUT/PATCH/DELETE sont désactivés : le montant d'une demande ne peut plus
+    être modifié une fois le solde débité."""
     serializer_class = DemandeRetraitSerializer
     permission_classes = [permissions.IsAuthenticated]
     http_method_names = ['get', 'post', 'head', 'options']
