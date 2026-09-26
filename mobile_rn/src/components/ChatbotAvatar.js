@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
-const EMBLEME = require('../../assets/android-icon-foreground.png');
+const LOGO = require('../../assets/assistant-logo.png');
 
 /** Logo de l'assistant : emblème Services Market dans un disque blanc cerclé d'un dégradé. */
 export default function ChatbotAvatar({ size = 40, enLigne = false }) {
@@ -17,8 +17,7 @@ export default function ChatbotAvatar({ size = 40, enLigne = false }) {
         style={[styles.anneau, { width: size, height: size, borderRadius: size / 2, padding: anneau }]}
       >
         <View style={[styles.disque, { borderRadius: size / 2 }]}>
-          {/* L'image de premier plan a des marges : on l'agrandit pour remplir le disque */}
-          <Image source={EMBLEME} style={{ width: size * 1.45, height: size * 1.45 }} contentFit="contain" />
+          <Image source={LOGO} style={{ width: '100%', height: '100%' }} contentFit="contain" />
         </View>
       </LinearGradient>
       {enLigne && (

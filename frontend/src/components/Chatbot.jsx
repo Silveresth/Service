@@ -26,7 +26,7 @@ const MOOD_LABELS = [
   { key: 'professional', icon: 'bi-briefcase', label: 'Pro' },
 ];
 
-const LOGO = '/logo192.png';
+const LOGO = '/assistant-logo.png';
 const PICTOS = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 
 const renderFormatting = (text) => {
