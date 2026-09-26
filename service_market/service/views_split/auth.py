@@ -381,6 +381,67 @@ class AuthViewSet(viewsets.ViewSet):
                 return None
         return None
 
+    # ── Connexion par empreinte digitale (clé dédiée, stockée dans le coffre du téléphone) ──
+    # L'empreinte ne quitte jamais l'appareil : le téléphone vérifie l'utilisateur, puis
+    # présente une clé de connexion propre à cet appareil. La clé est à usage unique
+    # (remplacée à chaque connexion), révocable, et invalidée par une réinitialisation
+    # du mot de passe.
+    DUREE_CLE_BIOMETRIE_JOURS = 90
+
+    @staticmethod
+    def _nouvelle_cle_biometrie(user):
+        from datetime import timedelta
+        cle = RefreshToken.for_user(user)
+        cle.set_exp(lifetime=timedelta(days=AuthViewSet.DUREE_CLE_BIOMETRIE_JOURS))
+        cle['usage'] = 'biometrie'
+        return str(cle)
+
+    @staticmethod
+    def _revoquer(cle):
+        try:
+            RefreshToken(cle).blacklist()
+        except Exception:
+            pass
+
+    @action(detail=False, methods=['post'], url_path='biometrie/activer',
+            permission_classes=[permissions.IsAuthenticated])
+    def biometrie_activer(self, request):
+        ancienne = request.data.get('ancienne_cle')
+        if ancienne:
+            self._revoquer(str(ancienne))
+        return Response({'cle': self._nouvelle_cle_biometrie(request.user)})
+
+    @action(detail=False, methods=['post'], url_path='biometrie/connexion')
+    def biometrie_connexion(self, request):
+        from rest_framework_simplejwt.exceptions import TokenError
+        cle = str(request.data.get('cle') or '')
+        erreur = Response({'error': "Connexion par empreinte expirée. Connectez-vous avec votre mot de passe puis "
+                                    "réactivez-la dans votre profil.", 'reactiver': True}, status=401)
+        try:
+            jeton = RefreshToken(cle)  # vérifie signature, expiration et liste noire
+        except TokenError:
+            return erreur
+        if jeton.get('usage') != 'biometrie':
+            return erreur
+        user = Compte.objects.filter(pk=jeton.get('user_id'), is_active=True).first()
+        if not user:
+            return erreur
+        jeton.blacklist()  # usage unique : une nouvelle clé est remise à chaque connexion
+        session = RefreshToken.for_user(user)
+        return Response({
+            'access': str(session.access_token),
+            'refresh': str(session),
+            'user': CompteSerializer(user).data,
+            'cle': self._nouvelle_cle_biometrie(user),
+        })
+
+    @action(detail=False, methods=['post'], url_path='biometrie/desactiver')
+    def biometrie_desactiver(self, request):
+        cle = request.data.get('cle')
+        if cle:
+            self._revoquer(str(cle))
+        return Response({'ok': True})
+
     @action(detail=False, methods=['post'], url_path='reset-code')
     def reset_code(self, request):
         """Mot de passe oublié (application) : envoie un code à 6 chiffres par
