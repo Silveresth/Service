@@ -352,6 +352,11 @@ elif DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.parse(DATABASE_URL, conn_max_age=0)
     }
+    # Supabase (et tout pooler PgBouncer en mode transaction, port 6543) ne
+    # supporte pas les curseurs côté serveur de Django.
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+    if 'supabase' in DATABASE_URL and 'sslmode' not in DATABASE_URL:
+        DATABASES['default'].setdefault('OPTIONS', {})['sslmode'] = 'require'
 else:
     DATABASES = {
         'default': {
