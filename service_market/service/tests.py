@@ -527,3 +527,27 @@ class SecuritePaiementTests(APITestCase):
         # Les messages reçus sont marqués lus à l'ouverture
         m1.refresh_from_db()
         self.assertTrue(m1.lu)
+
+    # ── Connexion par empreinte digitale ────────────────────────────────
+    def test_connexion_biometrique(self):
+        self.client.force_authenticate(self.u_client)
+        cle = self.client.post('/api/auth/biometrie/activer/', {}, format='json').data['cle']
+        self.client.force_authenticate(None)
+        r = self.client.post('/api/auth/biometrie/connexion/', {'cle': cle}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data['user']['id'], self.u_client.id)
+        self.assertTrue(r.data['access'] and r.data['cle'] and r.data['cle'] != cle)
+        # Usage unique : l'ancienne clé ne fonctionne plus
+        r2 = self.client.post('/api/auth/biometrie/connexion/', {'cle': cle}, format='json')
+        self.assertEqual(r2.status_code, 401)
+        # Désactivation : la nouvelle clé est révoquée
+        self.client.post('/api/auth/biometrie/desactiver/', {'cle': r.data['cle']}, format='json')
+        r3 = self.client.post('/api/auth/biometrie/connexion/', {'cle': r.data['cle']}, format='json')
+        self.assertEqual(r3.status_code, 401)
+
+    def test_jeton_de_session_refuse_comme_cle_biometrique(self):
+        from rest_framework_simplejwt.tokens import RefreshToken
+        r = self.client.post('/api/auth/biometrie/connexion/', {'cle': str(RefreshToken.for_user(self.u_client))}, format='json')
+        self.assertEqual(r.status_code, 401)
+        r = self.client.post('/api/auth/biometrie/connexion/', {'cle': 'n-importe-quoi'}, format='json')
+        self.assertEqual(r.status_code, 401)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { signInWithGoogle } from '../../services/googleAuth';
+import { capaciteBiometrique, compteBiometrique, connexionBiometrique } from '../../services/biometrie';
 import api from '../../api/axios';
 
 export default function LoginScreen({ navigation, route }) {
@@ -85,6 +86,42 @@ export default function LoginScreen({ navigation, route }) {
       setLoading(false);
     }
   };
+
+  /* ── Connexion par empreinte digitale ─────────────────────────────── */
+  const [bioCompte, setBioCompte] = useState(null); // { nom } si activée sur ce téléphone
+  const [bioCapacite, setBioCapacite] = useState(null);
+  const [bioLoading, setBioLoading] = useState(false);
+  const bioProposeRef = useRef(false);
+
+  const handleBiometrie = async () => {
+    setError('');
+    setBioLoading(true);
+    try {
+      const data = await connexionBiometrique();
+      if (data.annule) return;
+      await login(data);
+      const isPrestataire = data?.user?.type_compte === 'prestataire' || data?.user?.is_prestataire;
+      navigation.replace('MainTabs', { screen: isPrestataire ? 'DashboardTab' : 'HomeTab' });
+    } catch (e) {
+      setError(e.message);
+      setBioCompte(await compteBiometrique());
+    } finally {
+      setBioLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    (async () => {
+      const [compte, capacite] = await Promise.all([compteBiometrique(), capaciteBiometrique()]);
+      setBioCompte(compte);
+      setBioCapacite(capacite);
+      // Proposition automatique à l'ouverture de l'écran (une seule fois)
+      if (compte && capacite.disponible && !bioProposeRef.current && !route.params?.registered) {
+        bioProposeRef.current = true;
+        handleBiometrie();
+      }
+    })();
+  }, []);
 
   // Envoyer le token Google au backend
   const handleGoogleAuthWithToken = async (idToken) => {
@@ -321,6 +358,32 @@ export default function LoginScreen({ navigation, route }) {
               <Text style={styles.submitBtnText}>Se connecter</Text>
             )}
           </TouchableOpacity>
+
+          {/* Connexion biométrique (si activée sur ce téléphone) */}
+          {!!bioCompte && bioCapacite?.disponible && (
+            <TouchableOpacity
+              style={[styles.bioBtn, { borderColor: theme.primary, backgroundColor: theme.surface }]}
+              onPress={handleBiometrie}
+              disabled={bioLoading}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={`Se connecter avec l'${bioCapacite.libelle}`}
+            >
+              {bioLoading ? (
+                <ActivityIndicator color={theme.primary} />
+              ) : (
+                <>
+                  <Ionicons name={bioCapacite.icone} size={24} color={theme.primary} />
+                  <View>
+                    <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 14 }}>
+                      Continuer en tant que {bioCompte.nom}
+                    </Text>
+                    <Text style={{ color: theme.textSub, fontSize: 12 }}>Avec votre {bioCapacite.libelle}</Text>
+                  </View>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
 
           {/* Séparateur */}
           <View style={styles.dividerRow}>
@@ -582,6 +645,17 @@ const styles = StyleSheet.create({
   dividerText: {
     fontSize: 11,
     fontWeight: '800',
+  },
+  bioBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    minHeight: 56,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    marginTop: 12,
+    paddingHorizontal: 16,
   },
   googleBtn: {
     flexDirection: 'row',

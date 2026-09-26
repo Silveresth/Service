@@ -8,6 +8,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Modal,
+  Switch,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +22,7 @@ import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { emit } from '../../utils/events';
 import { telechargerReleve } from '../../services/releve';
+import { capaciteBiometrique, compteBiometrique, activerBiometrie, desactiverBiometrie } from '../../services/biometrie';
 import { getMediaUrl, extractList, apiError } from '../../utils/reservation';
 
 export default function CompteScreen({ navigation }) {
@@ -63,6 +65,40 @@ export default function CompteScreen({ navigation }) {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const [downloadingReleve, setDownloadingReleve] = useState(false);
+
+  // Connexion biométrique (réglage propre à ce téléphone)
+  const [bioCapacite, setBioCapacite] = useState(null);
+  const [bioActive, setBioActive] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const [capacite, compte] = await Promise.all([capaciteBiometrique(), compteBiometrique()]);
+      setBioCapacite(capacite);
+      setBioActive(!!compte && compte.id === user?.id);
+    })();
+  }, [user?.id]);
+
+  const basculerBiometrie = async (activer) => {
+    setBioBusy(true);
+    try {
+      if (activer) {
+        const res = await activerBiometrie(user);
+        if (res.ok) {
+          setBioActive(true);
+          showToast(`Connexion par ${bioCapacite.libelle} activée.`, 'success');
+        }
+      } else {
+        await desactiverBiometrie();
+        setBioActive(false);
+        showToast('Connexion biométrique désactivée.', 'info');
+      }
+    } catch (e) {
+      showToast(apiError(e, 'Impossible de modifier ce réglage.'), 'error');
+    } finally {
+      setBioBusy(false);
+    }
+  };
   const [phoneModal, setPhoneModal] = useState(null); // { destination } une fois le code envoyé
   const [phoneCode, setPhoneCode] = useState('');
   const [phoneBusy, setPhoneBusy] = useState(false);
@@ -551,6 +587,34 @@ export default function CompteScreen({ navigation }) {
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
           </TouchableOpacity>
+
+          {/* Connexion par empreinte digitale (au choix) */}
+          {user && bioCapacite?.disponible && (
+            <View style={styles.menuRow}>
+              <View style={[styles.menuIcon, { backgroundColor: 'rgba(2, 132, 199, 0.15)' }]}>
+                <Ionicons name={bioCapacite.icone} size={18} color="#0284c7" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>
+                  Connexion par {bioCapacite.libelle}
+                </Text>
+                <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                  {bioActive ? 'Activée sur ce téléphone' : 'Se connecter sans mot de passe'}
+                </Text>
+              </View>
+              {bioBusy ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <Switch
+                  value={bioActive}
+                  onValueChange={basculerBiometrie}
+                  trackColor={{ false: theme.border, true: theme.primary }}
+                  thumbColor="#ffffff"
+                  accessibilityLabel={`Connexion par ${bioCapacite.libelle}`}
+                />
+              )}
+            </View>
+          )}
 
           {/* Vérification du numéro de téléphone (code SMS) */}
           {user && !user.telephone_verifie && !!user.telephone && (
