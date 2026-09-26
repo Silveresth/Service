@@ -366,6 +366,67 @@ class AuthViewSet(viewsets.ViewSet):
         return Response({'success': 'Votre mot de passe a été réinitialisé avec succès. Vous pouvez maintenant vous connecter.'})
 
 
+    @staticmethod
+    def _compte_par_identifiant(identifiant):
+        """Email, nom d'utilisateur ou téléphone → compte actif (None si ambigu ou inconnu)."""
+        identifiant = str(identifiant or '').strip()
+        if not identifiant or len(identifiant) > 254:
+            return None
+        base = Compte.objects.filter(is_active=True)
+        for filtre in ({'email__iexact': identifiant}, {'username__iexact': identifiant}, {'telephone': identifiant}):
+            comptes = list(base.filter(**filtre)[:2])
+            if len(comptes) == 1:
+                return comptes[0]
+            if len(comptes) > 1:
+                return None
+        return None
+
+    @action(detail=False, methods=['post'], url_path='reset-code')
+    def reset_code(self, request):
+        """Mot de passe oublié (application) : envoie un code à 6 chiffres par
+        WhatsApp / SMS (numéro vérifié) ou par email. Réponse identique que le
+        compte existe ou non (pas d'énumération des comptes)."""
+        from ..otp import envoyer_code, ErreurCode
+        user = self._compte_par_identifiant(request.data.get('identifiant'))
+        if user:
+            try:
+                envoyer_code(user, 'reset')
+            except ErreurCode as e:
+                if e.status == 429:
+                    return Response({'error': str(e)}, status=429)
+                logger.warning(f"[ResetCode] Code non envoyé (utilisateur {user.pk}) : {e}")
+        return Response({'success': "Si un compte correspond, un code vous a été envoyé par WhatsApp, SMS ou email."})
+
+    @action(detail=False, methods=['post'], url_path='reset-code/confirmer')
+    def reset_code_confirmer(self, request):
+        from ..otp import verifier_code, ErreurCode
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        password = str(request.data.get('password') or '')
+        user = self._compte_par_identifiant(request.data.get('identifiant'))
+        if not user:
+            return Response({'error': 'Code invalide ou expiré.'}, status=400)
+        if not (8 <= len(password) <= 128):
+            return Response({'error': 'Le mot de passe doit contenir entre 8 et 128 caractères.'}, status=400)
+        try:
+            validate_password(password, user=user)
+        except DjangoValidationError as e:
+            return Response({'error': ' '.join(e.messages)}, status=400)
+        try:
+            verifier_code(user, 'reset', request.data.get('code'))
+        except ErreurCode as e:
+            return Response({'error': str(e)}, status=e.status)
+        user.set_password(password)
+        user.save()
+        try:
+            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+            for jeton in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=jeton)
+        except Exception as e:
+            logger.error(f"[ResetCode] Révocation des sessions impossible : {e}")
+        return Response({'success': 'Mot de passe modifié. Vous pouvez vous connecter.'})
+
+
 # ── Compte ───────────────────────────────────────────────────────
 class CompteViewSet(viewsets.ModelViewSet):
     queryset = Compte.objects.all()

@@ -86,6 +86,13 @@ services:
         sync: false
       - key: METERED_API_KEY
         sync: false
+      # Codes par WhatsApp (vérification du numéro, mot de passe oublié, retraits)
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_TEMPLATE_OTP
+        value: "code_verification"
       # Suivi des erreurs (optionnel)
       - key: SENTRY_DSN
         sync: false

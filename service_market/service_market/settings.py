@@ -191,6 +191,19 @@ TWILIO_FROM = config('TWILIO_FROM', default='')
 SEMOA_API_KEY = config('SEMOA_API_KEY', default='')
 SEMOA_SENDER = config('SEMOA_SENDER', default='ServiceMkt')
 
+# ─── WhatsApp (codes de vérification / mot de passe oublié) ──────────────────
+# Canal prioritaire pour les codes : WhatsApp → SMS → email (service/otp.py).
+# 1) WhatsApp Cloud API (Meta, recommandé) : modèle de catégorie « Authentification »
+#    approuvé dans WhatsApp Manager, avec la variable {{1}} = code et un bouton « Copier le code ».
+WHATSAPP_TOKEN = config('WHATSAPP_TOKEN', default='')                     # jeton d'accès permanent (utilisateur système)
+WHATSAPP_PHONE_NUMBER_ID = config('WHATSAPP_PHONE_NUMBER_ID', default='')  # identifiant du numéro expéditeur
+WHATSAPP_TEMPLATE_OTP = config('WHATSAPP_TEMPLATE_OTP', default='code_verification')
+WHATSAPP_TEMPLATE_LANG = config('WHATSAPP_TEMPLATE_LANG', default='fr')
+WHATSAPP_API_VERSION = config('WHATSAPP_API_VERSION', default='v21.0')
+# 2) ...ou Twilio WhatsApp (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN ci-dessus) :
+TWILIO_WHATSAPP_FROM = config('TWILIO_WHATSAPP_FROM', default='')         # ex. "whatsapp:+14155238886"
+TWILIO_WHATSAPP_CONTENT_SID = config('TWILIO_WHATSAPP_CONTENT_SID', default='')  # modèle approuvé (variable {{1}} = code)
+
 # Simulation des paiements (environnement de TEST uniquement). Quand elle est
 # active, aucun argent réel ne circule : les retraits sont donc refusés.
 SIMULATE_PAYMENTS = config('SIMULATE_PAYMENTS', default=False, cast=bool)

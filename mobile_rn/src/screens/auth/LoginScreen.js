@@ -38,6 +38,8 @@ export default function LoginScreen({ navigation, route }) {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotError, setForgotError] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [forgotPassword, setForgotPassword] = useState('');
 
   useEffect(() => {
     if (route.params?.registered) {
@@ -139,18 +141,52 @@ export default function LoginScreen({ navigation, route }) {
     navigation.replace('MainTabs', { screen: 'HomeTab' });
   };
 
+  // Étape 1 : envoi d'un code (WhatsApp / SMS si numéro vérifié, sinon email)
   const handleForgotPassword = async () => {
     if (!forgotEmail.trim()) {
-      setForgotError('Veuillez entrer votre adresse email.');
+      setForgotError('Entrez votre email, votre numéro ou votre nom d’utilisateur.');
       return;
     }
     setForgotError('');
     setForgotLoading(true);
     try {
-      await api.post('/auth/forgot-password/', { email: forgotEmail.trim().toLowerCase() });
+      await api.post('/auth/reset-code/', { identifiant: forgotEmail.trim() });
+      setForgotCode('');
+      setForgotPassword('');
       setForgotSent(true);
     } catch (err) {
       setForgotError(err.response?.data?.error || 'Erreur. Veuillez réessayer.');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  // Étape 2 : code + nouveau mot de passe
+  const handleResetConfirm = async () => {
+    if (!/^\d{6}$/.test(forgotCode.trim())) {
+      setForgotError('Saisissez le code à 6 chiffres reçu.');
+      return;
+    }
+    if (forgotPassword.length < 8 || /^\d+$/.test(forgotPassword)) {
+      setForgotError('Mot de passe : 8 caractères minimum, pas uniquement des chiffres.');
+      return;
+    }
+    setForgotError('');
+    setForgotLoading(true);
+    try {
+      await api.post('/auth/reset-code/confirmer/', {
+        identifiant: forgotEmail.trim(),
+        code: forgotCode.trim(),
+        password: forgotPassword,
+      });
+      setShowForgot(false);
+      setForgotSent(false);
+      setIdentifier(forgotEmail.trim());
+      setPassword('');
+      setError('');
+      setSuccessMsg('Mot de passe modifié. Connectez-vous avec le nouveau mot de passe.');
+    } catch (err) {
+      setForgotError(err.response?.data?.error || 'Code invalide ou expiré.');
     } finally {
       setForgotLoading(false);
     }
@@ -230,7 +266,14 @@ export default function LoginScreen({ navigation, route }) {
           <View style={[styles.inputGroup, { marginTop: 14 }]}>
             <View style={styles.labelRow}>
               <Text style={[styles.inputLabel, { color: theme.textMain }]}>Mot de passe</Text>
-              <TouchableOpacity onPress={() => setShowForgot(true)}>
+              <TouchableOpacity
+                onPress={() => {
+                  setForgotSent(false);
+                  setForgotError('');
+                  setForgotEmail(identifier.trim());
+                  setShowForgot(true);
+                }}
+              >
                 <Text style={[styles.forgotLink, { color: theme.primary }]}>Mot de passe oublié ?</Text>
               </TouchableOpacity>
             </View>
@@ -324,7 +367,7 @@ export default function LoginScreen({ navigation, route }) {
       </ScrollView>
 
       {/* Forgot Password Modal */}
-      <Modal visible={showForgot} transparent animationType="slide">
+      <Modal visible={showForgot} transparent animationType="slide" onRequestClose={() => setShowForgot(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
@@ -335,35 +378,76 @@ export default function LoginScreen({ navigation, route }) {
             </View>
 
             {forgotSent ? (
-              <View style={{ alignItems: 'center', paddingVertical: 14 }}>
-                <Ionicons name="mail-unread" size={44} color="#10b981" />
-                <Text style={[styles.modalTitle, { color: theme.textMain, marginTop: 10 }]}>
-                  Email envoyé !
-                </Text>
-                <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 13, marginTop: 4 }}>
-                  Un lien de réinitialisation vous a été envoyé à {forgotEmail}.
-                </Text>
+              <View>
+                <View style={{ alignItems: 'center', marginBottom: 12 }}>
+                  <Ionicons name="logo-whatsapp" size={40} color="#25D366" />
+                  <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 13, marginTop: 8 }}>
+                    Si un compte correspond, un code à 6 chiffres vient d’être envoyé par WhatsApp (ou SMS / email si
+                    votre numéro n’est pas encore vérifié).
+                  </Text>
+                </View>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain, textAlign: 'center', letterSpacing: 8, fontSize: 20, fontWeight: '800' },
+                  ]}
+                  placeholder="••••••"
+                  placeholderTextColor={theme.textSub}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  textContentType="oneTimeCode"
+                  autoComplete="sms-otp"
+                  value={forgotCode}
+                  onChangeText={setForgotCode}
+                  accessibilityLabel="Code à 6 chiffres"
+                />
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain, marginTop: 10 },
+                  ]}
+                  placeholder="Nouveau mot de passe (8 caractères min.)"
+                  placeholderTextColor={theme.textSub}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  textContentType="newPassword"
+                  autoComplete="new-password"
+                  value={forgotPassword}
+                  onChangeText={setForgotPassword}
+                />
+                {!!forgotError && (
+                  <Text style={{ color: '#ef4444', fontSize: 12, marginTop: 6 }}>{forgotError}</Text>
+                )}
                 <TouchableOpacity
-                  style={[styles.submitBtn, { backgroundColor: theme.primary, width: '100%', marginTop: 20 }]}
-                  onPress={() => setShowForgot(false)}
+                  style={[styles.submitBtn, { backgroundColor: theme.primary, marginTop: 16 }]}
+                  onPress={handleResetConfirm}
+                  disabled={forgotLoading}
                 >
-                  <Text style={styles.submitBtnText}>Fermer</Text>
+                  {forgotLoading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <Text style={styles.submitBtnText}>Changer mon mot de passe</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleForgotPassword} disabled={forgotLoading} style={{ alignItems: 'center', marginTop: 12 }}>
+                  <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>Renvoyer un code</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <View>
                 <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
-                  Entrez votre adresse email pour recevoir un lien de réinitialisation :
+                  Entrez votre email, votre numéro de téléphone ou votre nom d’utilisateur. Vous recevrez un code de
+                  réinitialisation sur WhatsApp.
                 </Text>
                 <TextInput
                   style={[
                     styles.modalInput,
                     { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                   ]}
-                  placeholder="votre.email@domaine.com"
+                  placeholder="Email, téléphone ou nom d’utilisateur"
                   placeholderTextColor={theme.textSub}
-                  keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
                   value={forgotEmail}
                   onChangeText={setForgotEmail}
                 />
@@ -378,7 +462,7 @@ export default function LoginScreen({ navigation, route }) {
                   {forgotLoading ? (
                     <ActivityIndicator color="#ffffff" />
                   ) : (
-                    <Text style={styles.submitBtnText}>Envoyer le lien</Text>
+                    <Text style={styles.submitBtnText}>Recevoir le code</Text>
                   )}
                 </TouchableOpacity>
               </View>

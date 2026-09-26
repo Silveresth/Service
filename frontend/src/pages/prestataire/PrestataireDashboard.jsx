@@ -193,7 +193,7 @@ export default function PrestataireDashboard() {
     
     setRetraitLoading(true);
     try {
-      // Double authentification : un code à usage unique est envoyé par SMS / email
+      // Double authentification : un code à usage unique est envoyé par WhatsApp / SMS / email
       if (!retraitCodeInfo) {
         const res = await api.post('/comptes/envoyer-code/', { objet: 'retrait' });
         setRetraitCodeInfo(res.data);
@@ -731,7 +731,7 @@ export default function PrestataireDashboard() {
                 {retraitCodeInfo && (
                   <div style={{ marginBottom:20 }}>
                     <label htmlFor="retrait-code" style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'#64748b', marginBottom:4 }}>
-                      Code de confirmation envoyé par {retraitCodeInfo.canal === 'sms' ? 'SMS' : 'email'} au {retraitCodeInfo.destination}
+                      Code de confirmation envoyé par {{ whatsapp: 'WhatsApp', sms: 'SMS' }[retraitCodeInfo.canal] || 'email'} au {retraitCodeInfo.destination}
                     </label>
                     <input id="retrait-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
                            value={retraitCode} onChange={e => setRetraitCode(e.target.value.replace(/\D/g, ''))}

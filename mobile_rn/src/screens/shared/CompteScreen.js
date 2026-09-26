@@ -96,7 +96,7 @@ export default function CompteScreen({ navigation }) {
 
   const validerCodeTelephone = async () => {
     if (!/^\d{6}$/.test(phoneCode.trim())) {
-      showToast('Saisissez le code à 6 chiffres reçu par SMS.', 'warning');
+      showToast('Saisissez le code à 6 chiffres reçu.', 'warning');
       return;
     }
     setPhoneBusy(true);
@@ -573,7 +573,7 @@ export default function CompteScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>Vérifier mon numéro</Text>
-                <Text style={{ color: theme.textMuted, fontSize: 12 }}>Recevez un code par SMS au {user.telephone}</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 12 }}>Recevez un code sur WhatsApp au {user.telephone}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
             </TouchableOpacity>
@@ -764,7 +764,8 @@ export default function CompteScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 13, marginVertical: 10 }}>
-              Saisissez le code à 6 chiffres envoyé par SMS au {phoneModal?.destination}.
+              Saisissez le code à 6 chiffres envoyé par {phoneModal?.canal === 'whatsapp' ? 'WhatsApp' : 'SMS'} au{' '}
+              {phoneModal?.destination}.
             </Text>
             <TextInput
               style={[styles.otpInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}

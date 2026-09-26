@@ -558,7 +558,8 @@ class FCMDevice(models.Model):
 class CodeVerification(models.Model):
     """Code à usage unique (OTP) : vérification du téléphone ou confirmation
     d'un retrait. Seule l'empreinte HMAC du code est stockée."""
-    OBJETS = (('telephone', 'Vérification du téléphone'), ('retrait', 'Confirmation de retrait'))
+    OBJETS = (('telephone', 'Vérification du téléphone'), ('retrait', 'Confirmation de retrait'),
+              ('reset', 'Réinitialisation du mot de passe'))
     user = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='codes_verification')
     objet = models.CharField(max_length=20, choices=OBJETS)
     empreinte = models.CharField(max_length=64)

@@ -416,3 +416,37 @@ class SecuritePaiementTests(APITestCase):
         for i in range(12):
             Service.objects.create(prestataire=self.prest, nom=f'X{i}', categorie=self.categorie, description='d')
         self.assertLess(points_fidelite_prestataire(self.prest), 50)
+
+    # ── Codes WhatsApp : mot de passe oublié ─────────────────────────────
+    def test_mot_de_passe_oublie_par_code(self):
+        from django.core import mail
+        import re
+        r = self.client.post('/api/auth/reset-code/', {'identifiant': 'cli@example.com'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        # Numéro non vérifié : le code part par email, jamais sur le téléphone
+        code = re.search(r'\b(\d{6})\b', mail.outbox[-1].body).group(1)
+        r = self.client.post('/api/auth/reset-code/confirmer/', {
+            'identifiant': 'cli@example.com', 'code': code, 'password': 'Nouveau-Mot2Passe'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.u_client.refresh_from_db()
+        self.assertTrue(self.u_client.check_password('Nouveau-Mot2Passe'))
+        # Code à usage unique
+        r = self.client.post('/api/auth/reset-code/confirmer/', {
+            'identifiant': 'cli@example.com', 'code': code, 'password': 'Autre-Mot2Passe'}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_mot_de_passe_oublie_pas_d_enumeration(self):
+        r1 = self.client.post('/api/auth/reset-code/', {'identifiant': 'inconnu@example.com'}, format='json')
+        r2 = self.client.post('/api/auth/reset-code/', {'identifiant': 'prest@example.com'}, format='json')
+        self.assertEqual(r1.status_code, r2.status_code)
+        self.assertEqual(r1.data, r2.data)
+
+    def test_code_whatsapp_si_numero_verifie(self):
+        from unittest.mock import patch
+        from service.otp import envoyer_code
+        Compte.objects.filter(pk=self.u_client.pk).update(telephone_verifie=True)
+        self.u_client.refresh_from_db()
+        with patch('service.otp._envoyer_whatsapp', return_value=True) as wa:
+            res = envoyer_code(self.u_client, 'reset')
+        self.assertEqual(res['canal'], 'whatsapp')
+        self.assertTrue(wa.called)

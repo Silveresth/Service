@@ -40,29 +40,29 @@ import {
 } from '../../utils/reservation';
 
 const CACHE_KEY = 'sm_cached_reservations';
-// MÃªmes statuts que le serveur (APPEL_STATUTS_AUTORISES)
+// Mêmes statuts que le serveur (APPEL_STATUTS_AUTORISES)
 const APPEL_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'en_litige'];
 
 const TABS = [
   { id: 'TOUT', label: 'Toutes' },
   { id: 'en_attente', label: 'En attente' },
-  { id: 'en_attente_paiement', label: 'Ã€ payer' },
-  { id: 'confirmee', label: 'ConfirmÃ©es' },
+  { id: 'en_attente_paiement', label: 'À payer' },
+  { id: 'confirmee', label: 'Confirmées' },
   { id: 'en_cours', label: 'En cours' },
-  { id: 'terminee', label: 'TerminÃ©es' },
-  { id: 'annulee', label: 'AnnulÃ©es' },
+  { id: 'terminee', label: 'Terminées' },
+  { id: 'annulee', label: 'Annulées' },
   { id: 'en_litige', label: 'Litiges' },
 ];
 
 const LITIGE_MOTIFS = [
   'Travail non conforme',
   'Retard important',
-  'Prestation non effectuÃ©e',
-  'Comportement inappropriÃ©',
+  'Prestation non effectuée',
+  'Comportement inapproprié',
   'Autre',
 ];
 
-/* â”€â”€ Barre de progression â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Barre de progression ────────────────────────────────────────────── */
 function ProgressBar({ statut, theme }) {
   const isNeg = ['annulee', 'refusee'].includes(statut);
   const cur = STEPS.indexOf(statut);
@@ -160,7 +160,7 @@ export default function ReservationsScreen({ navigation }) {
     });
   }, []);
 
-  /* â”€â”€ Fetch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Fetch ─────────────────────────────────────────────────────────── */
   const fetchReservations = useCallback(
     async ({ pull = false, silent = false } = {}) => {
       if (!user) {
@@ -173,7 +173,7 @@ export default function ReservationsScreen({ navigation }) {
         const res = await api.get(listUrl);
         saveList(extractList(res.data));
       } catch (err) {
-        if (!silent) setError('Erreur de connexion. Impossible de charger vos donnÃ©es.');
+        if (!silent) setError('Erreur de connexion. Impossible de charger vos données.');
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -182,7 +182,7 @@ export default function ReservationsScreen({ navigation }) {
     [user, listUrl, saveList]
   );
 
-  // Affichage immÃ©diat du cache, puis rafraÃ®chissement rÃ©seau
+  // Affichage immédiat du cache, puis rafraîchissement réseau
   useEffect(() => {
     let cancelled = false;
     AsyncStorage.getItem(CACHE_KEY)
@@ -201,20 +201,20 @@ export default function ReservationsScreen({ navigation }) {
     };
   }, [fetchReservations]);
 
-  // Changement de rÃ´le : on vide pour Ã©viter tout mÃ©lange de donnÃ©es
+  // Changement de rôle : on vide pour éviter tout mélange de données
   useEffect(() => {
     setReservations([]);
     setSelectedId(null);
   }, [user?.type_compte]);
 
-  // Filet de sÃ©curitÃ© (le temps rÃ©el passe par le WebSocket) : toutes les 60 s, app au premier plan
+  // Filet de sécurité (le temps réel passe par le WebSocket) : toutes les 60 s, app au premier plan
   useEffect(() => {
     if (!user) return undefined;
     const interval = setInterval(() => AppState.currentState === 'active' && fetchReservations({ silent: true }), 60000);
     return () => clearInterval(interval);
   }, [user, fetchReservations]);
 
-  // Temps rÃ©el via WebSocket
+  // Temps réel via WebSocket
   useEffect(
     () =>
       on('ws_message', (data) => {
@@ -232,7 +232,7 @@ export default function ReservationsScreen({ navigation }) {
 
   const filtered = reservations.filter((r) => (activeTab === 'TOUT' ? true : r.statut === activeTab));
 
-  /* â”€â”€ Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Actions ───────────────────────────────────────────────────────── */
   const patchStatut = async (id, statut, key, successTitle, successMsg, errMsg) => {
     setActionLoading(`${key}-${id}`);
     try {
@@ -249,7 +249,7 @@ export default function ReservationsScreen({ navigation }) {
   const handleCancel = async (item) => {
     const ok = await showConfirm("Confirmer l'annulation ?", 'Annuler');
     if (!ok) return;
-    patchStatut(item.id, 'annulee', 'cancel', 'info', 'La rÃ©servation a Ã©tÃ© annulÃ©e.', "Impossible d'annuler cette rÃ©servation.");
+    patchStatut(item.id, 'annulee', 'cancel', 'info', 'La réservation a été annulée.', "Impossible d'annuler cette réservation.");
   };
 
   const handleConfirmer = async (item) => {
@@ -257,9 +257,9 @@ export default function ReservationsScreen({ navigation }) {
     try {
       const res = await api.post(`/reservations/${item.id}/confirmer/`);
       updateOne(item.id, res.data);
-      showToast('Demande de rÃ©servation confirmÃ©e.', 'success');
+      showToast('Demande de réservation confirmée.', 'success');
     } catch (e) {
-      showToast(apiError(e, 'Impossible de confirmer cette rÃ©servation.'), 'error');
+      showToast(apiError(e, 'Impossible de confirmer cette réservation.'), 'error');
     } finally {
       setActionLoading(null);
     }
@@ -268,17 +268,17 @@ export default function ReservationsScreen({ navigation }) {
   const handleRefuser = async (item) => {
     const ok = await showConfirm('Refuser cette demande ?', 'Refuser');
     if (!ok) return;
-    patchStatut(item.id, 'refusee', 'refuse', 'info', 'La rÃ©servation a Ã©tÃ© refusÃ©e.', 'Impossible de refuser cette rÃ©servation.');
+    patchStatut(item.id, 'refusee', 'refuse', 'info', 'La réservation a été refusée.', 'Impossible de refuser cette réservation.');
   };
 
   const handleStartMission = (item) =>
-    patchStatut(item.id, 'en_cours', 'start', 'success', 'Mission dÃ©marrÃ©e avec succÃ¨s !', 'Impossible de dÃ©marrer la mission.');
+    patchStatut(item.id, 'en_cours', 'start', 'success', 'Mission démarrée avec succès !', 'Impossible de démarrer la mission.');
 
   const handleComplete = async (item) => {
-    const term = item.client_se_deplace ? 'Intervenu' : 'TerminÃ©';
+    const term = item.client_se_deplace ? 'Intervenu' : 'Terminé';
     const msg = isClient
-      ? `Confirmer que l'intervention est ${term.toLowerCase()} ? Les fonds seront libÃ©rÃ©s au prestataire.`
-      : "Confirmer que l'intervention est terminÃ©e ? La commission de la plateforme sera dÃ©duite de votre solde.";
+      ? `Confirmer que l'intervention est ${term.toLowerCase()} ? Les fonds seront libérés au prestataire.`
+      : "Confirmer que l'intervention est terminée ? La commission de la plateforme sera déduite de votre solde.";
     const ok = await showConfirm(msg, term);
     if (!ok) return;
     patchStatut(
@@ -286,8 +286,8 @@ export default function ReservationsScreen({ navigation }) {
       'terminee',
       'complete',
       'success',
-      'Prestation marquÃ©e comme terminÃ©e. Merci pour votre confiance !',
-      'Impossible de marquer comme terminÃ©e.'
+      'Prestation marquée comme terminée. Merci pour votre confiance !',
+      'Impossible de marquer comme terminée.'
     );
   };
 
@@ -303,7 +303,7 @@ export default function ReservationsScreen({ navigation }) {
       const res = await api.post(`/reservations/${id}/fixer_prix/`, { montant: price });
       updateOne(id, res.data?.id ? res.data : { montant: price, prix_fixe: true, statut: 'en_attente_paiement' });
       setPriceModal(null);
-      showToast('Le prix a Ã©tÃ© fixÃ© avec succÃ¨s !', 'success');
+      showToast('Le prix a été fixé avec succès !', 'success');
     } catch (e) {
       showToast(apiError(e, 'Impossible de fixer le prix.'), 'error');
     } finally {
@@ -311,7 +311,7 @@ export default function ReservationsScreen({ navigation }) {
     }
   };
 
-  // Suivi du paiement Mobile Money : le backend vÃ©rifie l'Ã©tat directement auprÃ¨s de PayGate
+  // Suivi du paiement Mobile Money : le backend vérifie l'état directement auprès de PayGate
   const suiviRef = useRef(null);
   useEffect(() => () => suiviRef.current && clearInterval(suiviRef.current), []);
   const suivrePaiement = (identifier) => {
@@ -326,8 +326,8 @@ export default function ReservationsScreen({ navigation }) {
         if (statut === 'confirme' || statut === 'echoue' || essais >= 24) {
           clearInterval(suiviRef.current);
           suiviRef.current = null;
-          if (statut === 'confirme') showToast('Paiement reÃ§u : rÃ©servation confirmÃ©e.', 'success');
-          if (statut === 'echoue') showToast('Le paiement a Ã©chouÃ© ou a Ã©tÃ© annulÃ©.', 'error');
+          if (statut === 'confirme') showToast('Paiement reçu : réservation confirmée.', 'success');
+          if (statut === 'echoue') showToast('Le paiement a échoué ou a été annulé.', 'error');
           fetchReservations({ silent: true });
         }
       } catch (e) {}
@@ -336,7 +336,7 @@ export default function ReservationsScreen({ navigation }) {
 
   const handlePay = async () => {
     if (!payPhone.trim()) {
-      setPayError('Entrez votre numÃ©ro.');
+      setPayError('Entrez votre numéro.');
       return;
     }
     setPaySubmitting(true);
@@ -345,17 +345,17 @@ export default function ReservationsScreen({ navigation }) {
       const res = await api.post('/paiement/initier/', {
         reservation_id: payModal.id,
         phone_number: payPhone.trim(),
-        network: payMethode, // le montant est calculÃ© par le serveur
+        network: payMethode, // le montant est calculé par le serveur
       });
       setPayModal(null);
       setSelectedId(null);
       if (res.data?.simulation) {
         updateOne(payModal.id, { statut: 'confirmee' });
-        showAlert('Votre paiement a Ã©tÃ© confirmÃ©.', 'Paiement confirmÃ©');
+        showAlert('Votre paiement a été confirmé.', 'Paiement confirmé');
       } else {
         showAlert(
-          'Validez la transaction sur votre tÃ©lÃ©phone. La rÃ©servation sera confirmÃ©e dÃ¨s rÃ©ception du paiement.',
-          'Paiement initiÃ©'
+          'Validez la transaction sur votre téléphone. La réservation sera confirmée dès réception du paiement.',
+          'Paiement initié'
         );
         suivrePaiement(res.data?.identifier);
       }
@@ -382,9 +382,9 @@ export default function ReservationsScreen({ navigation }) {
       updateOne(litigeModal.id, res.data?.id ? res.data : { statut: 'en_litige' });
       setLitigeModal(null);
       setSelectedId(null);
-      showAlert('Le litige a bien Ã©tÃ© enregistrÃ©. Les fonds sont bloquÃ©s en sÃ©questre.', 'Litige dÃ©clarÃ©');
+      showAlert('Le litige a bien été enregistré. Les fonds sont bloqués en séquestre.', 'Litige déclaré');
     } catch (e) {
-      setLitigeError(apiError(e, 'Erreur lors de la dÃ©claration du litige.'));
+      setLitigeError(apiError(e, 'Erreur lors de la déclaration du litige.'));
     } finally {
       setLitigeSubmitting(false);
     }
@@ -416,7 +416,7 @@ export default function ReservationsScreen({ navigation }) {
     });
   };
 
-  /* â”€â”€ Boutons d'action (mÃªmes rÃ¨gles que la version Capacitor + backend) â”€â”€ */
+  /* ── Boutons d'action (mêmes règles que la version Capacitor + backend) ── */
   const renderActions = (item, compact) => {
     const btn = [styles.actBtn, compact && styles.actBtnCompact];
     const txt = [styles.actBtnText, compact && { fontSize: 11 }];
@@ -600,7 +600,7 @@ export default function ReservationsScreen({ navigation }) {
             }}
           >
             <Ionicons name="star" size={14} color="#ffffff" />
-            <Text style={[txt, { color: '#ffffff' }]}>Ã‰valuer</Text>
+            <Text style={[txt, { color: '#ffffff' }]}>Évaluer</Text>
           </TouchableOpacity>
         )}
       </>
@@ -612,14 +612,14 @@ export default function ReservationsScreen({ navigation }) {
       {isCash(item.moyen_paiement) && item.statut === 'confirmee' && (
         <View style={[styles.infoBanner, { backgroundColor: 'rgba(16,185,129,0.08)', borderColor: 'rgba(16,185,129,0.2)' }]}>
           <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '600' }}>
-            ðŸ’µ Paiement en espÃ¨ces â€” Ã  rÃ©gler directement au prestataire
+            💵 Paiement en espèces — à régler directement au prestataire
           </Text>
         </View>
       )}
       {item.statut === 'en_attente_paiement' && !isCash(item.moyen_paiement) && !item.prix_fixe && (
         <View style={[styles.infoBanner, { backgroundColor: 'rgba(245,158,11,0.08)', borderColor: 'rgba(245,158,11,0.2)' }]}>
           <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600' }}>
-            â³ En attente du prix final â€” le prestataire doit fixer le montant de la prestation avant que vous ne puissiez payer.
+            ⏳ En attente du prix final — le prestataire doit fixer le montant de la prestation avant que vous ne puissiez payer.
           </Text>
         </View>
       )}
@@ -631,7 +631,7 @@ export default function ReservationsScreen({ navigation }) {
     if (!photos.length && !video && !audio) return null;
     return (
       <View style={[styles.detailBox, { backgroundColor: theme.surface }]}>
-        <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>ðŸ“Ž FICHIERS JOINTS Ã€ LA DEMANDE</Text>
+        <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>📎 FICHIERS JOINTS À LA DEMANDE</Text>
         {photos.length > 0 && (
           <View style={styles.photoGrid}>
             {photos.map((url, idx) => (
@@ -644,29 +644,29 @@ export default function ReservationsScreen({ navigation }) {
         {!!video && (
           <TouchableOpacity style={styles.mediaRowBtn} onPress={() => setLightboxMedia({ url: video, type: 'video' })}>
             <Ionicons name="play-circle" size={22} color="#f59e0b" />
-            <Text style={{ color: theme.textMain, fontSize: 13, fontWeight: '600' }}>Ouvrir la vidÃ©o</Text>
+            <Text style={{ color: theme.textMain, fontSize: 13, fontWeight: '600' }}>Ouvrir la vidéo</Text>
           </TouchableOpacity>
         )}
         {!!audio && (
           <TouchableOpacity style={styles.mediaRowBtn} onPress={() => setLightboxMedia({ url: audio, type: 'audio' })}>
             <Ionicons name="mic" size={20} color="#10b981" />
-            <Text style={{ color: theme.textMain, fontSize: 13, fontWeight: '600' }}>Ã‰couter le message vocal</Text>
+            <Text style={{ color: theme.textMain, fontSize: 13, fontWeight: '600' }}>Écouter le message vocal</Text>
           </TouchableOpacity>
         )}
       </View>
     );
   };
 
-  /* â”€â”€ Non connectÃ© â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Non connecté ──────────────────────────────────────────────────── */
   if (!user) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <Header title="Mes RÃ©servations" showBack={false} navigation={navigation} />
+        <Header title="Mes Réservations" showBack={false} navigation={navigation} />
         <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border, margin: 16 }]}>
           <Ionicons name="lock-closed" size={44} color={theme.textSub} />
           <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Connexion requise</Text>
           <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
-            Vous devez Ãªtre connectÃ© pour accÃ©der Ã  vos rÃ©servations.
+            Vous devez être connecté pour accéder à vos réservations.
           </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, { backgroundColor: theme.primary, marginTop: 16 }]}
@@ -682,7 +682,7 @@ export default function ReservationsScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title={isClient ? 'Mes RÃ©servations' : 'Missions & RÃ©servations'}
+        title={isClient ? 'Mes Réservations' : 'Missions & Réservations'}
         showBack={false}
         navigation={navigation}
         onRefresh={() => fetchReservations({ pull: true })}
@@ -697,8 +697,8 @@ export default function ReservationsScreen({ navigation }) {
         <Text style={[styles.pageTitle, { color: theme.textMain }]}>Suivi des demandes</Text>
         <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
           {reservations.length > 0
-            ? `${reservations.length} rÃ©servation${reservations.length > 1 ? 's' : ''} au total`
-            : "Aucune rÃ©servation pour l'instant"}
+            ? `${reservations.length} réservation${reservations.length > 1 ? 's' : ''} au total`
+            : "Aucune réservation pour l'instant"}
         </Text>
 
         {!!error && (
@@ -706,7 +706,7 @@ export default function ReservationsScreen({ navigation }) {
             <Ionicons name="cloud-offline" size={18} color="#ef4444" />
             <Text style={{ color: '#fca5a5', fontSize: 13, flex: 1 }}>{error}</Text>
             <TouchableOpacity style={styles.retryBtn} onPress={() => fetchReservations()}>
-              <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12 }}>RÃ©essayer</Text>
+              <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12 }}>Réessayer</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -745,7 +745,7 @@ export default function ReservationsScreen({ navigation }) {
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="file-tray-outline" size={48} color={theme.textSub} />
             <Text style={[styles.emptyTitle, { color: theme.textMain }]}>
-              Aucune rÃ©servation {activeTab !== 'TOUT' ? `Â« ${TABS.find((t) => t.id === activeTab)?.label} Â»` : ''}
+              Aucune réservation {activeTab !== 'TOUT' ? `« ${TABS.find((t) => t.id === activeTab)?.label} »` : ''}
             </Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
               {activeTab === 'TOUT' ? 'Commencez par trouver un prestataire !' : "Modifiez le filtre pour voir d'autres demandes."}
@@ -780,7 +780,7 @@ export default function ReservationsScreen({ navigation }) {
                   <View style={styles.resCardHeader}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.resServiceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                        {item.service?.nom || 'Service gÃ©nÃ©ral'}
+                        {item.service?.nom || 'Service général'}
                       </Text>
                       <Text style={{ color: '#38bdf8', fontSize: 12, fontWeight: '700', marginTop: 2 }}>
                         {isClient ? `Artisan : ${otherParty}` : `Client : ${otherParty}`}
@@ -814,7 +814,7 @@ export default function ReservationsScreen({ navigation }) {
                         <Text style={{ color: theme.textMuted, fontSize: 12 }}>Sur devis</Text>
                       )}
                       {!!mp && (
-                        <Text style={{ color: theme.textMuted, fontSize: 11 }}>{isCash(mp) ? 'ðŸ’µ EspÃ¨ces' : `ðŸ“± ${mp}`}</Text>
+                        <Text style={{ color: theme.textMuted, fontSize: 11 }}>{isCash(mp) ? '💵 Espèces' : `📱 ${mp}`}</Text>
                       )}
                     </View>
                   </View>
@@ -822,10 +822,10 @@ export default function ReservationsScreen({ navigation }) {
                   {hasMedia && (
                     <View style={{ marginTop: 10 }}>
                       <Text style={{ color: theme.textSub, fontSize: 11, fontWeight: '700', marginBottom: 6 }}>
-                        ðŸ“Ž PiÃ¨ces jointes
-                        {photos.length > 0 ? `  Â·  ${photos.length} photo${photos.length > 1 ? 's' : ''}` : ''}
-                        {video ? '  Â·  vidÃ©o' : ''}
-                        {audio ? '  Â·  vocal' : ''}
+                        📎 Pièces jointes
+                        {photos.length > 0 ? `  ·  ${photos.length} photo${photos.length > 1 ? 's' : ''}` : ''}
+                        {video ? '  ·  vidéo' : ''}
+                        {audio ? '  ·  vocal' : ''}
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                         {photos.slice(0, 3).map((url, pi) => (
@@ -869,7 +869,7 @@ export default function ReservationsScreen({ navigation }) {
         )}
       </ScrollView>
 
-      {/* â”€â”€ DÃ©tails de la rÃ©servation â”€â”€ */}
+      {/* ── Détails de la réservation ── */}
       <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => setSelectedId(null)}>
         <View style={styles.sheetOverlay}>
           <View style={[styles.sheetCard, { backgroundColor: theme.card, borderColor: theme.border, paddingBottom: insets.bottom + 16 }]}>
@@ -877,9 +877,9 @@ export default function ReservationsScreen({ navigation }) {
               <>
                 <View style={styles.modalHeaderRow}>
                   <View>
-                    <Text style={[styles.modalTitle, { color: theme.textMain }]}>DÃ©tails de la rÃ©servation</Text>
+                    <Text style={[styles.modalTitle, { color: theme.textMain }]}>Détails de la réservation</Text>
                     <Text style={{ color: theme.textSub, fontSize: 12 }}>
-                      RÃ©f : RES-{String(selected.id).padStart(5, '0')}
+                      Réf : RES-{String(selected.id).padStart(5, '0')}
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => setSelectedId(null)}>
@@ -905,20 +905,20 @@ export default function ReservationsScreen({ navigation }) {
 
                   <View style={[styles.detailBox, { backgroundColor: theme.surface }]}>
                     {[
-                      { icon: 'briefcase-outline', label: 'Service', value: selected.service?.nom || 'GÃ©nÃ©ral' },
+                      { icon: 'briefcase-outline', label: 'Service', value: selected.service?.nom || 'Général' },
                       { icon: 'person-outline', label: 'Prestataire', value: getPrestataireName(selected) },
                       { icon: 'people-outline', label: 'Client', value: getClientName(selected) },
-                      { icon: 'calendar-outline', label: 'Date', value: fmtDate(selected.date_debut) || 'â€”' },
-                      { icon: 'location-outline', label: 'Lieu', value: selected.lieu || 'â€”' },
+                      { icon: 'calendar-outline', label: 'Date', value: fmtDate(selected.date_debut) || '—' },
+                      { icon: 'location-outline', label: 'Lieu', value: selected.lieu || '—' },
                       {
                         icon: 'cash-outline',
                         label: 'Montant',
-                        value: Number(selected.montant) > 0 ? fmtMontant(selected.montant) : 'Sur devis â€” Ã  confirmer',
+                        value: Number(selected.montant) > 0 ? fmtMontant(selected.montant) : 'Sur devis — à confirmer',
                       },
                       {
                         icon: 'card-outline',
                         label: 'Paiement',
-                        value: isCash(selected.moyen_paiement) ? 'EspÃ¨ces (en main propre)' : selected.moyen_paiement || 'Non spÃ©cifiÃ©',
+                        value: isCash(selected.moyen_paiement) ? 'Espèces (en main propre)' : selected.moyen_paiement || 'Non spécifié',
                       },
                     ].map((row) => (
                       <View key={row.label} style={[styles.infoRowLine, { borderBottomColor: theme.border }]}>
@@ -933,12 +933,12 @@ export default function ReservationsScreen({ navigation }) {
 
                   {!!selected.paiement_details && (
                     <View style={[styles.detailBox, { backgroundColor: theme.surface }]}>
-                      <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>ðŸ’³ DÃ‰TAILS DE LA TRANSACTION</Text>
+                      <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>💳 DÉTAILS DE LA TRANSACTION</Text>
                       {[
-                        ['Statut', (selected.paiement_details.statut || 'confirmÃ©').toUpperCase()],
-                        ['MÃ©thode', selected.paiement_details.methode || 'Mobile Money'],
-                        ['RÃ©fÃ©rence', selected.paiement_details.transaction_ref],
-                        ['NumÃ©ro payeur', selected.paiement_details.numero_client],
+                        ['Statut', (selected.paiement_details.statut || 'confirmé').toUpperCase()],
+                        ['Méthode', selected.paiement_details.methode || 'Mobile Money'],
+                        ['Référence', selected.paiement_details.transaction_ref],
+                        ['Numéro payeur', selected.paiement_details.numero_client],
                         [
                           'Date',
                           selected.paiement_details.date_paiement
@@ -992,7 +992,7 @@ export default function ReservationsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* â”€â”€ Paiement â”€â”€ */}
+      {/* ── Paiement ── */}
       <Modal visible={!!payModal} transparent animationType="fade" onRequestClose={() => setPayModal(null)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1007,11 +1007,11 @@ export default function ReservationsScreen({ navigation }) {
               <Text style={{ color: '#38bdf8', fontWeight: '800', fontSize: 14 }}>{fmtMontant(payModal?.montant)}</Text>
             </View>
 
-            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>MÃ‰THODE</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>MÉTHODE</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
               {[
-                { val: 'tmoney', label: 'ðŸ“± TMoney' },
-                { val: 'flooz', label: 'ðŸ“² Flooz' },
+                { val: 'tmoney', label: '📱 TMoney' },
+                { val: 'flooz', label: '📲 Flooz' },
               ].map((m) => (
                 <TouchableOpacity
                   key={m.val}
@@ -1027,7 +1027,7 @@ export default function ReservationsScreen({ navigation }) {
               ))}
             </View>
 
-            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>NUMÃ‰RO DE TÃ‰LÃ‰PHONE</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>NUMÉRO DE TÉLÉPHONE</Text>
             <View style={[styles.phoneRow, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>
               <Text style={{ color: theme.textSub, fontSize: 14, paddingHorizontal: 12 }}>+228</Text>
               <TextInput
@@ -1053,18 +1053,18 @@ export default function ReservationsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* â”€â”€ Litige â”€â”€ */}
+      {/* ── Litige ── */}
       <Modal visible={!!litigeModal} transparent animationType="fade" onRequestClose={() => setLitigeModal(null)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: 'rgba(239,68,68,0.3)' }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: '#f87171' }]}>DÃ©clarer un litige</Text>
+              <Text style={[styles.modalTitle, { color: '#f87171' }]}>Déclarer un litige</Text>
               <TouchableOpacity onPress={() => setLitigeModal(null)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 14 }}>
-              Les fonds de cette rÃ©servation seront bloquÃ©s en sÃ©questre. L'administration interviendra pour rÃ©soudre le conflit.
+              Les fonds de cette réservation seront bloqués en séquestre. L'administration interviendra pour résoudre le conflit.
             </Text>
 
             <Text style={[styles.inputLabel, { color: theme.textMuted }]}>MOTIF DU LITIGE</Text>
@@ -1084,10 +1084,10 @@ export default function ReservationsScreen({ navigation }) {
               ))}
             </View>
 
-            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>DESCRIPTION DU PROBLÃˆME</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>DESCRIPTION DU PROBLÈME</Text>
             <TextInput
               style={[styles.textArea, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-              placeholder="DÃ©taillez le problÃ¨me rencontrÃ© avec le prestataire..."
+              placeholder="Détaillez le problème rencontré avec le prestataire..."
               placeholderTextColor={theme.textSub}
               multiline
               value={litigeDesc}
@@ -1104,14 +1104,14 @@ export default function ReservationsScreen({ navigation }) {
                 onPress={handleDeclarerLitige}
                 disabled={litigeSubmitting}
               >
-                {litigeSubmitting ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryBtnText}>DÃ©clarer le litige</Text>}
+                {litigeSubmitting ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryBtnText}>Déclarer le litige</Text>}
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* â”€â”€ Fixer le prix (prestataire) â”€â”€ */}
+      {/* ── Fixer le prix (prestataire) ── */}
       <Modal visible={!!priceModal} transparent animationType="fade" onRequestClose={() => setPriceModal(null)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1122,7 +1122,7 @@ export default function ReservationsScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 12 }}>
-              Pour {priceModal ? getClientName(priceModal) : ''} â€” {priceModal?.service?.nom || 'service'}
+              Pour {priceModal ? getClientName(priceModal) : ''} — {priceModal?.service?.nom || 'service'}
             </Text>
             <Text style={[styles.inputLabel, { color: theme.textMuted }]}>MONTANT FINAL (FCFA)</Text>
             <TextInput
