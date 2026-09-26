@@ -14,7 +14,7 @@ const PRIX_TRANCHES = [
 ];
 
 const TRIS = [
-  { id: 'pertinence', label: '✦ Pertinence' },
+  { id: 'pertinence', label: 'Pertinence' },
   { id: 'prix_asc',   label: '↑ Prix croissant' },
   { id: 'prix_desc',  label: '↓ Prix décroissant' },
   { id: 'nom_asc',    label: 'A–Z Nom' },
@@ -34,7 +34,7 @@ const GRADIENTS = [
 
 function SkeletonCard() {
   return (
-    <div style={{ background: 'white', borderRadius: 24, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+    <div style={{ background: 'var(--bg-secondary)', borderRadius: 24, overflow: 'hidden', border: '1px solid var(--border-light)' }}>
       <div className="sv-skeleton" style={{ height: 190 }} />
       <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -54,9 +54,9 @@ function SkeletonCard() {
 }
 
 const RANK_CFG = [
-  { emoji: '🥇', label: 'Meilleur match', scoreColor: '#0284c7', scoreBg: '#dbeafe', cardBg: '#f8fbff', border: '#bfdbfe' },
-  { emoji: '🥈', label: '2ᵉ choix',       scoreColor: '#7c3aed', scoreBg: '#ede9fe', cardBg: '#fafafa',  border: '#e5e7eb' },
-  { emoji: '🥉', label: '3ᵉ choix',       scoreColor: '#b45309', scoreBg: '#fef3c7', cardBg: '#fafafa',  border: '#e5e7eb' },
+  { emoji: '1er', label: 'Meilleur match', scoreColor: '#0284c7', scoreBg: '#dbeafe', cardBg: '#f8fbff', border: '#bfdbfe' },
+  { emoji: '2e', label: '2ᵉ choix',       scoreColor: '#7c3aed', scoreBg: '#ede9fe', cardBg: '#fafafa',  border: '#e5e7eb' },
+  { emoji: '3e', label: '3ᵉ choix',       scoreColor: '#b45309', scoreBg: '#fef3c7', cardBg: '#fafafa',  border: '#e5e7eb' },
 ];
 
 
@@ -365,7 +365,7 @@ export default function Services() {
         <div className="sv-modal-body">
           {parsedFilters && (
             <div style={{
-              background: '#f8fafc',
+              background: 'var(--bg-tertiary)',
               border: '1.5px dashed #bae6fd',
               borderRadius: '16px',
               padding: '12px 14px',
@@ -380,22 +380,22 @@ export default function Services() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                 {parsedFilters.categories && parsedFilters.categories.length > 0 && (
                   <span className="sv-match-tag" style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
-                    🔍 {parsedFilters.categories.join(', ')}
+                    {parsedFilters.categories.join(', ')}
                   </span>
                 )}
                 {parsedFilters.distance_max && (
                   <span className="sv-match-tag" style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
-                    📍 Rayon: {parsedFilters.distance_max} km
+                    Rayon: {parsedFilters.distance_max} km
                   </span>
                 )}
                 {parsedFilters.mieux_note && (
                   <span className="sv-match-tag" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
-                    ⭐ Mieux notés
+                    Mieux notés
                   </span>
                 )}
                 {parsedFilters.disponibilite && (
                   <span className="sv-match-tag" style={{ background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
-                    ⚡ Disponible
+                    Disponible
                   </span>
                 )}
               </div>
@@ -403,7 +403,7 @@ export default function Services() {
           )}
 
           {matches.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#64748b', padding: '30px 10px', fontSize: '0.85rem' }}>
+            <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '30px 10px', fontSize: '0.85rem' }}>
               <i className="bi bi-exclamation-circle" style={{ fontSize: '2rem', color: '#94a3b8', display: 'block', marginBottom: 8 }} />
               Aucun prestataire ne correspond à ces critères dans notre base de données.
             </div>
@@ -629,7 +629,7 @@ export default function Services() {
                     {suggestions.map((s, i) => (
                       <div key={i} className="sv-sugg-item" onClick={() => applySearch(s.label)}>
                         <i className="bi bi-search" style={{ color: '#94a3b8', fontSize: '0.85rem', flexShrink: 0 }} />
-                        <span style={{ fontWeight: 600, color: '#0c2340' }}>{s.label}</span>
+                        <span style={{ fontWeight: 600, color: 'var(--text-dark)' }}>{s.label}</span>
                         {s.cat && <span className="sv-sugg-cat">{s.cat}</span>}
                       </div>
                     ))}
@@ -721,7 +721,7 @@ export default function Services() {
               fontWeight: 600,
             }}>
               <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '1.1rem', height: '1.1rem', color: '#0284c7', border: '2px solid currentColor', borderRightColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.75s linear infinite' }}></span>
-              <span>💡 Connexion en cours : réveil du serveur sécurisé (veuillez patienter quelques secondes lors du premier chargement)...</span>
+              <span>Connexion en cours : réveil du serveur sécurisé (veuillez patienter quelques secondes lors du premier chargement)...</span>
             </div>
           )}
 
@@ -766,10 +766,10 @@ export default function Services() {
                         <div className="sv-empty-icon">
                           <i className="bi bi-inbox" />
                         </div>
-                        <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.4rem', margin: '0 0 10px' }}>
+                        <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.4rem', margin: '0 0 10px' }}>
                           Aucun service trouvé
                         </h3>
-                        <p style={{ color: '#64748b', fontSize: '0.92rem', marginBottom: 24 }}>
+                        <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: 24 }}>
                           Essayez de modifier vos filtres ou simplifier vos termes de recherche.
                         </p>
                         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -784,7 +784,7 @@ export default function Services() {
                           {hasActiveFilters && (
                             <button
                               onClick={resetFilters}
-                              style={{ padding: '11px 24px', background: '#f1f5f9', color: '#475569', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
+                              style={{ padding: '11px 24px', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
                             >
                               Réinitialiser les filtres
                             </button>
@@ -1076,7 +1076,7 @@ export default function Services() {
             </p>
           </div>
           
-          <button style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.9rem', cursor: 'pointer', padding: 0, alignSelf: 'flex-start' }} onClick={(e) => { e.stopPropagation(); setActiveFomo(null); }}>✕</button>
+          <button style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '0.9rem', cursor: 'pointer', padding: 0, alignSelf: 'flex-start' }} onClick={(e) => { e.stopPropagation(); setActiveFomo(null); }}>✕</button>
         </div>
       )}
     </>

@@ -300,6 +300,39 @@ const CHAT_STYLES = `
     animation: ch-bubblePop 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  .ch-bubble { position: relative; }
+  .ch-actions {
+    position: absolute; top: -14px; display: none; gap: 2px; padding: 2px;
+    background: var(--bg-secondary, #fff); border: 1px solid var(--border-light, #e2e8f0);
+    border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.12); z-index: 2;
+  }
+  .ch-bubble.me .ch-actions { right: 8px; }
+  .ch-bubble.other .ch-actions { left: 8px; }
+  .ch-bubble:hover .ch-actions, .ch-bubble:focus-within .ch-actions { display: flex; }
+  .ch-actions button {
+    border: none; background: transparent; width: 28px; height: 26px; border-radius: 7px;
+    color: var(--text-muted, #64748b); cursor: pointer; font-size: .85rem;
+  }
+  .ch-actions button:hover { background: rgba(2,132,199,.1); color: #0284c7; }
+  .ch-quote {
+    display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left;
+    border: none; border-left: 3px solid currentColor; border-radius: 8px; padding: 5px 8px; margin-bottom: 6px;
+    background: rgba(0,0,0,.08); color: inherit; cursor: pointer; font-size: .78rem;
+  }
+  .ch-quote strong { font-size: .75rem; }
+  .ch-quote span { opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .ch-deleted { font-style: italic; opacity: .75; display: inline-flex; gap: 6px; align-items: center; }
+  .ch-lu { color: #7dd3fc; }
+  .ch-flash { animation: ch-flash 1.2s ease; }
+  @keyframes ch-flash { 0%, 100% { background: transparent; } 30% { background: rgba(2,132,199,.15); } }
+  .ch-reply-bar {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 10px;
+    border-left: 3px solid #0284c7; border-radius: 10px; background: var(--bg-tertiary, #f1f5f9);
+  }
+  .ch-reply-bar div { flex: 1; display: flex; flex-direction: column; min-width: 0; font-size: .8rem; }
+  .ch-reply-bar strong { color: #0284c7; font-size: .78rem; }
+  .ch-reply-bar span { color: var(--text-muted, #64748b); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ch-reply-bar button { border: none; background: transparent; cursor: pointer; color: var(--text-muted, #64748b); }
   .ch-bubble.me {
     background: linear-gradient(135deg, #0284c7 0%, #3b82f6 100%);
     color: white; 
@@ -480,6 +513,9 @@ const fmtDate = d => {
   return dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 };
 
+// Anciennes notes vocales : leur texte était un libellé automatique
+const texteVisible = (msg) => (!msg || msg === '\u{1F399}\uFE0F Note vocale' ? '' : msg);
+
 const renderText = (text) => {
   if (!text) return null;
   const urlRegex = /(https?:\/\/[^\s]+)/g;
@@ -505,6 +541,7 @@ export default function ChatPage() {
   const [wsStatus, setWsStatus]       = useState('connecting');
   const [loadError, setLoadError]     = useState(false);
   const [input, setInput]             = useState('');
+  const [replyTo, setReplyTo]         = useState(null); // message auquel on répond
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [isSending, setIsSending]     = useState(false);
@@ -579,12 +616,12 @@ export default function ChatPage() {
     const clientRef = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const audioUrl = URL.createObjectURL(blob);
     setMessages(prev => [...prev, {
-      reservation: id, message: '🎙️ Note vocale', sender: user?.username, sender_id: user?.id,
+      reservation: id, message: '', sender: user?.username, sender_id: user?.id,
       timestamp: new Date().toISOString(), is_me: true, client_ref: clientRef,
       audio_url: audioUrl, status: 'pending',
     }]);
     const formData = new FormData();
-    formData.append('contenu', '🎙️ Note vocale');
+    formData.append('contenu', '');
     formData.append('audio', blob, 'voice_note.webm');
     formData.append('client_ref', clientRef);
     try {
@@ -597,6 +634,49 @@ export default function ChatPage() {
     }
   };
 
+
+  const normaliser = (m) => ({
+    ...m,
+    message: m.message || m.contenu || '',
+    sender: m.sender?.username || m.sender || '',
+    sender_id: m.sender?.id ?? m.sender_id,
+    timestamp: m.timestamp || m.date_envoi || null,
+    is_me: (m.sender?.username || m.sender) === user?.username,
+    status: 'sent',
+  });
+
+  const apercu = (m) => m ? {
+    id: m.id,
+    sender_id: m.sender_id,
+    sender_nom: m.is_me ? 'Vous' : m.sender,
+    apercu: texteVisible(m.message) || (m.audio_url ? 'Message vocal' : m.image_url ? 'Photo' : ''),
+  } : null;
+
+  const copierMessage = async (m) => {
+    try { await navigator.clipboard.writeText(texteVisible(m.message)); } catch { /* presse-papiers indisponible */ }
+  };
+
+  const supprimerMessage = async (m) => {
+    if (!m.id || !window.confirm('Supprimer ce message pour tout le monde ?')) return;
+    try {
+      await api.post(`/reservations/${id}/messages/supprimer/`, { message_id: m.id });
+      setMessages(prev => prev.map(x => x.id === m.id ? { ...x, supprime: true, message: '', contenu: '', image_url: null, audio_url: null } : x));
+    } catch (err) {
+      window.alert(err.response?.data?.error || 'Suppression impossible.');
+    }
+  };
+
+  const peutSupprimer = (m) => m.is_me && m.id && !m.supprime && m.status === 'sent'
+    && (Date.now() - new Date(m.timestamp).getTime()) < 3600 * 1000;
+
+  const allerAuMessage = (messageId) => {
+    const el = document.getElementById(`msg-${messageId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ch-flash');
+      setTimeout(() => el.classList.remove('ch-flash'), 1200);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -614,15 +694,7 @@ export default function ChatPage() {
       api.get(`/reservations/${id}/messages/`)
         .then(r => {
           if (cancelled) return;
-          const normalized = (r.data || []).map(m => ({
-            ...m,
-            message: m.message || m.contenu || '',
-            sender: m.sender?.username || m.sender || '',
-            sender_id: m.sender?.id ?? m.sender_id,
-            timestamp: m.timestamp || m.date_envoi || null,
-            is_me: (m.sender?.username || m.sender) === user?.username,
-            status: 'sent',
-          }));
+          const normalized = (r.data || []).map(normaliser);
           setMessages(normalized);
           setLoadError(false);
           setLoading(false);
@@ -635,12 +707,8 @@ export default function ChatPage() {
             setLoading(false);
             return;
           }
-          // Erreur réseau / serveur (ex. Render qui se réveille) : avant, on
-          // ignorait silencieusement et l'écran restait vide sans explication,
-          // donnant l'impression que les messages avaient disparu. On affiche
-          // maintenant une vraie erreur et on retente une fois automatiquement
-          // (on garde le spinner pendant cette tentative plutôt que d'afficher
-          // brièvement un écran vide/erroné).
+          // Erreur réseau / serveur (ex. serveur en cours de réveil) : une nouvelle
+          // tentative automatique, puis un message d'erreur explicite.
           if (!isRetry) {
             retryTimer = setTimeout(() => loadMessages(true), 3000);
           } else {
@@ -675,15 +743,7 @@ export default function ChatPage() {
             // Rafraîchir les messages à chaque notification
             api.get(`/reservations/${id}/messages/`)
               .then(msgRes => {
-                const normalized = (msgRes.data || []).map(m => ({
-                  ...m,
-                  message: m.message || m.contenu || '',
-                  sender: m.sender?.username || m.sender || '',
-                  sender_id: m.sender?.id ?? m.sender_id,
-                  timestamp: m.timestamp || m.date_envoi || null,
-                  is_me: (m.sender?.username || m.sender) === user?.username,
-                  status: 'sent',
-                }));
+                const normalized = (msgRes.data || []).map(normaliser);
                 setMessages(normalized);
               })
               .catch(console.error);
@@ -723,10 +783,7 @@ export default function ChatPage() {
 
     const scheduleReconnect = () => {
       if (stopped) return;
-      // Backoff exponentiel avec plafond : avant, une reconnexion fixe toutes
-      // les 2.5s en boucle pouvait marteler un serveur/Redis déjà en
-      // difficulté et l'empêcher de se stabiliser (boucle infinie de
-      // déconnexions). On espace de plus en plus les tentatives.
+      // Reconnexion avec délai croissant (plafonné à 20 s).
       const delay = Math.min(2000 * Math.pow(1.6, attempt), 20000) + Math.random() * 500;
       attempt += 1;
       reconnectTimerRef.current = setTimeout(() => connect(), delay);
@@ -781,11 +838,12 @@ export default function ChatPage() {
               );
               return isDup ? prev : [...prev, { ...data, is_me: data.sender === user?.username, status: 'sent' }];
             });
+          } else if (data.type === 'message_deleted') {
+            setMessages(prev => prev.map(m => m.id === data.id ? { ...m, supprime: true, message: '', contenu: '', image_url: null, audio_url: null } : m));
+          } else if (data.type === 'read_receipt') {
+            if (data.reader_id !== user?.id) setMessages(prev => prev.map(m => m.is_me ? { ...m, lu: true } : m));
           } else if (data.type === 'send_error') {
-            // Le backend a explicitement refusé/échoué à traiter le message :
-            // avant, rien n'était renvoyé et la bulle restait affichée comme
-            // "envoyée" alors qu'elle ne l'était pas (d'où la disparition au
-            // rafraîchissement). On marque maintenant la bulle en erreur.
+            // Refus ou échec côté serveur : la bulle passe en erreur.
             setMessages(prev => {
               if (!data.client_ref) return prev;
               const idx = prev.findIndex(m => m.client_ref === data.client_ref);
@@ -822,15 +880,7 @@ export default function ChatPage() {
     const interval = setInterval(() => {
       api.get(`/reservations/${id}/messages/`)
         .then(r => {
-          const normalized = (r.data || []).map(m => ({
-            ...m,
-            message: m.message || m.contenu || '',
-            sender: m.sender?.username || m.sender || '',
-            sender_id: m.sender?.id ?? m.sender_id,
-            timestamp: m.timestamp || m.date_envoi || null,
-            is_me: (m.sender?.username || m.sender) === user?.username,
-            status: 'sent',
-          }));
+          const normalized = (r.data || []).map(normaliser);
 
           setMessages(prev => {
             const next = [...prev];
@@ -871,7 +921,9 @@ export default function ChatPage() {
     const content = input.trim();
     const imageToSend = selectedImage;
 
+    const cible = replyTo;
     setInput('');
+    setReplyTo(null);
     setSelectedImage(null);
     setImagePreview(null);
 
@@ -888,6 +940,7 @@ export default function ChatPage() {
       is_me: true,
       client_ref: clientRef,
       image_url: imageToSend ? URL.createObjectURL(imageToSend) : null,
+      reponse_a: apercu(cible),
       status: 'pending',
     }]);
 
@@ -897,6 +950,7 @@ export default function ChatPage() {
       formData.append('contenu', content);
       formData.append('image', imageToSend);
       formData.append('client_ref', clientRef);
+      if (cible?.id) formData.append('reply_to', String(cible.id));
 
       try {
         await api.post(`/reservations/${id}/messages/`, formData, {
@@ -909,10 +963,10 @@ export default function ChatPage() {
       }
     } else {
       if (wsRef.current?.readyState === 1) {
-        wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content, client_ref: clientRef }));
+        wsRef.current.send(JSON.stringify({ type: 'chat_message', message: content, client_ref: clientRef, reply_to: cible?.id || null }));
       } else {
         try {
-          await api.post(`/reservations/${id}/messages/`, { contenu: content, client_ref: clientRef });
+          await api.post(`/reservations/${id}/messages/`, { contenu: content, client_ref: clientRef, reply_to: cible?.id || null });
         } catch {
           setMessages(prev => prev.map(m => m.client_ref === clientRef ? { ...m, status: 'failed' } : m));
         }
@@ -944,9 +998,9 @@ export default function ChatPage() {
   if (authLoading || loading) return (
     <>
       <style>{`@keyframes ch-spin{to{transform:rotate(360deg)}}`}</style>
-      <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f8fafc' }}>
+      <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: 'var(--bg-tertiary)' }}>
         <div style={{ width: 44, height: 44, border: '4px solid #e2e8f0', borderTopColor: '#0284c7', borderRadius: '50%', animation: 'ch-spin .8s linear infinite' }}></div>
-        <p style={{ color: '#64748b', fontWeight: 600, fontSize: '0.9rem' }}>Chargement de la messagerie…</p>
+        <p style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.9rem' }}>Chargement de la messagerie…</p>
       </div>
     </>
   );
@@ -1029,27 +1083,43 @@ export default function ChatPage() {
               );
               const m = item.data;
               return (
-                <div key={item.key} className={`ch-msg-row ${m.is_me ? 'me' : 'other'}`}>
+                <div key={item.key} id={m.id ? `msg-${m.id}` : undefined} className={`ch-msg-row ${m.is_me ? 'me' : 'other'}`}>
                   {!m.is_me && (
                     <div className="ch-msg-mini-avatar">{otherInit?.toUpperCase()}</div>
                   )}
                   <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`} style={m.status === 'failed' ? { opacity: 0.6, border: '1px solid #f87171' } : undefined}>
-                    {m.image_url && (
+                    {!m.supprime && m.status === 'sent' && !isChatClosed && (
+                      <div className="ch-actions" role="group" aria-label="Actions sur le message">
+                        <button type="button" onClick={() => setReplyTo(m)} title="Répondre" aria-label="Répondre"><i className="bi bi-reply-fill" /></button>
+                        {texteVisible(m.message) && <button type="button" onClick={() => copierMessage(m)} title="Copier" aria-label="Copier"><i className="bi bi-copy" /></button>}
+                        {peutSupprimer(m) && <button type="button" onClick={() => supprimerMessage(m)} title="Supprimer pour tout le monde" aria-label="Supprimer"><i className="bi bi-trash3" /></button>}
+                      </div>
+                    )}
+                    {m.reponse_a && (
+                      <button type="button" className="ch-quote" onClick={() => allerAuMessage(m.reponse_a.id)}>
+                        <strong>{m.reponse_a.sender_id === user?.id ? 'Vous' : m.reponse_a.sender_nom}</strong>
+                        <span>{m.reponse_a.apercu}</span>
+                      </button>
+                    )}
+                    {m.supprime && <span className="ch-deleted"><i className="bi bi-slash-circle" /> Ce message a été supprimé</span>}
+                    {!m.supprime && m.image_url && (
                       <div style={{ marginBottom: m.message ? 8 : 0, borderRadius: 12, overflow: 'hidden', maxWidth: '240px' }}>
                         <img src={m.image_url} alt="Attachment" style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', cursor: 'pointer' }} 
                           onClick={() => window.open(m.image_url, '_blank')} />
                       </div>
                     )}
-                    {(m.audio_url) && (
-                      <div style={{ marginBottom: m.message && m.message !== '🎙️ Note vocale' ? 8 : 0, marginTop: 4 }}>
+                    {!m.supprime && m.audio_url && (
+                      <div style={{ marginBottom: texteVisible(m.message) ? 8 : 0, marginTop: 4 }}>
                         <audio controls src={m.audio_url} style={{ height: 34, outline: 'none', borderRadius: 8, maxWidth: '220px' }} />
                       </div>
                     )}
-                    {m.message && m.message !== '🎙️ Note vocale' && <span>{renderText(m.message)}</span>}
-                    {m.message === '🎙️ Note vocale' && !m.audio_url && <span style={{ opacity: 0.8, fontStyle: 'italic' }}>🎙️ Note vocale</span>}
+                    {!m.supprime && texteVisible(m.message) && <span>{renderText(m.message)}</span>}
                     <span className="ch-bubble-time">
                       {fmtTime(m.timestamp)}
                       {m.is_me && m.status === 'pending' && <i className="bi bi-clock" style={{ marginLeft: 6 }} title="Envoi en cours…"></i>}
+                      {m.is_me && m.status === 'sent' && (
+                        <i className={`bi ${m.lu ? 'bi-check2-all ch-lu' : 'bi-check2'}`} style={{ marginLeft: 6 }} title={m.lu ? 'Lu' : 'Envoyé'} aria-label={m.lu ? 'Lu' : 'Envoyé'}></i>
+                      )}
                       {m.is_me && m.status === 'failed' && <i className="bi bi-exclamation-circle-fill" style={{ marginLeft: 6, color: '#f87171' }} title={m.error || 'Échec de l\'envoi'}></i>}
                       {m.is_me && m.status === 'sent_no_broadcast' && <i className="bi bi-cloud-check" style={{ marginLeft: 6 }} title="Enregistré, diffusion en direct retardée"></i>}
                     </span>
@@ -1071,19 +1141,28 @@ export default function ChatPage() {
                   <i className="bi bi-send-fill"></i> Envoyer
                 </button>
                 <button onClick={() => setAudioBlob(null)}
-                  style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid #e2e8f0', background: 'transparent', color: '#64748b', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
+                  style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--border-light)', background: 'transparent', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
               </div>
             )}
             {imagePreview && (
-              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: '#f1f5f9', borderRadius: 12 }}>
+              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: 'var(--bg-tertiary)', borderRadius: 12 }}>
                 <img src={imagePreview} alt="Preview" style={{ height: 80, borderRadius: 8, objectFit: 'cover' }} />
                 <button onClick={() => { setSelectedImage(null); setImagePreview(null); }}
                   style={{ position: 'absolute', top: -6, right: -6, background: '#ef4444', color: 'white', border: 'none', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 'bold' }}>✕</button>
               </div>
             )}
+            {replyTo && (
+              <div className="ch-reply-bar">
+                <div>
+                  <strong>Réponse à {replyTo.is_me ? 'vous-même' : replyTo.sender}</strong>
+                  <span>{apercu(replyTo)?.apercu}</span>
+                </div>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="Annuler la réponse"><i className="bi bi-x-lg" /></button>
+              </div>
+            )}
             <div className="ch-input-row">
               <button onClick={() => fileInputRef.current?.click()} disabled={isChatClosed}
-                style={{ background: '#f1f5f9', border: '1.5px solid #e2e8f0', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
+                style={{ background: 'var(--bg-tertiary)', border: '1.5px solid var(--border-light)', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
                 onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
                 onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
                 title="Envoyer une image">

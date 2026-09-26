@@ -8,6 +8,8 @@ User = get_user_model()
 
 class ServiceMarketAPITests(APITestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # compteurs de limitation de débit remis à zéro entre les tests
         # Create a category
         self.category = Categorie.objects.create(nom="Plomberie", icone="wrench")
         
@@ -130,6 +132,8 @@ class SecuritePaiementTests(APITestCase):
     """Non-régression des failles corrigées (paiements, séquestre, données exposées)."""
 
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # compteurs de limitation de débit remis à zéro entre les tests
         from django.utils import timezone
         self.categorie = Categorie.objects.create(nom="Plomberie", icone="wrench")
         self.u_prest = Compte.objects.create_user(
@@ -364,3 +368,162 @@ class SecuritePaiementTests(APITestCase):
         self.client.force_authenticate(self.u_prest)
         r = self.client.post(f'/api/reservations/{self.resa.id}/appel/refuser/', format='json')
         self.assertEqual(r.status_code, 200)
+
+    # ── Audit : comptes, chat, fidélité ─────────────────────────────────
+    def _inscription(self, **surcharge):
+        from unittest.mock import patch
+        donnees = {'username': 'nouveau', 'email': 'nouveau@example.com', 'first_name': 'A', 'last_name': 'B',
+                   'telephone': '93000000', 'adresse': 'Lomé', 'password': 'Un-Mot2Passe-Solide'}
+        donnees.update(surcharge)
+        with patch('service.serializers.check_email_existence', return_value=(True, '')):
+            return self.client.post('/api/auth/register_client/', donnees, format='json')
+
+    def test_mot_de_passe_faible_refuse(self):
+        r = self._inscription(password='1')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('password', r.data)
+
+    def test_doublons_insensibles_a_la_casse_refuses(self):
+        self.assertEqual(self._inscription(username='CLI').status_code, 400)      # « cli » existe
+        self.assertEqual(self._inscription(email='CLI@EXAMPLE.COM').status_code, 400)
+        self.assertEqual(self._inscription(telephone='90000002').status_code, 400)  # numéro déjà pris
+        self.assertEqual(self._inscription().status_code, 201)
+
+    def test_chat_ne_divulgue_pas_les_coordonnees(self):
+        from service.models import Message
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        Message.objects.create(reservation=self.resa, sender=self.u_client, contenu='Bonjour')
+        self.client.force_authenticate(self.u_prest)
+        r = self.client.get(f'/api/reservations/{self.resa.id}/messages/')
+        self.assertEqual(r.status_code, 200)
+        expediteur = r.data[0]['sender']
+        for champ in ('email', 'telephone', 'adresse'):
+            self.assertNotIn(champ, expediteur)
+
+    def test_chat_rafraichissement_incremental(self):
+        from service.models import Message
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        m1 = Message.objects.create(reservation=self.resa, sender=self.u_client, contenu='1')
+        Message.objects.create(reservation=self.resa, sender=self.u_client, contenu='2')
+        self.client.force_authenticate(self.u_prest)
+        r = self.client.get(f'/api/reservations/{self.resa.id}/messages/?apres={m1.id}')
+        self.assertEqual([m['contenu'] for m in r.data], ['2'])
+
+    def test_points_fidelite_non_gonflables_par_services(self):
+        from service.views_split.misc import points_fidelite_prestataire
+        for i in range(12):
+            Service.objects.create(prestataire=self.prest, nom=f'X{i}', categorie=self.categorie, description='d')
+        self.assertLess(points_fidelite_prestataire(self.prest), 50)
+
+    # ── Codes WhatsApp : mot de passe oublié ─────────────────────────────
+    def test_mot_de_passe_oublie_par_code(self):
+        from django.core import mail
+        import re
+        r = self.client.post('/api/auth/reset-code/', {'identifiant': 'cli@example.com'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        # Numéro non vérifié : le code part par email, jamais sur le téléphone
+        code = re.search(r'\b(\d{6})\b', mail.outbox[-1].body).group(1)
+        r = self.client.post('/api/auth/reset-code/confirmer/', {
+            'identifiant': 'cli@example.com', 'code': code, 'password': 'Nouveau-Mot2Passe'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.u_client.refresh_from_db()
+        self.assertTrue(self.u_client.check_password('Nouveau-Mot2Passe'))
+        # Code à usage unique
+        r = self.client.post('/api/auth/reset-code/confirmer/', {
+            'identifiant': 'cli@example.com', 'code': code, 'password': 'Autre-Mot2Passe'}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_mot_de_passe_oublie_pas_d_enumeration(self):
+        r1 = self.client.post('/api/auth/reset-code/', {'identifiant': 'inconnu@example.com'}, format='json')
+        r2 = self.client.post('/api/auth/reset-code/', {'identifiant': 'prest@example.com'}, format='json')
+        self.assertEqual(r1.status_code, r2.status_code)
+        self.assertEqual(r1.data, r2.data)
+
+    def test_code_whatsapp_si_numero_verifie(self):
+        from unittest.mock import patch
+        from service.otp import envoyer_code
+        Compte.objects.filter(pk=self.u_client.pk).update(telephone_verifie=True)
+        self.u_client.refresh_from_db()
+        with patch('service.otp._envoyer_whatsapp', return_value=True) as wa:
+            res = envoyer_code(self.u_client, 'reset')
+        self.assertEqual(res['canal'], 'whatsapp')
+        self.assertTrue(wa.called)
+
+    # ── Recherche guidée ─────────────────────────────────────────────────
+    def _atelier(self):
+        from service.models import Atelier
+        return Atelier.objects.create(prestataire=self.prest, nom='Atelier', adresse='Lomé', latitude=6.13,
+                                      longitude=1.22, telephone='90000001', est_actif=True)
+
+    def test_recherche_guidee_par_categorie_sans_description(self):
+        """Avant : l'identifiant numérique de catégorie faisait planter le serveur (« erreur réseau »)."""
+        self._atelier()
+        r = self.client.post('/api/smart-match/match/', {
+            'lat': 6.125, 'lon': 1.232, 'categories': [self.categorie.id], 'distance_max': 37}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(any(m['service_id'] == self.service.id for m in r.data['top_matches']))
+
+    def test_recherche_guidee_texte_avec_rayon_du_client(self):
+        self._atelier()
+        r = self.client.post('/api/smart-match/nlp_match/', {
+            'query': 'fuite plomberie', 'lat': 6.125, 'lon': 1.232, 'distance_max': 12,
+            'categories': [self.categorie.id]}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data['filters']['distance_max'], 12.0)
+
+    # ── Espèces : contrôle du prix déclaré ──────────────────────────────
+    def test_ecart_de_prix_especes_signale(self):
+        from service.models import Notification
+        admin = Compte.objects.create_user(username='adm', password='x-Str0ng-pass', type_compte='client',
+                                           email='adm@example.com', telephone='90000077', adresse='C', is_staff=True)
+        self.resa.moyen_paiement = 'cash'
+        self.resa.statut = 'terminee'
+        self.resa.montant = 10000
+        self.resa.save()
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/evaluer/',
+                             {'note': 4, 'commentaire': 'ok', 'montant_paye': 25000}, format='json')
+        self.assertEqual(r.status_code, 201)
+        self.resa.refresh_from_db()
+        self.assertTrue(self.resa.ecart_prix_signale)
+        self.assertEqual(int(self.resa.montant_declare_client), 25000)
+        self.assertTrue(Notification.objects.filter(user=admin, message__contains=f'#{self.resa.id}').exists())
+
+    def test_montant_conforme_non_signale(self):
+        self.resa.moyen_paiement = 'cash'
+        self.resa.statut = 'terminee'
+        self.resa.montant = 10000
+        self.resa.save()
+        self.client.force_authenticate(self.u_client)
+        self.client.post(f'/api/reservations/{self.resa.id}/evaluer/',
+                         {'note': 5, 'commentaire': 'ok', 'montant_paye': 10000}, format='json')
+        self.resa.refresh_from_db()
+        self.assertFalse(self.resa.ecart_prix_signale)
+
+    # ── Chat : réponse à un message, suppression ────────────────────────
+    def test_reponse_et_suppression_de_message(self):
+        from service.models import Message
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        m1 = Message.objects.create(reservation=self.resa, sender=self.u_prest, contenu='Je passe à 10h')
+        self.client.force_authenticate(self.u_client)
+        r = self.client.post(f'/api/reservations/{self.resa.id}/messages/',
+                             {'contenu': 'Parfait', 'reply_to': m1.id}, format='json')
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data['reponse_a']['id'], m1.id)
+        self.assertEqual(r.data['reponse_a']['apercu'], 'Je passe à 10h')
+        # On ne peut pas supprimer le message d'un autre
+        r2 = self.client.post(f'/api/reservations/{self.resa.id}/messages/supprimer/', {'message_id': m1.id}, format='json')
+        self.assertEqual(r2.status_code, 403)
+        # On peut supprimer le sien
+        r3 = self.client.post(f'/api/reservations/{self.resa.id}/messages/supprimer/', {'message_id': r.data['id']}, format='json')
+        self.assertEqual(r3.status_code, 200)
+        r4 = self.client.get(f'/api/reservations/{self.resa.id}/messages/')
+        supprime = next(m for m in r4.data if m['id'] == r.data['id'])
+        self.assertTrue(supprime['supprime'])
+        self.assertEqual(supprime['contenu'], '')
+        # Les messages reçus sont marqués lus à l'ouverture
+        m1.refresh_from_db()
+        self.assertTrue(m1.lu)

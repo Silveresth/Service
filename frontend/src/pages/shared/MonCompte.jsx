@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
+import { telechargerReleve } from '../../utils/releve';
 
 const MC_STYLES = `
   /* Police uniformisée: Plus Jakarta Sans */
@@ -223,6 +224,18 @@ export default function MonCompte() {
   const [success, setSuccess] = useState('');
   const [error, setError]     = useState('');
   const [loading, setLoading] = useState(false);
+  const [releveLoading, setReleveLoading] = useState(false);
+
+  const handleReleve = async () => {
+    setReleveLoading(true);
+    try {
+      await telechargerReleve();
+    } catch {
+      setError('Impossible de télécharger le relevé pour le moment.');
+    } finally {
+      setReleveLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (user) setForm({ first_name: user.first_name || '', last_name: user.last_name || '', email: user.email || '', telephone: user.telephone || '', adresse: user.adresse || '' });
@@ -414,11 +427,11 @@ export default function MonCompte() {
                   {isDrive ? (
                     <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: '#dcfce7', color: '#15803d' }}>PACK ACTIVE</span>
                   ) : (
-                    <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: '#f1f5f9', color: '#475569' }}>GRATUIT</span>
+                    <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: 'var(--bg-tertiary)', color: 'var(--text-muted)' }}>GRATUIT</span>
                   )}
                 </div>
                 <div className="mc-card-body">
-                  <p style={{ fontSize: '0.88rem', color: '#475569', margin: '0 0 16px', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 16px', lineHeight: 1.5 }}>
                     {isDrive ? (
                       `Félicitations ! Vous profitez du pack DRIVE actif jusqu'au ${new Date(clientAbonnement.date_expiration_abonnement).toLocaleDateString('fr-FR')}. Vous bénéficiez d'une limite augmentée à 10 réservations de services par jour.`
                     ) : (
@@ -503,6 +516,11 @@ export default function MonCompte() {
                 <Link to="/services" className="mc-nav-item outline">
                   <i className="bi bi-search"></i><span>Découvrir les services</span><i className="bi bi-arrow-right mc-nav-arrow"></i>
                 </Link>
+                <button className="mc-nav-item outline" onClick={handleReleve} disabled={releveLoading}>
+                  <i className="bi bi-file-earmark-pdf"></i>
+                  <span>{releveLoading ? 'Préparation du relevé…' : 'Télécharger mon relevé de transactions (PDF)'}</span>
+                  <i className="bi bi-download mc-nav-arrow"></i>
+                </button>
                 <button className="mc-nav-item danger" onClick={() => { logout(); navigate('/'); }}>
                   <i className="bi bi-box-arrow-right"></i><span>Se déconnecter</span>
                 </button>

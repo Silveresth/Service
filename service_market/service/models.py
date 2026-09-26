@@ -3,12 +3,8 @@ from django.contrib.auth.models import AbstractUser
 from cloudinary_storage.storage import VideoMediaCloudinaryStorage, RawMediaCloudinaryStorage
 
 class Compte(AbstractUser):
-    # Email rendu unique : avant, deux comptes pouvaient avoir le même email,
-    # ce qui posait problème pour la connexion Google (recherche par email)
-    # et pour la récupération de compte en général.
-    # null=True (et pas seulement blank=True) est important : avec une
-    # contrainte unique, plusieurs valeurs NULL sont autorisées en base,
-    # alors que plusieurs chaînes vides '' entreraient en collision.
+    # Email unique (connexion Google et récupération de compte par email).
+    # null=True : plusieurs NULL sont permis par la contrainte d'unicité, pas plusieurs ''.
     email = models.EmailField('email address', unique=True, null=True, blank=True)
 
     telephone = models.CharField(max_length=20)
@@ -149,20 +145,8 @@ class Prestataire(models.Model):
 
 
 class AbonnementSouscription(models.Model):
-    """Mémorise, pour CHAQUE forfait payant (Pro et Prestige), l'état payé du
-    prestataire de façon indépendante.
-
-    Avant : un seul couple abonnement_paye_type / abonnement_paye_expiration
-    existait sur Prestataire. Payer un 2e forfait (ex: Prestige après Pro)
-    écrasait donc le souvenir du 1er, qui devenait perdu même s'il restait
-    valide — le prestataire avait alors payé le Pro "pour rien".
-
-    Avec un enregistrement séparé par type de forfait, un prestataire peut
-    posséder Pro ET Prestige payés en même temps, et basculer librement
-    entre Gratuit / Pro / Prestige (l'un à la fois étant actif) sans frais
-    supplémentaires tant que la période de 30 jours déjà payée pour le
-    forfait concerné n'est pas expirée.
-    """
+    """Mémorise, pour chaque forfait payant (Pro et Prestige), l'état payé du
+    prestataire de façon indépendante."""
     prestataire = models.ForeignKey(
         Prestataire, on_delete=models.CASCADE, related_name='souscriptions_abonnement'
     )
@@ -363,6 +347,8 @@ class Paiement(models.Model):
     class Meta:
         verbose_name = "Paiement"
         verbose_name_plural = "Paiements"
+        # Recherche par identifiant PayGate (callback / suivi) sans parcourir toute la table
+        indexes = [models.Index(fields=['transaction_ref']), models.Index(fields=['statut'])]
 
     def __str__(self):
         return f"Paiement {self.id} (Resa #{self.reservation_id})"
@@ -400,6 +386,9 @@ class Reservation(models.Model):
     confirmation = models.BooleanField(default=False)
     prix_fixe = models.BooleanField(default=False, help_text="Le prestataire a-t-il déjà fixé le prix final?")
     code_promo_applique = models.BooleanField(default=False, help_text="Le code promo de fidélité a-t-il été appliqué sur cette réservation ?")
+    # Paiement en espèces : montant confirmé par le client (contrôle du prix déclaré par le prestataire)
+    montant_declare_client = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    ecart_prix_signale = models.BooleanField(default=False, help_text="Montant payé déclaré par le client supérieur au prix fixé")
     
     litige_motif = models.CharField(max_length=255, blank=True, default='', help_text="Motif du litige")
     litige_description = models.TextField(blank=True, default='', help_text="Description du litige")
@@ -424,6 +413,7 @@ class Reservation(models.Model):
 
     class Meta:
         ordering = ['-date_res']
+        indexes = [models.Index(fields=['statut']), models.Index(fields=['service', 'statut'])]
 
     def __str__(self):
         return f"Réservation {self.id} - {self.service.nom}"
@@ -437,6 +427,10 @@ class Message(models.Model):
     audio = models.FileField(upload_to='chat_audios/', storage=VideoMediaCloudinaryStorage(), blank=True, null=True, help_text="Note vocale (optionnel)")
     date_envoi = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)
+    # Réponse à un message précis (citation), comme sur WhatsApp
+    reply_to = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='reponses')
+    # « Supprimé pour tout le monde » : le contenu est effacé, la bulle reste
+    supprime = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['date_envoi']
@@ -461,6 +455,7 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', 'lue'])]  # badge « non lues »
 
     def __str__(self):
         return f"Notif {self.id} - {self.user.username}"
@@ -554,7 +549,8 @@ class FCMDevice(models.Model):
 class CodeVerification(models.Model):
     """Code à usage unique (OTP) : vérification du téléphone ou confirmation
     d'un retrait. Seule l'empreinte HMAC du code est stockée."""
-    OBJETS = (('telephone', 'Vérification du téléphone'), ('retrait', 'Confirmation de retrait'))
+    OBJETS = (('telephone', 'Vérification du téléphone'), ('retrait', 'Confirmation de retrait'),
+              ('reset', 'Réinitialisation du mot de passe'))
     user = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='codes_verification')
     objet = models.CharField(max_length=20, choices=OBJETS)
     empreinte = models.CharField(max_length=64)

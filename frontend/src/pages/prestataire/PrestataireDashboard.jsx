@@ -6,6 +6,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts';
 import api from '../../api/axios';
+import { telechargerReleve } from '../../utils/releve';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 
@@ -193,7 +194,7 @@ export default function PrestataireDashboard() {
     
     setRetraitLoading(true);
     try {
-      // Double authentification : un code à usage unique est envoyé par SMS / email
+      // Double authentification : un code à usage unique est envoyé par WhatsApp / SMS / email
       if (!retraitCodeInfo) {
         const res = await api.post('/comptes/envoyer-code/', { objet: 'retrait' });
         setRetraitCodeInfo(res.data);
@@ -222,18 +223,10 @@ export default function PrestataireDashboard() {
   };
 
   const [releveLoading, setReleveLoading] = useState(false);
-  const telechargerReleve = async () => {
+  const handleReleve = async () => {
     setReleveLoading(true);
     try {
-      const res = await api.get('/paiements/releve-pdf/', { responseType: 'blob' });
-      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'releve-servicemarket.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      await telechargerReleve();
     } catch {
       showToast('Impossible de télécharger le relevé.');
     } finally {
@@ -310,14 +303,14 @@ export default function PrestataireDashboard() {
     <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
       <style>{`.pd-spinner{width:44px;height:44px;border-radius:50%;border:4px solid #e0f2fe;border-top-color:#0284c7;animation:pd-spin .8s linear infinite}@keyframes pd-spin{to{transform:rotate(360deg)}}`}</style>
       <div className="pd-spinner"></div>
-      <p style={{ color: '#64748b', fontWeight: 600 }}>Chargement du tableau de bord…</p>
+      <p style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Chargement du tableau de bord…</p>
     </div>
   );
 
   if (!stats) return (
     <div style={{ padding: 60, textAlign: 'center' }}>
       <i className="bi bi-exclamation-triangle-fill" style={{ fontSize: '2.5rem', color: '#f59e0b', display: 'block', marginBottom: 12 }}></i>
-      <p style={{ color: '#64748b' }}>Impossible de charger les statistiques.</p>
+      <p style={{ color: 'var(--text-muted)' }}>Impossible de charger les statistiques.</p>
     </div>
   );
 
@@ -369,7 +362,7 @@ export default function PrestataireDashboard() {
             <div className="pd-greeting">
               <div className="pd-greeting-text">
                 <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: 0 }}>
-                  {getGreeting()}, {user?.first_name || user?.username} 👋
+                  {getGreeting()}, {user?.first_name || user?.username} 
                   {stats.type_abonnement === 'pro' && (
                     <span style={{ fontSize: '0.72rem', background: '#22c55e', color: 'white', padding: '4px 10px', borderRadius: 20, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em', border: '1px solid rgba(255,255,255,0.2)', display: 'inline-flex', alignItems: 'center' }}>
                       <i className="bi bi-patch-check-fill" style={{ marginRight: 4 }} /> PRO
@@ -408,9 +401,9 @@ export default function PrestataireDashboard() {
                         outline: 'none', paddingRight: 4
                       }}
                     >
-                      <option value="disponible" style={{ color: '#0f172a' }}>Disponible immédiatement</option>
-                      <option value="occupe" style={{ color: '#0f172a' }}>Occupé / En chantier</option>
-                      <option value="hors_ligne" style={{ color: '#0f172a' }}>Hors ligne</option>
+                      <option value="disponible" style={{ color: 'var(--text-dark)' }}>Disponible immédiatement</option>
+                      <option value="occupe" style={{ color: 'var(--text-dark)' }}>Occupé / En chantier</option>
+                      <option value="hors_ligne" style={{ color: 'var(--text-dark)' }}>Hors ligne</option>
                     </select>
                   </div>
                 </div>
@@ -428,7 +421,7 @@ export default function PrestataireDashboard() {
               </div>
               <div className="pd-badge-info">
                 <div className="pd-badge-level">
-                  Niveau {badge.level}{badge.level === 'Platine' && ' 🏆'}
+                  Niveau {badge.level}{badge.level === 'Platine' && ' '}
                 </div>
                 <div className="pd-badge-pts">
                   <strong>{points} pts</strong> accumulés
@@ -439,7 +432,7 @@ export default function PrestataireDashboard() {
                 <div className="pd-badge-next">
                   {nextBadge
                     ? `${nextBadge.min - (stats.services_count || 0)} service(s) pour atteindre le niveau ${nextBadge.level}`
-                    : '🎉 Niveau maximum atteint !'}
+                    : 'Niveau maximum atteint !'}
                 </div>
               </div>
               <div className="pd-badge-pts-pill">
@@ -665,7 +658,7 @@ export default function PrestataireDashboard() {
                 background: stats.type_abonnement === 'prestige' ? '#fef3c7' : stats.type_abonnement === 'pro' ? '#d1fae5' : '#f1f5f9',
                 color:      stats.type_abonnement === 'prestige' ? '#92400e' : stats.type_abonnement === 'pro' ? '#065f46' : '#475569'
               }}>
-                {stats.type_abonnement === 'prestige' && <><i className="bi bi-gem" /> Plan Prestige 🌟</>}
+                {stats.type_abonnement === 'prestige' && <><i className="bi bi-gem" /> Plan Prestige </>}
                 {stats.type_abonnement === 'pro'      && <><i className="bi bi-patch-check-fill" /> Plan Pro ✓</>}
                 {(!stats.type_abonnement || stats.type_abonnement === 'standard' || stats.type_abonnement === 'gratuit') && <><i className="bi bi-person-fill" /> Plan Standard</>}
               </div>
@@ -691,7 +684,7 @@ export default function PrestataireDashboard() {
               <button onClick={() => setShowRetraitHistory(true)} style={{ marginTop: 'auto', padding: '10px 14px', background: '#0f172a', color: 'white', border: 'none', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                 <i className="bi bi-clock-history" /> Voir l'historique
               </button>
-              <button onClick={telechargerReleve} disabled={releveLoading} style={{ padding: '10px 14px', background: '#f1f5f9', color: '#0f172a', border: '1px solid #e2e8f0', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+              <button onClick={handleReleve} disabled={releveLoading} style={{ padding: '10px 14px', background: 'var(--bg-tertiary)', color: 'var(--text-dark)', border: '1px solid var(--border-light)', borderRadius: 12, fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                 <i className="bi bi-file-earmark-pdf" /> {releveLoading ? 'Préparation…' : 'Relevé PDF'}
               </button>
             </div>
@@ -723,15 +716,15 @@ export default function PrestataireDashboard() {
                 </div>
 
                 <div style={{ marginBottom:20 }}>
-                  <label style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'#64748b', marginBottom:4 }}>Numéro de paiement</label>
+                  <label style={{ display:'block', fontSize:'.8rem', fontWeight:600, color: 'var(--text-muted)', marginBottom:4 }}>Numéro de paiement</label>
                   <input type="text" required value={retraitNumero} onChange={e => setRetraitNumero(e.target.value)} readOnly={!!retraitCodeInfo}
                          style={{ width:'100%', padding:12, borderRadius:10, border:'1.5px solid #e0f2fe', outline:'none' }} placeholder="Ex: 97430290" />
                 </div>
 
                 {retraitCodeInfo && (
                   <div style={{ marginBottom:20 }}>
-                    <label htmlFor="retrait-code" style={{ display:'block', fontSize:'.8rem', fontWeight:600, color:'#64748b', marginBottom:4 }}>
-                      Code de confirmation envoyé par {retraitCodeInfo.canal === 'sms' ? 'SMS' : 'email'} au {retraitCodeInfo.destination}
+                    <label htmlFor="retrait-code" style={{ display:'block', fontSize:'.8rem', fontWeight:600, color: 'var(--text-muted)', marginBottom:4 }}>
+                      Code de confirmation envoyé par {{ whatsapp: 'WhatsApp', sms: 'SMS' }[retraitCodeInfo.canal] || 'email'} au {retraitCodeInfo.destination}
                     </label>
                     <input id="retrait-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
                            value={retraitCode} onChange={e => setRetraitCode(e.target.value.replace(/\D/g, ''))}
@@ -740,7 +733,7 @@ export default function PrestataireDashboard() {
                 )}
 
                 <div style={{ display:'flex', gap:10 }}>
-                  <button type="button" onClick={fermerRetrait} style={{ flex:1, padding:12, borderRadius:10, border:'none', background:'#f1f5f9', color:'#64748b', fontWeight:700 }}>Annuler</button>
+                  <button type="button" onClick={fermerRetrait} style={{ flex:1, padding:12, borderRadius:10, border:'none', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontWeight:700 }}>Annuler</button>
                   <button type="submit" disabled={retraitLoading} style={{ flex:1, padding:12, borderRadius:10, border:'none', background:'#0284c7', color:'white', fontWeight:700 }}>
                     {retraitLoading ? 'Envoi...' : retraitCodeInfo ? 'Confirmer' : 'Recevoir le code'}
                   </button>
@@ -966,7 +959,7 @@ export default function PrestataireDashboard() {
                              background: 'var(--bg-primary, #f8fafc)', color: 'var(--text-dark, #0c2340)' }}
                   />
                   <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
-                                 fontWeight: 800, color: '#64748b', fontSize: '0.85rem' }}>F</span>
+                                 fontWeight: 800, color: 'var(--text-muted)', fontSize: '0.85rem' }}>F</span>
                 </div>
               </div>
 
@@ -1034,7 +1027,7 @@ export default function PrestataireDashboard() {
               {retraitHistory.length === 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '40px 16px', gap: 10 }}>
                   <i className="bi bi-wallet" style={{ fontSize: '2.5rem', color: '#cbd5e1' }} />
-                  <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem', fontWeight: 600 }}>Aucun retrait effectué pour le moment.</p>
+                  <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 600 }}>Aucun retrait effectué pour le moment.</p>
                 </div>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
@@ -1068,7 +1061,7 @@ export default function PrestataireDashboard() {
                         }
                         return (
                           <tr key={r.id}>
-                            <td style={{ color: '#64748b', whiteSpace: 'nowrap' }}>{fmt(r.date_demande)}</td>
+                            <td style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{fmt(r.date_demande)}</td>
                             <td className="pd-res-amount" style={{ fontWeight: 700, color: 'var(--text-dark, #0c2340)' }}>{Number(r.montant || 0).toLocaleString()} F</td>
                             <td style={{ textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted, #475569)' }}>{r.methode}</td>
                             <td style={{ fontStyle: 'italic', color: 'var(--text-muted, #64748b)' }}>{r.numero_paiement}</td>
@@ -1077,7 +1070,7 @@ export default function PrestataireDashboard() {
                                 <i className={`bi bi-${badgeIcon}`} /> {label}
                               </span>
                             </td>
-                            <td style={{ color: '#64748b', fontSize: '0.8rem', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.notes_admin}>{r.notes_admin || '—'}</td>
+                            <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.notes_admin}>{r.notes_admin || '—'}</td>
                           </tr>
                         );
                       })}
@@ -1104,7 +1097,7 @@ export default function PrestataireDashboard() {
               <button onClick={() => setShowKycModal(false)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', width: 32, height: 32, borderRadius: 8, cursor: 'pointer', color: 'white', fontSize: '1.1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
             </div>
             <form onSubmit={handleKycSubmit}>
-              <div style={{ padding: '20px 24px', background: '#fff' }}>
+              <div style={{ padding: '20px 24px', background: 'var(--bg-secondary)' }}>
                 <div style={{ background: 'linear-gradient(135deg, #eff6ff, #f0f9ff)', border: '1px solid #bae6fd', borderRadius: 14, padding: '12px 14px', marginBottom: 20, fontSize: '0.82rem', color: '#0369a1', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <i className="bi bi-info-circle-fill" style={{ fontSize: '1rem', flexShrink: 0, marginTop: 1 }}></i>
                   <span>Votre dossier sera examiné par notre équipe dans les <strong>24-48h</strong>. Vous recevrez une notification dès la validation.</span>
@@ -1112,7 +1105,7 @@ export default function PrestataireDashboard() {
 
                 {/* Upload Pièce d'identité */}
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: '#0c2340' }}>
+                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: 'var(--text-dark)' }}>
                     <i className="bi bi-card-text" style={{ color: '#0284c7' }}></i>
                     Pièce d'identité (CNI, Passeport) <span style={{ color: '#ef4444' }}>*</span>
                   </label>
@@ -1134,13 +1127,13 @@ export default function PrestataireDashboard() {
                         </div>
                         <div style={{ textAlign: 'left' }}>
                           <div style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{kycDocIdentite.name}</div>
-                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{(kycDocIdentite.size / 1024).toFixed(0)} KB · Cliquer pour changer</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{(kycDocIdentite.size / 1024).toFixed(0)} KB · Cliquer pour changer</div>
                         </div>
                       </div>
                     ) : (
                       <>
                         <i className="bi bi-cloud-arrow-up" style={{ fontSize: '2rem', color: '#7dd3fc', display: 'block', marginBottom: 8 }}></i>
-                        <div style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
+                        <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
                         <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>JPG, PNG ou PDF · Max 5 MB</div>
                       </>
                     )}
@@ -1149,7 +1142,7 @@ export default function PrestataireDashboard() {
 
                 {/* Upload Diplôme */}
                 <div>
-                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: '#0c2340' }}>
+                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: 'var(--text-dark)' }}>
                     <i className="bi bi-award-fill" style={{ color: '#059669' }}></i>
                     Diplôme / Attestation de qualification <span style={{ color: '#94a3b8', fontWeight: 500 }}>(optionnel)</span>
                   </label>
@@ -1171,20 +1164,20 @@ export default function PrestataireDashboard() {
                         </div>
                         <div style={{ textAlign: 'left' }}>
                           <div style={{ fontWeight: 700, color: '#059669', fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{kycDocCertif.name}</div>
-                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{(kycDocCertif.size / 1024).toFixed(0)} KB · Cliquer pour changer</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{(kycDocCertif.size / 1024).toFixed(0)} KB · Cliquer pour changer</div>
                         </div>
                       </div>
                     ) : (
                       <>
                         <i className="bi bi-cloud-arrow-up" style={{ fontSize: '2rem', color: '#6ee7b7', display: 'block', marginBottom: 8 }}></i>
-                        <div style={{ fontWeight: 700, color: '#0c2340', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
+                        <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
                         <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Attestation professionnelle, certificat · Max 5 MB</div>
                       </>
                     )}
                   </div>
                 </div>
               </div>
-              <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '12px', justifyContent: 'flex-end', background: '#f8fafc' }}>
+              <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '12px', justifyContent: 'flex-end', background: 'var(--bg-tertiary)' }}>
                 <button type="button" className="btn-secondary-custom" onClick={() => setShowKycModal(false)}>Annuler</button>
                 <button type="submit" className="btn-primary-custom" disabled={kycUploading}
                   style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1207,7 +1200,7 @@ export default function PrestataireDashboard() {
               </h3>
               <button 
                 onClick={() => setShowPortfolioModal(false)} 
-                style={{ background: '#f1f5f9', border: 'none', borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.95rem', fontWeight: 'bold' }}
+                style={{ background: 'var(--bg-tertiary)', border: 'none', borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.95rem', fontWeight: 'bold' }}
               >
                 ✕
               </button>
@@ -1235,17 +1228,17 @@ export default function PrestataireDashboard() {
             {portfolioItems.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '30px 10px', border: '2px dashed #cbd5e1', borderRadius: 16 }}>
                 <i className="bi bi-camera" style={{ fontSize: '2rem', color: '#94a3b8', display: 'block', marginBottom: 8 }} />
-                <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Votre portfolio est vide. Ajoutez vos premières photos de réalisations ci-dessus !</span>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Votre portfolio est vide. Ajoutez vos premières photos de réalisations ci-dessus !</span>
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 14 }}>
                 {portfolioItems.map(item => (
-                  <div key={item.id} style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', background: 'white' }}>
+                  <div key={item.id} style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--border-light)', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', background: 'var(--bg-secondary)' }}>
                     <div style={{ width: '100%', height: 110 }}>
                       <img src={item.image_url} alt={item.description} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </div>
                     {item.description && (
-                      <div style={{ padding: '6px 8px', fontSize: '0.68rem', fontWeight: 600, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.description}>
+                      <div style={{ padding: '6px 8px', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.description}>
                         {item.description}
                       </div>
                     )}

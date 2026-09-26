@@ -123,7 +123,7 @@ export default function AdminAllCategories() {
                     placeholder="Ex: Plomberie, Électricité…"
                     value={form.nom}
                     onChange={e => setForm(f => ({ ...f, nom: e.target.value }))}
-                    style={{ borderRadius: 10, border: '1.5px solid #e2e8f0', padding: '10px 14px' }}
+                    style={{ borderRadius: 10, border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
                   />
                 </div>
 
@@ -138,7 +138,7 @@ export default function AdminAllCategories() {
                       placeholder="Ex: bi-tools"
                       value={form.icone}
                       onChange={e => setForm(f => ({ ...f, icone: e.target.value }))}
-                      style={{ borderRadius: 10, border: '1.5px solid #e2e8f0', padding: '10px 14px' }}
+                      style={{ borderRadius: 10, border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
                     />
                     {form.icone && (
                       <i className={`bi ${form.icone}`} style={{ fontSize: '1.4rem', color: 'var(--primary-color)', flexShrink: 0 }}></i>
@@ -241,7 +241,7 @@ export default function AdminAllCategories() {
                         </td>
                         <td><strong>{c.nom}</strong></td>
                         <td>
-                          <code style={{ background: '#f1f5f9', padding: '2px 8px', borderRadius: 6, fontSize: '0.8rem' }}>
+                          <code style={{ background: 'var(--bg-tertiary)', padding: '2px 8px', borderRadius: 6, fontSize: '0.8rem' }}>
                             {c.icone}
                           </code>
                         </td>

@@ -57,13 +57,14 @@ class AuthViewSet(viewsets.ViewSet):
         
         username = login_input
         if login_input:
-            from django.db.models import Q
-            try:
-                compte = Compte.objects.filter(Q(username__iexact=login_input) | Q(telephone=login_input)).first()
-                if compte:
-                    username = compte.username
-            except Exception:
-                pass
+            login_input = str(login_input).strip()
+            # Nom d'utilisateur (insensible à la casse) en priorité, puis téléphone
+            # uniquement s'il désigne UN SEUL compte (sinon : mauvais compte possible).
+            comptes = list(Compte.objects.filter(username__iexact=login_input).values_list('username', flat=True)[:2])
+            if not comptes:
+                comptes = list(Compte.objects.filter(telephone=login_input).values_list('username', flat=True)[:2])
+            if len(comptes) == 1:
+                username = comptes[0]
 
         user = authenticate(
             username=username,
@@ -277,12 +278,12 @@ class AuthViewSet(viewsets.ViewSet):
             frontend_url = getattr(dj_settings, 'FRONTEND_URL', 'https://apk-back.onrender.com')
             reset_link   = f"{frontend_url}/#/reset-password/{uid}/{token}/"
 
-            subject = "🔑 Service Market – Réinitialisation de votre mot de passe"
+            subject = "Service Market – Réinitialisation de votre mot de passe"
             body = (
                 f"Bonjour {user.first_name or user.username},\n\n"
                 f"Vous avez demandé la réinitialisation de votre mot de passe Service Market.\n\n"
                 f"Cliquez sur le lien ci-dessous pour choisir un nouveau mot de passe (lien valable 1 heure) :\n"
-                f"👉 {reset_link}\n\n"
+                f"{reset_link}\n\n"
                 f"Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.\n\n"
                 f"L'équipe Service Market"
             )
@@ -329,8 +330,8 @@ class AuthViewSet(viewsets.ViewSet):
         if not (uid and token and password):
             return Response({'error': 'uid, token et password sont requis.'}, status=400)
 
-        if len(password) < 8:
-            return Response({'error': 'Le mot de passe doit contenir au moins 8 caractères.'}, status=400)
+        if len(password) < 8 or len(password) > 128:
+            return Response({'error': 'Le mot de passe doit contenir entre 8 et 128 caractères.'}, status=400)
 
         try:
             from django.utils.encoding import force_str
@@ -345,10 +346,85 @@ class AuthViewSet(viewsets.ViewSet):
         if not default_token_generator.check_token(user, token):
             return Response({'error': 'Ce lien de réinitialisation a expiré ou est invalide.'}, status=400)
 
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(password, user=user)
+        except DjangoValidationError as e:
+            return Response({'error': ' '.join(e.messages)}, status=400)
+
         user.set_password(password)
         user.save()
-        logger.info(f"[PasswordReset] Mot de passe réinitialisé pour {user.username}")
+        # Déconnexion de toutes les sessions existantes (compte possiblement compromis)
+        try:
+            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+            for jeton in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=jeton)
+        except Exception as e:
+            logger.error(f"[PasswordReset] Révocation des sessions impossible : {e}")
+        logger.info(f"[PasswordReset] Mot de passe réinitialisé (utilisateur {user.pk})")
         return Response({'success': 'Votre mot de passe a été réinitialisé avec succès. Vous pouvez maintenant vous connecter.'})
+
+
+    @staticmethod
+    def _compte_par_identifiant(identifiant):
+        """Email, nom d'utilisateur ou téléphone → compte actif (None si ambigu ou inconnu)."""
+        identifiant = str(identifiant or '').strip()
+        if not identifiant or len(identifiant) > 254:
+            return None
+        base = Compte.objects.filter(is_active=True)
+        for filtre in ({'email__iexact': identifiant}, {'username__iexact': identifiant}, {'telephone': identifiant}):
+            comptes = list(base.filter(**filtre)[:2])
+            if len(comptes) == 1:
+                return comptes[0]
+            if len(comptes) > 1:
+                return None
+        return None
+
+    @action(detail=False, methods=['post'], url_path='reset-code')
+    def reset_code(self, request):
+        """Mot de passe oublié (application) : envoie un code à 6 chiffres par
+        WhatsApp / SMS (numéro vérifié) ou par email. Réponse identique que le
+        compte existe ou non (pas d'énumération des comptes)."""
+        from ..otp import envoyer_code, ErreurCode
+        user = self._compte_par_identifiant(request.data.get('identifiant'))
+        if user:
+            try:
+                envoyer_code(user, 'reset')
+            except ErreurCode as e:
+                if e.status == 429:
+                    return Response({'error': str(e)}, status=429)
+                logger.warning(f"[ResetCode] Code non envoyé (utilisateur {user.pk}) : {e}")
+        return Response({'success': "Si un compte correspond, un code vous a été envoyé par WhatsApp, SMS ou email."})
+
+    @action(detail=False, methods=['post'], url_path='reset-code/confirmer')
+    def reset_code_confirmer(self, request):
+        from ..otp import verifier_code, ErreurCode
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        password = str(request.data.get('password') or '')
+        user = self._compte_par_identifiant(request.data.get('identifiant'))
+        if not user:
+            return Response({'error': 'Code invalide ou expiré.'}, status=400)
+        if not (8 <= len(password) <= 128):
+            return Response({'error': 'Le mot de passe doit contenir entre 8 et 128 caractères.'}, status=400)
+        try:
+            validate_password(password, user=user)
+        except DjangoValidationError as e:
+            return Response({'error': ' '.join(e.messages)}, status=400)
+        try:
+            verifier_code(user, 'reset', request.data.get('code'))
+        except ErreurCode as e:
+            return Response({'error': str(e)}, status=e.status)
+        user.set_password(password)
+        user.save()
+        try:
+            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+            for jeton in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=jeton)
+        except Exception as e:
+            logger.error(f"[ResetCode] Révocation des sessions impossible : {e}")
+        return Response({'success': 'Mot de passe modifié. Vous pouvez vous connecter.'})
 
 
 # ── Compte ───────────────────────────────────────────────────────
@@ -373,12 +449,8 @@ class CompteViewSet(viewsets.ModelViewSet):
         return super().get_object()
 
     def get_permissions(self):
-        # Lecture (list/retrieve) : avant, ouverte à tout le monde (AllowAny via
-        # IsAuthenticatedOrReadOnly), ce qui exposait publiquement l'email, le
-        # téléphone et l'adresse de tous les comptes. Le frontend n'utilise
-        # jamais cette liste complète en dehors de l'admin (/admin/all_comptes/),
-        # donc on la réserve aux admins. /comptes/me/ passe par get_object et
-        # reste donc accessible à tout utilisateur connecté pour son propre profil.
+        # Liste complète des comptes réservée aux administrateurs ;
+        # /comptes/me/ reste accessible à chaque utilisateur pour son propre profil.
         if self.action == 'list':
             return [permissions.IsAdminUser()]
         return [permissions.IsAuthenticated()]

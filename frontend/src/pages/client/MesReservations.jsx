@@ -136,7 +136,7 @@ export default function MesReservations() {
       setPayModal(null);
       if (res.data?.simulation) {
         setReservations(prev => prev.map(r => r.id === payModal.id ? { ...r, statut: 'confirmee' } : r));
-        showToast('Paiement confirmé ! 🎉');
+        showToast('Paiement confirmé ! ');
       } else {
         showToast('Validez le paiement sur votre téléphone : la réservation sera confirmée à réception.');
       }
@@ -154,16 +154,6 @@ export default function MesReservations() {
       showToast('Prix fixé et envoyé au client !');
     } catch(e) { setPriceError(e.response?.data?.error || 'Erreur lors de la fixation du prix.'); }
     finally { setPriceSubmitting(false); }
-  };
-
-  const handleDemarrerPrestation = async (id) => {
-    try {
-      await api.patch(`/reservations/${id}/`, { statut: 'en_cours' });
-      setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'en_cours' } : r));
-      showToast('Prestation démarrée !');
-    } catch (e) {
-      showToast('Erreur lors du démarrage.', 'error');
-    }
   };
 
   const handleProposerCreneau = async () => {
@@ -190,7 +180,7 @@ export default function MesReservations() {
     <div style={{ minHeight:'70vh', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:16 }}>
       <div style={{ width:44, height:44, borderRadius:'50%', border:'4px solid #e0f2fe', borderTopColor:'#0284c7', animation:'spin .8s linear infinite' }} />
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-      <p style={{ color:'#64748b', fontWeight:500 }}>Chargement des réservations…</p>
+      <p style={{ color: 'var(--text-muted)', fontWeight:500 }}>Chargement des réservations…</p>
     </div>
   );
 
@@ -346,7 +336,7 @@ export default function MesReservations() {
                 <div style={{ width:72, height:72, borderRadius:20, background:'#fee2e2', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px' }}>
                   <i className="bi bi-heart-fill" style={{ fontSize:'2.2rem', color:'#f43f5e' }} />
                 </div>
-                <h4 style={{ fontWeight:800, color:'#0c2340', marginBottom:8 }}>Aucun favori</h4>
+                <h4 style={{ fontWeight:800, color: 'var(--text-dark)', marginBottom:8 }}>Aucun favori</h4>
                 <p style={{ color:'#94a3b8' }}>Vous n'avez pas encore de prestataires favoris.</p>
                 <Link to="/prestataires" style={{ display:'inline-flex', alignItems:'center', gap:8, marginTop:16, padding:'11px 24px', borderRadius:12, background:'linear-gradient(135deg,#0c2340,#0284c7)', color:'#fff', textDecoration:'none', fontWeight:700, fontSize:'0.88rem' }}>
                   <i className="bi bi-people" /> Voir les prestataires
@@ -359,13 +349,13 @@ export default function MesReservations() {
                   if (!p) return null;
                   const name = `${p.user?.first_name || ''} ${p.user?.last_name || ''}`.trim() || p.user?.username || 'Artisan';
                   return (
-                    <div key={fav.id} style={{ background: 'white', borderRadius: 20, border: '1.5px solid #e0f2fe', padding: 20, boxShadow: '0 4px 18px rgba(2,132,199,.05)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div key={fav.id} style={{ background: 'var(--bg-secondary)', borderRadius: 20, border: '1.5px solid #e0f2fe', padding: 20, boxShadow: '0 4px 18px rgba(2,132,199,.05)', display: 'flex', flexDirection: 'column', gap: 14 }}>
                       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                         <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'linear-gradient(135deg, #0c2340 0%, #0284c7 100%)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.2rem', overflow: 'hidden', flexShrink: 0 }}>
                           {p.photo_url ? <img src={p.photo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : name[0]}
                         </div>
                         <div style={{ minWidth: 0 }}>
-                          <h5 style={{ margin: '0 0 2px', fontWeight: 800, color: '#0c2340', fontSize: '0.92rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <h5 style={{ margin: '0 0 2px', fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.92rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {name}
                           </h5>
                           <span style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
@@ -373,8 +363,8 @@ export default function MesReservations() {
                           </span>
                         </div>
                       </div>
-                      <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
-                        {p.ville ? `📍 ${p.ville}` : '—'}
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                        {p.ville ? `${p.ville}` : '—'}
                       </div>
                       <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
                         <Link to={`/prestataire/${p.id}`} style={{ flex: 1, padding: '8px 10px', fontSize: '0.78rem', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, textDecoration: 'none', background: '#0284c7', color: 'white', fontWeight: 700 }}>
@@ -405,7 +395,7 @@ export default function MesReservations() {
               <div style={{ width:72, height:72, borderRadius:20, background:'#e0f2fe', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 16px' }}>
                 <i className="bi bi-calendar-x" style={{ fontSize:'2.2rem', color:'#0284c7' }} />
               </div>
-              <h4 style={{ fontWeight:800, color:'#0c2340', marginBottom:8 }}>Aucune réservation</h4>
+              <h4 style={{ fontWeight:800, color: 'var(--text-dark)', marginBottom:8 }}>Aucune réservation</h4>
               <p style={{ color:'#94a3b8' }}>
                 {activeTab !== 'toutes' ? `Aucune réservation "${STATUT[activeTab]?.label?.toLowerCase()}"` : 'Vous n\'avez pas encore de réservation.'}
               </p>
@@ -417,7 +407,7 @@ export default function MesReservations() {
             const s = STATUT[r.statut] || STATUT.en_attente;
             const isOpen = expanded === r.id;
             return (
-              <div key={r.id} className="mr-card" style={{ background:'#fff', borderRadius:18, border:`1.5px solid ${isOpen ? '#bae6fd' : '#e0f2fe'}`, boxShadow:'0 4px 18px rgba(2,132,199,.07)', overflow:'hidden', animation:`fadeUp .4s ease ${idx*.05}s both` }}>
+              <div key={r.id} className="mr-card" style={{ background: 'var(--bg-secondary)', borderRadius:18, border:`1.5px solid ${isOpen ? '#bae6fd' : '#e0f2fe'}`, boxShadow:'0 4px 18px rgba(2,132,199,.07)', overflow:'hidden', animation:`fadeUp .4s ease ${idx*.05}s both` }}>
 
                 {/* En-tête card */}
                 <div onClick={() => setExpanded(isOpen ? null : r.id)} style={{ padding:'16px 18px', display:'flex', alignItems:'center', gap:14, cursor:'pointer' }}>
@@ -428,10 +418,10 @@ export default function MesReservations() {
                   </div>
 
                   <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontWeight:800, color:'#0c2340', fontSize:'.95rem', marginBottom:3, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                    <div style={{ fontWeight:800, color: 'var(--text-dark)', fontSize:'.95rem', marginBottom:3, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                       {r.service?.nom || 'Service'}
                     </div>
-                    <div style={{ fontSize:'.78rem', color:'#64748b', display:'flex', gap:10, flexWrap:'wrap', marginBottom:5 }}>
+                    <div style={{ fontSize:'.78rem', color: 'var(--text-muted)', display:'flex', gap:10, flexWrap:'wrap', marginBottom:5 }}>
                       <span><i className="bi bi-person me-1" />{isPrestataire ? (r.client?.user?.first_name ? `${r.client.user.first_name} ${r.client.user.last_name || ''}`.trim() : r.client?.user?.username) : (r.service?.prestataire?.user?.first_name ? `${r.service.prestataire.user.first_name} ${r.service.prestataire.user.last_name || ''}`.trim() : r.service?.prestataire?.user?.username || '—')}</span>
                       <span><i className="bi bi-clock me-1" />{fmt(r.date_res || r.created_at)}</span>
                     </div>
@@ -462,10 +452,10 @@ export default function MesReservations() {
                         </div>
                         <div style={{ flex:1, minWidth:0 }}>
                           <div style={{ fontSize:'.7rem', color:'#0284c7', fontWeight:700, textTransform:'uppercase', letterSpacing:'.05em', marginBottom:2 }}>Votre prestataire</div>
-                          <div style={{ fontWeight:800, color:'#0c2340', fontSize:'.9rem' }}>
+                          <div style={{ fontWeight:800, color: 'var(--text-dark)', fontSize:'.9rem' }}>
                             {`${r.service.prestataire.user?.first_name || ''} ${r.service.prestataire.user?.last_name || ''}`.trim() || r.service.prestataire.user?.username || 'Artisan'}
                           </div>
-                          {r.service.prestataire.specialite && <div style={{ fontSize:'.75rem', color:'#64748b' }}>{r.service.prestataire.specialite}</div>}
+                          {r.service.prestataire.specialite && <div style={{ fontSize:'.75rem', color: 'var(--text-muted)' }}>{r.service.prestataire.specialite}</div>}
                         </div>
                         {r.service.prestataire.id && (
                           <a href={`#/prestataire/${r.service.prestataire.id}`} style={{ padding:'6px 12px', borderRadius:8, background:'#0284c7', color:'white', textDecoration:'none', fontSize:'.72rem', fontWeight:700, flexShrink:0, display:'flex', alignItems:'center', gap:4 }}>
@@ -483,10 +473,10 @@ export default function MesReservations() {
                         </div>
                         <div style={{ flex:1, minWidth:0 }}>
                           <div style={{ fontSize:'.7rem', color:'#059669', fontWeight:700, textTransform:'uppercase', letterSpacing:'.05em', marginBottom:2 }}>Votre client</div>
-                          <div style={{ fontWeight:800, color:'#0c2340', fontSize:'.9rem' }}>
+                          <div style={{ fontWeight:800, color: 'var(--text-dark)', fontSize:'.9rem' }}>
                             {`${r.client.user?.first_name || ''} ${r.client.user?.last_name || ''}`.trim() || r.client.user?.username || 'Client'}
                           </div>
-                          {r.client.user?.telephone && <div style={{ fontSize:'.75rem', color:'#64748b' }}>📞 {r.client.user.telephone}</div>}
+                          {r.client.user?.telephone && <div style={{ fontSize:'.75rem', color: 'var(--text-muted)' }}>{r.client.user.telephone}</div>}
                         </div>
                       </div>
                     )}
@@ -496,8 +486,8 @@ export default function MesReservations() {
                         { lbl:'Date réservation', val:fmt(r.date_res || r.created_at) },
                         { lbl:'Date prestation',  val:r.date_debut ? fmt(r.date_debut) : 'Non définie' },
                         { lbl:'Lieu',             val:r.lieu || 'Non précisé' },
-                        { lbl:'Mode',             val: r.type_demande === 'urgente' ? '🚨 Urgente' : r.type_demande === 'programmee' ? '📅 Programmée' : '📌 Planifiée' },
-                        { lbl:'Déplacement',      val: r.client_se_deplace ? '🚶 Client chez le prestataire' : '🏠 Prestataire se déplace' },
+                        { lbl:'Mode',             val: r.type_demande === 'urgente' ? 'Urgente' : r.type_demande === 'programmee' ? 'Programmée' : 'Planifiée' },
+                        { lbl:'Déplacement',      val: r.client_se_deplace ? 'Client chez le prestataire' : 'Prestataire se déplace' },
                         { lbl:'Notes',            val:r.notes || 'Aucune note' },
                       ].map((d,i) => (
                         <div key={i} style={{ background:'var(--bg-detail-box, #f8faff)', borderRadius:10, padding:'10px 12px', gridColumn: (i === 5) ? 'span 2' : undefined }}>
@@ -509,9 +499,9 @@ export default function MesReservations() {
 
                     {/* Media attachments from reservation */}
                     {(r.images?.length > 0 || r.photo || r.audio_url || r.video_url || r.photo_url) && (
-                      <div style={{ marginTop: 14, background: '#f8fafc', borderRadius: 14, padding: 14, border: '1.5px solid #e2e8f0' }}>
-                        <div style={{ fontSize: '.68rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 700, marginBottom: 8 }}>
-                          📁 Médias & Fichiers de la demande
+                      <div style={{ marginTop: 14, background: 'var(--bg-tertiary)', borderRadius: 14, padding: 14, border: '1.5px solid var(--border-light)' }}>
+                        <div style={{ fontSize: '.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.05em', fontWeight: 700, marginBottom: 8 }}>
+                          Médias & Fichiers de la demande
                         </div>
                         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                           {/* Image principale si présente */}
@@ -529,14 +519,14 @@ export default function MesReservations() {
                           {/* Audio */}
                           {(r.audio || r.audio_url) && (
                             <div style={{ width: '100%', marginTop: 6 }}>
-                              <div style={{ fontSize: '.75rem', fontWeight: 600, color: '#475569', marginBottom: 4 }}>🎙️ Note vocale explicative</div>
+                              <div style={{ fontSize: '.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>Note vocale explicative</div>
                               <audio controls src={r.audio_url || r.audio} style={{ width: '100%', height: 36, outline: 'none' }} />
                             </div>
                           )}
                           {/* Vidéo */}
                           {(r.video || r.video_url) && (
                             <div style={{ width: '100%', marginTop: 8 }}>
-                              <div style={{ fontSize: '.75rem', fontWeight: 600, color: '#475569', marginBottom: 4 }}>🎥 Vidéo explicative</div>
+                              <div style={{ fontSize: '.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>Vidéo explicative</div>
                               <video controls src={r.video_url || r.video} style={{ width: '100%', maxHeight: 200, borderRadius: 8, background: '#000' }} />
                             </div>
                           )}
@@ -624,15 +614,6 @@ export default function MesReservations() {
                         <button className="mr-btn-action mr-btn-dark-grad" onClick={() => { setPayModal(r); setPayError(''); setPayPhone(''); }}>
                           <i className="bi bi-credit-card-fill" /> Payer maintenant
                         </button>
-                      )}
-
-                      {/* Démarrer (pour les demandes planifiées) */}
-                      {r.confirmation && r.type_demande !== 'urgente' && r.statut !== 'en_cours' && r.statut !== 'terminee' && r.statut !== 'annulee' && r.statut !== 'refusee' && (
-                        ((r.client_se_deplace && user?.type_compte === 'client') || (!r.client_se_deplace && user?.type_compte === 'prestataire')) && (
-                          <button className="mr-btn-action mr-btn-purple" onClick={() => handleDemarrerPrestation(r.id)}>
-                            <i className="bi bi-play-fill" /> Démarrer
-                          </button>
-                        )
                       )}
 
                       {/* Suivi GPS (Intervenir pour celui qui bouge, Suivre pour celui qui attend) */}
@@ -798,7 +779,7 @@ export default function MesReservations() {
               </div>
             </div>
 
-            {payError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>⚠️ {payError}</div>}
+            {payError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>{payError}</div>}
 
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={handlePay} disabled={paySubmitting}
@@ -841,7 +822,7 @@ export default function MesReservations() {
 
             {/* Service concerné */}
             <div style={{ background:'var(--bg-tertiary, #f8fafc)', border:'1px solid var(--border-light, #e2e8f0)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
-              <div style={{ fontSize:'0.75rem', color:'#64748b', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
+              <div style={{ fontSize:'0.75rem', color: 'var(--text-muted)', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
               <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'0.92rem' }}>{priceModal.service?.nom}</div>
             </div>
 
@@ -857,7 +838,7 @@ export default function MesReservations() {
               </div>
             </div>
 
-            {priceError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>⚠️ {priceError}</div>}
+            {priceError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>{priceError}</div>}
 
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={handleFixerPrix} disabled={priceSubmitting || !finalPriceInput}
@@ -894,7 +875,7 @@ export default function MesReservations() {
 
             {/* Service concerné */}
             <div style={{ background:'var(--bg-tertiary, #f8fafc)', border:'1px solid var(--border-light, #e2e8f0)', borderRadius:12, padding:'12px 16px', marginBottom:18 }}>
-              <div style={{ fontSize:'0.75rem', color:'#64748b', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
+              <div style={{ fontSize:'0.75rem', color: 'var(--text-muted)', fontWeight:700, textTransform:'uppercase', marginBottom:2 }}>Service réservé</div>
               <div style={{ fontWeight:800, color:'var(--text-dark, #0c2340)', fontSize:'0.92rem' }}>{rescheduleModal.service?.nom}</div>
             </div>
 
@@ -909,7 +890,7 @@ export default function MesReservations() {
               </div>
             </div>
 
-            {rescheduleError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>⚠️ {rescheduleError}</div>}
+            {rescheduleError && <div style={{ color:'#dc2626', fontSize:'.8rem', fontWeight:600, marginBottom:14, textAlign:'center' }}>{rescheduleError}</div>}
 
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={handleProposerCreneau} disabled={rescheduleSubmitting || !newDateTimeInput}
@@ -972,7 +953,7 @@ export default function MesReservations() {
       {/* Toast */}
       {toast && (
         <div style={{ position:'fixed', bottom:24, left:'50%', transform:'translateX(-50%)', background: toast.type==='error' ? '#dc2626' : '#0c2340', color:'#fff', borderRadius:14, padding:'12px 24px', fontWeight:600, fontSize:'.88rem', zIndex:10000, boxShadow:'0 8px 28px rgba(0,0,0,.25)', animation:'toastIn .3s ease', whiteSpace:'nowrap' }}>
-          {toast.type === 'success' ? '✅ ' : '❌ '}{toast.msg}
+          {toast.type === 'success' ? '' : ''}{toast.msg}
         </div>
       )}
 
@@ -996,7 +977,7 @@ export default function MesReservations() {
                 </span>
                 Déclarer un litige
               </h3>
-              <button onClick={() => setLitigeModal(null)} style={{ background:'none', border:'none', fontSize:'1.2rem', cursor:'pointer', color:'#64748b' }}>✕</button>
+              <button onClick={() => setLitigeModal(null)} style={{ background:'none', border:'none', fontSize:'1.2rem', cursor:'pointer', color: 'var(--text-muted)' }}>✕</button>
             </div>
             <div style={{ background:'#fef9f0', border:'1px solid #fde68a', borderRadius:12, padding:12, marginBottom:20, fontSize:'0.82rem', color:'#92400e', lineHeight:1.5 }}>
               <i className="bi bi-info-circle-fill me-2"></i>
@@ -1005,7 +986,7 @@ export default function MesReservations() {
             <div style={{ marginBottom:14 }}>
               <label style={{ fontWeight:700, fontSize:'0.82rem', display:'block', marginBottom:6 }}>Motif du litige *</label>
               <select value={litigeMotif} onChange={e => setLitigeMotif(e.target.value)}
-                style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1.5px solid #e2e8f0', background:'var(--bg-primary,#fff)', color:'var(--text-dark,#0f172a)', fontSize:'0.85rem', outline:'none' }}>
+                style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1.5px solid var(--border-light)', background:'var(--bg-primary,#fff)', color:'var(--text-dark,#0f172a)', fontSize:'0.85rem', outline:'none' }}>
                 <option value="">-- Sélectionner le motif --</option>
                 <option value="artisan_absent">L'artisan ne s'est pas présenté</option>
                 <option value="travail_defectueux">Travail de mauvaise qualité</option>
@@ -1019,11 +1000,11 @@ export default function MesReservations() {
               <textarea value={litigeDesc} onChange={e => setLitigeDesc(e.target.value)}
                 placeholder="Décrivez précisément le problème rencontré..."
                 rows={4}
-                style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1.5px solid #e2e8f0', background:'var(--bg-primary,#fff)', color:'var(--text-dark,#0f172a)', fontSize:'0.85rem', outline:'none', resize:'vertical', boxSizing:'border-box' }} />
+                style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1.5px solid var(--border-light)', background:'var(--bg-primary,#fff)', color:'var(--text-dark,#0f172a)', fontSize:'0.85rem', outline:'none', resize:'vertical', boxSizing:'border-box' }} />
             </div>
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={() => setLitigeModal(null)}
-                style={{ flex:1, padding:'13px', borderRadius:12, border:'1.5px solid #e2e8f0', background:'#f8fafc', color:'#64748b', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
+                style={{ flex:1, padding:'13px', borderRadius:12, border:'1.5px solid var(--border-light)', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontWeight:700, fontSize:'0.88rem', cursor:'pointer' }}>
                 Annuler
               </button>
               <button onClick={handleDeclarerLitige} disabled={litigeSubmitting || !litigeMotif}

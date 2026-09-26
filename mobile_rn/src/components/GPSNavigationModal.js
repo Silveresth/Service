@@ -34,7 +34,7 @@ const buildHtml = (dest, nom, adresse) => `
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
     var destIcon = L.divIcon({
       className: 'dest-pin',
-      html: '<div style="background:#0284c7;width:34px;height:34px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center;color:white;font-size:15px;">📍</div>',
+      html: '<div style="background:#0284c7;width:34px;height:34px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center;color:white;font-size:15px;"></div>',
       iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -34]
     });
     var userIcon = L.divIcon({
@@ -175,7 +175,7 @@ export default function GPSNavigationModal({ destination, onClose }) {
               {destination?.nom}
             </Text>
             <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
-              📍 {destination?.adresse}
+              {destination?.adresse}
             </Text>
           </View>
           <TouchableOpacity style={[styles.closeBtn, { backgroundColor: theme.surface }]} onPress={handleClose}>

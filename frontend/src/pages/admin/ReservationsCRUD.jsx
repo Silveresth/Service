@@ -97,7 +97,7 @@ export default function ReservationsCRUD() {
       render: (item) => (
         item.evaluation ? (
           <span className="badge badge-info">
-            {item.evaluation.note}⭐
+            {item.evaluation.note}
           </span>
         ) : (
           <span className="text-muted">—</span>

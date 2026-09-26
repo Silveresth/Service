@@ -20,7 +20,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { emit } from '../../utils/events';
-import { testPushNotifications } from '../../services/pushNotifications';
 import { telechargerReleve } from '../../services/releve';
 import { getMediaUrl, extractList, apiError } from '../../utils/reservation';
 
@@ -28,7 +27,7 @@ export default function CompteScreen({ navigation }) {
   const { theme, themeId, setTheme, themes } = useTheme();
   const insets = useSafeAreaInsets();
   const { user, logout, updateUser } = useAuth();
-  const { showToast, showConfirm, showAlert } = useNotification();
+  const { showToast, showConfirm } = useNotification();
 
   const isPrestataire = user?.type_compte === 'prestataire' || user?.is_prestataire;
 
@@ -62,7 +61,6 @@ export default function CompteScreen({ navigation }) {
   const [loadingTransactions, setLoadingTransactions] = useState(false);
   const [fidelite, setFidelite] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [testingPush, setTestingPush] = useState(false);
 
   const [downloadingReleve, setDownloadingReleve] = useState(false);
   const [phoneModal, setPhoneModal] = useState(null); // { destination } une fois le code envoyé
@@ -96,7 +94,7 @@ export default function CompteScreen({ navigation }) {
 
   const validerCodeTelephone = async () => {
     if (!/^\d{6}$/.test(phoneCode.trim())) {
-      showToast('Saisissez le code à 6 chiffres reçu par SMS.', 'warning');
+      showToast('Saisissez le code à 6 chiffres reçu.', 'warning');
       return;
     }
     setPhoneBusy(true);
@@ -110,13 +108,6 @@ export default function CompteScreen({ navigation }) {
     } finally {
       setPhoneBusy(false);
     }
-  };
-
-  const handleTestPush = async () => {
-    setTestingPush(true);
-    const res = await testPushNotifications();
-    setTestingPush(false);
-    showAlert(res.message, res.ok ? 'Notifications push ✅' : 'Notifications push : problème détecté');
   };
 
   useEffect(() => {
@@ -573,25 +564,7 @@ export default function CompteScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>Vérifier mon numéro</Text>
-                <Text style={{ color: theme.textMuted, fontSize: 12 }}>Recevez un code par SMS au {user.telephone}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
-            </TouchableOpacity>
-          )}
-
-          {/* Diagnostic des notifications push */}
-          {user && (
-            <TouchableOpacity style={styles.menuRow} onPress={handleTestPush} disabled={testingPush}>
-              <View style={[styles.menuIcon, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-                {testingPush ? (
-                  <ActivityIndicator size="small" color="#10b981" />
-                ) : (
-                  <Ionicons name="pulse" size={18} color="#10b981" />
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>Tester les notifications</Text>
-                <Text style={{ color: theme.textMuted, fontSize: 12 }}>Vérifie la réception des notifications push</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 12 }}>Recevez un code sur WhatsApp au {user.telephone}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
             </TouchableOpacity>
@@ -652,7 +625,9 @@ export default function CompteScreen({ navigation }) {
                       setShowThemeModal(false);
                     }}
                   >
-                    <Text style={{ fontSize: 20 }}>{t.icon}</Text>
+                    <View style={[styles.themeSwatch, { backgroundColor: t.bg, borderColor: t.border }]}>
+                      <View style={[styles.themeSwatchDot, { backgroundColor: t.primary }]} />
+                    </View>
                     <Text style={[styles.themeLabel, { color: theme.textMain }]}>{t.label}</Text>
                     {isActive && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}
                   </TouchableOpacity>
@@ -678,7 +653,7 @@ export default function CompteScreen({ navigation }) {
               <ActivityIndicator color={theme.primary} style={{ marginVertical: 30 }} />
             ) : favoritesList.length === 0 ? (
               <View style={{ alignItems: 'center', paddingVertical: 30 }}>
-                <Text style={{ fontSize: 36, marginBottom: 8 }}>❤️</Text>
+                <Ionicons name="heart-outline" size={36} color={theme.textSub} style={{ marginBottom: 8 }} />
                 <Text style={{ color: theme.textMuted, fontSize: 13 }}>Aucun artisan favori</Text>
               </View>
             ) : (
@@ -723,7 +698,7 @@ export default function CompteScreen({ navigation }) {
               <ActivityIndicator color={theme.primary} style={{ marginVertical: 30 }} />
             ) : reviewsList.length === 0 ? (
               <View style={{ alignItems: 'center', paddingVertical: 30 }}>
-                <Text style={{ fontSize: 36, marginBottom: 8 }}>⭐</Text>
+                <Ionicons name="star-outline" size={36} color={theme.textSub} style={{ marginBottom: 8 }} />
                 <Text style={{ color: theme.textMuted, fontSize: 13 }}>Aucune évaluation pour le moment</Text>
               </View>
             ) : (
@@ -764,7 +739,8 @@ export default function CompteScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 13, marginVertical: 10 }}>
-              Saisissez le code à 6 chiffres envoyé par SMS au {phoneModal?.destination}.
+              Saisissez le code à 6 chiffres envoyé par {phoneModal?.canal === 'whatsapp' ? 'WhatsApp' : 'SMS'} au{' '}
+              {phoneModal?.destination}.
             </Text>
             <TextInput
               style={[styles.otpInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
@@ -826,7 +802,7 @@ export default function CompteScreen({ navigation }) {
               <ActivityIndicator color={theme.primary} style={{ marginVertical: 30 }} />
             ) : transactionsList.length === 0 ? (
               <View style={{ alignItems: 'center', paddingVertical: 30 }}>
-                <Text style={{ fontSize: 36, marginBottom: 8 }}>💳</Text>
+                <Ionicons name="card-outline" size={36} color={theme.textSub} style={{ marginBottom: 8 }} />
                 <Text style={{ color: theme.textMuted, fontSize: 13 }}>Aucune transaction</Text>
               </View>
             ) : (
@@ -942,6 +918,15 @@ export default function CompteScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  themeSwatch: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeSwatchDot: { width: 12, height: 12, borderRadius: 6 },
   releveBtn: {
     flexDirection: 'row',
     alignItems: 'center',

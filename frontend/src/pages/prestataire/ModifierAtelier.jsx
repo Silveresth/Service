@@ -229,11 +229,11 @@ export default function ModifierAtelier() {
                     <div style={{ display: 'flex', gap: 12 }}>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Latitude</label>
-                        <input type="number" readOnly value={form.latitude} className="form-control ma-input-readonly" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.latitude} className="form-control ma-input-readonly" style={{ background: 'var(--bg-tertiary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                       <div style={{ flex: 1 }}>
                         <label className="form-label">Longitude</label>
-                        <input type="number" readOnly value={form.longitude} className="form-control ma-input-readonly" style={{ background: '#f1f5f9', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
+                        <input type="number" readOnly value={form.longitude} className="form-control ma-input-readonly" style={{ background: 'var(--bg-tertiary)', cursor: 'not-allowed' }} placeholder="Auto-détectée" />
                       </div>
                     </div>
                   </div>

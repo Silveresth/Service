@@ -15,14 +15,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import api from '../api/axios';
+import { navigate } from '../navigation/navigationRef';
+import ChatbotAvatar from './ChatbotAvatar';
+import RichText from './RichText';
+import { CategoryIcon } from '../utils/categories';
 
 const QUICK_ACTIONS = [
-  { icon: '🔧', label: 'Plombier', query: 'J’ai besoin d’un plombier pour une fuite' },
-  { icon: '⚡', label: 'Électricien', query: 'Je cherche un électricien à Lomé' },
-  { icon: '🔨', label: 'Menuisier', query: 'Tarif moyen pour un menuisier ?' },
-  { icon: '🧹', label: 'Ménage', query: 'Service de nettoyage complet' },
-  { icon: '📅', label: 'Réservation', query: 'Comment réserver un service ?' },
+  { metier: 'Plomberie', label: 'Plombier', query: 'J’ai besoin d’un plombier pour une fuite' },
+  { metier: 'Électricité', label: 'Électricien', query: 'Je cherche un électricien à Lomé' },
+  { metier: 'Menuiserie', label: 'Menuisier', query: 'Tarif moyen pour un menuisier ?' },
+  { metier: 'Nettoyage', label: 'Ménage', query: 'Service de nettoyage complet' },
+  { icone: 'calendar-outline', label: 'Réservation', query: 'Comment réserver un service ?' },
 ];
+
+const heure = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+// Liens internes proposés par l'assistant : /services/12, /prestataire/4, /ateliers
+const ouvrirLien = (cible, fermer) => {
+  const service = cible.match(/\/services?\/(\d+)/);
+  const prestataire = cible.match(/\/prestataires?\/(\d+)/);
+  fermer?.();
+  if (service) navigate('ServiceDetail', { id: Number(service[1]) });
+  else if (prestataire) navigate('Services', { prestataireId: Number(prestataire[1]) });
+  else if (cible.includes('atelier')) navigate('Ateliers');
+  else if (cible.includes('inscription')) navigate('Register');
+  else navigate('Services');
+};
 
 export default function ChatbotModal({ visible, onClose, navigation }) {
   const { theme } = useTheme();
@@ -33,8 +51,8 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     {
       role: 'assistant',
       content:
-        'Bonjour ! Je suis **l\'Assistant IA** de Service Market 🤖\n\nComment puis-je vous aider aujourd’hui ? Demandez-moi un tarif, un artisan ou comment réserver.',
-      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        'Bonjour, je suis l’assistant de **Service Market**.\n\nJe peux vous aider à trouver un artisan, estimer un tarif ou vous expliquer comment réserver.',
+      time: heure(),
     },
   ]);
   const [loading, setLoading] = useState(false);
@@ -53,7 +71,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     const userMsg = {
       role: 'user',
       content: textToSend,
-      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      time: heure(),
     };
     setMessages((prev) => [...prev, userMsg]);
     setLoading(true);
@@ -76,7 +94,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
             'Pour réserver : choisissez un service, cliquez sur **Réserver**, indiquez l’adresse et le créneau souhaité, puis validez avec T-Money, Flooz ou espèces.';
         } else {
           reply =
-            'Je peux vous aider à trouver un artisan qualifié au Togo. N’hésitez pas à lancer **SmartMatch IA** ou à parcourir notre catalogue de prestations !';
+            'Décrivez votre besoin (métier, quartier, urgence) et je vous oriente vers les bons artisans. Vous pouvez aussi utiliser la **recherche guidée** ou parcourir les **Services**.';
         }
       }
 
@@ -85,7 +103,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
         {
           role: 'assistant',
           content: reply,
-          time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+          time: heure(),
         },
       ]);
     } catch (e) {
@@ -94,7 +112,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
         {
           role: 'assistant',
           content: 'Désolé, je rencontre une petite difficulté réseau. Vous pouvez consulter nos services directement depuis l’accueil !',
-          time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+          time: heure(),
         },
       ]);
     } finally {
@@ -121,14 +139,12 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
         >
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
-            <View style={styles.botBadge}>
-              <Ionicons name="sparkles" size={16} color="#ffffff" />
-            </View>
+            <ChatbotAvatar size={42} enLigne />
             <View style={{ flex: 1 }}>
               <Text style={[styles.headerTitle, { color: theme.textMain }]}>Assistant Service Market</Text>
-              <Text style={{ color: '#10b981', fontSize: 11, fontWeight: '700' }}>IA Connectée</Text>
+              <Text style={{ color: '#16a34a', fontSize: 11, fontWeight: '700' }}>En ligne · répond en quelques secondes</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Fermer l’assistant">
               <Ionicons name="close" size={24} color={theme.textSub} />
             </TouchableOpacity>
           </View>
@@ -146,7 +162,11 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                 style={[styles.quickChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
                 onPress={() => handleSend(item.query)}
               >
-                <Text style={{ fontSize: 13 }}>{item.icon}</Text>
+                {item.metier ? (
+                  <CategoryIcon nom={item.metier} size={15} color={theme.primary} />
+                ) : (
+                  <Ionicons name={item.icone} size={15} color={theme.primary} />
+                )}
                 <Text style={[styles.quickText, { color: theme.textMain }]}>{item.label}</Text>
               </TouchableOpacity>
             ))}
@@ -168,6 +188,11 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                     isUser ? styles.msgRowUser : styles.msgRowAssistant,
                   ]}
                 >
+                  {!isUser && (
+                    <View style={{ marginRight: 8, alignSelf: 'flex-end' }}>
+                      <ChatbotAvatar size={28} />
+                    </View>
+                  )}
                   <View
                     style={[
                       styles.bubble,
@@ -176,9 +201,17 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                         : { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, borderBottomLeftRadius: 4 },
                     ]}
                   >
-                    <Text style={[styles.bubbleText, { color: isUser ? '#ffffff' : theme.textMain }]}>
-                      {m.content}
-                    </Text>
+                    {isUser ? (
+                      <Text style={[styles.bubbleText, { color: '#ffffff' }]}>{m.content}</Text>
+                    ) : (
+                      <RichText
+                        texte={m.content}
+                        style={[styles.bubbleText, { color: theme.textMain }]}
+                        lienStyle={{ color: theme.primary, fontWeight: '700', textDecorationLine: 'underline' }}
+                        couleurPuce={theme.primary}
+                        onLien={(cible) => ouvrirLien(cible, onClose)}
+                      />
+                    )}
                     <Text style={[styles.bubbleTime, { color: isUser ? 'rgba(255,255,255,0.7)' : theme.textSub }]}>
                       {m.time}
                     </Text>
@@ -189,8 +222,12 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
 
             {loading && (
               <View style={[styles.msgRow, styles.msgRowAssistant]}>
-                <View style={[styles.bubble, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }]}>
+                <View style={{ marginRight: 8, alignSelf: 'flex-end' }}>
+                  <ChatbotAvatar size={28} />
+                </View>
+                <View style={[styles.bubble, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
                   <ActivityIndicator size="small" color={theme.primary} />
+                  <Text style={{ color: theme.textSub, fontSize: 12 }}>L’assistant écrit…</Text>
                 </View>
               </View>
             )}
@@ -203,16 +240,19 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                 styles.textInput,
                 { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
               ]}
-              placeholder="Posez votre question à l'IA..."
+              placeholder="Posez votre question…"
               placeholderTextColor={theme.textSub}
               value={message}
               onChangeText={setMessage}
               onSubmitEditing={() => handleSend()}
+              returnKeyType="send"
+              maxLength={1000}
             />
             <TouchableOpacity
               style={[styles.sendButton, { backgroundColor: theme.primary }]}
               onPress={() => handleSend()}
-              disabled={loading}
+              disabled={loading || !message.trim()}
+              accessibilityLabel="Envoyer"
             >
               <Ionicons name="send" size={18} color="#ffffff" />
             </TouchableOpacity>
@@ -243,14 +283,6 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
     gap: 12,
-  },
-  botBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: '#0284c7',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 16,
@@ -291,7 +323,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   bubble: {
-    maxWidth: '82%',
+    maxWidth: '80%',
+    flexShrink: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 18,

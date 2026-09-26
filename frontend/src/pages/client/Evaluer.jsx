@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 
-const LABELS     = ['', 'Très mauvais 😞', 'Mauvais 😕', 'Correct 😐', 'Bien 😊', 'Excellent 🌟'];
+const LABELS     = ['', 'Très mauvais ', 'Mauvais ', 'Correct ', 'Bien ', 'Excellent '];
 const NOTE_COLORS = ['', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#d97706'];
 const NOTE_BGS    = ['', '#fef2f2', '#fff7ed', '#fefce8', '#f0fdf4', '#fffbeb'];
 
@@ -173,12 +173,18 @@ export default function Evaluer() {
   const [error, setError]             = useState('');
   const [done, setDone]               = useState(false);
 
+  const [montantPaye, setMontantPaye] = useState('');
+
   useEffect(() => {
     api.get(`/reservations/${id}/`).then(res => {
       if (res.data.evaluation) { navigate('/mes-reservations'); return; }
       setReservation(res.data);
+      if (Number(res.data.montant) > 0) setMontantPaye(String(Math.round(Number(res.data.montant))));
     }).catch(console.error).finally(() => setLoading(false));
   }, [id, navigate]);
+
+  // Paiement en espèces : le client confirme le montant réellement payé
+  const especes = ['cash', 'especes', 'espèces', 'espece'].includes(String(reservation?.moyen_paiement || '').toLowerCase());
 
   const handleSubmit = async e => {
     e.preventDefault();
@@ -186,7 +192,11 @@ export default function Evaluer() {
     if (!commentaire.trim())     { setError('Veuillez écrire un commentaire.'); return; }
     setSubmitting(true); setError('');
     try {
-      await api.post(`/reservations/${id}/evaluer/`, { note, commentaire });
+      await api.post(`/reservations/${id}/evaluer/`, {
+        note,
+        commentaire,
+        ...(especes && montantPaye ? { montant_paye: montantPaye } : {}),
+      });
       setDone(true);
     } catch (err) {
       const msg = err.response?.data?.error || err.response?.data?.detail || 'Erreur lors de la soumission.';
@@ -232,15 +242,15 @@ export default function Evaluer() {
         </div>
         <div className="ev-success">
           <div className="ev-success-icon"><i className="bi bi-check-lg"></i></div>
-          <h2 style={{ fontWeight: 800, color: '#0c2340', marginBottom: 8 }}>Avis publié !</h2>
-          <p style={{ color: '#64748b', lineHeight: 1.7, marginBottom: 24 }}>
+          <h2 style={{ fontWeight: 800, color: 'var(--text-dark)', marginBottom: 8 }}>Avis publié !</h2>
+          <p style={{ color: 'var(--text-muted)', lineHeight: 1.7, marginBottom: 24 }}>
             Merci pour votre retour. Votre avis aide d'autres clients à choisir les meilleurs services.
           </p>
           <div style={{ display: 'flex', gap: 10, flexDirection: 'column' }}>
             <Link to="/services" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800 }}>
               <i className="bi bi-search"></i> Découvrir d'autres services
             </Link>
-            <Link to="/mes-reservations" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'white', color: '#64748b', borderRadius: 12, textDecoration: 'none', fontWeight: 700, border: '1.5px solid #e2e8f0' }}>
+            <Link to="/mes-reservations" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'var(--bg-secondary)', color: 'var(--text-muted)', borderRadius: 12, textDecoration: 'none', fontWeight: 700, border: '1.5px solid var(--border-light)' }}>
               <i className="bi bi-arrow-left"></i> Mes réservations
             </Link>
           </div>
@@ -314,6 +324,17 @@ export default function Evaluer() {
                   onChange={e => setCommentaire(e.target.value)} />
                 <div className="ev-char-count">{commentaire.length}/500</div>
               </div>
+
+              {especes && (
+                <div style={{ marginTop: 16 }}>
+                  <label htmlFor="ev-montant" className="ev-comment-label">Montant payé en espèces (FCFA)</label>
+                  <p style={{ fontSize: '.8rem', color: 'var(--text-muted)', margin: '4px 0 8px' }}>
+                    Confirmez le montant réellement remis à l'artisan. Cette information reste confidentielle.
+                  </p>
+                  <input id="ev-montant" className="ev-textarea" style={{ minHeight: 0, height: 46 }} inputMode="numeric"
+                    value={montantPaye} onChange={e => setMontantPaye(e.target.value.replace(/\D/g, ''))} placeholder="Ex : 15000" />
+                </div>
+              )}
 
               {error && (
                 <div className="ev-error">

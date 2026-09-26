@@ -382,7 +382,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
       padding: 16,
     }}>
       <div style={{
-        background: 'white',
+        background: 'var(--bg-secondary)',
         borderRadius: 20,
         width: 'min(96vw, 720px)',
         maxHeight: '90vh',
@@ -472,7 +472,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                   <i className={item.icon} style={{ fontSize: '1.1rem', color: item.color }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0c2340', lineHeight: 1.1 }}>{item.val}</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-dark)', lineHeight: 1.1 }}>{item.val}</div>
                   <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginTop: 2 }}>{item.label}</div>
                 </div>
               </div>
@@ -485,7 +485,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           {!mapReady && (
             <div style={{
               position: 'absolute', inset: 0,
-              background: '#f8fafc',
+              background: 'var(--bg-tertiary)',
               display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center',
               gap: 12, zIndex: 1,
@@ -546,8 +546,8 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               ) : (
                 <button onClick={stopNavigation} style={{
                   flex: 1, padding: '11px 16px',
-                  background: '#f1f5f9',
-                  color: '#475569', border: '1.5px solid #e2e8f0',
+                  background: 'var(--bg-tertiary)',
+                  color: 'var(--text-muted)', border: '1.5px solid var(--border-light)',
                   borderRadius: 12, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   transition: 'background 0.15s',

@@ -438,7 +438,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
             className={`sm-cat-chip all ${selectedCat === '' ? 'selected' : ''}`}
             onClick={() => setSelectedCat('')}
           >
-            ✨ Tous les services
+            Tous les services
           </button>
           {categories.slice(0, 6).map((cat) => (
             <button
@@ -447,12 +447,12 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
               onClick={() => setSelectedCat(String(cat.id))}
             >
               <span style={{ fontSize: '1.1rem' }}>
-                {cat.nom?.toLowerCase().includes('plom') ? '🔧' :
-                 cat.nom?.toLowerCase().includes('elec') ? '⚡' :
-                 cat.nom?.toLowerCase().includes('men') ? '🧹' :
-                 cat.nom?.toLowerCase().includes('pein') ? '🎨' :
-                 cat.nom?.toLowerCase().includes('info') ? '🖥️' :
-                 cat.nom?.toLowerCase().includes('jard') ? '🌿' : '🛠️'}
+                {cat.nom?.toLowerCase().includes('plom') ? '' :
+                 cat.nom?.toLowerCase().includes('elec') ? '' :
+                 cat.nom?.toLowerCase().includes('men') ? '' :
+                 cat.nom?.toLowerCase().includes('pein') ? '' :
+                 cat.nom?.toLowerCase().includes('info') ? '' :
+                 cat.nom?.toLowerCase().includes('jard') ? '' : ''}
               </span>
               {cat.nom}
             </button>
@@ -494,7 +494,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
         {/* Mieux notés */}
         <div className={`sm-toggle-row ${mieuxNote ? 'on' : ''}`} onClick={() => setMieuxNote(!mieuxNote)}>
           <div className="sm-toggle-info">
-            <div className="sm-toggle-icon">⭐</div>
+            <div className="sm-toggle-icon"></div>
             <div>
               <div className="sm-toggle-text">Mieux notés en priorité</div>
               <div className="sm-toggle-desc">Prestataires avec note ≥ 4/5</div>
@@ -511,7 +511,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
         {/* Disponible maintenant */}
         <div className={`sm-toggle-row ${disponibleMaintenant ? 'on' : ''}`} onClick={() => setDisponibleMaintenant(!disponibleMaintenant)}>
           <div className="sm-toggle-info">
-            <div className="sm-toggle-icon">🕐</div>
+            <div className="sm-toggle-icon"></div>
             <div>
               <div className="sm-toggle-text">Disponible maintenant</div>
               <div className="sm-toggle-desc">Réponse rapide garantie</div>
@@ -528,14 +528,14 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
         {/* Summary */}
         <div className="sm-summary">
           <div className="sm-tag">
-            🔍 {selectedCategory?.nom || 'Tous services'}
+            {selectedCategory?.nom || 'Tous services'}
           </div>
           <div className="sm-tag">
-            📍 {distanceMax} km
+            {distanceMax} km
           </div>
 
-          {mieuxNote && <div className="sm-tag">⭐ Top notés</div>}
-          {disponibleMaintenant && <div className="sm-tag">🟢 Dispo maintenant</div>}
+          {mieuxNote && <div className="sm-tag">Top notés</div>}
+          {disponibleMaintenant && <div className="sm-tag">Dispo maintenant</div>}
         </div>
       </div>
     );

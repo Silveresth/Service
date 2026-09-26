@@ -47,27 +47,62 @@ class CompteUpdateSerializer(serializers.ModelSerializer):
 
 
 # ── Auth ──────────────────────────────────────────────────────────
-class RegisterClientSerializer(serializers.Serializer):
+class ValidationInscriptionMixin:
+    """Règles communes aux inscriptions client / prestataire.
+    - unicité insensible à la casse (« Bob » et « bob » ne peuvent plus coexister :
+      la connexion, insensible à la casse, aurait ouvert le mauvais compte) ;
+    - numéro de téléphone unique (la connexion par téléphone doit être non ambiguë) ;
+    - mot de passe soumis aux validateurs Django (8 caractères min., pas trop courant,
+      pas entièrement numérique, différent du nom)."""
+
+    def validate_username(self, value):
+        value = value.strip()
+        import re
+        if not re.match(r'^[a-zA-Z0-9_.-]{3,150}$', value):
+            raise serializers.ValidationError(
+                "3 caractères minimum : lettres, chiffres, points, tirets ou underscores.")
+        if Compte.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.")
+        return value
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if Compte.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        is_valid, err_msg = check_email_existence(value)
+        if not is_valid:
+            raise serializers.ValidationError(err_msg)
+        return value
+
+    def validate_telephone(self, value):
+        value = value.strip()
+        if len(''.join(c for c in value if c.isdigit())) < 8:
+            raise serializers.ValidationError("Numéro de téléphone invalide.")
+        if Compte.objects.filter(telephone=value).exists():
+            raise serializers.ValidationError("Ce numéro de téléphone est déjà utilisé par un autre compte.")
+        return value
+
+    def validate(self, attrs):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        candidat = Compte(username=attrs.get('username', ''), email=attrs.get('email', ''),
+                          first_name=attrs.get('first_name', ''), last_name=attrs.get('last_name', ''))
+        try:
+            validate_password(attrs.get('password', ''), user=candidat)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({'password': list(e.messages)})
+        return attrs
+
+
+class RegisterClientSerializer(ValidationInscriptionMixin, serializers.Serializer):
     username   = serializers.CharField()
     email      = serializers.EmailField()
     first_name = serializers.CharField()
     last_name  = serializers.CharField()
     telephone  = serializers.CharField()
     adresse    = serializers.CharField()
-    password   = serializers.CharField(write_only=True)
+    password   = serializers.CharField(write_only=True, max_length=128)
 
-    def validate_username(self, value):
-        if Compte.objects.filter(username=value).exists():
-            raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.")
-        return value
-
-    def validate_email(self, value):
-        if Compte.objects.filter(email=value).exists():
-            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
-        is_valid, err_msg = check_email_existence(value)
-        if not is_valid:
-            raise serializers.ValidationError(err_msg)
-        return value
 
     def create(self, validated_data):
         password = validated_data.pop('password')
@@ -79,30 +114,18 @@ class RegisterClientSerializer(serializers.Serializer):
         return compte
 
 
-class RegisterPrestataireSerializer(serializers.Serializer):
+class RegisterPrestataireSerializer(ValidationInscriptionMixin, serializers.Serializer):
     username      = serializers.CharField()
     email         = serializers.EmailField()
     first_name    = serializers.CharField()
     last_name     = serializers.CharField()
     telephone     = serializers.CharField()
     adresse       = serializers.CharField()
-    password      = serializers.CharField(write_only=True)
+    password      = serializers.CharField(write_only=True, max_length=128)
     specialite    = serializers.CharField()
     numero_flooz  = serializers.CharField(required=False, allow_blank=True, default='')
     numero_mix    = serializers.CharField(required=False, allow_blank=True, default='')
 
-    def validate_username(self, value):
-        if Compte.objects.filter(username=value).exists():
-            raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.")
-        return value
-
-    def validate_email(self, value):
-        if Compte.objects.filter(email=value).exists():
-            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
-        is_valid, err_msg = check_email_existence(value)
-        if not is_valid:
-            raise serializers.ValidationError(err_msg)
-        return value
 
     def create(self, validated_data):
         password     = validated_data.pop('password')
@@ -219,8 +242,7 @@ class PrestataireSerializer(serializers.ModelSerializer):
 
     def _stats(self, obj):
         """Statistiques du prestataire calculées en UNE requête, mémorisées pour
-        toute la réponse (le contexte est partagé par les sérialiseurs imbriqués).
-        Avant : ~6 requêtes par élément dans les listes de services/ateliers (N+1)."""
+        toute la réponse (le contexte est partagé par les sérialiseurs imbriqués)."""
         cache = self.context.setdefault('_stats_prestataires', {}) if isinstance(self.context, dict) else {}
         if obj.pk in cache:
             return cache[obj.pk]
@@ -333,8 +355,7 @@ class PublicCompteSerializer(serializers.ModelSerializer):
 class PublicPrestataireSerializer(PrestataireSerializer):
     """Profil prestataire exposé publiquement (listes de services, ateliers,
     favoris, page profil). Exclut le solde, les numéros Mobile Money, les
-    documents KYC et l'historique d'abonnement, qui fuyaient auparavant
-    dans chaque réponse publique."""
+    documents KYC et l'historique d'abonnement."""
     user = PublicCompteSerializer(read_only=True)
 
     class Meta(PrestataireSerializer.Meta):
@@ -430,8 +451,7 @@ class ServiceSerializer(serializers.ModelSerializer):
     prix = serializers.SerializerMethodField()
 
     def get_prix(self, obj):
-        # Cohérence UI : le tarif est désormais communiqué sous forme de libellé
-        # "Prix sur devis" (le montant numérique du champ Service.prix n'est plus exposé).
+        # Le tarif est affiché sous forme de libellé (« Prix sur devis »).
         return "Prix sur devis"
 
     class Meta:
@@ -600,16 +620,47 @@ class EvaluationSerializer(serializers.ModelSerializer):
         return self.get_client(obj)
 
 # ── Message ──────────────────────────────────────────────────────
+class ExpediteurSerializer(serializers.ModelSerializer):
+    """Identité minimale de l'expéditeur d'un message (pas d'email, de téléphone ni d'adresse)."""
+    class Meta:
+        model = Compte
+        fields = ['id', 'username', 'first_name', 'last_name', 'photo_profil', 'type_compte']
+        read_only_fields = fields
+
+
+def apercu_message(msg):
+    """Résumé d'un message cité (réponse) : auteur + début du texte ou type de média."""
+    if msg is None:
+        return None
+    if msg.supprime:
+        texte, genre = 'Message supprimé', 'supprime'
+    elif msg.contenu:
+        texte, genre = msg.contenu[:140], 'texte'
+    elif msg.image:
+        texte, genre = 'Photo', 'image'
+    elif msg.audio:
+        texte, genre = 'Message vocal', 'audio'
+    else:
+        texte, genre = '', 'texte'
+    auteur = msg.sender.first_name or msg.sender.username
+    return {'id': msg.id, 'sender_id': msg.sender_id, 'sender_nom': auteur, 'apercu': texte, 'type': genre}
+
+
 class MessageSerializer(serializers.ModelSerializer):
-    sender = CompteSerializer(read_only=True)
+    sender = ExpediteurSerializer(read_only=True)
     message = serializers.CharField(source='contenu', read_only=True)
     image_url = serializers.SerializerMethodField()
     audio_url = serializers.SerializerMethodField()
+    reponse_a = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
-        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'audio', 'audio_url', 'date_envoi', 'lu']
-        read_only_fields = ['id', 'date_envoi']
+        fields = ['id', 'reservation', 'sender', 'contenu', 'message', 'image', 'image_url', 'audio', 'audio_url',
+                  'date_envoi', 'lu', 'reply_to', 'reponse_a', 'supprime']
+        read_only_fields = ['id', 'date_envoi', 'supprime']
+
+    def get_reponse_a(self, obj):
+        return apercu_message(obj.reply_to) if obj.reply_to_id else None
 
     def get_image_url(self, obj):
         if obj.image:
@@ -629,6 +680,10 @@ class MessageSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
+        if instance.supprime:
+            # Contenu et médias effacés pour tout le monde
+            ret.update({'contenu': '', 'message': '', 'image': None, 'image_url': None, 'audio': None, 'audio_url': None})
+            return ret
         reservation = instance.reservation
         request = self.context.get('request')
         user = request.user if request else None
@@ -729,14 +784,12 @@ class ReservationSerializer(serializers.ModelSerializer):
                   'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
                   'prestataire_latitude', 'prestataire_longitude', 'prestataire_adresse',
                   'photo_1_url', 'photo_2_url', 'photo_3_url', 'photo_4_url', 'photo_5_url',
-                  'video_url', 'audio_url']
-        # SÉCURITÉ : statut, montant et champs financiers/litige ne changent que
-        # via les actions dédiées (confirmer, fixer_prix, paiement, litige…).
-        # Avant, un client pouvait faire PATCH {"montant": 1} après la fixation
-        # du prix, ou créer une réservation directement « confirmee ».
+                  'video_url', 'audio_url', 'montant_declare_client', 'ecart_prix_signale']
+        # Statut, montant et champs financiers / litige ne changent que via les
+        # actions dédiées (confirmer, fixer_prix, paiement, litige…).
         read_only_fields = ['id', 'date_res', 'confirmation', 'statut', 'montant', 'prix_fixe',
                             'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
-                            'latitude_live', 'longitude_live']
+                            'latitude_live', 'longitude_live', 'montant_declare_client', 'ecart_prix_signale']
 
     def get_paiement_id(self, obj):
         return obj.paiement.id if obj.paiement else None

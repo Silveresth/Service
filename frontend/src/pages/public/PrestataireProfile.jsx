@@ -521,7 +521,7 @@ const STYLES = `
 
 function SkeletonServiceCard() {
   return (
-    <div style={{ background: 'white', borderRadius: 20, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+    <div style={{ background: 'var(--bg-secondary)', borderRadius: 20, border: '1px solid var(--border-light)', overflow: 'hidden' }}>
       <div className="pp-skeleton" style={{ height: 160 }} />
       <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="pp-skeleton" style={{ width: '70%', height: 16 }} />
@@ -646,9 +646,9 @@ export default function PrestataireProfile() {
         <style>{STYLES}</style>
         <div className="pp-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
           <div style={{ textAlign: 'center', padding: 40 }}>
-            <div style={{ fontSize: '3rem', marginBottom: 16 }}>😕</div>
-            <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', marginBottom: 8 }}>Prestataire introuvable</h3>
-            <p style={{ color: '#64748b', marginBottom: 20 }}>Ce profil n'existe pas ou a été supprimé.</p>
+            <div style={{ fontSize: '3rem', marginBottom: 16 }}></div>
+            <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 8 }}>Prestataire introuvable</h3>
+            <p style={{ color: 'var(--text-muted)', marginBottom: 20 }}>Ce profil n'existe pas ou a été supprimé.</p>
             <Link to="/prestataires" style={{ padding: '11px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', borderRadius: 14, textDecoration: 'none', fontWeight: 700, fontSize: '0.9rem' }}>
               Retour aux prestataires
             </Link>
@@ -819,7 +819,7 @@ export default function PrestataireProfile() {
           <div className="container">
 
             {/* TABS */}
-            <div className="pp-tabs-bar" style={{ background: 'white', borderRadius: 24, border: '1px solid #e2e8f0', padding: '6px', display: 'inline-flex', gap: 4, marginBottom: 24, boxShadow: '0 4px 16px rgba(12,35,64,0.06)', flexWrap: 'wrap' }}>
+            <div className="pp-tabs-bar" style={{ background: 'var(--bg-secondary)', borderRadius: 24, border: '1px solid var(--border-light)', padding: '6px', display: 'inline-flex', gap: 4, marginBottom: 24, boxShadow: '0 4px 16px rgba(12,35,64,0.06)', flexWrap: 'wrap' }}>
               {TABS.map(tab => (
                 <button
                   key={tab.key}
@@ -875,11 +875,11 @@ export default function PrestataireProfile() {
                 <div className="pp-services-grid">
                   {filteredServices.length === 0 ? (
                     <div className="pp-empty">
-                      <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🔧</div>
-                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', marginBottom: 6 }}>
+                      <div style={{ fontSize: '2.5rem', marginBottom: 12 }}></div>
+                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>
                         {search ? 'Aucun service correspondant' : 'Aucun service publié'}
                       </h4>
-                      <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
                         {search ? 'Essayez d\'autres mots-clés.' : 'Ce prestataire n\'a pas encore publié de service.'}
                       </p>
                     </div>
@@ -935,18 +935,18 @@ export default function PrestataireProfile() {
               <div style={{ animation: 'pp-up 0.4s cubic-bezier(0.22,1,0.36,1) both' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
                   {(!prestataire.portfolio || prestataire.portfolio.length === 0) ? (
-                    <div className="pp-empty" style={{ gridColumn: '1 / -1', padding: '40px 20px', textAlign: 'center', background: 'white', borderRadius: 24, border: '1px solid #e2e8f0' }}>
-                      <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>📷</div>
-                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', marginBottom: 6 }}>Aucune réalisation</h4>
-                      <p style={{ color: '#64748b', fontSize: '0.88rem' }}>Ce prestataire n'a pas encore ajouté de photos à son portfolio.</p>
+                    <div className="pp-empty" style={{ gridColumn: '1 / -1', padding: '40px 20px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: 24, border: '1px solid var(--border-light)' }}>
+                      <div style={{ fontSize: '2.5rem', marginBottom: 12 }}></div>
+                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>Aucune réalisation</h4>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Ce prestataire n'a pas encore ajouté de photos à son portfolio.</p>
                     </div>
                   ) : prestataire.portfolio.map((item, idx) => (
-                    <div key={item.id} className="pp-portfolio-card" style={{ background: 'white', borderRadius: 20, border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 16px rgba(12,35,64,0.04)', display: 'flex', flexDirection: 'column' }}>
-                      <div style={{ width: '100%', height: 160, overflow: 'hidden', background: '#f8fafc' }}>
+                    <div key={item.id} className="pp-portfolio-card" style={{ background: 'var(--bg-secondary)', borderRadius: 20, border: '1px solid var(--border-light)', overflow: 'hidden', boxShadow: '0 4px 16px rgba(12,35,64,0.04)', display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ width: '100%', height: 160, overflow: 'hidden', background: 'var(--bg-tertiary)' }}>
                         <img src={item.image_url} alt={item.description} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       </div>
                       {item.description && (
-                        <div style={{ padding: '12px 14px', fontSize: '0.82rem', color: '#475569', fontWeight: 600, borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ padding: '12px 14px', fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600, borderTop: '1px solid #f1f5f9' }}>
                           {item.description}
                         </div>
                       )}
@@ -960,9 +960,9 @@ export default function PrestataireProfile() {
             {activeTab === 'avis' && (
               <div className="pp-reviews-section">
                 {noteGlobale && (
-                  <div className="pp-review-summary-card" style={{ background: 'white', borderRadius: 20, border: '1px solid #e2e8f0', padding: '20px 24px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', boxShadow: '0 4px 16px rgba(12,35,64,0.05)' }}>
+                  <div className="pp-review-summary-card" style={{ background: 'var(--bg-secondary)', borderRadius: 20, border: '1px solid var(--border-light)', padding: '20px 24px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', boxShadow: '0 4px 16px rgba(12,35,64,0.05)' }}>
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, fontSize: '3rem', color: '#0c2340', lineHeight: 1 }}>{noteGlobale}</div>
+                      <div style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, fontSize: '3rem', color: 'var(--text-dark)', lineHeight: 1 }}>{noteGlobale}</div>
                       <div style={{ color: '#f59e0b', fontSize: '1.1rem', margin: '4px 0' }}>{'★'.repeat(Math.round(noteGlobale))}</div>
                       <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>{avis.length} avis</div>
                     </div>
@@ -972,9 +972,9 @@ export default function PrestataireProfile() {
                         const pct = avis.length ? (count / avis.length) * 100 : 0;
                         return (
                           <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 5 }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', width: 16, textAlign: 'right' }}>{n}</span>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', width: 16, textAlign: 'right' }}>{n}</span>
                             <i className="bi bi-star-fill" style={{ fontSize: '0.7rem', color: '#f59e0b' }} />
-                            <div style={{ flex: 1, height: 8, background: '#f1f5f9', borderRadius: 4, overflow: 'hidden' }}>
+                            <div style={{ flex: 1, height: 8, background: 'var(--bg-tertiary)', borderRadius: 4, overflow: 'hidden' }}>
                               <div style={{ width: `${pct}%`, height: '100%', background: '#f59e0b', borderRadius: 4, transition: 'width 0.6s ease' }} />
                             </div>
                             <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, width: 20 }}>{count}</span>
@@ -988,9 +988,9 @@ export default function PrestataireProfile() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {avis.length === 0 ? (
                     <div className="pp-empty" style={{ gridColumn: 'unset' }}>
-                      <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>⭐</div>
-                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: '#0c2340', marginBottom: 6 }}>Aucun avis pour l'instant</h4>
-                      <p style={{ color: '#64748b', fontSize: '0.88rem' }}>Soyez le premier à donner votre avis après votre réservation.</p>
+                      <div style={{ fontSize: '2.5rem', marginBottom: 12 }}></div>
+                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>Aucun avis pour l'instant</h4>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Soyez le premier à donner votre avis après votre réservation.</p>
                     </div>
                   ) : avis.map((a, idx) => (
                     <div
@@ -1003,7 +1003,7 @@ export default function PrestataireProfile() {
                           {typeof a.client === 'string' ? a.client[0].toUpperCase() : (a.client?.username?.[0]?.toUpperCase() || 'C')}
                         </div>
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0c2340' }}>{typeof a.client === 'string' ? a.client : (a.client?.username || 'Client')}</div>
+                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-dark)' }}>{typeof a.client === 'string' ? a.client : (a.client?.username || 'Client')}</div>
                           <div className="pp-review-stars">{'★'.repeat(a.note || 0)}{'☆'.repeat(5 - (a.note || 0))}</div>
                         </div>
                         <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: '#94a3b8' }}>
@@ -1036,13 +1036,13 @@ export default function PrestataireProfile() {
                     { icon: 'bi-star-fill', label: 'Note globale', value: noteGlobale ? `${noteGlobale}/5` : 'Pas encore noté' },
                     { icon: 'bi-grid-3x3-gap', label: 'Services publiés', value: services.length },
                   ].map((item, i) => (
-                    <div key={i} className="pp-review-card" style={{ background: 'white', borderRadius: 16, border: '1px solid #e2e8f0', padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <div key={i} className="pp-review-card" style={{ background: 'var(--bg-secondary)', borderRadius: 16, border: '1px solid var(--border-light)', padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'center' }}>
                       <div style={{ width: 40, height: 40, borderRadius: 10, background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', fontSize: '1rem', flexShrink: 0 }}>
                         <i className={item.icon} />
                       </div>
                       <div>
                         <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>{item.label}</div>
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0c2340' }}>{item.value}</div>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-dark)' }}>{item.value}</div>
                       </div>
                     </div>
                   ))}
@@ -1092,7 +1092,7 @@ export default function PrestataireProfile() {
           padding: 20
         }} onClick={() => setShowReportModal(false)}>
           <div style={{
-            background: 'white',
+            background: 'var(--bg-secondary)',
             borderRadius: 24,
             width: '100%',
             maxWidth: 460,
@@ -1102,26 +1102,26 @@ export default function PrestataireProfile() {
           }} onClick={e => e.stopPropagation()}>
             
             <div style={{ padding: '20px 24px', borderBottom: '1.5px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '1.15rem', color: '#0c2340', margin: 0 }}>
+              <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '1.15rem', color: 'var(--text-dark)', margin: 0 }}>
                 Signaler ce prestataire
               </h5>
-              <button style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b', fontSize: '1.1rem' }} onClick={() => setShowReportModal(false)}>×</button>
+              <button style={{ background: 'var(--bg-tertiary)', border: 'none', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.1rem' }} onClick={() => setShowReportModal(false)}>×</button>
             </div>
 
             <form onSubmit={handleReport}>
               <div style={{ padding: 24 }}>
-                <p style={{ fontSize: '0.88rem', color: '#475569', margin: '0 0 20px' }}>
+                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 20px' }}>
                   Votre signalement sera directement transmis à l'équipe de modération de Service Market pour vérification.
                 </p>
 
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
                     Motif du signalement
                   </label>
                   <select
                     value={reportMotif}
                     onChange={e => setReportMotif(e.target.value)}
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', background: 'white' }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', background: 'var(--bg-secondary)' }}
                   >
                     <option value="Qualité de service décevante">Qualité de service décevante</option>
                     <option value="Comportement inapproprié">Comportement inapproprié</option>
@@ -1132,7 +1132,7 @@ export default function PrestataireProfile() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
                     Justification / Détails
                   </label>
                   <textarea
@@ -1146,8 +1146,8 @@ export default function PrestataireProfile() {
                 </div>
               </div>
 
-              <div style={{ padding: '16px 24px', background: '#f8fafc', borderTop: '1.5px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                <button type="button" style={{ padding: '10px 18px', borderRadius: 10, border: '1.5px solid #cbd5e1', background: 'white', color: '#475569', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }} onClick={() => setShowReportModal(false)} disabled={submittingReport}>
+              <div style={{ padding: '16px 24px', background: 'var(--bg-tertiary)', borderTop: '1.5px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                <button type="button" style={{ padding: '10px 18px', borderRadius: 10, border: '1.5px solid #cbd5e1', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }} onClick={() => setShowReportModal(false)} disabled={submittingReport}>
                   Annuler
                 </button>
                 <button 

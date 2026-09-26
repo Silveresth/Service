@@ -54,6 +54,11 @@ class NotificationViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Notification.objects.filter(user=self.request.user)
 
+    def list(self, request, *args, **kwargs):
+        # Les 100 plus récentes seulement : la liste grossit indéfiniment avec le temps
+        qs = self.get_queryset().order_by('-id')[:100]
+        return Response(self.get_serializer(qs, many=True).data)
+
     @action(detail=False, methods=['get'])
     def non_lues(self, request):
         """Nombre de notifications non lues (badge de la cloche)."""
@@ -110,7 +115,7 @@ class FCMViewSet(viewsets.ViewSet):
     def test_push(self, request):
         """Diagnostic : envoie une notification de test aux appareils du demandeur
         et renvoie le bilan (appareils enregistrés, envois, cause d'échec)."""
-        bilan = send_fcm_push(request.user, "Service Market", "✅ Notifications push opérationnelles",
+        bilan = send_fcm_push(request.user, "Service Market", "Notifications push opérationnelles",
                               {'type': 'test'}) or {}
         return Response(bilan)
 

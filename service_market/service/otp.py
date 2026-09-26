@@ -42,6 +42,75 @@ def _envoyer_sms(telephone, message):
     return bool(telephone) and (_send_sms_twilio(telephone, message) or _send_sms_semoa(telephone, message))
 
 
+def _numero_e164(telephone):
+    from .utils_notifications import _normalize_phone
+    return _normalize_phone(telephone)  # +228XXXXXXXX
+
+
+def _whatsapp_meta(telephone, code):
+    """WhatsApp Cloud API (Meta) : envoi du modèle d'authentification approuvé."""
+    jeton = getattr(settings, 'WHATSAPP_TOKEN', '')
+    numero_id = getattr(settings, 'WHATSAPP_PHONE_NUMBER_ID', '')
+    if not (jeton and numero_id):
+        return False
+    import requests
+    corps = {
+        'messaging_product': 'whatsapp',
+        'to': _numero_e164(telephone).lstrip('+'),
+        'type': 'template',
+        'template': {
+            'name': settings.WHATSAPP_TEMPLATE_OTP,
+            'language': {'code': settings.WHATSAPP_TEMPLATE_LANG},
+            'components': [
+                {'type': 'body', 'parameters': [{'type': 'text', 'text': code}]},
+                # Bouton « Copier le code » des modèles d'authentification
+                {'type': 'button', 'sub_type': 'url', 'index': '0',
+                 'parameters': [{'type': 'text', 'text': code}]},
+            ],
+        },
+    }
+    try:
+        r = requests.post(
+            f"https://graph.facebook.com/{settings.WHATSAPP_API_VERSION}/{numero_id}/messages",
+            json=corps, headers={'Authorization': f'Bearer {jeton}'}, timeout=10)
+        if r.status_code >= 400:
+            # Détail de l'erreur Meta sans le numéro ni le code (données sensibles)
+            logger.error(f"[WhatsApp] Refus Meta {r.status_code} : {r.text[:300]}")
+            return False
+        return True
+    except Exception as e:
+        logger.error(f"[WhatsApp] Envoi impossible : {e}")
+        return False
+
+
+def _whatsapp_twilio(telephone, code, texte):
+    """WhatsApp via Twilio (modèle approuvé si TWILIO_WHATSAPP_CONTENT_SID, sinon texte : bac à sable)."""
+    sid = getattr(settings, 'TWILIO_ACCOUNT_SID', '')
+    jeton = getattr(settings, 'TWILIO_AUTH_TOKEN', '')
+    expediteur = getattr(settings, 'TWILIO_WHATSAPP_FROM', '')
+    if not (sid and jeton and expediteur):
+        return False
+    try:
+        import json
+        from twilio.rest import Client as TwilioClient
+        params = {'from_': expediteur if expediteur.startswith('whatsapp:') else f'whatsapp:{expediteur}',
+                  'to': f"whatsapp:{_numero_e164(telephone)}"}
+        content_sid = getattr(settings, 'TWILIO_WHATSAPP_CONTENT_SID', '')
+        if content_sid:
+            params.update(content_sid=content_sid, content_variables=json.dumps({'1': code}))
+        else:
+            params['body'] = texte
+        TwilioClient(sid, jeton).messages.create(**params)
+        return True
+    except Exception as e:
+        logger.error(f"[WhatsApp Twilio] Envoi impossible : {e}")
+        return False
+
+
+def _envoyer_whatsapp(telephone, code, texte):
+    return bool(telephone) and (_whatsapp_meta(telephone, code) or _whatsapp_twilio(telephone, code, texte))
+
+
 def _envoyer_email(email, sujet, message):
     if not email:
         return False
@@ -75,20 +144,38 @@ def envoyer_code(user, objet):
         'telephone': f"Service Market : votre code de vérification est {code}. Il expire dans 10 minutes.",
         'retrait': f"Service Market : code de confirmation de retrait {code} (valable 10 min). "
                    f"Ne le communiquez à personne, même à notre équipe.",
+        'reset': f"Service Market : code de réinitialisation de votre mot de passe {code} (valable 10 min). "
+                 f"Si vous n'avez rien demandé, ignorez ce message.",
+    }[objet]
+    sujet = {
+        'telephone': "Service Market — vérification du numéro",
+        'retrait': "Service Market — code de confirmation de retrait",
+        'reset': "Service Market — réinitialisation du mot de passe",
     }[objet]
 
-    if objet == 'telephone':
-        # Vérifier un numéro n'a de sens que par SMS
-        if not _envoyer_sms(user.telephone, texte):
-            raise ErreurCode("L'envoi de SMS n'est pas encore disponible. Réessayez plus tard.", 503)
-        canal, destination = 'sms', masquer(user.telephone)
-    else:
+    def par_telephone():
+        if _envoyer_whatsapp(user.telephone, code, texte):
+            return 'whatsapp'
         if _envoyer_sms(user.telephone, texte):
-            canal, destination = 'sms', masquer(user.telephone)
-        elif _envoyer_email(user.email, "Service Market — code de confirmation de retrait", texte):
-            canal, destination = 'email', masquer(user.email)
-        else:
-            raise ErreurCode("Impossible d'envoyer le code (ni SMS ni email disponible).", 503)
+            return 'sms'
+        return None
+
+    canal = None
+    if objet == 'telephone':
+        # Prouver la possession du numéro : uniquement WhatsApp ou SMS
+        canal = par_telephone()
+        if not canal:
+            raise ErreurCode("L'envoi par WhatsApp ou SMS n'est pas encore disponible. Réessayez plus tard.", 503)
+    else:
+        # Retrait / mot de passe : le téléphone n'est utilisé que s'il a été VÉRIFIÉ.
+        # Sinon, un numéro modifié sur un compte piraté recevrait les codes.
+        if user.telephone_verifie:
+            canal = par_telephone()
+        if not canal and _envoyer_email(user.email, sujet, texte):
+            canal = 'email'
+        if not canal:
+            raise ErreurCode("Impossible d'envoyer le code (ni WhatsApp, ni SMS, ni email disponible).", 503)
+    destination = masquer(user.email) if canal == 'email' else masquer(user.telephone)
 
     # Un seul code valide à la fois
     CodeVerification.objects.filter(user=user, objet=objet, utilise=False).update(utilise=True)

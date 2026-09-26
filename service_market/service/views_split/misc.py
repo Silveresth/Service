@@ -17,6 +17,7 @@ import json
 import requests
 from django.conf import settings
 import logging
+import re
 logger = logging.getLogger(__name__)
 from django.views.decorators.csrf import csrf_exempt
 from django.shortcuts import get_object_or_404
@@ -41,6 +42,16 @@ from .helpers import (
     ChatbotRateThrottle
 )
 
+def points_fidelite_prestataire(prest):
+    """Points = 15 par client DISTINCT ayant eu une prestation terminée
+    + 5 par service (plafonné à 4 services), pour éviter de gonfler les points
+    en créant des services ou de fausses prestations."""
+    clients_distincts = (Reservation.objects.filter(service__prestataire=prest, statut='terminee')
+                         .values('client').distinct().count())
+    services_count = min(Service.objects.filter(prestataire=prest).count(), 4)
+    return clients_distincts * 15 + services_count * 5
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def mes_points_fidelite(request):
@@ -54,9 +65,7 @@ def mes_points_fidelite(request):
             return Response({'error': 'Profil prestataire introuvable'}, status=404)
 
         # Calcul dynamique basé uniquement sur les réservations terminées et les services créés
-        total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
-        services_count = Service.objects.filter(prestataire=prest).count()
-        points = (total_reservations * 15) + (services_count * 5)
+        points = points_fidelite_prestataire(prest)
 
         if points < 50:
             niveau = 'bronze'
@@ -162,27 +171,33 @@ def appliquer_code_promo(request):
         return Response({'error': 'Code promo invalide.'}, status=400)
 
     # Vérifier les points
-    total_reservations = Reservation.objects.filter(service__prestataire=prest, statut='terminee').count()
-    services_count = Service.objects.filter(prestataire=prest).count()
-    points = (total_reservations * 15) + (services_count * 5)
+    points = points_fidelite_prestataire(prest)
     if points < 50:
         return Response({'error': 'Vous n\'avez pas encore assez de points pour ce code promo (min. 50 points).'}, status=403)
 
+    reservation = None
     if reservation_id:
         try:
-            reservation = Reservation.objects.get(id=reservation_id, service__prestataire=prest)
-        except Reservation.DoesNotExist:
-            return Response({'error': 'Réservation introuvable.'}, status=404)
-        reservation.code_promo_applique = True
-        reservation.save(update_fields=['code_promo_applique'])
+            # Uniquement une réservation encore en cours (fonds pas encore libérés)
+            reservation = Reservation.objects.get(
+                id=reservation_id, service__prestataire=prest,
+                statut__in=['en_attente_paiement', 'confirmee', 'en_cours'])
+        except (Reservation.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Réservation introuvable ou déjà terminée.'}, status=404)
 
-    prest.code_promo_utilise = True
-    prest.save(update_fields=['code_promo_utilise'])
+    from django.db import transaction
+    with transaction.atomic():
+        # Consommation atomique : deux requêtes simultanées ne peuvent pas utiliser le code deux fois
+        if not Prestataire.objects.filter(pk=prest.pk, code_promo_utilise=False).update(code_promo_utilise=True):
+            return Response({'error': 'Votre code promo a déjà été utilisé.'}, status=400)
+        if reservation:
+            reservation.code_promo_applique = True
+            reservation.save(update_fields=['code_promo_applique'])
 
     # Notifier le prestataire
     create_notification(
         prest.user,
-        "✅ Votre code promo fidélité a été appliqué ! Vous bénéficiez d'une réduction de 10% de frais de commission sur cette réservation.",
+        "Votre code promo fidélité a été appliqué ! Vous bénéficiez d'une réduction de 10% de frais de commission sur cette réservation.",
         'system'
     )
 
@@ -201,6 +216,18 @@ from django.http import HttpResponse
 from django.utils import timezone
 import datetime
 
+
+_PICTOS = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\u2B00-\u2BFF\uFE0F\u200D]')
+
+
+def nettoyer_reponse(texte):
+    """Réponse de l'assistant sans émojis ni espaces superflus, longueur bornée."""
+    texte = _PICTOS.sub('', str(texte or ''))
+    texte = re.sub(r'[ \t]+', ' ', texte)
+    texte = re.sub(r' *\n *', '\n', texte)
+    texte = re.sub(r'\n{3,}', '\n\n', texte).strip()
+    return texte[:3000]
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([ChatbotRateThrottle])
@@ -214,37 +241,44 @@ def chatbot_view(request):
         user_message = request.query_params.get('message')
     if not user_message:
         return Response({'error': 'Message requis'}, status=400)
+    # Limite la taille (coût de l'API IA et abus)
+    user_message = str(user_message)[:1000]
 
 
-    # 1. Collecter les données de la plateforme de manière optimisée (contexte pour l'IA)
+    # 1. Contexte de la plateforme transmis à l'assistant (mis en cache 5 min).
     try:
-        from django.db.models import Avg
-        
-        # Évite le problème N+1 en annotant la note moyenne directement dans la requête principale
-        prestataires = Prestataire.objects.select_related('user').annotate(
-            avg_note=Avg('services__reservations__evaluation__note')
-        )
-        services = Service.objects.select_related('prestataire__user', 'categorie').all()
+        from django.core.cache import cache
+        context_data = cache.get('chatbot_contexte')
+        if context_data is None:
+            from django.db.models import Avg, Prefetch
+            prestataires = (Prestataire.objects.select_related('user')
+                            .filter(user__is_active=True, user__is_staff=False)
+                            .annotate(avg_note=Avg('services__reservations__evaluation__note'))
+                            .prefetch_related(Prefetch('services', queryset=Service.objects.only(
+                                'id', 'nom', 'prix', 'description', 'prestataire_id')))
+                            .order_by('-avg_note')[:60])
 
-        context_data = "Voici les prestataires et services actuellement disponibles sur Service Market Togo :\n\n"
-
-        for p in prestataires:
-            p_services = [s for s in services if s.prestataire_id == p.id]
-            avg_note = p.avg_note
-
-            context_data += f"PRESTATAIRE: {p.user.get_full_name() or p.user.username} (ID prestataire: {p.id})\n"
-            context_data += f"- Spécialité: {p.specialite}\n"
-            context_data += f"- Note moyenne: {round(avg_note, 1) if avg_note is not None else 'Nouveau (pas encore de notes)'}/5\n"
-            context_data += f"- Services proposés:\n"
-            for s in p_services:
-                context_data += f"  * {s.nom} (ID service: {s.id}) : {s.prix} FCFA (Description: {s.description[:50]}...)\n"
-            context_data += "\n"
+            context_data = "Voici les prestataires et services actuellement disponibles sur Service Market Togo :\n\n"
+            for p in prestataires:
+                avg_note = p.avg_note
+                context_data += f"PRESTATAIRE: {p.user.get_full_name() or p.user.username} (ID prestataire: {p.id})\n"
+                context_data += f"- Spécialité: {p.specialite}\n"
+                context_data += f"- Note moyenne: {round(avg_note, 1) if avg_note is not None else 'Nouveau (pas encore de notes)'}/5\n"
+                context_data += "- Services proposés:\n"
+                for s in list(p.services.all())[:5]:
+                    context_data += f"  * {s.nom} (ID service: {s.id}) : {s.prix} FCFA (Description: {(s.description or '')[:50]}...)\n"
+                context_data += "\n"
+                if len(context_data) > 6000:
+                    break
+            cache.set('chatbot_contexte', context_data, 300)
 
         # System Prompt
         system_prompt = (
             "Tu es 'SM-Assistant', l'IA officielle de Service Market Togo. "
             "Ton but est d'aider les utilisateurs à trouver les meilleurs prestataires de services, de diagnostiquer leurs pannes, d'estimer les tarifs de travaux à Lomé, et de répondre à toutes leurs questions sur le fonctionnement de la plateforme.\n"
-            "Sois poli, professionnel et réponds en français de manière concise.\n"
+            "Sois poli, professionnel et réponds en français de manière concise (120 mots maximum).\n"
+            "Style : phrases courtes, listes à puces quand il y a plusieurs éléments, mots importants en **gras**. "
+            "N'utilise JAMAIS d'émojis ni de pictogrammes. Ne dis pas que tu es une IA ou un modèle de langage.\n"
             "Si un utilisateur demande qui est le meilleur, regarde les notes moyennes.\n"
             "Donne toujours les prix des services et suggère de réserver directement sur la plateforme.\n"
             "IMPORTANT: Utilise des liens au format Markdown pour guider l'utilisateur vers des éléments de la plateforme :\n"
@@ -256,29 +290,17 @@ def chatbot_view(request):
             "1. DIAGNOSTIC DE PANNE : Si l'utilisateur décrit un problème technique (ex: clim en panne, fuite d'eau, court-circuit), propose un diagnostic rapide en citant 2 ou 3 causes possibles, donne des consignes de sécurité immédiates (ex: couper l'électricité ou l'arrivée d'eau), conseille le corps de métier adapté et propose les services correspondants disponibles sur la plateforme.\n"
             "2. ESTIMATION DE BUDGET : Si l'utilisateur demande le prix de travaux, donne une estimation réaliste en FCFA (basée sur le coût habituel de la main d'œuvre et des fournitures à Lomé), explique les facteurs influençant le tarif, et liste les prestataires recommandés avec des liens directs.\n\n"
             "FONCTIONNEMENT DE LA PLATEFORME À CONNAÎTRE :\n"
-            "- PAIEMENTS ET SÉQUESTRE 🔒 : Les paiements s'effectuent par T-Money ou Flooz. L'argent est bloqué en séquestre et n'est versé au prestataire que lorsque le client valide la fin des travaux. En cas de désaccord, un admin intervient pour arbitrer.\n"
-            "- DEVENIR PRESTATAIRE 💼 : Créer un compte via l'Espace Pro, ajouter ses services et tarifs, et passer la vérification KYC.\n"
-            "- KYC / VÉRIFICATION 🛡️ : Validation biométrique via Smile Identity (photo CNI/Passeport + selfie vidéo liveness check) pour éviter les arnaques.\n"
-            "- PROGRAMME FIDÉLITÉ ⭐ : Chaque commande rapporte des points de fidélité convertibles en remises.\n"
+            "- PAIEMENTS ET SÉQUESTRE : Les paiements s'effectuent par T-Money ou Flooz. L'argent est bloqué en séquestre et n'est versé au prestataire que lorsque le client valide la fin des travaux. En cas de désaccord, un admin intervient pour arbitrer.\n"
+            "- DEVENIR PRESTATAIRE : Créer un compte via l'Espace Pro, ajouter ses services et tarifs, et passer la vérification KYC.\n"
+            "- KYC / VÉRIFICATION : Validation biométrique via Smile Identity (photo CNI/Passeport + selfie vidéo liveness check) pour éviter les arnaques.\n"
+            "- PROGRAMME FIDÉLITÉ : Chaque commande rapporte des points de fidélité convertibles en remises.\n"
             "- ABONNEMENTS PRO : Les artisans choisissent des formules (Standard, Pro, Prestige) pour augmenter leur visibilité, créer des ateliers sur la carte des ateliers, etc."
         )
 
         bot_reply = None
 
-        # 2. Déterminer quel LLM appeler (Ollama ou Groq)
-        #
-        # AVANT : `USE_OLLAMA = ... or not GROQ_API_KEY` forçait une tentative
-        # Ollama (http://localhost:11434) dès que GROQ_API_KEY n'était pas
-        # configuré — ce qui est TOUJOURS le cas sur Render, qui n'héberge
-        # aucun serveur Ollama local. Résultat : chaque message attendait
-        # ~15s (timeout de connexion), échouait silencieusement, puis
-        # retombait sur le mode simulation par mots-clés. C'est très
-        # probablement pourquoi le chatbot semblait "donner toujours les
-        # mêmes réponses" : le vrai LLM n'était jamais réellement appelé.
-        #
-        # Désormais : Ollama n'est tenté que si explicitement activé
-        # (USE_OLLAMA=1), Groq est utilisé sinon dès que GROQ_API_KEY est
-        # configuré, et on ne perd plus de temps à tenter Ollama "par défaut".
+        # 2. Fournisseur du modèle de langage : Ollama si USE_OLLAMA=1,
+        #    sinon Groq puis Mistral selon les clés configurées.
         GROQ_API_KEY = config('GROQ_API_KEY', default='')
         MISTRAL_API_KEY = config('MISTRAL_API_KEY', default='')
         USE_OLLAMA = config('USE_OLLAMA', default=False, cast=bool)
@@ -328,7 +350,7 @@ def chatbot_view(request):
                 "Content-Type": "application/json"
             }
             payload = {
-                "model": "llama3-70b-8192",
+                "model": "llama-3.3-70b-versatile",
                 "messages": [
                     {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
                     {"role": "user", "content": user_message}
@@ -447,16 +469,16 @@ def chatbot_view(request):
             small_talk_reply = ""
             if any(w in user_msg_norm for w in ["qui es tu", "ton nom", "tu es qui", "role", "assistant", "chatbot", "bot"]):
                 small_talk_reply = (
-                    "Je suis **SM-Assistant**, l'assistant virtuel officiel de *Service Market Togo* ! 🤖\n\n"
+                    "Je suis **SM-Assistant**, l'assistant virtuel officiel de *Service Market Togo* ! \n\n"
                     "Mon rôle est de vous guider pour trouver des prestataires de confiance, localiser leurs ateliers ou vous aider à effectuer vos réservations."
                 )
             elif any(w in user_msg_norm for w in ["ca va", "comment vas tu", "tu vas bien", "comment ca va", "comment tu vas"]):
                 small_talk_reply = (
-                    "Je vais super bien, merci de demander ! 😊 Et vous, comment puis-je vous aider aujourd'hui sur la plateforme ?"
+                    "Je vais super bien, merci de demander ! Et vous, comment puis-je vous aider aujourd'hui sur la plateforme ?"
                 )
             elif any(w in user_msg_norm for w in ["merci", "thanks", "genial", "parfait", "super", "cool", "ok", "top"]):
                 small_talk_reply = (
-                    "Avec grand plaisir ! N'hésitez pas si vous avez besoin d'autres renseignements. 😊"
+                    "Avec grand plaisir ! N'hésitez pas si vous avez besoin d'autres renseignements. "
                 )
             elif any(w in user_msg_norm for w in ["comment ca marche", "comment faire", "fonctionnement", "comment reserver", "etape", "guide", "reserver un service"]):
                 small_talk_reply = (
@@ -468,7 +490,7 @@ def chatbot_view(request):
                 )
             elif any(w in user_msg_norm for w in ["payer", "paiement", "flooz", "tmoney", "momo", "sequestre", "argent", "tarif", "prix"]):
                 small_talk_reply = (
-                    "Sur Service Market Togo, tous les paiements s'effectuent via **T-Money** ou **Flooz** avec un système de **séquestre** 🔒 :\n"
+                    "Sur Service Market Togo, tous les paiements s'effectuent via **T-Money** ou **Flooz** avec un système de **séquestre** :\n"
                     "- Les fonds sont conservés en sécurité par la plateforme lors de la réservation.\n"
                     "- L'argent n'est libéré et versé au prestataire que lorsque vous confirmez la fin des travaux !"
                 )
@@ -481,7 +503,7 @@ def chatbot_view(request):
                 )
             elif any(w in user_msg_norm for w in ["kyc", "securite", "arnaque", "verification", "biometrique", "identite", "smile identity", "securise"]):
                 small_talk_reply = (
-                    "Nous prenons la sécurité très au sérieux 🛡️ :\n"
+                    "Nous prenons la sécurité très au sérieux :\n"
                     "- **Smile Identity** : Tous nos prestataires doivent passer une vérification biométrique (pièce d'identité officielle + selfie vidéo en temps réel).\n"
                     "- **Escrow / Séquestre** : Vos fonds sont bloqués et ne sont versés à l'artisan que lorsque vous confirmez la réussite de la prestation.\n"
                     "- **Résolution des litiges** : En cas de problème, le support administrateur arbitre de manière impartiale."
@@ -495,7 +517,7 @@ def chatbot_view(request):
                 )
             elif any(w in user_msg_norm for w in ["point", "points", "fidelite", "remise", "reduction", "bonus"]):
                 small_talk_reply = (
-                    "Chaque commande effectuée sur Service Market vous rapporte des **points de fidélité** ⭐ !\n"
+                    "Chaque commande effectuée sur Service Market vous rapporte des **points de fidélité** !\n"
                     "Ces points s'accumulent sur votre compte et peuvent être convertis en remises immédiates pour vos prochaines prestations."
                 )
 
@@ -515,6 +537,9 @@ def chatbot_view(request):
 
             # 3. Match categories
             from service.models import Categorie
+            # Données pour le mode simulation (requêtes faites seulement si aucune IA n'a répondu)
+            services = Service.objects.select_related('prestataire__user', 'categorie')[:500]
+            prestataires = Prestataire.objects.select_related('user').filter(user__is_active=True)[:300]
             categories_list = Categorie.objects.all()
             matching_categories = []
             for c in categories_list:
@@ -572,14 +597,14 @@ def chatbot_view(request):
             matching_ateliers = []
             if any(w in user_msg_norm for w in ["atelier", "carte", "map", "geoloc", "adresse", "localisation", "situer"]):
                 from service.models import Atelier
-                matching_ateliers = list(Atelier.objects.select_related('prestataire__user').all())
+                matching_ateliers = list(Atelier.objects.filter(est_actif=True).select_related('prestataire__user')[:20])
 
             # Generate reply
             reply = ""
             if small_talk_reply:
                 reply += small_talk_reply + "\n\n"
             elif is_greeting:
-                reply += "Bonjour ! Comment puis-je vous aider aujourd'hui ? 🤖\n\n"
+                reply += "Bonjour ! Comment puis-je vous aider aujourd'hui ? \n\n"
             
             if matching_services:
                 reply += "J'ai trouvé ces **services** sur la plateforme correspondant à votre demande :\n"
@@ -608,35 +633,35 @@ def chatbot_view(request):
                 if len(matching_categories) == 1:
                     reply += (
                         f"Nous n'avons pas encore de service proposé dans la catégorie "
-                        f"**{matching_categories[0].nom}** sur la plateforme pour le moment. 🙏\n\n"
+                        f"**{matching_categories[0].nom}** sur la plateforme pour le moment. \n\n"
                     )
                 else:
                     noms = ", ".join(c.nom for c in matching_categories[:3])
                     reply += (
                         f"Nous n'avons pas encore de service proposé dans ces catégories "
-                        f"({noms}) sur la plateforme pour le moment. 🙏\n\n"
+                        f"({noms}) sur la plateforme pour le moment. \n\n"
                     )
 
             # If no matches found or it was just a generic greeting/small talk
             if not reply or (is_greeting and not matching_services and not matching_prestataires and not matching_ateliers and not small_talk_reply):
                 if not reply:
-                    reply += "Je suis **SM-Assistant**, à votre écoute ! 🤖\n\n"
+                    reply += "Je suis **SM-Assistant**, à votre écoute ! \n\n"
                 reply += (
                     "Pour vous orienter sur la plateforme :\n"
-                    "- 🛠️ Parcourir tous les **[Services](/services)**\n"
-                    "- 📍 Situer les artisans sur la **[Carte des ateliers](/ateliers)**\n"
-                    "- 🤝 Découvrir la liste des **[Prestataires](/prestataires)**\n\n"
+                    "- Parcourir tous les **[Services](/services)**\n"
+                    "- Situer les artisans sur la **[Carte des ateliers](/ateliers)**\n"
+                    "- Découvrir la liste des **[Prestataires](/prestataires)**\n\n"
                     "Quelques recherches populaires :\n"
                     "- **[Plomberie](/services?q=plomberie)** | **[Électricité](/services?q=électricité)** | **[Ménage](/services?q=ménage)**"
                 )
 
-            return Response({'reply': reply})
+            return Response({'reply': nettoyer_reponse(reply)})
 
-        return Response({'reply': bot_reply})
+        return Response({'reply': nettoyer_reponse(bot_reply)})
 
     except Exception as e:
         logger.error(f"Chatbot Exception: {str(e)}", exc_info=True)
-        return Response({'reply': "Désolé, je rencontre une petite difficulté technique. N'hésitez pas à réécrire dans quelques instants !"})
+        return Response({'reply': "Je rencontre une difficulté technique. Réessayez dans quelques instants."})
 
 
 @api_view(['GET', 'PATCH'])

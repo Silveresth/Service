@@ -9,6 +9,7 @@ import {
   RefreshControl,
   Modal,
   TextInput,
+  AppState,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -206,10 +207,10 @@ export default function ReservationsScreen({ navigation }) {
     setSelectedId(null);
   }, [user?.type_compte]);
 
-  // Rafraîchissement silencieux toutes les 30s
+  // Filet de sécurité (le temps réel passe par le WebSocket) : toutes les 60 s, app au premier plan
   useEffect(() => {
     if (!user) return undefined;
-    const interval = setInterval(() => fetchReservations({ silent: true }), 30000);
+    const interval = setInterval(() => AppState.currentState === 'active' && fetchReservations({ silent: true }), 60000);
     return () => clearInterval(interval);
   }, [user, fetchReservations]);
 
@@ -269,9 +270,6 @@ export default function ReservationsScreen({ navigation }) {
     if (!ok) return;
     patchStatut(item.id, 'refusee', 'refuse', 'info', 'La réservation a été refusée.', 'Impossible de refuser cette réservation.');
   };
-
-  const handleStartMission = (item) =>
-    patchStatut(item.id, 'en_cours', 'start', 'success', 'Mission démarrée avec succès !', 'Impossible de démarrer la mission.');
 
   const handleComplete = async (item) => {
     const term = item.client_se_deplace ? 'Intervenu' : 'Terminé';
@@ -530,20 +528,6 @@ export default function ReservationsScreen({ navigation }) {
           </TouchableOpacity>
         )}
 
-        {!isClient && item.statut === 'confirmee' && (
-          <TouchableOpacity
-            style={[btn, { backgroundColor: '#a855f7' }]}
-            onPress={() => handleStartMission(item)}
-            disabled={loadingKey('start')}
-          >
-            {loadingKey('start') ? (
-              <ActivityIndicator size="small" color="#ffffff" />
-            ) : (
-              <Text style={[txt, { color: '#ffffff' }]}>Commencer la mission</Text>
-            )}
-          </TouchableOpacity>
-        )}
-
         {!isClient && item.confirmation && !item.prix_fixe && ['en_attente_paiement', 'confirmee', 'en_cours'].includes(item.statut) && (
           <TouchableOpacity
             style={[btn, { backgroundColor: '#10b981' }]}
@@ -611,14 +595,14 @@ export default function ReservationsScreen({ navigation }) {
       {isCash(item.moyen_paiement) && item.statut === 'confirmee' && (
         <View style={[styles.infoBanner, { backgroundColor: 'rgba(16,185,129,0.08)', borderColor: 'rgba(16,185,129,0.2)' }]}>
           <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '600' }}>
-            💵 Paiement en espèces — à régler directement au prestataire
+            Paiement en espèces — à régler directement au prestataire
           </Text>
         </View>
       )}
       {item.statut === 'en_attente_paiement' && !isCash(item.moyen_paiement) && !item.prix_fixe && (
         <View style={[styles.infoBanner, { backgroundColor: 'rgba(245,158,11,0.08)', borderColor: 'rgba(245,158,11,0.2)' }]}>
           <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600' }}>
-            ⏳ En attente du prix final — le prestataire doit fixer le montant de la prestation avant que vous ne puissiez payer.
+            En attente du prix final — le prestataire doit fixer le montant de la prestation avant que vous ne puissiez payer.
           </Text>
         </View>
       )}
@@ -630,7 +614,7 @@ export default function ReservationsScreen({ navigation }) {
     if (!photos.length && !video && !audio) return null;
     return (
       <View style={[styles.detailBox, { backgroundColor: theme.surface }]}>
-        <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>📎 FICHIERS JOINTS À LA DEMANDE</Text>
+        <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>FICHIERS JOINTS À LA DEMANDE</Text>
         {photos.length > 0 && (
           <View style={styles.photoGrid}>
             {photos.map((url, idx) => (
@@ -813,7 +797,7 @@ export default function ReservationsScreen({ navigation }) {
                         <Text style={{ color: theme.textMuted, fontSize: 12 }}>Sur devis</Text>
                       )}
                       {!!mp && (
-                        <Text style={{ color: theme.textMuted, fontSize: 11 }}>{isCash(mp) ? '💵 Espèces' : `📱 ${mp}`}</Text>
+                        <Text style={{ color: theme.textMuted, fontSize: 11 }}>{isCash(mp) ? 'Espèces' : `${mp}`}</Text>
                       )}
                     </View>
                   </View>
@@ -821,7 +805,7 @@ export default function ReservationsScreen({ navigation }) {
                   {hasMedia && (
                     <View style={{ marginTop: 10 }}>
                       <Text style={{ color: theme.textSub, fontSize: 11, fontWeight: '700', marginBottom: 6 }}>
-                        📎 Pièces jointes
+                        Pièces jointes
                         {photos.length > 0 ? `  ·  ${photos.length} photo${photos.length > 1 ? 's' : ''}` : ''}
                         {video ? '  ·  vidéo' : ''}
                         {audio ? '  ·  vocal' : ''}
@@ -932,7 +916,7 @@ export default function ReservationsScreen({ navigation }) {
 
                   {!!selected.paiement_details && (
                     <View style={[styles.detailBox, { backgroundColor: theme.surface }]}>
-                      <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>💳 DÉTAILS DE LA TRANSACTION</Text>
+                      <Text style={[styles.detailLabel, { color: theme.textSub, marginBottom: 8 }]}>DÉTAILS DE LA TRANSACTION</Text>
                       {[
                         ['Statut', (selected.paiement_details.statut || 'confirmé').toUpperCase()],
                         ['Méthode', selected.paiement_details.methode || 'Mobile Money'],
@@ -1009,8 +993,8 @@ export default function ReservationsScreen({ navigation }) {
             <Text style={[styles.inputLabel, { color: theme.textMuted }]}>MÉTHODE</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
               {[
-                { val: 'tmoney', label: '📱 TMoney' },
-                { val: 'flooz', label: '📲 Flooz' },
+                { val: 'tmoney', label: 'TMoney' },
+                { val: 'flooz', label: 'Flooz' },
               ].map((m) => (
                 <TouchableOpacity
                   key={m.val}

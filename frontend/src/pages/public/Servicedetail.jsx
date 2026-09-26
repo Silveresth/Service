@@ -54,7 +54,7 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
     }
   };
 
-  const labels = ['', 'Très déçu 😞', 'Déçu 😕', 'Moyen 😐', 'Satisfait 😊', 'Excellent ! 🌟'];
+  const labels = ['', 'Très déçu ', 'Déçu ', 'Moyen ', 'Satisfait ', 'Excellent ! '];
 
   return (
     <div className="sd-modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -64,13 +64,13 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
             <div style={{ width: 44, height: 44, borderRadius: 14, background: '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #fde68a' }}>
               <i className="bi bi-star-fill" style={{ color: '#f59e0b', fontSize: '1.2rem' }} />
             </div>
-            <h4 style={{ fontWeight: 800, color: '#0c2340', margin: 0, fontFamily: 'Outfit, sans-serif' }}>Laisser un avis</h4>
+            <h4 style={{ fontWeight: 800, color: 'var(--text-dark)', margin: 0, fontFamily: 'Outfit, sans-serif' }}>Laisser un avis</h4>
           </div>
           <button onClick={onClose} className="sd-modal-close-btn">✕</button>
         </div>
 
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <p style={{ color: '#64748b', marginBottom: 12, fontSize: '0.9rem', fontWeight: 500 }}>Quelle note donnez-vous à ce service ?</p>
+          <p style={{ color: 'var(--text-muted)', marginBottom: 12, fontSize: '0.9rem', fontWeight: 500 }}>Quelle note donnez-vous à ce service ?</p>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <StarRating value={note} onChange={setNote} size="2.4rem" />
           </div>
@@ -88,7 +88,7 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
             placeholder="Partagez votre expérience sur la qualité, la ponctualité ou l'accueil du prestataire..."
             style={{
               width: '100%',
-              border: '1.5px solid #e2e8f0',
+              border: '1.5px solid var(--border-light)',
               borderRadius: 16,
               padding: '14px 16px',
               fontSize: '0.9rem',
@@ -96,7 +96,7 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
               outline: 'none',
               fontFamily: 'inherit',
               boxSizing: 'border-box',
-              background: '#f8fafc',
+              background: 'var(--bg-tertiary)',
               transition: 'all 0.2s'
             }}
             onFocus={e => { e.target.style.borderColor = '#0284c7'; e.target.style.background = 'white'; }}
@@ -123,7 +123,7 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
         )}
 
         <div style={{ display: 'flex', gap: 12 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: 16, border: '1.5px solid #e2e8f0', background: 'transparent', color: '#64748b', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}>Annuler</button>
+          <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: 16, border: '1.5px solid var(--border-light)', background: 'transparent', color: 'var(--text-muted)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}>Annuler</button>
           <button
             onClick={submit}
             disabled={sub || !note}
@@ -197,9 +197,9 @@ export default function ServiceDetail() {
   useEffect(fetchData, [id]);
 
   if (loading) return (
-    <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, background: '#f8fafc' }}>
+    <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, background: 'var(--bg-tertiary)' }}>
       <div style={{ width: 44, height: 44, borderRadius: '50%', border: '4px solid #e2e8f0', borderTopColor: '#0284c7', animation: 'sd-spin .8s linear infinite' }} />
-      <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 600 }}>Chargement du service...</span>
+      <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 600 }}>Chargement du service...</span>
     </div>
   );
 

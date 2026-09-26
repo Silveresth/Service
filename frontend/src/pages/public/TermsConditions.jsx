@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 export default function TermsConditions() {
   return (
-    <div style={{ background: '#f8fafc', minHeight: '100vh', padding: '100px 0 60px' }}>
+    <div style={{ background: 'var(--bg-tertiary)', minHeight: '100vh', padding: '100px 0 60px' }}>
       <div className="container" style={{ maxWidth: '800px' }}>
         <Link 
           to="/" 
@@ -11,38 +11,38 @@ export default function TermsConditions() {
             display: 'inline-flex', 
             alignItems: 'center', 
             gap: 8, 
-            color: '#64748b', 
+            color: 'var(--text-muted)', 
             textDecoration: 'none', 
             fontSize: '0.9rem', 
             fontWeight: 600, 
             marginBottom: 24,
             padding: '8px 16px',
-            background: 'white',
+            background: 'var(--bg-secondary)',
             borderRadius: 12,
-            border: '1px solid #e2e8f0'
+            border: '1px solid var(--border-light)'
           }}
         >
           <i className="bi bi-arrow-left" /> Retour à l'accueil
         </Link>
 
-        <div style={{ background: 'white', borderRadius: 28, border: '1px solid #e2e8f0', padding: 'clamp(24px, 6vw, 48px)', boxShadow: '0 10px 30px rgba(0,0,0,0.02)' }}>
+        <div style={{ background: 'var(--bg-secondary)', borderRadius: 28, border: '1px solid var(--border-light)', padding: 'clamp(24px, 6vw, 48px)', boxShadow: '0 10px 30px rgba(0,0,0,0.02)' }}>
           <div style={{ borderBottom: '2px solid #f1f5f9', paddingBottom: 28, marginBottom: 28 }}>
             <span style={{ color: '#0284c7', fontSize: '0.85rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Conditions Générales</span>
-            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: '#0c2340', fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', margin: '8px 0 0' }}>
+            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', margin: '8px 0 0' }}>
               Conditions Générales d'Utilisation (CGU)
             </h1>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: '8px 0 0' }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: '8px 0 0' }}>
               Applicables aux clients et prestataires en République Togolaise
             </p>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 24, color: '#334155', lineHeight: 1.8, fontSize: '0.96rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24, color: 'var(--text-dark)', lineHeight: 1.8, fontSize: '0.96rem' }}>
             <p>
               Bienvenue sur <strong>Service Market</strong>. En accédant ou en utilisant nos services au Togo, vous acceptez d'être lié par les présentes Conditions Générales d'Utilisation.
             </p>
 
             <section>
-              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.25rem', marginBottom: 12 }}>
+              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.25rem', marginBottom: 12 }}>
                 1. Rôle et statut de la plateforme
               </h2>
               <p>
@@ -51,7 +51,7 @@ export default function TermsConditions() {
             </section>
 
             <section>
-              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.25rem', marginBottom: 12 }}>
+              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.25rem', marginBottom: 12 }}>
                 2. Vérification des profils et KYC
               </h2>
               <p>
@@ -60,7 +60,7 @@ export default function TermsConditions() {
             </section>
 
             <section>
-              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.25rem', marginBottom: 12 }}>
+              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.25rem', marginBottom: 12 }}>
                 3. Sécurisation des paiements (Escrow)
               </h2>
               <p>
@@ -69,7 +69,7 @@ export default function TermsConditions() {
             </section>
 
             <section>
-              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: '#0c2340', fontSize: '1.25rem', marginBottom: 12 }}>
+              <h2 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.25rem', marginBottom: 12 }}>
                 4. Obligations des utilisateurs
               </h2>
               <p>

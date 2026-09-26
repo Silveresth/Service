@@ -284,7 +284,7 @@ export default function PrestataireMesServices() {
       <style>{PMS_STYLES}</style>
       <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         <div className="pms-spin"></div>
-        <p style={{ color: '#64748b' }}>Chargement de vos services…</p>
+        <p style={{ color: 'var(--text-muted)' }}>Chargement de vos services…</p>
       </div>
     </>
   );

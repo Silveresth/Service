@@ -124,8 +124,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
 
         # ── Normal Message ──
-        raw_message = data.get('message', '')
+        raw_message = str(data.get('message') or '')[:4000]
         client_ref = data.get('client_ref')  # id temporaire côté front pour accuser réception
+        reply_to_id = data.get('reply_to')
 
         if not raw_message.strip():
             return
@@ -144,7 +145,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
 
         # Sauvegarder le message en base et notifier le destinataire
-        msg, recipient_id = await self.save_message_and_notify(self.room_name, self.user.id, message)
+        msg, recipient_id, reponse_a = await self.save_message_and_notify(
+            self.room_name, self.user.id, message, reply_to_id)
 
         if not msg:
             await self.send(text_data=json.dumps({
@@ -170,6 +172,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
                         'client_ref': client_ref,
                         'image_url': None,
                         'lu': msg.lu,
+                        'reponse_a': reponse_a,
                     }
                 ),
                 timeout=CHANNEL_LAYER_TIMEOUT,
@@ -210,7 +213,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
             'image_url': event.get('image_url'),
             'is_me': event['sender_id'] == self.user.id,
             'lu': event.get('lu', False),
+            'audio_url': event.get('audio_url'),
+            'reponse_a': event.get('reponse_a'),
         }))
+
+    async def chat_message_deleted(self, event):
+        await self.send(text_data=json.dumps({'type': 'message_deleted', 'id': event['id']}))
 
     async def chat_typing(self, event):
         await self.send(text_data=json.dumps({
@@ -245,20 +253,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def get_user_from_token(self):
-        try:
-            query_string = self.scope.get('query_string', b'').decode()
-            token = None
-            for param in query_string.split('&'):
-                if param.startswith('token='):
-                    token = param.split('=')[1]
-                    break
-            if token:
-                access_token = AccessToken(token)
-                return Compte.objects.get(id=access_token['user_id'])
-            return AnonymousUser()
-        except (Exception, ObjectDoesNotExist) as e:
-            logger.error(f"Token invalid or user not found: {e}")
-            return AnonymousUser()
+        # Même contrôle que les autres WebSockets (jeton valide + compte actif)
+        return _utilisateur_depuis_jeton(self.scope)
 
     @database_sync_to_async
     def can_access_chat(self, reservation_id):
@@ -290,13 +286,18 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return False
 
     @database_sync_to_async
-    def save_message_and_notify(self, reservation_id, sender_id, content):
+    def save_message_and_notify(self, reservation_id, sender_id, content, reply_to_id=None):
         try:
             from django.db import transaction
+            from .serializers import apercu_message
             with transaction.atomic():
                 reservation = Reservation.objects.select_related('client__user', 'service__prestataire__user').get(id=reservation_id)
                 sender = Compte.objects.get(id=sender_id)
-                msg = Message.objects.create(reservation=reservation, sender=sender, contenu=content)
+                reply_to = None
+                if reply_to_id and str(reply_to_id).isdigit():
+                    reply_to = (Message.objects.select_related('sender')
+                                .filter(pk=int(reply_to_id), reservation=reservation).first())
+                msg = Message.objects.create(reservation=reservation, sender=sender, contenu=content, reply_to=reply_to)
 
                 # Déterminer le destinataire
                 if reservation.client.user_id == sender_id:
@@ -311,10 +312,10 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     message=f"Nouveau message de {sender.username} pour '{reservation.service.nom}'"
                 )
 
-                return msg, recipient.id
+                return msg, recipient.id, apercu_message(reply_to)
         except Exception as e:
             logger.error(f"Save message and notify failed (res {reservation_id}, sender {sender_id}): {e}")
-            return None, None
+            return None, None, None
 
 
 APPEL_STATUTS_AUTORISES = ('en_attente_paiement', 'confirmee', 'en_cours', 'en_litige')

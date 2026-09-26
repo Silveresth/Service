@@ -589,7 +589,7 @@ export default function MonAbonnement() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#f8fafc' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--bg-tertiary)' }}>
         <i className="bi bi-hourglass-split" style={{ fontSize: '3rem', color: '#0284c7', animation: 'spinRing 1.5s linear infinite' }} />
       </div>
     );
@@ -612,7 +612,7 @@ export default function MonAbonnement() {
           <button 
             onClick={() => navigate('/dashboard')} 
             style={{ 
-              background: 'none', border: 'none', color: '#64748b', fontWeight: 700, 
+              background: 'none', border: 'none', color: 'var(--text-muted)', fontWeight: 700, 
               fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', 
               gap: 8, marginBottom: 24, padding: 0 
             }}
@@ -885,7 +885,7 @@ export default function MonAbonnement() {
                 </div>
               ) : (
                 <>
-                  <div style={{ background: '#f8fafc', padding: 18, borderRadius: 16, border: '1.5px solid #e2e8f0' }}>
+                  <div style={{ background: 'var(--bg-tertiary)', padding: 18, borderRadius: 16, border: '1.5px solid var(--border-light)' }}>
                     <div className="sub-receipt-item">
                       <span>Abonnement 30 jours</span>
                       <span>{cost.toLocaleString()} FCFA</span>
@@ -949,12 +949,12 @@ export default function MonAbonnement() {
                           <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
                             Numéro de téléphone
                           </label>
-                          <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-secondary)', border: '1.5px solid var(--border-light)', borderRadius: 10, overflow: 'hidden' }}>
                             <span style={{ padding: '0 12px', color: '#94a3b8', fontSize: '0.88rem', borderRight: '1px solid #e2e8f0', lineHeight: '46px' }}>+228</span>
                             <input type="tel" placeholder="90 12 34 56" value={payPhone} onChange={e => setPayPhone(e.target.value)}
-                              style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: '#0c2340' }} />
+                              style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: 'var(--text-dark)' }} />
                           </div>
-                          <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                          <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                             Idéal si votre solde est insuffisant ou nul : le paiement se fait directement depuis votre compte Mobile Money.
                           </p>
                         </div>
@@ -1031,7 +1031,7 @@ export default function MonAbonnement() {
                   placeholder="Ex: 5000" 
                   value={rechargeMontant} 
                   onChange={e => setRechargeMontant(e.target.value)}
-                  style={{ width: '100%', padding: '12px', borderRadius: 10, border: '1.5px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', color: '#0c2340', boxSizing: 'border-box' }} 
+                  style={{ width: '100%', padding: '12px', borderRadius: 10, border: '1.5px solid var(--border-light)', fontSize: '0.92rem', outline: 'none', color: 'var(--text-dark)', boxSizing: 'border-box' }} 
                 />
               </div>
 
@@ -1051,10 +1051,10 @@ export default function MonAbonnement() {
                 <label style={{ display: 'block', fontWeight: 700, fontSize: '0.78rem', color: '#374151', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>
                   Numéro de téléphone
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
+                <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-secondary)', border: '1.5px solid var(--border-light)', borderRadius: 10, overflow: 'hidden' }}>
                   <span style={{ padding: '0 12px', color: '#94a3b8', fontSize: '0.88rem', borderRight: '1px solid #e2e8f0', lineHeight: '46px' }}>+228</span>
                   <input type="tel" placeholder="90 12 34 56" value={rechargePhone} onChange={e => setRechargePhone(e.target.value)}
-                    style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: '#0c2340' }} />
+                    style={{ flex: 1, padding: '12px 12px', border: 'none', outline: 'none', fontSize: '0.92rem', color: 'var(--text-dark)' }} />
                 </div>
               </div>
 

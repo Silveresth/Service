@@ -5,7 +5,6 @@ export const THEMES = {
   midnight: {
     id: 'midnight',
     label: 'Bleu Nuit Pro',
-    icon: '🌌',
     bg: '#0b1329',
     card: '#132040',
     cardHover: '#1c2e5c',
@@ -29,7 +28,6 @@ export const THEMES = {
   dark: {
     id: 'dark',
     label: 'Sombre Ardoise',
-    icon: '🌙',
     bg: '#0f172a',
     card: '#1e293b',
     cardHover: '#334155',
@@ -53,7 +51,6 @@ export const THEMES = {
   oled: {
     id: 'oled',
     label: 'OLED Noir Pur',
-    icon: '🖤',
     bg: '#000000',
     card: '#121212',
     cardHover: '#1e1e1e',
@@ -77,7 +74,6 @@ export const THEMES = {
   nordic: {
     id: 'nordic',
     label: 'Titane & Graphite',
-    icon: '⚡',
     bg: '#18181b',
     card: '#27272a',
     cardHover: '#3f3f46',
@@ -101,7 +97,6 @@ export const THEMES = {
   emerald: {
     id: 'emerald',
     label: 'Émeraude Pro',
-    icon: '🌿',
     bg: '#041f17',
     card: '#0a3427',
     cardHover: '#104938',
@@ -125,7 +120,6 @@ export const THEMES = {
   light: {
     id: 'light',
     label: 'Clair Épuré',
-    icon: '☀️',
     bg: '#f8fafc',
     card: '#ffffff',
     cardHover: '#f1f5f9',
@@ -149,7 +143,6 @@ export const THEMES = {
   corporate: {
     id: 'corporate',
     label: 'Corporate Indigo',
-    icon: '🏢',
     bg: '#f1f5f9',
     card: '#ffffff',
     cardHover: '#e2e8f0',

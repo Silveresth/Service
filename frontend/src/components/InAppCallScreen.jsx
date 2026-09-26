@@ -98,7 +98,7 @@ export default function InAppCallScreen() {
           border: '3px solid #38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center',
           boxShadow: '0 10px 30px rgba(56, 189, 248, 0.25)', zIndex: 5
         }}>
-          <i className="bi bi-person-fill" style={{ fontSize: '3rem', color: '#64748b' }} />
+          <i className="bi bi-person-fill" style={{ fontSize: '3rem', color: 'var(--text-muted)' }} />
         </div>
       </div>
 

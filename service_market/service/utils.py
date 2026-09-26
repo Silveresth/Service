@@ -69,6 +69,33 @@ def fichier_media_valide(fichier, types_autorises):
     return fichier.size <= TAILLES_MAX_MEDIA.get(famille, 10 * 1024 * 1024)
 
 
+def serveurs_ice():
+    """Serveurs STUN/TURN pour les appels internes. Avec un compte Metered
+    (METERED_DOMAIN + METERED_API_KEY), des identifiants TURN temporaires sont
+    récupérés et mis en cache 30 min ; sinon configuration statique des settings."""
+    from django.conf import settings
+    from django.core.cache import cache
+    serveurs = list(settings.WEBRTC_ICE_SERVERS)
+    domaine = getattr(settings, 'METERED_DOMAIN', '')
+    cle = getattr(settings, 'METERED_API_KEY', '')
+    if not (domaine and cle):
+        return serveurs
+    turn = cache.get('ice_metered')
+    if turn is None:
+        try:
+            import requests
+            domaine = domaine.replace('https://', '').replace('http://', '').strip('/')
+            r = requests.get(f"https://{domaine}/api/v1/turn/credentials", params={'apiKey': cle}, timeout=5)
+            r.raise_for_status()
+            turn = [s for s in r.json() if isinstance(s, dict) and s.get('urls')]
+            cache.set('ice_metered', turn, 30 * 60)
+        except Exception as e:
+            logger.error(f"[WebRTC] Identifiants TURN Metered indisponibles : {e}")
+            turn = []
+            cache.set('ice_metered', turn, 60)
+    return serveurs + turn
+
+
 def paiements_simules():
     """Mode simulation : uniquement en DEBUG, ou si SIMULATE_PAYMENTS est
     explicitement activé (environnement de test). Dans ce mode aucun argent
