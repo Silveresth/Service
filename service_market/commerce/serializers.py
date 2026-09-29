@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from service.utils import reference
+
 from .models import Boutique, Commande, Course, LigneCommande, Livreur, Produit
 
 
@@ -76,40 +78,90 @@ class LigneCommandeSerializer(serializers.ModelSerializer):
 
 
 class LivreurSerializer(serializers.ModelSerializer):
+    """Profil du livreur vu par lui-même (les photos de la pièce d'identité ne sont jamais renvoyées)."""
     nom = serializers.SerializerMethodField()
     telephone = serializers.CharField(source='compte.telephone', read_only=True)
+    documents_envoyes = serializers.SerializerMethodField()
 
     class Meta:
         model = Livreur
-        fields = ['id', 'nom', 'telephone', 'vehicule', 'immatriculation', 'zone', 'statut', 'disponible',
-                  'latitude', 'longitude', 'date_inscription']
-        read_only_fields = ['id', 'statut', 'date_inscription']
+        fields = ['id', 'nom', 'telephone', 'vehicule', 'immatriculation', 'zone', 'statut', 'motif_refus', 'disponible',
+                  'latitude', 'longitude', 'documents_envoyes', 'date_inscription']
+        read_only_fields = ['id', 'statut', 'motif_refus', 'date_inscription']
 
     def get_nom(self, obj):
         return nom_compte(obj.compte)
 
+    def get_documents_envoyes(self, obj):
+        return bool(obj.piece_identite_recto and obj.piece_identite_verso)
+
+
+class LivreurAdminSerializer(LivreurSerializer):
+    """Vue administrateur : identité complète et photos recto / verso pour la vérification."""
+    email = serializers.EmailField(source='compte.email', read_only=True)
+    username = serializers.CharField(source='compte.username', read_only=True)
+    reference = serializers.SerializerMethodField()
+    piece_identite_recto_url = serializers.SerializerMethodField()
+    piece_identite_verso_url = serializers.SerializerMethodField()
+    nb_courses_livrees = serializers.SerializerMethodField()
+
+    class Meta(LivreurSerializer.Meta):
+        fields = LivreurSerializer.Meta.fields + ['email', 'username', 'reference', 'piece_identite_recto_url',
+                                                  'piece_identite_verso_url', 'nb_courses_livrees']
+
+    def get_reference(self, obj):
+        return reference('LIV', obj.pk)
+
+    def get_piece_identite_recto_url(self, obj):
+        return url_fichier(obj.piece_identite_recto, self.context.get('request'))
+
+    def get_piece_identite_verso_url(self, obj):
+        return url_fichier(obj.piece_identite_verso, self.context.get('request'))
+
+    def get_nb_courses_livrees(self, obj):
+        return obj.courses.filter(statut='livree').count()
+
 
 class CourseSerializer(serializers.ModelSerializer):
+    reference = serializers.SerializerMethodField()
     livreur = serializers.SerializerMethodField()
     demandeur_nom = serializers.SerializerMethodField()
     statut_label = serializers.CharField(source='get_statut_display', read_only=True)
     code_livraison = serializers.SerializerMethodField()
+    code_recuperation = serializers.SerializerMethodField()
     telephone_destinataire = serializers.SerializerMethodField()
+    depart = serializers.SerializerMethodField()
 
     class Meta:
         model = Course
-        fields = ['id', 'type', 'commande', 'description', 'adresse_depart', 'latitude_depart', 'longitude_depart',
+        fields = ['id', 'reference', 'type', 'commande', 'description', 'adresse_depart', 'latitude_depart', 'longitude_depart',
                   'adresse_arrivee', 'latitude_arrivee', 'longitude_arrivee', 'distance_km', 'prix', 'statut',
-                  'statut_label', 'livreur', 'demandeur_nom', 'code_livraison', 'telephone_destinataire',
-                  'date_creation', 'date_maj']
+                  'statut_label', 'livreur', 'demandeur_nom', 'code_livraison', 'code_recuperation',
+                  'telephone_destinataire', 'depart', 'date_creation', 'date_maj']
         read_only_fields = fields
+
+    def _user(self):
+        return getattr(self.context.get('request'), 'user', None)
+
+    def _est_livreur_attribue(self, obj):
+        user = self._user()
+        return bool(user and obj.livreur and obj.livreur.compte_id == user.id)
+
+    def get_reference(self, obj):
+        return reference('CRS', obj.pk)
 
     def get_telephone_destinataire(self, obj):
         # Uniquement pour le livreur attribué, pendant la course
-        user = getattr(self.context.get('request'), 'user', None)
-        if not (user and obj.livreur and obj.livreur.compte_id == user.id and obj.statut in ('acceptee', 'recuperee')):
+        if not (self._est_livreur_attribue(obj) and obj.statut in ('acceptee', 'recuperee')):
             return None
         return (obj.commande.client if obj.commande_id else obj.demandeur).telephone
+
+    def get_depart(self, obj):
+        """Lieu de récupération : pour une commande, la boutique (nom et téléphone publics)."""
+        if obj.commande_id:
+            b = obj.commande.boutique
+            return {'nom': b.nom, 'telephone': b.telephone, 'adresse': b.adresse}
+        return {'nom': obj.adresse_depart, 'telephone': None, 'adresse': obj.adresse_depart}
 
     def get_livreur(self, obj):
         if not obj.livreur:
@@ -122,10 +174,15 @@ class CourseSerializer(serializers.ModelSerializer):
 
     def get_code_livraison(self, obj):
         # Le code de livraison n'est connu que du destinataire, jamais du livreur
-        request = self.context.get('request')
-        user = getattr(request, 'user', None)
+        user = self._user()
         destinataire = obj.commande.client_id if obj.commande_id else obj.demandeur_id
         return obj.code_livraison if user and user.id == destinataire else None
+
+    def get_code_recuperation(self, obj):
+        # Code que le livreur présente à la boutique pour récupérer la commande
+        if obj.commande_id and self._est_livreur_attribue(obj) and obj.statut == 'acceptee':
+            return obj.code_recuperation
+        return None
 
 
 class CommandeSerializer(serializers.ModelSerializer):
@@ -137,10 +194,11 @@ class CommandeSerializer(serializers.ModelSerializer):
     total = serializers.IntegerField(read_only=True)
     course = serializers.SerializerMethodField()
     code_retrait = serializers.SerializerMethodField()
+    reference = serializers.SerializerMethodField()
 
     class Meta:
         model = Commande
-        fields = ['id', 'boutique', 'client_nom', 'client_telephone', 'statut', 'statut_label', 'mode',
+        fields = ['id', 'reference', 'boutique', 'client_nom', 'client_telephone', 'statut', 'statut_label', 'mode',
                   'adresse_livraison', 'latitude', 'longitude', 'note', 'lignes', 'total_produits', 'frais_livraison',
                   'total', 'code_retrait', 'course', 'date_creation', 'date_maj']
         read_only_fields = fields
@@ -148,6 +206,9 @@ class CommandeSerializer(serializers.ModelSerializer):
     def _user(self):
         request = self.context.get('request')
         return getattr(request, 'user', None)
+
+    def get_reference(self, obj):
+        return reference('CMD', obj.pk)
 
     def get_boutique(self, obj):
         b = obj.boutique

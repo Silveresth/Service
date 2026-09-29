@@ -45,6 +45,7 @@ import AdminAllCategories from './pages/admin/AdminAllCategories';
 import AdminAllServices from './pages/admin/AdminAllServices';
 import AdminAllSignalements from './pages/admin/AdminAllSignalements';
 import AdminAllKYC from './pages/admin/AdminAllKYC';
+import AdminLivreurs from './pages/admin/AdminLivreurs';
 import AdminAllLitiges from './pages/admin/AdminAllLitiges';
 import AdminAllRetraits from './pages/admin/AdminAllRetraits';
 import PrivateRoute from './components/PrivateRoute';
@@ -174,6 +175,7 @@ function AppContent() {
           <Route path="/admin/all-services" element={<PrivateRoute adminOnly><AdminAllServices /></PrivateRoute>} />
           <Route path="/admin/all-signalements" element={<PrivateRoute adminOnly><AdminAllSignalements /></PrivateRoute>} />
           <Route path="/admin/all-kyc" element={<PrivateRoute adminOnly><AdminAllKYC /></PrivateRoute>} />
+          <Route path="/admin/livreurs" element={<PrivateRoute adminOnly><AdminLivreurs /></PrivateRoute>} />
           <Route path="/admin/all-litiges" element={<PrivateRoute adminOnly><AdminAllLitiges /></PrivateRoute>} />
           <Route path="/admin/retraits" element={<PrivateRoute adminOnly><AdminAllRetraits /></PrivateRoute>} />
           <Route path="/inscription-client" element={<Register />} />

@@ -1,8 +1,14 @@
-/* Espace livreur (zémidjan) : inscription, disponibilité, courses proches, courses en cours. */
+/* Espace livreur (zémidjan) : inscription vérifiée (pièce d'identité recto / verso),
+   disponibilité, courses proches, courses en cours avec itinéraire et codes de remise. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, Switch, Linking } from 'react-native';
+import { View, Text, Switch, Linking, TouchableOpacity, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { CodeRemise, SaisieCode, TYPES_CODE } from '../../components/CodeRemise';
+import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { STATUTS_COURSE, VEHICULES } from '../materiaux/constantes';
 import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
@@ -10,19 +16,78 @@ import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 
+const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
+const fichier = (uri, nom) => ({ uri, name: `${nom}.jpg`, type: 'image/jpeg' });
+
+/** Photo d'une face de la pièce d'identité (appareil photo ou galerie). */
+function PhotoPiece({ libelle, uri, onChange }) {
+  const { theme } = useTheme();
+  const { showToast } = useNotification();
+  const prendre = async (camera) => {
+    const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return showToast(tr('Permission requise.'), 'warning');
+    const options = { mediaTypes: ['images'], quality: 0.7 };
+    const res = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    if (!res.canceled) onChange(res.assets[0].uri);
+  };
+  return (
+    <View style={{ flex: 1, gap: 6 }}>
+      <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>{tr(libelle)}</Text>
+      {uri ? (
+        <TouchableOpacity onPress={() => prendre(true)}>
+          <Image source={{ uri }} style={s.piece} contentFit="cover" />
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity onPress={() => prendre(true)} style={[s.piece, s.vide, { borderColor: theme.border }]}>
+          <Ionicons name="card-outline" size={28} color={theme.primary} />
+          <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Photographier')}</Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity onPress={() => prendre(false)}>
+        <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{tr('Choisir dans la galerie')}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function PiecesIdentite({ recto, verso, setRecto, setVerso }) {
+  const { theme } = useTheme();
+  return (
+    <>
+      <Titre sous={tr('Obligatoire : un administrateur vérifie votre identité avant votre première course.')}>
+        {tr("Votre pièce d'identité")}
+      </Titre>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <PhotoPiece libelle={tr('Recto')} uri={recto} onChange={setRecto} />
+        <PhotoPiece libelle={tr('Verso')} uri={verso} onChange={setVerso} />
+      </View>
+      <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Carte d’identité ou passeport, bien lisible, sans reflet.')}</Text>
+    </>
+  );
+}
+
 function Inscription({ onInscrit }) {
   const { theme } = useTheme();
   const { showToast } = useNotification();
   const [vehicule, setVehicule] = useState('moto');
   const [immatriculation, setImmatriculation] = useState('');
   const [zone, setZone] = useState('');
+  const [recto, setRecto] = useState(null);
+  const [verso, setVerso] = useState(null);
   const [envoi, setEnvoi] = useState(false);
 
   const envoyer = async () => {
     if (immatriculation.trim().length < 3) return showToast(tr('Indiquez la plaque d’immatriculation.'), 'warning');
+    if (!recto || !verso) return showToast(tr("Photographiez le recto ET le verso de votre pièce d'identité."), 'warning');
+    const fd = new FormData();
+    fd.append('vehicule', vehicule);
+    fd.append('immatriculation', immatriculation.trim().toUpperCase());
+    fd.append('zone', zone);
+    fd.append('piece_identite_recto', fichier(recto, 'recto'));
+    fd.append('piece_identite_verso', fichier(verso, 'verso'));
     setEnvoi(true);
     try {
-      await api.post('/commerce/livreurs/moi/', { vehicule, immatriculation: immatriculation.trim().toUpperCase(), zone });
+      await api.post('/commerce/livreurs/moi/', fd, multipart);
       showToast(tr('Inscription envoyée : un administrateur va la vérifier.'), 'success');
       onInscrit();
     } catch (err) {
@@ -43,19 +108,58 @@ function Inscription({ onInscrit }) {
       <Puces options={VEHICULES} valeur={vehicule} onChange={setVehicule} />
       <Champ label={tr('Immatriculation')} value={immatriculation} onChangeText={setImmatriculation} autoCapitalize="characters" placeholder={tr('TG-1234-AB')} />
       <Champ label={tr('Quartiers où vous travaillez')} value={zone} onChangeText={setZone} placeholder={tr('Bè, Tokoin, Adidogomé…')} />
+      <PiecesIdentite recto={recto} verso={verso} setRecto={setRecto} setVerso={setVerso} />
       <Bouton titre={tr('Devenir livreur')} icone="bicycle" onPress={envoyer} chargement={envoi} />
     </>
   );
 }
 
-function CarteCourse({ c, onAction, disponible }) {
+/** Après un refus : motif et nouvel envoi des photos. */
+function RenvoiDocuments({ livreur, onEnvoye }) {
+  const { showToast } = useNotification();
+  const [recto, setRecto] = useState(null);
+  const [verso, setVerso] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+
+  const envoyer = async () => {
+    if (!recto || !verso) return showToast(tr("Photographiez le recto ET le verso de votre pièce d'identité."), 'warning');
+    const fd = new FormData();
+    fd.append('piece_identite_recto', fichier(recto, 'recto'));
+    fd.append('piece_identite_verso', fichier(verso, 'verso'));
+    setEnvoi(true);
+    try {
+      await api.patch('/commerce/livreurs/moi/', fd, multipart);
+      showToast(tr('Documents envoyés : un administrateur va les vérifier.'), 'success');
+      onEnvoye();
+    } catch (err) {
+      showToast(erreurApi(err), 'error');
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <>
+      <Vide icone="alert-circle-outline" texte={tr('Votre inscription a été refusée. Motif : {0}', [livreur.motif_refus || '—'])} />
+      <PiecesIdentite recto={recto} verso={verso} setRecto={setRecto} setVerso={setVerso} />
+      <Bouton titre={tr('Renvoyer mes documents')} icone="send" onPress={envoyer} chargement={envoi} />
+    </>
+  );
+}
+
+function CarteCourse({ c, onAction, onItineraire, disponible }) {
   const { theme } = useTheme();
-  const [code, setCode] = useState('');
   const [texte, couleur] = STATUTS_COURSE[c.statut] || STATUTS_COURSE.en_attente;
+  const estCommande = c.type === 'commande';
+  const versDepart = c.statut === 'acceptee';
+
   return (
     <Carte>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ color: theme.primary, fontWeight: '900', fontSize: 17 }}>{fcfa(c.prix)}</Text>
+        <View>
+          <Text style={{ color: theme.primary, fontWeight: '900', fontSize: 17 }}>{fcfa(c.prix)}</Text>
+          <Text style={{ color: theme.textSub, fontSize: 11 }}>{c.reference}</Text>
+        </View>
         {disponible ? (
           <Text style={{ color: theme.textSub, fontSize: 12 }}>{c.distance_livreur_km != null ? tr('à {0} km de vous', [c.distance_livreur_km]) : ''}</Text>
         ) : (
@@ -63,30 +167,54 @@ function CarteCourse({ c, onAction, disponible }) {
         )}
       </View>
       <Text style={{ color: theme.textMain, fontWeight: '700' }}>{c.description}</Text>
-      <Ligne icone="storefront-outline">{tr('Récupérer :')} {c.adresse_depart}</Ligne>
+      <Ligne icone="storefront-outline">
+        {tr('Récupérer :')} {estCommande && c.depart?.nom ? `${c.depart.nom} — ` : ''}{c.adresse_depart}
+      </Ligne>
       <Ligne icone="home-outline">{tr('Livrer :')} {c.adresse_arrivee} ({c.distance_km} {tr('km)')}</Ligne>
-      {c.telephone_destinataire ? (
-        <Bouton titre={tr('Appeler le destinataire')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.telephone_destinataire}`)} />
-      ) : null}
+
+      {/* Se rendre au point de récupération, puis au destinataire */}
       {!disponible && ['acceptee', 'recuperee'].includes(c.statut) && (
-        <Bouton
-          titre={tr('Itinéraire')}
-          icone="navigate"
-          variante="clair"
-          style={{ paddingVertical: 10 }}
-          onPress={() => {
-            const cible = c.statut === 'acceptee' ? [c.latitude_depart, c.longitude_depart] : [c.latitude_arrivee, c.longitude_arrivee];
-            Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${cible[0]},${cible[1]}`);
-          }}
-        />
-      )}
-      {disponible && <Bouton titre={tr('Accepter la course')} icone="checkmark" onPress={() => onAction(c, 'accepter')} />}
-      {c.statut === 'acceptee' && !disponible && <Bouton titre={tr('J’ai récupéré l’objet')} onPress={() => onAction(c, 'recuperer')} />}
-      {c.statut === 'recuperee' && (
-        <View style={{ gap: 8 }}>
-          <Champ label={tr('Code donné par le destinataire')} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={4} />
-          <Bouton titre={tr('Confirmer la livraison')} onPress={() => onAction(c, 'livrer', { code })} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Bouton
+            titre={versDepart ? tr('Aller récupérer') : tr('Aller livrer')}
+            icone="navigate"
+            style={{ flex: 1, paddingVertical: 10 }}
+            onPress={() =>
+              onItineraire(
+                versDepart
+                  ? { latitude: c.latitude_depart, longitude: c.longitude_depart, nom: c.depart?.nom || tr('Point de récupération'), adresse: c.adresse_depart, telephone: c.depart?.telephone }
+                  : { latitude: c.latitude_arrivee, longitude: c.longitude_arrivee, nom: tr('Destinataire'), adresse: c.adresse_arrivee, telephone: c.telephone_destinataire }
+              )
+            }
+          />
+          {versDepart && c.depart?.telephone ? (
+            <Bouton titre={tr('Boutique')} icone="call" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.depart.telephone}`)} />
+          ) : null}
+          {!versDepart && c.telephone_destinataire ? (
+            <Bouton titre={tr('Destinataire')} icone="call" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.telephone_destinataire}`)} />
+          ) : null}
         </View>
+      )}
+
+      {disponible && <Bouton titre={tr('Accepter la course')} icone="checkmark" onPress={() => onAction(c, 'accepter')} />}
+
+      {/* Récupération : commande en boutique → la boutique vérifie le code du livreur */}
+      {!disponible && versDepart && estCommande && c.code_recuperation && (
+        <CodeRemise libelle={tr('Montrez ce code à la boutique pour récupérer la commande')} code={c.code_recuperation} type={TYPES_CODE.RECUPERATION} reference={c.reference} />
+      )}
+      {!disponible && versDepart && !estCommande && (
+        <Bouton titre={tr('J’ai récupéré l’objet')} onPress={() => onAction(c, 'recuperer')} />
+      )}
+
+      {/* Livraison : code du destinataire, tapé ou scanné */}
+      {c.statut === 'recuperee' && (
+        <SaisieCode
+          label={tr('Code du destinataire (tapez-le ou scannez son QR code)')}
+          type={TYPES_CODE.LIVRAISON}
+          reference={c.reference}
+          titreBouton={tr('Confirmer la livraison')}
+          onValider={(code) => onAction(c, 'livrer', { code })}
+        />
       )}
     </Carte>
   );
@@ -99,6 +227,7 @@ export default function EspaceLivreurScreen({ navigation }) {
   const [disponibles, setDisponibles] = useState([]);
   const [miennes, setMiennes] = useState([]);
   const [rafraichir, setRafraichir] = useState(false);
+  const [destination, setDestination] = useState(null);
 
   const charger = useCallback(async () => {
     try {
@@ -159,40 +288,50 @@ export default function EspaceLivreurScreen({ navigation }) {
     );
   }
 
+  let contenu;
+  if (!livreur) contenu = <Inscription onInscrit={charger} />;
+  else if (livreur.statut === 'refuse') contenu = <RenvoiDocuments livreur={livreur} onEnvoye={charger} />;
+  else if (livreur.statut === 'suspendu') {
+    contenu = <Vide icone="ban-outline" texte={tr('Votre compte livreur est suspendu. Motif : {0}', [livreur.motif_refus || '—'])} />;
+  } else if (livreur.statut !== 'valide') {
+    contenu = <Vide icone="hourglass-outline" texte={tr('Inscription en cours de vérification. Vous serez prévenu dès qu’elle sera validée.')} />;
+  } else {
+    contenu = (
+      <>
+        <Carte style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.textMain, fontWeight: '800' }}>{livreur.disponible ? tr('Disponible') : tr('Indisponible')}</Text>
+            <Text style={{ color: theme.textSub, fontSize: 12 }}>{livreur.disponible ? tr('Vous voyez les courses à moins de 15 km.') : tr('Activez pour recevoir des courses.')}</Text>
+          </View>
+          <Switch value={livreur.disponible} onValueChange={basculer} trackColor={{ true: theme.primary }} />
+        </Carte>
+
+        {miennes.length > 0 && <Titre>{tr('Mes courses en cours')}</Titre>}
+        {miennes.map((c) => <CarteCourse key={c.id} c={c} onAction={action} onItineraire={setDestination} />)}
+
+        {livreur.disponible && (
+          <>
+            <Titre sous={tr('Payées par le destinataire à la livraison')}>{tr('Courses proches')}</Titre>
+            {!disponibles.length ? (
+              <Vide icone="bicycle-outline" texte={tr('Aucune course autour de vous pour le moment. Tirez vers le bas pour actualiser.')} />
+            ) : (
+              disponibles.map((c) => <CarteCourse key={c.id} c={c} onAction={action} onItineraire={setDestination} disponible />)
+            )}
+          </>
+        )}
+      </>
+    );
+  }
+
   return (
     <Ecran navigation={navigation} titre={tr('Espace livreur')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
-      {!livreur ? (
-        <Inscription onInscrit={charger} />
-      ) : livreur.statut !== 'valide' ? (
-        <Vide
-          icone={livreur.statut === 'suspendu' ? 'ban-outline' : 'hourglass-outline'}
-          texte={livreur.statut === 'suspendu' ? tr('Votre compte livreur est suspendu. Contactez le support.') : tr('Inscription en cours de vérification. Vous serez prévenu dès qu’elle sera validée.')}
-        />
-      ) : (
-        <>
-          <Carte style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.textMain, fontWeight: '800' }}>{livreur.disponible ? tr('Disponible') : tr('Indisponible')}</Text>
-              <Text style={{ color: theme.textSub, fontSize: 12 }}>{livreur.disponible ? tr('Vous voyez les courses à moins de 15 km.') : tr('Activez pour recevoir des courses.')}</Text>
-            </View>
-            <Switch value={livreur.disponible} onValueChange={basculer} trackColor={{ true: theme.primary }} />
-          </Carte>
-
-          {miennes.length > 0 && <Titre>{tr('Mes courses en cours')}</Titre>}
-          {miennes.map((c) => <CarteCourse key={c.id} c={c} onAction={action} />)}
-
-          {livreur.disponible && (
-            <>
-              <Titre sous={tr('Payées par le destinataire à la livraison')}>{tr('Courses proches')}</Titre>
-              {!disponibles.length ? (
-                <Vide icone="bicycle-outline" texte={tr('Aucune course autour de vous pour le moment. Tirez vers le bas pour actualiser.')} />
-              ) : (
-                disponibles.map((c) => <CarteCourse key={c.id} c={c} onAction={action} disponible />)
-              )}
-            </>
-          )}
-        </>
-      )}
+      {contenu}
+      <GPSNavigationModal destination={destination} onClose={() => setDestination(null)} />
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  piece: { width: '100%', aspectRatio: 1.58, borderRadius: 12 },
+  vide: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
+});

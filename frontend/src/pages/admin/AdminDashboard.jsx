@@ -42,6 +42,7 @@ const QUICK_LINKS = [
   { to:'/admin/all-ateliers',     icon:'geo-alt-fill',     label:'Ateliers',      desc:'Localisations',             color:'#14b8a6', bg:'#ccfbf1' },
   { to:'/admin/all-signalements', icon:'exclamation-octagon-fill', label:'Signalements', desc:'Signalements clients',    color:'#ef4444', bg:'#fee2e2' },
   { to:'/admin/all-kyc',          icon:'patch-check-fill',  label:'Dossiers KYC',  desc:'Vérification prestataires', color:'#0ea5e9', bg:'#f0f9ff' },
+  { to:'/admin/livreurs',          icon:'bicycle',           label:'Livreurs',      desc:'Vérification des zémidjans', color:'#10b981', bg:'#f0fdf4' },
   { to:'/admin/all-litiges',      icon:'shield-exclamation', label:'Litiges',       desc:'Arbitrage & remboursements', color:'#dc2626', bg:'#fef2f2' },
   { to:'/admin/retraits',         icon:'cash-stack',          label:'Retraits',      desc:'Demandes de retrait',        color:'#10b981', bg:'#d1fae5' },
 ];

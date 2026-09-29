@@ -36,8 +36,8 @@ import {
   extractList,
   apiError,
 } from '../../utils/reservation';
-
 import { tr } from '../../i18n';
+
 // Guide de découverte côté prestataire
 const ETAPES_PRESTATAIRE = [
   { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
@@ -134,6 +134,7 @@ export default function DashboardScreen({ navigation }) {
   // KYC
   const [showKyc, setShowKyc] = useState(false);
   const [kycIdentite, setKycIdentite] = useState(null);
+  const [kycVerso, setKycVerso] = useState(null);
   const [kycCertif, setKycCertif] = useState(null);
   const [kycUploading, setKycUploading] = useState(false);
 
@@ -380,19 +381,21 @@ export default function DashboardScreen({ navigation }) {
   };
 
   const handleKycSubmit = async () => {
-    if (!kycIdentite && !kycCertif) {
-      showToast(tr('Ajoutez au moins votre pièce d\'identité.'), 'warning');
+    if (!kycIdentite || !kycVerso) {
+      showToast(tr("Photographiez le recto ET le verso de votre pièce d'identité."), 'warning');
       return;
     }
     setKycUploading(true);
     try {
       const data = new FormData();
-      if (kycIdentite) data.append('document_identite', toUpload(kycIdentite, 'identite'));
+      data.append('document_identite', toUpload(kycIdentite, 'identite_recto'));
+      data.append('document_identite_verso', toUpload(kycVerso, 'identite_verso'));
       if (kycCertif) data.append('document_certification', toUpload(kycCertif, 'certification'));
       const res = await api.post('/prestataires/soumettre_kyc/', data, { headers: { 'Content-Type': 'multipart/form-data' } });
       setKycVerif(res.data?.statut_verification || 'en_cours');
       setShowKyc(false);
       setKycIdentite(null);
+      setKycVerso(null);
       setKycCertif(null);
       showToast(tr('Dossier KYC soumis ! En attente de validation (24-48h).'), 'success');
     } catch (e) {
@@ -1026,7 +1029,8 @@ export default function DashboardScreen({ navigation }) {
               {tr('Votre dossier sera examiné dans les 24-48h. Vous recevrez une notification dès la validation.')}
             </Text>
             {[
-              { label: tr('Pièce d\'identité (CNI, Passeport) *'), value: kycIdentite, setter: setKycIdentite, color: '#3b82f6' },
+              { label: tr("Pièce d'identité — RECTO *"), value: kycIdentite, setter: setKycIdentite, color: '#3b82f6' },
+              { label: tr("Pièce d'identité — VERSO *"), value: kycVerso, setter: setKycVerso, color: '#3b82f6' },
               { label: tr('Diplôme / Attestation (optionnel)'), value: kycCertif, setter: setKycCertif, color: '#10b981' },
             ].map((doc) => (
               <View key={doc.label} style={{ marginBottom: 14 }}>

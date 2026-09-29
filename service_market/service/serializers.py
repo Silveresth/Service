@@ -6,12 +6,17 @@ from .utils import check_email_existence
 
 class CompteSerializer(serializers.ModelSerializer):
     client_abonnement = serializers.SerializerMethodField()
+    reference = serializers.SerializerMethodField()
 
     class Meta:
         model = Compte
-        fields = ['id', 'username', 'email', 'first_name', 'last_name',
+        fields = ['id', 'reference', 'username', 'email', 'first_name', 'last_name',
                   'telephone', 'adresse', 'type_compte', 'is_staff', 'is_active', 'date_joined',
                   'client_abonnement', 'photo_profil', 'telephone_verifie']
+
+    def get_reference(self, obj):
+        from .utils import reference
+        return reference('CPT', obj.pk)
         read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active', 'telephone_verifie']
 
     def get_client_abonnement(self, obj):
@@ -183,6 +188,7 @@ class PrestataireSerializer(serializers.ModelSerializer):
     abonnements_payes = serializers.SerializerMethodField()
     badges = serializers.SerializerMethodField()
     document_identite_url = serializers.SerializerMethodField()
+    document_identite_verso_url = serializers.SerializerMethodField()
     document_certification_url = serializers.SerializerMethodField()
 
     class Meta:
@@ -191,14 +197,23 @@ class PrestataireSerializer(serializers.ModelSerializer):
                   'services_count', 'note_moyenne', 'reservations_count', 'statut_activite', 'portfolio',
                   'type_abonnement', 'date_expiration_abonnement',
                   'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges',
-                  'statut_verification', 'document_identite', 'document_identite_url', 'document_certification', 'document_certification_url',
+                  'statut_verification', 'motif_rejet_kyc', 'document_identite', 'document_identite_url',
+                  'document_identite_verso', 'document_identite_verso_url', 'document_certification', 'document_certification_url',
                   'type_lieu', 'nom_atelier', 'adresse', 'ville', 'jours_travail', 'moyen_transport', 'annees_experience']
         # SÉCURITÉ : ces champs ne sont modifiables que par le backend (paiements,
         # abonnements, validation KYC par un admin). Sans cela, un prestataire
         # pouvait faire PATCH /prestataire/profil/ {"solde": 1000000} puis retirer l'argent.
         read_only_fields = ['solde', 'type_abonnement', 'date_expiration_abonnement',
                             'abonnement_paye_type', 'abonnement_paye_expiration',
-                            'statut_verification', 'document_identite', 'document_certification']
+                            'statut_verification', 'motif_rejet_kyc', 'document_identite', 'document_identite_verso',
+                            'document_certification']
+
+    def get_document_identite_verso_url(self, obj):
+        if not obj.document_identite_verso:
+            return None
+        url = obj.document_identite_verso.url
+        request = self.context.get('request')
+        return url if url.startswith('http') or not request else request.build_absolute_uri(url)
 
     def get_abonnements_payes(self, obj):
         from django.utils import timezone
@@ -775,10 +790,11 @@ class ReservationSerializer(serializers.ModelSerializer):
     audio_url   = serializers.SerializerMethodField()
 
     paiement_details = PaiementSerializer(source='paiement', read_only=True)
+    reference = serializers.SerializerMethodField()
 
     class Meta:
         model = Reservation
-        fields = ['id', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'latitude_live', 'longitude_live', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
+        fields = ['id', 'reference', 'date_res', 'date_debut', 'lieu', 'latitude', 'longitude', 'latitude_live', 'longitude_live', 'notes', 'statut', 'type_demande', 'client_se_deplace', 'montant', 'confirmation', 'prix_fixe',
                   'moyen_paiement',
                   'service', 'service_id', 'client', 'paiement_id', 'paiement_details', 'evaluation_id',
                   'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
@@ -790,6 +806,10 @@ class ReservationSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'date_res', 'confirmation', 'statut', 'montant', 'prix_fixe',
                             'litige_motif', 'litige_description', 'litige_auteur', 'date_litige',
                             'latitude_live', 'longitude_live', 'montant_declare_client', 'ecart_prix_signale']
+
+    def get_reference(self, obj):
+        from .utils import reference
+        return reference('RES', obj.pk)
 
     def get_paiement_id(self, obj):
         return obj.paiement.id if obj.paiement else None

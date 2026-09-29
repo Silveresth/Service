@@ -107,7 +107,7 @@ class SmsTests(Base):
         self.assertIn('1. ', texte)
         self.assertNotIn('9100000', texte)  # jamais le numéro de l'artisan
         r = self.sms('RESERVER 1')
-        self.assertIn('Demande n', r.content.decode())
+        self.assertIn('Demande RES-', r.content.decode())
         resa = Reservation.objects.get(client=Client.objects.get(user=self.u_client))
         self.assertEqual(resa.statut, 'en_attente')
 
@@ -116,3 +116,20 @@ class SmsTests(Base):
         r = self.sms('RESERVER 1', de='+22899999999')
         self.assertIn('aucun compte', r.content.decode())
         self.assertFalse(Reservation.objects.exists())
+
+
+class KycTests(Base):
+    def test_pas_d_auto_verification_et_recto_verso_obligatoires(self):
+        prest = self.artisans[0]
+        self.client.force_authenticate(prest.user)
+        # Recto seul : refusé
+        r = self.client.post('/api/prestataires/soumettre_kyc/', {'document_identite': image()}, format='multipart')
+        self.assertEqual(r.status_code, 400)
+        # Une application qui prétend avoir vérifié l'identité n'obtient PAS le badge
+        r = self.client.post('/api/prestataires/soumettre_kyc/', {
+            'document_identite': image(), 'document_identite_verso': image(),
+            'liveness_verified': 'true', 'biometric_confidence_score': '99'}, format='multipart')
+        self.assertEqual(r.status_code, 200, r.data)
+        prest.refresh_from_db()
+        self.assertEqual(prest.statut_verification, 'en_cours')
+        self.assertTrue(prest.document_identite_verso)

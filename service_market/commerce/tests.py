@@ -6,6 +6,8 @@ from service.models import Compte
 from .models import Boutique, Commande, Course, Livreur, Produit
 from .tarifs import prix_course
 
+from service.tests_devis_sms import image
+
 LOME = {'latitude': '6.137800', 'longitude': '1.212500'}
 BE = {'latitude': '6.150000', 'longitude': '1.240000'}
 
@@ -95,7 +97,14 @@ class CommerceTests(APITestCase):
         # Le livreur attribué voit le numéro du destinataire (le client), pas avant
         self.assertEqual(r.data['telephone_destinataire'], self.client_u.telephone)
         self.assertIsNone(dispo[0].get('telephone_destinataire'))
-        self.client.post(f'/api/commerce/courses/{course.id}/recuperer/')
+        # Le livreur ne peut pas déclarer seul la récupération d'une commande : la boutique vérifie son code
+        self.assertEqual(self.client.post(f'/api/commerce/courses/{course.id}/recuperer/').status_code, 400)
+        code_livreur = r.data['code_recuperation']
+        self.assertIsNotNone(code_livreur)
+        self.client.force_authenticate(self.vendeur)
+        self.assertEqual(self.client.post(f"/api/commerce/commandes/{cmd['id']}/remettre-livreur/", {'code': 'xxxx'}).status_code, 400)
+        self.assertEqual(self.client.post(f"/api/commerce/commandes/{cmd['id']}/remettre-livreur/", {'code': code_livreur}).status_code, 200)
+        self.client.force_authenticate(zem)
         self.assertEqual(self.client.post(f'/api/commerce/courses/{course.id}/livrer/', {'code': 'xxxx'}).status_code, 400)
         r = self.client.post(f'/api/commerce/courses/{course.id}/livrer/', {'code': course.code_livraison})
         self.assertEqual(r.data['statut'], 'livree')
@@ -124,6 +133,41 @@ class CommerceTests(APITestCase):
     def test_livreur_non_valide_ne_peut_pas_se_rendre_disponible(self):
         zem = compte('zem2')
         self.client.force_authenticate(zem)
-        self.assertEqual(self.client.post('/api/commerce/livreurs/moi/', {'immatriculation': 'TG-9'}).status_code, 201)
+        # Pièce d'identité recto ET verso obligatoires
+        self.assertEqual(self.client.post('/api/commerce/livreurs/moi/', {'immatriculation': 'TG-9'}).status_code, 400)
+        r = self.client.post('/api/commerce/livreurs/moi/', {'immatriculation': 'TG-9', 'piece_identite_recto': image(),
+                                                             'piece_identite_verso': image()}, format='multipart')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertTrue(r.data['livreur']['documents_envoyes'])
+        self.assertNotIn('piece_identite_recto_url', r.data['livreur'])  # jamais renvoyées au public
         r = self.client.patch('/api/commerce/livreurs/moi/', {'disponible': True}, format='json')
         self.assertEqual(r.status_code, 403)
+
+    def test_admin_verifie_les_livreurs(self):
+        zem = compte('zem3')
+        livreur = Livreur.objects.create(compte=zem, immatriculation='TG-3')
+        admin = compte('adm')
+        admin.is_staff = True
+        admin.save()
+        self.client.force_authenticate(zem)
+        self.assertEqual(self.client.get('/api/admin/livreurs/').status_code, 403)
+        self.client.force_authenticate(admin)
+        # Sans documents : validation impossible
+        self.assertEqual(self.client.post(f'/api/admin/{livreur.id}/valider-livreur/').status_code, 400)
+        self.client.post(f'/api/admin/{livreur.id}/rejeter-livreur/', {'motif': 'Photo floue'}, format='json')
+        livreur.refresh_from_db()
+        self.assertEqual((livreur.statut, livreur.motif_refus), ('refuse', 'Photo floue'))
+        # Nouvel envoi des documents : repasse en attente, puis validation
+        self.client.force_authenticate(zem)
+        self.client.patch('/api/commerce/livreurs/moi/', {'piece_identite_recto': image(), 'piece_identite_verso': image()}, format='multipart')
+        livreur.refresh_from_db()
+        self.assertEqual(livreur.statut, 'en_attente')
+        self.client.force_authenticate(admin)
+        liste = self.client.get('/api/admin/livreurs/', {'statut': 'en_attente'}).data
+        self.assertTrue(liste[0]['piece_identite_recto_url'])
+        self.assertEqual(self.client.post(f'/api/admin/{livreur.id}/valider-livreur/').status_code, 200)
+
+    def test_reference_ne_revele_pas_le_numero(self):
+        cmd = self.commander().data
+        self.assertTrue(cmd['reference'].startswith('CMD-'))
+        self.assertNotIn(str(cmd['id']), cmd['reference'][4:] if len(str(cmd['id'])) > 2 else '')

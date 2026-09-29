@@ -134,8 +134,16 @@ class Prestataire(models.Model):
         upload_to='kyc/identite/',
         blank=True,
         null=True,
-        help_text="Pièce d'identité (CNI, Passeport, etc.)"
+        help_text="Pièce d'identité — RECTO (CNI, Passeport, etc.)"
     )
+    document_identite_verso = models.ImageField(
+        upload_to='kyc/identite/',
+        blank=True,
+        null=True,
+        help_text="Pièce d'identité — VERSO"
+    )
+    motif_rejet_kyc = models.CharField(max_length=255, blank=True, default='',
+                                       help_text="Motif du dernier refus du dossier (affiché au prestataire)")
     document_certification = models.ImageField(
         upload_to='kyc/certifs/',
         blank=True,

@@ -257,7 +257,7 @@ export default function AdminAllLitiges() {
                   <tbody>
                     {litiges.map((l) => (
                       <tr key={l.id}>
-                        <td><strong>#{l.id}</strong></td>
+                        <td><strong>{l.reference}</strong></td>
                         <td><strong>{l.service_nom || "—"}</strong></td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{l.client_nom}</div>
@@ -326,7 +326,7 @@ export default function AdminAllLitiges() {
             <div className="modal-header-custom" style={{ background: "linear-gradient(135deg,#ef4444,#dc2626)", color: "white" }}>
               <h3 style={{ margin: 0, fontSize: "1.1rem", color: "white" }}>
                 <i className="bi bi-shield-exclamation me-2"></i>
-                Detail du litige — Reservation #{detailModal.id}
+                Detail du litige — Réservation {detailModal.reference}
               </h3>
               <button onClick={() => setDetailModal(null)} style={{ background: "none", border: "none", fontSize: "1.5rem", cursor: "pointer", color: "white" }}>×</button>
             </div>
@@ -383,7 +383,7 @@ export default function AdminAllLitiges() {
             <div className="modal-header-custom" style={{ background: "linear-gradient(135deg,#1e293b,#334155)", color: "white" }}>
               <h3 style={{ margin: 0, fontSize: "1.1rem", color: "white" }}>
                 <i className="bi bi-hammer me-2"></i>
-                Arbitrer — Reservation #{arbitrageModal.id}
+                Arbitrer — Réservation {arbitrageModal.reference}
               </h3>
               <button onClick={() => setArbitrageModal(null)} style={{ background: "none", border: "none", fontSize: "1.5rem", cursor: "pointer", color: "white" }}>×</button>
             </div>

@@ -17,6 +17,7 @@ import json
 import requests
 from django.conf import settings
 import logging
+from ..utils import reference
 logger = logging.getLogger(__name__)
 from django.views.decorators.csrf import csrf_exempt
 from django.shortcuts import get_object_or_404
@@ -360,6 +361,7 @@ class AdminViewSet(viewsets.ViewSet):
         try:
             prestataire = Prestataire.objects.get(pk=pk)
             prestataire.statut_verification = 'rejete'
+            prestataire.motif_rejet_kyc = str(motif)[:255]
             prestataire.save()
             create_notification(
                 prestataire.user,
@@ -369,6 +371,48 @@ class AdminViewSet(viewsets.ViewSet):
             return Response({'ok': True, 'message': 'KYC rejeté', 'statut_verification': 'rejete'})
         except Prestataire.DoesNotExist:
             return Response({'error': 'Prestataire introuvable'}, status=404)
+
+    # ── Admin : vérification des livreurs (pièce d'identité recto / verso) ────
+    @action(detail=False, methods=['get'], url_path='livreurs')
+    def livreurs(self, request):
+        """Livreurs inscrits (filtre ?statut=en_attente|valide|refuse|suspendu), avec leurs documents."""
+        from commerce.models import Livreur
+        from commerce.serializers import LivreurAdminSerializer
+        qs = Livreur.objects.select_related('compte').order_by('-date_inscription')
+        statut = request.query_params.get('statut')
+        if statut:
+            qs = qs.filter(statut=statut)
+        return Response(LivreurAdminSerializer(qs[:200], many=True, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], url_path='valider-livreur')
+    def valider_livreur(self, request, pk=None):
+        from commerce.models import Livreur
+        livreur = Livreur.objects.filter(pk=pk).select_related('compte').first()
+        if not livreur:
+            return Response({'error': 'Livreur introuvable.'}, status=404)
+        if not (livreur.piece_identite_recto and livreur.piece_identite_verso):
+            return Response({'error': "Le livreur n'a pas envoyé le recto et le verso de sa pièce d'identité."}, status=400)
+        livreur.statut = 'valide'
+        livreur.motif_refus = ''
+        livreur.save(update_fields=['statut', 'motif_refus'])
+        create_notification(livreur.compte, 'Votre compte livreur est validé : activez votre disponibilité pour recevoir des courses.', 'systeme')
+        return Response({'ok': True, 'statut': 'valide'})
+
+    @action(detail=True, methods=['post'], url_path='rejeter-livreur')
+    def rejeter_livreur(self, request, pk=None):
+        from commerce.models import Livreur
+        livreur = Livreur.objects.filter(pk=pk).select_related('compte').first()
+        if not livreur:
+            return Response({'error': 'Livreur introuvable.'}, status=404)
+        suspendre = request.data.get('suspendre') in (True, 'true', '1', 1)
+        motif = str(request.data.get('motif') or 'Documents illisibles ou non valides.')[:255]
+        livreur.statut = 'suspendu' if suspendre else 'refuse'
+        livreur.motif_refus = motif
+        livreur.disponible = False
+        livreur.save(update_fields=['statut', 'motif_refus', 'disponible'])
+        create_notification(livreur.compte, (f"Votre compte livreur a été suspendu. Motif : {motif}" if suspendre
+                                             else f"Votre inscription livreur a été refusée. Motif : {motif}"), 'systeme')
+        return Response({'ok': True, 'statut': livreur.statut})
 
     # ── Admin: Gestion des Litiges (Escrow / Dispute Resolution) ────
 
@@ -385,6 +429,7 @@ class AdminViewSet(viewsets.ViewSet):
             paiement = r.paiement
             data.append({
                 'id': r.id,
+                'reference': reference('RES', r.pk),
                 'service_nom': r.service.nom if r.service else '',
                 'prestataire_nom': (
                     r.service.prestataire.user.get_full_name() or
@@ -437,7 +482,7 @@ class AdminViewSet(viewsets.ViewSet):
                 # Notifier le prestataire
                 create_notification(
                     reservation.service.prestataire.user,
-                    f"Litige sur la réservation #{reservation.id} résolu en faveur du client. Motif : {decision_note}",
+                    f"Litige sur la réservation {reference('RES', reservation.pk)} résolu en faveur du client. Motif : {decision_note}",
                     "systeme"
                 )
             return Response({'ok': True, 'message': 'Litige résolu – remboursement client initié.', 'statut': 'annulee'})
@@ -478,7 +523,7 @@ class AdminViewSet(viewsets.ViewSet):
                 # Notifier le client
                 create_notification(
                     reservation.client.user,
-                    f"Litige sur la réservation #{reservation.id} résolu en faveur du prestataire. Motif : {decision_note}",
+                    f"Litige sur la réservation {reference('RES', reservation.pk)} résolu en faveur du prestataire. Motif : {decision_note}",
                     "systeme"
                 )
             return Response({'ok': True, 'message': 'Litige résolu – fonds libérés au prestataire.', 'statut': 'terminee'})
@@ -812,7 +857,8 @@ def rapport_pdf_admin(request):
     except ImportError as e:
         return Response(
             {
-                'message': 'reportlab non installé (ou dépendance manquante). Installe : pip install reportlab',
+                'message': 'reportlab non installé (ou dépendance manquante). Installe : pip install reportlab',
+
                 'data': {
                     'mois': mois_nom,
                     'annee': annee,
@@ -827,7 +873,8 @@ def rapport_pdf_admin(request):
     except Exception as e:
         return Response(
             {
-                'message': 'Erreur de génération PDF.',
+                'message': 'Erreur de génération PDF.',
+
                 'data': {
                     'mois': mois_nom,
                     'annee': annee,

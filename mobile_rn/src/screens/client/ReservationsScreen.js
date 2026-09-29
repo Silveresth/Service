@@ -863,7 +863,7 @@ export default function ReservationsScreen({ navigation }) {
                   <View>
                     <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Détails de la réservation')}</Text>
                     <Text style={{ color: theme.textSub, fontSize: 12 }}>
-                      {tr('Réf : RES-')}{String(selected.id).padStart(5, '0')}
+                      {tr('Réf :')} {selected.reference}
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => setSelectedId(null)}>

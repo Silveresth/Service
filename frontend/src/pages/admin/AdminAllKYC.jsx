@@ -207,16 +207,24 @@ export default function AdminAllKYC() {
                         </td>
                         <td>{getStatusBadge(k.statut_verification)}</td>
                         <td>
-                          {k.document_identite_url ? (
-                            <button 
-                              onClick={() => setSelectedKyc({ type: "Pièce d'Identité", url: k.document_identite_url })}
-                              className="btn-outline-primary-custom btn-sm-custom"
-                              style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-                            >
-                              <i className="bi bi-eye"></i> Voir CNI/Passeport
-                            </button>
-                          ) : (
-                            <span className="text-muted" style={{ fontSize: '0.85rem' }}>Non fourni</span>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {[['Recto', k.document_identite_url], ['Verso', k.document_identite_verso_url]].map(([face, url]) =>
+                              url ? (
+                                <button
+                                  key={face}
+                                  onClick={() => setSelectedKyc({ type: `Pièce d'identité — ${face}`, url })}
+                                  className="btn-outline-primary-custom btn-sm-custom"
+                                  style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                                >
+                                  <i className="bi bi-eye"></i> {face}
+                                </button>
+                              ) : (
+                                <span key={face} className="text-muted" style={{ fontSize: '0.85rem' }}>{face} manquant</span>
+                              )
+                            )}
+                          </div>
+                          {k.motif_rejet_kyc && (
+                            <div style={{ fontSize: '0.75rem', color: '#ef4444', marginTop: 4 }}>Motif : {k.motif_rejet_kyc}</div>
                           )}
                         </td>
                         <td>
@@ -236,6 +244,8 @@ export default function AdminAllKYC() {
                           <div style={{ display: 'flex', gap: 6 }}>
                             {k.statut_verification !== 'verifie' && (
                               <button
+                                disabled={!k.document_identite_url || !k.document_identite_verso_url}
+                                title={!k.document_identite_url || !k.document_identite_verso_url ? 'Recto et verso requis' : ''}
                                 onClick={() => handleApprove(k.id)}
                                 className="btn-primary-custom btn-sm-custom"
                                 style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#10b981', border: 'none' }}

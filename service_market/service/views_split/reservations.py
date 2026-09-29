@@ -17,6 +17,7 @@ import json
 import requests
 from django.conf import settings
 import logging
+from ..utils import reference
 logger = logging.getLogger(__name__)
 from django.views.decorators.csrf import csrf_exempt
 from django.shortcuts import get_object_or_404
@@ -200,7 +201,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
             from ..models import Administrateur
             for admin_profile in Administrateur.objects.select_related('user'):
                 create_notification(admin_profile.user,
-                                    f"Résa #{instance.id} annulée après paiement : remboursement du client à traiter.",
+                                    f"Résa {reference('RES', instance.pk)} annulée après paiement : remboursement du client à traiter.",
                                     'paiement')
             create_notification(destinataire,
                                 f"La réservation '{instance.service.nom}' a été annulée après paiement. "
@@ -795,7 +796,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
                 for admin in get_user_model().objects.filter(is_staff=True):
                     create_notification(
                         admin,
-                        f"Écart de prix (espèces) sur la réservation #{reservation.id} : prix déclaré "
+                        f"Écart de prix (espèces) sur la réservation {reference('RES', reservation.pk)} : prix déclaré "
                         f"{int(prix_fixe)} FCFA, payé selon le client {montant_paye} FCFA. "
                         f"Commission non perçue estimée : {manque} FCFA.",
                         'paiement')
@@ -908,7 +909,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         for admin_profile in Administrateur.objects.all():
             create_notification(
                 admin_profile.user,
-                f"LITIGE déclaré sur la Résa #{reservation.id} par le {'Client' if is_client else 'Prestataire'}.",
+                f"LITIGE déclaré sur la Résa {reference('RES', reservation.pk)} par le {'Client' if is_client else 'Prestataire'}.",
                 'systeme'
             )
             
@@ -934,12 +935,12 @@ class ReservationViewSet(viewsets.ModelViewSet):
             
             create_notification(
                 reservation.service.prestataire.user,
-                f"Le litige sur la réservation #{reservation.id} a été résolu en votre faveur. Le solde de {reservation.paiement.montant_prestataire} FCFA a été crédité sur votre compte.",
+                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en votre faveur. Le solde de {reservation.paiement.montant_prestataire} FCFA a été crédité sur votre compte.",
                 'paiement'
             )
             create_notification(
                 reservation.client.user,
-                f"Le litige sur la réservation #{reservation.id} a été résolu en faveur du prestataire. Les fonds lui ont été transférés.",
+                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en faveur du prestataire. Les fonds lui ont été transférés.",
                 'systeme'
             )
         else: # rembourser_client
@@ -954,12 +955,12 @@ class ReservationViewSet(viewsets.ModelViewSet):
             
             create_notification(
                 reservation.client.user,
-                f"Le litige sur la réservation #{reservation.id} a été résolu en votre faveur. Un remboursement de {reservation.montant} FCFA a été effectué sur votre Mobile Money.",
+                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en votre faveur. Un remboursement de {reservation.montant} FCFA a été effectué sur votre Mobile Money.",
                 'paiement'
             )
             create_notification(
                 reservation.service.prestataire.user,
-                f"Le litige sur la réservation #{reservation.id} a été résolu en faveur du client. La réservation est annulée et les fonds ont été remboursés.",
+                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en faveur du client. La réservation est annulée et les fonds ont été remboursés.",
                 'systeme'
             )
             

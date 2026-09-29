@@ -2,35 +2,29 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ecran, Carte, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { Ecran, Carte, Bouton, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { CodeRemise, SaisieCode, TYPES_CODE } from '../../components/CodeRemise';
+import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { STATUTS_COMMANDE, STATUTS_COURSE } from './constantes';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 
-function CodeSecret({ libelle, code }) {
+function CarteCommande({ c, role, onAction, onItineraire }) {
   const { theme } = useTheme();
-  return (
-    <View style={{ backgroundColor: theme.primaryGlow, borderRadius: 12, padding: 12, alignItems: 'center' }}>
-      <Text style={{ color: theme.textMuted, fontSize: 12 }}>{tr(libelle)}</Text>
-      <Text style={{ color: theme.primary, fontSize: 28, fontWeight: '900', letterSpacing: 8 }}>{code}</Text>
-    </View>
-  );
-}
-
-function CarteCommande({ c, role, onAction }) {
-  const { theme } = useTheme();
-  const [code, setCode] = useState('');
   const [texte, couleur] = STATUTS_COMMANDE[c.statut] || STATUTS_COMMANDE.en_attente;
   const course = c.course;
+  const b = c.boutique;
+  const boutiqueLocalisee = b?.latitude != null && b?.longitude != null;
 
   return (
     <Carte>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ color: theme.textMain, fontWeight: '800', flex: 1 }}>
-          {role === 'boutique' ? c.client_nom : tr(c.boutique.nom)} {tr('· n°')} {c.id}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: theme.textMain, fontWeight: '800' }}>{role === 'boutique' ? c.client_nom : tr(b.nom)}</Text>
+          <Text style={{ color: theme.textSub, fontSize: 11 }}>{c.reference}</Text>
+        </View>
         <Statut texte={tr(texte)} couleur={couleur} />
       </View>
       {c.lignes.map((l) => (
@@ -42,28 +36,43 @@ function CarteCommande({ c, role, onAction }) {
         {tr('Total')} {fcfa(c.total)}{c.frais_livraison ? tr('(dont livraison {0})', [fcfa(c.frais_livraison)]) : ''}
       </Text>
       <Ligne icone={c.mode === 'livraison' ? 'bicycle' : 'walk-outline'}>
-        {c.mode === 'livraison' ? tr('Livraison : {0}', [c.adresse_livraison || 'position GPS']) : tr('Retrait en boutique')}
+        {c.mode === 'livraison' ? tr('Livraison : {0}', [c.adresse_livraison || tr('position GPS')]) : tr('Retrait en boutique')}
       </Ligne>
       {c.note ? <Ligne icone="chatbox-outline">{c.note}</Ligne> : null}
+
+      {/* Client en retrait : se rendre à la boutique */}
+      {role === 'client' && c.mode === 'retrait' && ['confirmee', 'prete'].includes(c.statut) && (
+        <View style={{ gap: 8 }}>
+          <Ligne icone="location-outline">{b.adresse}</Ligne>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {boutiqueLocalisee && (
+              <Bouton titre={tr('Itinéraire')} icone="navigate" style={{ flex: 1, paddingVertical: 10 }} onPress={() => onItineraire(b)} />
+            )}
+            {b.telephone ? (
+              <Bouton titre={tr('Appeler')} icone="call" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${b.telephone}`)} />
+            ) : null}
+          </View>
+        </View>
+      )}
       {role === 'boutique' && c.client_telephone ? (
         <Bouton titre={tr('Appeler le client')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.client_telephone}`)} />
       ) : null}
 
       {course && (
         <View style={{ gap: 4 }}>
-          <Statut texte={(STATUTS_COURSE[course.statut] || [])[0] || course.statut} couleur={(STATUTS_COURSE[course.statut] || [])[1]} />
+          <Statut texte={tr((STATUTS_COURSE[course.statut] || [])[0] || course.statut)} couleur={(STATUTS_COURSE[course.statut] || [])[1]} />
           {course.livreur ? (
             <Ligne icone="bicycle">{tr(course.livreur.nom)} · {course.livreur.vehicule} {course.livreur.immatriculation}</Ligne>
           ) : null}
         </View>
       )}
 
-      {/* Client : les codes à donner */}
+      {/* Client : les codes à montrer (chiffres ou QR code) */}
       {role === 'client' && c.code_retrait && c.mode === 'retrait' && ['confirmee', 'prete'].includes(c.statut) && (
-        <CodeSecret libelle={tr('Code de retrait à donner à la boutique')} code={c.code_retrait} />
+        <CodeRemise libelle={tr('Code de retrait à donner à la boutique')} code={c.code_retrait} type={TYPES_CODE.RETRAIT} reference={c.reference} />
       )}
       {role === 'client' && course?.code_livraison && ['acceptee', 'recuperee'].includes(course.statut) && (
-        <CodeSecret libelle={tr('Code à donner au livreur à l’arrivée')} code={course.code_livraison} />
+        <CodeRemise libelle={tr('Code à donner au livreur à l’arrivée')} code={course.code_livraison} type={TYPES_CODE.LIVRAISON} reference={course.reference} />
       )}
       {role === 'client' && c.statut === 'en_attente' && (
         <Bouton titre={tr('Annuler la commande')} variante="danger" style={{ paddingVertical: 10 }} onPress={() => onAction(c, 'annuler')} />
@@ -84,10 +93,25 @@ function CarteCommande({ c, role, onAction }) {
         />
       )}
       {role === 'boutique' && c.statut === 'prete' && c.mode === 'retrait' && (
-        <View style={{ gap: 8 }}>
-          <Champ label={tr('Code de retrait donné par le client')} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={4} />
-          <Bouton titre={tr('Remettre la commande')} onPress={() => onAction(c, 'remettre', { code })} />
-        </View>
+        <SaisieCode
+          label={tr('Code de retrait du client (tapez-le ou scannez son QR code)')}
+          type={TYPES_CODE.RETRAIT}
+          reference={c.reference}
+          titreBouton={tr('Remettre la commande')}
+          onValider={(code) => onAction(c, 'remettre', { code })}
+        />
+      )}
+      {role === 'boutique' && c.statut === 'en_livraison' && course?.statut === 'acceptee' && (
+        <SaisieCode
+          label={tr('Code du livreur (tapez-le ou scannez son QR code)')}
+          type={TYPES_CODE.RECUPERATION}
+          reference={course.reference}
+          titreBouton={tr('Remettre au livreur')}
+          onValider={(code) => onAction(c, 'remettre-livreur', { code })}
+        />
+      )}
+      {role === 'boutique' && c.statut === 'en_livraison' && course?.statut === 'en_attente' && (
+        <Ligne icone="time-outline">{tr('Recherche d’un livreur')}</Ligne>
       )}
     </Carte>
   );
@@ -98,6 +122,7 @@ export default function CommandesScreen({ navigation }) {
   const [role, setRole] = useState('client');
   const [commandes, setCommandes] = useState(null);
   const [rafraichir, setRafraichir] = useState(false);
+  const [destination, setDestination] = useState(null);
 
   const charger = useCallback(async () => {
     try {
@@ -117,6 +142,7 @@ export default function CommandesScreen({ navigation }) {
     if (['refuser', 'annuler'].includes(nom) && !(await showConfirm(nom === 'refuser' ? tr('Refuser cette commande ?') : tr('Annuler cette commande ?'), tr('Confirmer')))) return;
     try {
       await api.post(`/commerce/commandes/${c.id}/${nom}/`, donnees);
+      if (nom === 'remettre' || nom === 'remettre-livreur') showToast(tr('Remise confirmée.'), 'success');
       charger();
     } catch (err) {
       showToast(erreurApi(err), 'error');
@@ -139,8 +165,17 @@ export default function CommandesScreen({ navigation }) {
           action={role === 'client' ? <Bouton titre={tr('Voir les matériaux')} variante="clair" onPress={() => navigation.navigate('Materiaux')} /> : null}
         />
       ) : (
-        commandes.map((c) => <CarteCommande key={c.id} c={c} role={role} onAction={action} />)
+        commandes.map((c) => (
+          <CarteCommande
+            key={c.id}
+            c={c}
+            role={role}
+            onAction={action}
+            onItineraire={(b) => setDestination({ latitude: b.latitude, longitude: b.longitude, nom: b.nom, adresse: b.adresse, telephone: b.telephone })}
+          />
+        ))
       )}
+      <GPSNavigationModal destination={destination} onClose={() => setDestination(null)} />
     </Ecran>
   );
 }

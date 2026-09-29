@@ -116,7 +116,7 @@ export default function AdminAllComptes() {
                   <tbody>
                     {comptes.map(c => (
                       <tr key={c.id}>
-                        <td><strong>#{c.id}</strong></td>
+                        <td><strong>{c.reference}</strong></td>
                         <td><strong>{c.username}</strong></td>
                         <td>{c.email || '-'}</td>
                         <td>
