@@ -102,11 +102,17 @@ def appliquer_confirmation_paiement(paiement_id):
                     prestataire.user, f"Votre abonnement {plan.upper()} est activé pour 30 jours.", 'paiement'))
         elif paiement.client_id:
             client = paiement.client
+            if paiement.recompense:
+                # Points de fidélité décomptés une fois le paiement réduit confirmé
+                from ..fidelite import RECOMPENSES_PAR_CODE, depenser
+                recompense = RECOMPENSES_PAR_CODE.get(paiement.recompense)
+                if recompense and not depenser(client, recompense['cout']):
+                    logger.warning('Points insuffisants à la confirmation du paiement %s', paiement.pk)
             client.type_abonnement = 'drive'
             client.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=30)
             client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
             transaction.on_commit(lambda: create_notification(
-                client.user, "Votre Pack Drive est activé pour 30 jours.", 'paiement'))
+                client.user, "Votre Formule Plus est activée pour 30 jours.", 'paiement'))
         return paiement
 
 

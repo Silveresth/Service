@@ -604,6 +604,27 @@ class CompteViewSet(viewsets.ModelViewSet):
         if Paiement.objects.filter(client=client, type_abonnement_vise='drive', statut='pending').exists():
             return Response({'error': 'Un paiement de Pack Drive est déjà en cours de validation.'}, status=400)
 
+        # Récompense de fidélité éventuelle (réduction sur la Formule Plus)
+        from ..fidelite import RECOMPENSES_PAR_CODE, depenser, solde_points
+        code_recompense = str(request.data.get('recompense') or '').strip()
+        recompense = RECOMPENSES_PAR_CODE.get(code_recompense) if code_recompense else None
+        if code_recompense and not recompense:
+            return Response({'error': 'Récompense inconnue.'}, status=400)
+        if recompense and solde_points(client) < recompense['cout']:
+            return Response({'error': 'Pas assez de points de fidélité pour cette récompense.'}, status=400)
+        montant = COUT_PACK_DRIVE * (100 - (recompense['reduction'] if recompense else 0)) // 100
+
+        if recompense and montant == 0:
+            # Formule offerte : points décomptés et formule activée immédiatement, sans paiement
+            if not depenser(client, recompense['cout']):
+                return Response({'error': 'Pas assez de points de fidélité pour cette récompense.'}, status=400)
+            client.type_abonnement = 'drive'
+            client.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=30)
+            client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
+            create_notification(request.user, "Votre Formule Plus offerte est activée pour 30 jours. Merci pour votre fidélité !", 'paiement')
+            request.user.refresh_from_db()
+            return Response(CompteSerializer(request.user, context={'request': request}).data)
+
         telephone = normaliser_telephone_togo(request.data.get('phone_number'))
         reseau = normaliser_reseau(request.data.get('network'))
         if not telephone or not reseau:
@@ -612,9 +633,10 @@ class CompteViewSet(viewsets.ModelViewSet):
         identifier = f"DRV{uuid.uuid4().hex[:16].upper()}"
         with transaction.atomic():
             paiement = Paiement.objects.create(
-                client=client, type_abonnement_vise='drive', montant_total=COUT_PACK_DRIVE,
-                montant_prestataire=0, montant_frais=COUT_PACK_DRIVE, statut='pending',
+                client=client, type_abonnement_vise='drive', montant_total=montant,
+                montant_prestataire=0, montant_frais=montant, statut='pending',
                 methode=reseau.lower(), telephone=telephone, transaction_ref=identifier,
+                recompense=recompense['code'] if recompense else '',
             )
 
         if paiements_simules():
@@ -622,7 +644,7 @@ class CompteViewSet(viewsets.ModelViewSet):
             request.user.refresh_from_db()
             return Response(CompteSerializer(request.user, context={'request': request}).data)
 
-        data, message = demander_paiement_paygate(telephone, COUT_PACK_DRIVE, reseau, identifier, "Pack Drive client")
+        data, message = demander_paiement_paygate(telephone, montant, reseau, identifier, "Formule Plus client")
         if not data:
             Paiement.objects.filter(pk=paiement.pk).update(statut='echoue')
             return Response({'error': message}, status=400)

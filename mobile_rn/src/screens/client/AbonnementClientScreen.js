@@ -19,7 +19,12 @@ import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 
-export default function AbonnementClientScreen({ navigation }) {
+const PRIX_FORMULE_PLUS = 1500; // FCFA / 30 jours (identique au serveur)
+
+export default function AbonnementClientScreen({ navigation, route }) {
+  // Récompense de fidélité choisie dans « Mes récompenses » (réduction sur la Formule Plus)
+  const recompense = route?.params?.recompense || null;
+  const prix = Math.round((PRIX_FORMULE_PLUS * (100 - (recompense?.reduction || 0))) / 100);
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { user, updateUser, fetchProfile } = useAuth();
@@ -48,7 +53,8 @@ export default function AbonnementClientScreen({ navigation }) {
     setSubmitting(true);
     try {
       const payload = { plan };
-      if (plan === 'drive') {
+      if (plan === 'drive' && recompense) payload.recompense = recompense.code;
+      if (plan === 'drive' && prix > 0) {
         payload.phone_number = telephone.trim();
         payload.network = network;
       }
@@ -86,6 +92,11 @@ export default function AbonnementClientScreen({ navigation }) {
     if (isDriveActive) {
       // Déjà payé pour la période en cours : pas de double paiement
       showToast(tr('Votre Formule Plus est déjà active{0}.', [dateExpiration ? ` jusqu'au ${dateExpiration}` : '']), 'info');
+      return;
+    }
+    if (prix === 0) {
+      // Formule offerte avec les points : pas de paiement
+      if (await showConfirm(tr('Utiliser vos points pour activer la Formule Plus pendant 30 jours ?'), tr('Formule Plus'))) subscribe('drive');
       return;
     }
     setShowPayModal(true);
@@ -239,6 +250,11 @@ export default function AbonnementClientScreen({ navigation }) {
             <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
               {tr('Formule :')} <Text style={{ color: '#f59e0b', fontWeight: '800' }}>{tr('Formule Plus (1 500 FCFA / 30 jours)')}</Text>
             </Text>
+            {recompense ? (
+              <Text style={{ color: '#10b981', fontWeight: '800', fontSize: 13, marginBottom: 14 }}>
+                {tr('Récompense fidélité : {0}', [tr(recompense.titre)])}
+              </Text>
+            ) : null}
 
             <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Réseau Mobile Money *')}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, marginBottom: 14 }}>
@@ -291,7 +307,7 @@ export default function AbonnementClientScreen({ navigation }) {
                 <ActivityIndicator color="#ffffff" />
               ) : (
                 <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
-                  {tr('Payer 1 500 FCFA')}
+                  {tr('Payer {0} FCFA', [prix.toLocaleString('fr-FR')])}
                 </Text>
               )}
             </TouchableOpacity>

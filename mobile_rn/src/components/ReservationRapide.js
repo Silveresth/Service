@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { useLangue, tr } from '../i18n';
 import { getCurrentPosition } from '../utils/geo';
+import ChoixLieu from './ChoixLieu';
 import { mettreEnAttente, erreurReseau } from '../services/fileAttente';
 import api from '../api/axios';
 
@@ -38,9 +39,9 @@ export default function ReservationRapide({ service, onClose, navigation }) {
     if (!service) return;
     setNote(null);
     setTexte('');
-    getCurrentPosition({ withAddress: true }).then((pos) => {
+    getCurrentPosition({ withAddress: true, precise: true }).then((pos) => {
       if (!pos) return;
-      setPosition(pos);
+      setPosition({ ...pos, gps: true });
       setAdresse((a) => a || pos.adresse || '');
     });
   }, [service?.id]);
@@ -111,7 +112,14 @@ export default function ReservationRapide({ service, onClose, navigation }) {
           </View>
 
           <ScrollView contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
-            <Champ label={t('rapide.adresse')} value={adresse} onChangeText={setAdresse} placeholder={tr('Quartier, repère…')} />
+            <ChoixLieu
+              label={t('rapide.adresse')}
+              valeur={position ? { ...position, adresse: adresse } : { adresse: adresse }}
+              onChange={(l) => {
+                setAdresse(l?.adresse || '');
+                setPosition(l?.lat ? l : null);
+              }}
+            />
 
             <View style={[s.quand, { backgroundColor: theme.surface }]}>
               <Ionicons name="flash" size={18} color={theme.primary} />

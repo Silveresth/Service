@@ -2,9 +2,7 @@
    Le texte est relevé dans l'arbre d'affichage de React (textes réellement à
    l'écran : titres, boutons, noms, prix, statuts…) pour l'écran dont la route est
    donnée. Aucune liste à maintenir : toute nouvelle page est lisible d'office. */
-import { tr, langueCourante } from '../i18n';
-import textesEe from '../i18n/textes/ee';
-import textesKbp from '../i18n/textes/kbp';
+import { tr } from '../i18n';
 
 const TAG_HOST_ROOT = 3;
 const TAG_HOST_TEXT = 6;
@@ -42,7 +40,8 @@ function trouverEcran(racine, cleRoute) {
   return null;
 }
 
-/** Textes visibles de l'écran, regroupés par bloc de texte, dans l'ordre d'affichage. */
+/** Textes visibles de l'écran, dans l'ordre d'affichage : une liste de blocs (un bloc
+    par zone de texte), chaque bloc étant la liste de ses morceaux (texte traduit, valeur…). */
 function releverTextes(ecran) {
   const blocs = [];
   let parentPrecedent = null;
@@ -52,8 +51,8 @@ function releverTextes(ecran) {
         const texte = c.memoizedProps.trim();
         const parent = c.return;
         if (texte) {
-          if (parent === parentPrecedent && blocs.length) blocs[blocs.length - 1] += ` ${texte}`;
-          else blocs.push(texte);
+          if (parent === parentPrecedent && blocs.length) blocs[blocs.length - 1].push(texte);
+          else blocs.push([texte]);
           parentPrecedent = parent;
         }
       }
@@ -65,17 +64,10 @@ function releverTextes(ecran) {
   };
   parcourir(ecran.child);
   // Les icônes (caractères privés des polices d'icônes) et les doublons ne sont pas lus
-  return blocs.filter((b, i) => /[\p{L}\p{N}]/u.test(b) && b !== blocs[i - 1]);
-}
-
-let inverse = null;
-/** Pour l'éwé et le kabiyè (sans voix sur les téléphones) : texte français d'origine. */
-function versFrancais(texte) {
-  if (!inverse) {
-    inverse = new Map();
-    for (const d of [textesEe, textesKbp]) for (const [fr, t] of Object.entries(d)) inverse.set(t, fr);
-  }
-  return inverse.get(texte) || texte;
+  const lisibles = blocs
+    .map((b) => b.filter((m) => /[\p{L}\p{N}]/u.test(m)))
+    .filter((b) => b.length);
+  return lisibles.filter((b, i) => i === 0 || b.join(' ') !== lisibles[i - 1].join(' '));
 }
 
 /**
@@ -88,8 +80,7 @@ export function textesDeLaPage(instance, cleRoute) {
     const noeud = noeudReact(instance);
     const ecran = noeud && trouverEcran(racineCourante(noeud), cleRoute);
     if (!ecran) return [];
-    const blocs = releverTextes(ecran);
-    return ['ee', 'kbp'].includes(langueCourante()) ? blocs.map(versFrancais) : blocs;
+    return releverTextes(ecran);
   } catch (e) {
     console.warn('[lecture] relevé impossible', e);
     return [];

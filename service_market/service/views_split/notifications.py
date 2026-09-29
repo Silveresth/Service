@@ -61,7 +61,11 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def non_lues(self, request):
-        """Nombre de notifications non lues (badge de la cloche)."""
+        """Nombre de notifications non lues (badge de la cloche).
+        Sert aussi de déclencheur aux rappels automatiques (au plus une vérification / 6 h)."""
+        from ..relances import verifier_relances
+        from ..taches import lancer
+        lancer(verifier_relances, request.user)
         return Response({'count': self.get_queryset().filter(lue=False).count()})
 
     @action(detail=False, methods=['post'])

@@ -9,6 +9,7 @@ import { Ecran, Carte, Titre, Bouton, Champ, Puces, erreurApi } from '../../comp
 import NoteVocale, { fichierAudio } from '../../components/NoteVocale';
 import { CategoryIcon } from '../../utils/categories';
 import { getCurrentPosition } from '../../utils/geo';
+import ChoixLieu from '../../components/ChoixLieu';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
@@ -32,9 +33,9 @@ export default function DemandeDevisScreen({ navigation }) {
 
   useEffect(() => {
     api.get('/categories/').then((r) => setCategories(Array.isArray(r.data) ? r.data : r.data?.results || [])).catch(() => {});
-    getCurrentPosition({ withAddress: true }).then((pos) => {
+    getCurrentPosition({ withAddress: true, precise: true }).then((pos) => {
       if (!pos) return;
-      setPosition(pos);
+      setPosition({ ...pos, gps: true });
       setLieu(pos.adresse || '');
     });
   }, []);
@@ -57,7 +58,7 @@ export default function DemandeDevisScreen({ navigation }) {
     }
     if (!categorie) return showToast(tr('Choisissez le type de travaux.'), 'warning');
     if (!photos.length) return showToast(tr('Ajoutez au moins une photo du problème.'), 'warning');
-    if (!position) return showToast(tr('Activez la localisation pour trouver les artisans proches.'), 'warning');
+    if (!position) return showToast(tr('Indiquez le lieu : votre position actuelle ou un lieu de la liste.'), 'warning');
     const fd = new FormData();
     fd.append('categorie', String(categorie));
     fd.append('description', description.trim());
@@ -127,7 +128,14 @@ export default function DemandeDevisScreen({ navigation }) {
       <Titre>{tr('3. Expliquez (facultatif)')}</Titre>
       <NoteVocale uri={note} onChange={setNote} />
       <Champ value={description} onChangeText={setDescription} placeholder={tr('Ex. : fuite sous l’évier depuis hier')} multiline />
-      <Champ label={tr('Lieu')} value={lieu} onChangeText={setLieu} placeholder={tr('Quartier, repère…')} />
+      <ChoixLieu
+              label={tr('Lieu')}
+              valeur={position ? { ...position, adresse: lieu } : { adresse: lieu }}
+              onChange={(l) => {
+                setLieu(l?.adresse || '');
+                setPosition(l?.lat ? l : null);
+              }}
+            />
     </Ecran>
   );
 }

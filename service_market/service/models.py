@@ -46,7 +46,10 @@ class Client(models.Model):
         blank=True,
         help_text="Date d'expiration de l'abonnement du client"
     )
-    
+    # Programme de fidélité (clients uniquement) : points dépensés en récompenses.
+    # Les points gagnés sont recalculés à partir de l'activité réelle (service/fidelite.py).
+    points_utilises = models.PositiveIntegerField(default=0)
+
     def __str__(self):
         return f"Client: {self.user.username}"
 
@@ -336,6 +339,8 @@ class Paiement(models.Model):
     
     date_paiement = models.DateTimeField(null=True, blank=True, auto_now_add=True)
     telephone = models.CharField(max_length=20, blank=True, default='')
+    # Récompense de fidélité utilisée pour ce paiement (points décomptés à la confirmation)
+    recompense = models.CharField(max_length=30, blank=True, default='')
     tx_reference_paygate = models.CharField(max_length=100, blank=True, default='')
     
     statut = models.CharField(
@@ -620,3 +625,15 @@ class OffreDevis(models.Model):
         constraints = [models.UniqueConstraint(fields=['demande', 'prestataire'], name='une_offre_par_artisan')]
         verbose_name = "Offre de devis"
         verbose_name_plural = "Offres de devis"
+
+
+class Relance(models.Model):
+    """Dernier envoi de chaque rappel automatique (profil incomplet, devenir livreur…)
+    pour ne jamais envoyer deux fois le même rappel trop tôt."""
+    user = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='relances')
+    code = models.CharField(max_length=40)
+    envoyee_le = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'code'], name='relance_unique_par_code')]
+        indexes = [models.Index(fields=['user', 'envoyee_le'])]

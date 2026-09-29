@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { getCurrentPosition, distanceKm } from '../../utils/geo';
+import ChoixLieu from '../../components/ChoixLieu';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
@@ -29,7 +30,7 @@ export default function PanierScreen({ navigation, route }) {
         showToast(tr('Activez la localisation pour la livraison.'), 'warning');
         return;
       }
-      setPosition(pos);
+      setPosition({ ...pos, gps: true });
       setAdresse((a) => a || pos.adresse || '');
     });
   }, [mode]);
@@ -84,7 +85,14 @@ export default function PanierScreen({ navigation, route }) {
         <Ligne icone="key-outline">{tr('Vous recevrez un code de retrait à donner à la boutique.')}</Ligne>
       ) : (
         <>
-          <Champ label={tr('Adresse de livraison')} value={adresse} onChangeText={setAdresse} placeholder={tr('Quartier, repère…')} />
+          <ChoixLieu
+              label={tr('Adresse de livraison')}
+              valeur={position ? { ...position, adresse: adresse } : { adresse: adresse }}
+              onChange={(l) => {
+                setAdresse(l?.adresse || '');
+                setPosition(l?.lat ? l : null);
+              }}
+            />
           {km != null && <Ligne icone="navigate-outline">{tr('Environ')} {km.toFixed(1)} {tr('km · livraison ≈')} {fcfa(frais)}</Ligne>}
           <Ligne icone="key-outline">{tr('À l’arrivée, donnez au livreur le code affiché dans « Mes commandes ».')}</Ligne>
         </>

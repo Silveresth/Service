@@ -180,7 +180,7 @@ export default function CompteScreen({ navigation }) {
         adresse: user.adresse || '',
       });
       // Points fidélité (clients)
-      if (user.type_compte !== 'prestataire') {
+      if (user.type_compte === 'client') {
         api
           .get('/fidelite/mes-points/')
           .then((res) => setFidelite(res.data))
@@ -379,18 +379,23 @@ export default function CompteScreen({ navigation }) {
           </TouchableOpacity>
         )}
 
-        {/* Fidélité (clients) */}
-        {user && !isPrestataire && fidelite && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+        {/* Fidélité (clients uniquement) */}
+        {user && !isPrestataire && fidelite?.disponible && (
+          <TouchableOpacity
+            style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}
+            onPress={() => navigation.navigate('Fidelite')}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+          >
             <View style={styles.cardHeader}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Programme fidélité')}</Text>
               <Text style={{ color: fidelite.niveau_color || '#d97706', fontWeight: '800', fontSize: 13 }}>
-                {fidelite.niveau_label}
+                {tr(fidelite.niveau_label)}
               </Text>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 6 }}>
-              {fidelite.points} {tr('prestation')}{fidelite.points > 1 ? tr('s') : ''} {tr('terminée')}{fidelite.points > 1 ? tr('s') : ''}
-              {fidelite.next_level_points ? tr('— prochain niveau à {0}', [fidelite.next_level_points]) : tr('— niveau maximum atteint')}
+              {tr('{0} points disponibles', [fidelite.points])}
+              {fidelite.recompenses?.some((r) => r.disponible) ? tr(' · une récompense vous attend !') : ''}
             </Text>
             <View style={[styles.progressTrack, { backgroundColor: theme.surface }]}>
               <View
@@ -400,7 +405,8 @@ export default function CompteScreen({ navigation }) {
                 ]}
               />
             </View>
-          </View>
+            <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 13, marginTop: 8 }}>{tr('Voir mes récompenses')} →</Text>
+          </TouchableOpacity>
         )}
 
         {/* Role switcher button */}
