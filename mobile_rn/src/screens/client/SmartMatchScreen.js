@@ -164,7 +164,7 @@ export default function SmartMatchScreen({ navigation }) {
                 { color: activeTab === 'express' ? theme.textMain : theme.textSub },
               ]}
             >
-              Radar Express (30s)
+              Trouver vite
             </Text>
           </TouchableOpacity>
 

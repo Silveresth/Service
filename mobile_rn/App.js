@@ -14,6 +14,7 @@ import ChatbotModal from './src/components/ChatbotModal';
 import ChatbotAvatar from './src/components/ChatbotAvatar';
 import { LangueProvider } from './src/i18n';
 import { VisiteProvider, useCibleVisite } from './src/components/Visite';
+import { surveillerConnexion } from './src/services/fileAttente';
 
 // Garde le splash natif affiché pendant le chargement initial (session, onboarding)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -95,7 +96,7 @@ function DraggableChatbotButton({ onPress, theme }) {
 
 function AppContent() {
   const { theme } = useTheme();
-  const { authChecked } = useAuth();
+  const { authChecked, user } = useAuth();
 
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -112,6 +113,9 @@ function AppContent() {
     const timer = setTimeout(() => setDelaiDepasse(true), 3000);
     return () => clearTimeout(timer);
   }, []);
+
+  // Envoi automatique, au retour du réseau, de ce qui a été fait hors connexion
+  useEffect(() => (user ? surveillerConnexion() : undefined), [user?.id]);
 
   // Le splash natif (logo) reste affiché jusqu'à ce que l'app soit prête : un seul écran, sans flash
   useEffect(() => {

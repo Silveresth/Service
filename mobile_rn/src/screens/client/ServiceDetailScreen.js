@@ -21,11 +21,13 @@ import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
+import ReservationRapide from '../../components/ReservationRapide';
 import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function ServiceDetailScreen({ navigation, route }) {
+  const [serviceRapide, setServiceRapide] = useState(null);
   const { id } = route.params || {};
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -416,7 +418,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
               navigation.navigate('Login');
               return;
             }
-            navigation.navigate('BookingWizard', { serviceId: service.id, service });
+            setServiceRapide(service);
           }}
           activeOpacity={0.85}
         >
@@ -496,6 +498,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
         </View>
       </Modal>
       <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
+      <ReservationRapide service={serviceRapide} onClose={() => setServiceRapide(null)} navigation={navigation} />
     </View>
   );
 }

@@ -35,6 +35,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { on } from '../../utils/events';
+import { mettreEnAttente, erreurReseau } from '../../services/fileAttente';
 import { getStatusCfg, getClientName, getPrestataireName, getMediaUrl, extractList, apiError } from '../../utils/reservation';
 
 const CHAT_COLORS = ['#10b981', '#3b82f6', '#ec4899', '#f59e0b', '#a855f7', '#0284c7'];
@@ -187,6 +188,19 @@ export default function ChatScreen({ navigation, route }) {
     }
   }, []);
 
+  // Message parti depuis la file hors connexion : remplacer la bulle locale par le vrai message
+  useEffect(
+    () =>
+      on('file_attente_envoye', ({ element, reponse }) => {
+        if (element?.type !== 'message') return;
+        setMessages((prev) => {
+          const sans = prev.filter((m) => m.id !== element.cle && m.id !== reponse?.id);
+          return reponse?.id && element.url === `/reservations/${activeRes?.id}/messages/` ? [...sans, reponse] : sans;
+        });
+      }),
+    [activeRes?.id]
+  );
+
   const openChat = useCallback(
     (res) => {
       setActiveRes(res);
@@ -276,6 +290,18 @@ export default function ChatScreen({ navigation, route }) {
       });
       setMessages((prev) => prev.filter((m) => m.id !== res.data?.id).map((m) => (m.id === tempId ? res.data : m)));
     } catch (err) {
+      if (erreurReseau(err)) {
+        // Hors connexion : le message partira tout seul au retour du réseau
+        await mettreEnAttente({
+          type: 'message',
+          url: `/reservations/${activeRes.id}/messages/`,
+          donnees: { contenu: text, ...(cible ? { reply_to: cible.id } : {}) },
+          cle: tempId,
+        });
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, _enAttente: true } : m)));
+        showToast('Pas de réseau : le message sera envoyé dès le retour de la connexion.', 'info');
+        return;
+      }
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setInputText(text);
       setReplyTo(cible);
@@ -627,10 +653,10 @@ export default function ChatScreen({ navigation, route }) {
                       </Text>
                       {mine && (
                         <Ionicons
-                          name={item._pending ? 'time-outline' : item.lu ? 'checkmark-done' : 'checkmark'}
+                          name={item._enAttente ? 'cloud-offline-outline' : item._pending ? 'time-outline' : item.lu ? 'checkmark-done' : 'checkmark'}
                           size={13}
                           color={item.lu ? '#bae6fd' : 'rgba(255,255,255,0.75)'}
-                          accessibilityLabel={item._pending ? 'Envoi en cours' : item.lu ? 'Lu' : 'Envoyé'}
+                          accessibilityLabel={item._enAttente ? 'Sera envoyé au retour du réseau' : item._pending ? 'Envoi en cours' : item.lu ? 'Lu' : 'Envoyé'}
                         />
                       )}
                     </View>

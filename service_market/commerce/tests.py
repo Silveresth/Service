@@ -1,0 +1,129 @@
+from django.core.cache import cache
+from rest_framework.test import APITestCase
+
+from service.models import Compte
+
+from .models import Boutique, Commande, Course, Livreur, Produit
+from .tarifs import prix_course
+
+LOME = {'latitude': '6.137800', 'longitude': '1.212500'}
+BE = {'latitude': '6.150000', 'longitude': '1.240000'}
+
+
+def compte(nom, type_compte='client'):
+    return Compte.objects.create_user(username=nom, password='x-Str0ng-pass', type_compte=type_compte,
+                                      email=f'{nom}@example.com', telephone='90' + str(abs(hash(nom)))[:6], adresse='Lomé')
+
+
+class CommerceTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.vendeur = compte('vendeur')
+        self.client_u = compte('acheteur')
+        self.boutique = Boutique.objects.create(proprietaire=self.vendeur, nom='Quinca Bè', telephone='90111111',
+                                                adresse='Bè', **LOME)
+        self.ciment = Produit.objects.create(boutique=self.boutique, nom='Ciment CIMTOGO 50 kg', categorie='ciment',
+                                             prix=5000, unite='sac', stock=10)
+
+    def commander(self, **extra):
+        self.client.force_authenticate(self.client_u)
+        data = {'boutique': self.boutique.id, 'lignes': [{'produit': self.ciment.id, 'quantite': 2}]}
+        data.update(extra)
+        return self.client.post('/api/commerce/commandes/', data, format='json')
+
+    def test_catalogue_public_trie_par_distance(self):
+        r = self.client.get('/api/commerce/produits/', {'lat': BE['latitude'], 'lng': BE['longitude']})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data[0]['nom'], 'Ciment CIMTOGO 50 kg')
+        self.assertIsNotNone(r.data[0]['distance_km'])
+
+    def test_total_calcule_par_le_serveur(self):
+        r = self.commander(total_produits=1)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['total_produits'], 10000)
+        self.assertIsNotNone(r.data['code_retrait'])
+
+    def test_stock_insuffisant(self):
+        self.client.force_authenticate(self.client_u)
+        r = self.client.post('/api/commerce/commandes/', {'boutique': self.boutique.id,
+                             'lignes': [{'produit': self.ciment.id, 'quantite': 50}]}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_seul_le_proprietaire_modifie_ses_produits(self):
+        self.client.force_authenticate(self.client_u)
+        r = self.client.patch(f'/api/commerce/produits/{self.ciment.id}/', {'prix': 1}, format='json')
+        self.assertEqual(r.status_code, 404)
+        self.ciment.refresh_from_db()
+        self.assertEqual(self.ciment.prix, 5000)
+
+    def test_client_ne_peut_pas_confirmer(self):
+        cmd = self.commander().data
+        r = self.client.post(f"/api/commerce/commandes/{cmd['id']}/confirmer/")
+        self.assertEqual(r.status_code, 403)
+
+    def test_parcours_retrait(self):
+        cmd = self.commander().data
+        self.client.force_authenticate(self.vendeur)
+        self.assertIsNone(self.client.get(f"/api/commerce/commandes/{cmd['id']}/").data['code_retrait'])
+        self.assertEqual(self.client.post(f"/api/commerce/commandes/{cmd['id']}/confirmer/").status_code, 200)
+        self.ciment.refresh_from_db()
+        self.assertEqual(self.ciment.stock, 8)
+        self.client.post(f"/api/commerce/commandes/{cmd['id']}/prete/")
+        self.assertEqual(self.client.post(f"/api/commerce/commandes/{cmd['id']}/remettre/", {'code': '99999'}).status_code, 400)
+        r = self.client.post(f"/api/commerce/commandes/{cmd['id']}/remettre/", {'code': cmd['code_retrait']})
+        self.assertEqual(r.data['statut'], 'terminee')
+
+    def test_parcours_livraison_avec_zemidjan(self):
+        cmd = self.commander(mode='livraison', adresse_livraison='Chantier', **BE).data
+        self.assertGreater(cmd['frais_livraison'], 0)
+        self.client.force_authenticate(self.vendeur)
+        self.client.post(f"/api/commerce/commandes/{cmd['id']}/confirmer/")
+        self.client.post(f"/api/commerce/commandes/{cmd['id']}/prete/")
+        course = Course.objects.get(commande_id=cmd['id'])
+
+        zem = compte('zem')
+        livreur = Livreur.objects.create(compte=zem, immatriculation='TG-1234', **LOME)
+        self.client.force_authenticate(zem)
+        self.assertEqual(self.client.post(f'/api/commerce/courses/{course.id}/accepter/').status_code, 403)
+        livreur.statut = 'valide'
+        livreur.save()
+        dispo = self.client.get('/api/commerce/courses/disponibles/').data
+        self.assertEqual([c['id'] for c in dispo], [course.id])
+        self.assertIsNone(dispo[0]['code_livraison'])  # le livreur ne connaît jamais le code
+        r = self.client.post(f'/api/commerce/courses/{course.id}/accepter/')
+        self.assertEqual(r.status_code, 200)
+        # Le livreur attribué voit le numéro du destinataire (le client), pas avant
+        self.assertEqual(r.data['telephone_destinataire'], self.client_u.telephone)
+        self.assertIsNone(dispo[0].get('telephone_destinataire'))
+        self.client.post(f'/api/commerce/courses/{course.id}/recuperer/')
+        self.assertEqual(self.client.post(f'/api/commerce/courses/{course.id}/livrer/', {'code': 'xxxx'}).status_code, 400)
+        r = self.client.post(f'/api/commerce/courses/{course.id}/livrer/', {'code': course.code_livraison})
+        self.assertEqual(r.data['statut'], 'livree')
+        self.assertEqual(Commande.objects.get(pk=cmd['id']).statut, 'terminee')
+
+    def test_course_libre_prix_serveur(self):
+        self.client.force_authenticate(self.client_u)
+        r = self.client.post('/api/commerce/courses/', {
+            'description': 'Récupérer un robinet chez le fournisseur', 'prix': 1,
+            'latitude_depart': LOME['latitude'], 'longitude_depart': LOME['longitude'],
+            'latitude_arrivee': BE['latitude'], 'longitude_arrivee': BE['longitude']}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['prix'], prix_course(float(r.data['distance_km'])))
+        self.assertIsNotNone(r.data['code_livraison'])
+        mes = self.client.get('/api/commerce/courses/', {'role': 'demandeur'}).data
+        self.assertEqual([c['id'] for c in (mes['results'] if isinstance(mes, dict) else mes)], [r.data['id']])
+
+    def test_mes_achats_ne_melange_pas_les_commandes_recues(self):
+        self.commander()
+        self.client.force_authenticate(self.vendeur)
+        achats = self.client.get('/api/commerce/commandes/', {'role': 'client'}).data
+        recues = self.client.get('/api/commerce/commandes/', {'role': 'boutique'}).data
+        nb = lambda d: len(d['results'] if isinstance(d, dict) else d)
+        self.assertEqual((nb(achats), nb(recues)), (0, 1))
+
+    def test_livreur_non_valide_ne_peut_pas_se_rendre_disponible(self):
+        zem = compte('zem2')
+        self.client.force_authenticate(zem)
+        self.assertEqual(self.client.post('/api/commerce/livreurs/moi/', {'immatriculation': 'TG-9'}).status_code, 201)
+        r = self.client.patch('/api/commerce/livreurs/moi/', {'disponible': True}, format='json')
+        self.assertEqual(r.status_code, 403)

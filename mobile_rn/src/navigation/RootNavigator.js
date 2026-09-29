@@ -39,6 +39,23 @@ import AjouterServiceScreen from '../screens/prestataire/AjouterServiceScreen';
 import AtelierScreen from '../screens/prestataire/AtelierScreen';
 import AbonnementScreen from '../screens/prestataire/AbonnementScreen';
 
+// Devis en photos
+import DemandeDevisScreen from '../screens/devis/DemandeDevisScreen';
+import MesDevisScreen from '../screens/devis/MesDevisScreen';
+import DevisArtisanScreen from '../screens/devis/DevisArtisanScreen';
+
+// Matériaux
+import MateriauxScreen from '../screens/materiaux/MateriauxScreen';
+import BoutiqueScreen from '../screens/materiaux/BoutiqueScreen';
+import PanierScreen from '../screens/materiaux/PanierScreen';
+import CommandesScreen from '../screens/materiaux/CommandesScreen';
+import MaBoutiqueScreen from '../screens/materiaux/MaBoutiqueScreen';
+
+// Livraisons et courses
+import NouvelleCourseScreen from '../screens/livraison/NouvelleCourseScreen';
+import MesCoursesScreen from '../screens/livraison/MesCoursesScreen';
+import EspaceLivreurScreen from '../screens/livraison/EspaceLivreurScreen';
+
 // Shared Screens
 import ChatScreen from '../screens/shared/ChatScreen';
 import CallScreen from '../screens/shared/CallScreen';
@@ -222,6 +239,23 @@ export default function RootNavigator() {
         <Stack.Screen name="AjouterService" component={AjouterServiceScreen} />
         <Stack.Screen name="MonAtelier" component={AtelierScreen} />
         <Stack.Screen name="MonAbonnement" component={AbonnementScreen} />
+
+        {/* Devis en photos */}
+        <Stack.Screen name="DemandeDevis" component={DemandeDevisScreen} />
+        <Stack.Screen name="MesDevis" component={MesDevisScreen} />
+        <Stack.Screen name="DevisArtisan" component={DevisArtisanScreen} />
+
+        {/* Matériaux */}
+        <Stack.Screen name="Materiaux" component={MateriauxScreen} />
+        <Stack.Screen name="Boutique" component={BoutiqueScreen} />
+        <Stack.Screen name="Panier" component={PanierScreen} />
+        <Stack.Screen name="Commandes" component={CommandesScreen} />
+        <Stack.Screen name="MaBoutique" component={MaBoutiqueScreen} />
+
+        {/* Livraisons et courses */}
+        <Stack.Screen name="NouvelleCourse" component={NouvelleCourseScreen} />
+        <Stack.Screen name="MesCourses" component={MesCoursesScreen} />
+        <Stack.Screen name="EspaceLivreur" component={EspaceLivreurScreen} />
 
         {/* Shared Flow */}
         <Stack.Screen name="Chat" component={ChatScreen} />

@@ -27,6 +27,25 @@ import { useVisite } from '../../components/Visite';
 import { capaciteBiometrique, compteBiometrique, activerBiometrie, desactiverBiometrie } from '../../services/biometrie';
 import { getMediaUrl, extractList, apiError } from '../../utils/reservation';
 
+// Accès aux modules Devis, Matériaux et Courses depuis le profil
+const MA_BOUTIQUE = { route: 'MaBoutique', icone: 'storefront', titre: 'Ma quincaillerie', sous: 'Publier mes prix, recevoir des commandes', couleur: '#d97706', fond: 'rgba(245, 158, 11, 0.15)' };
+const LIVREUR = { route: 'EspaceLivreur', icone: 'bicycle', titre: 'Espace livreur', sous: 'Faire des courses avec ma moto', couleur: '#10b981', fond: 'rgba(16, 185, 129, 0.15)' };
+const ACTIVITES_CLIENT = [
+  { route: 'MesDevis', icone: 'camera', titre: 'Mes devis', sous: 'Les prix reçus pour mes photos', couleur: '#0284c7', fond: 'rgba(2, 132, 199, 0.15)' },
+  { route: 'Commandes', icone: 'receipt', titre: 'Mes commandes de matériaux', sous: 'Suivi et codes de retrait', couleur: '#8b5cf6', fond: 'rgba(139, 92, 246, 0.15)' },
+  { route: 'MesCourses', icone: 'navigate', titre: 'Mes courses', sous: 'Objets récupérés par un zémidjan', couleur: '#10b981', fond: 'rgba(16, 185, 129, 0.15)' },
+  MA_BOUTIQUE,
+  LIVREUR,
+];
+const ACTIVITES_PRESTATAIRE = [
+  { route: 'DevisArtisan', icone: 'pricetags', titre: 'Demandes de devis', sous: 'Proposer mon prix aux clients proches', couleur: '#0284c7', fond: 'rgba(2, 132, 199, 0.15)' },
+  { route: 'Materiaux', icone: 'hammer', titre: 'Acheter des matériaux', sous: 'Prix des quincailleries proches', couleur: '#d97706', fond: 'rgba(245, 158, 11, 0.15)' },
+  { route: 'Commandes', icone: 'receipt', titre: 'Mes commandes de matériaux', sous: 'Suivi et codes de retrait', couleur: '#8b5cf6', fond: 'rgba(139, 92, 246, 0.15)' },
+  { route: 'NouvelleCourse', icone: 'navigate', titre: 'Faire récupérer une pièce', sous: 'Un zémidjan va chez le fournisseur', couleur: '#10b981', fond: 'rgba(16, 185, 129, 0.15)' },
+  MA_BOUTIQUE,
+  LIVREUR,
+];
+
 export default function CompteScreen({ navigation }) {
   const { theme, themeId, setTheme, themes } = useTheme();
   const insets = useSafeAreaInsets();
@@ -493,6 +512,24 @@ export default function CompteScreen({ navigation }) {
                 </View>
               </View>
             )}
+          </View>
+        )}
+
+        {/* Devis, matériaux, courses */}
+        {user && (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+            {(isPrestataire ? ACTIVITES_PRESTATAIRE : ACTIVITES_CLIENT).map((a) => (
+              <TouchableOpacity key={a.route} style={styles.menuRow} onPress={() => navigation.navigate(a.route)} accessibilityRole="button">
+                <View style={[styles.menuIcon, { backgroundColor: a.fond }]}>
+                  <Ionicons name={a.icone} size={18} color={a.couleur} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>{a.titre}</Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 12 }}>{a.sous}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
+              </TouchableOpacity>
+            ))}
           </View>
         )}
 
@@ -1014,7 +1051,7 @@ export default function CompteScreen({ navigation }) {
                   </View>
                   <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 18 }}>
                     En utilisant Service Market, vous acceptez les présentes CGU. La plateforme agit en tant
-                    qu'intermédiaire entre clients et prestataires de services. Le paiement sécurisé via escrow
+                    qu'intermédiaire entre clients et prestataires de services. Le paiement protégé
                     (Flooz / T-Money / PayGate) garantit la protection des fonds jusqu'à validation de la prestation.
                     Tout litige peut être déclaré via l'application et sera traité par notre équipe dans un délai de 72h.
                   </Text>
@@ -1044,7 +1081,7 @@ export default function CompteScreen({ navigation }) {
                     </Text>
                   </View>
                   <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 18 }}>
-                    Toutes les transactions passent par un système escrow sécurisé. Les fonds sont retenus jusqu'à
+                    Toutes les transactions passent par un paiement protégé. Les fonds sont retenus jusqu'à
                     la confirmation de la prestation par le client. Les prestataires peuvent retirer leurs gains via
                     T-Money ou Flooz. La plateforme utilise le chiffrement TLS pour toutes les communications.
                   </Text>

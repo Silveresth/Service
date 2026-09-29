@@ -369,7 +369,7 @@ export default function AbonnementScreen({ navigation }) {
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Priorité absolue sur le radar SmartMatch</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>Toujours proposé en premier dans « Trouver vite »</Text>
             </View>
           </View>
         </TouchableOpacity>

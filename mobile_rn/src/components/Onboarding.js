@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useLangue, LANGUES } from '../i18n';
 import CREDITS from '../../assets/onboarding/credits.json';
+import BoutonEcouter from './BoutonEcouter';
 
 const { width: LARGEUR } = Dimensions.get('window');
 
@@ -58,8 +59,11 @@ export default function Onboarding({ onFinish }) {
                 )}
               </View>
               <View style={styles.texteBloc}>
-                <View style={[styles.pastille, { backgroundColor: theme.surface }]}>
-                  <Ionicons name={e.icone} size={22} color={theme.primary} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View style={[styles.pastille, { backgroundColor: theme.surface }]}>
+                    <Ionicons name={e.icone} size={22} color={theme.primary} />
+                  </View>
+                  <BoutonEcouter cles={[`onboarding.${e.cle}.titre`, `onboarding.${e.cle}.texte`]} couleur={theme.primary} fond={theme.surface} />
                 </View>
                 <Text style={[styles.titre, { color: theme.textMain }]}>{t(`onboarding.${e.cle}.titre`)}</Text>
                 <Text style={[styles.texte, { color: theme.textMuted }]}>{t(`onboarding.${e.cle}.texte`)}</Text>

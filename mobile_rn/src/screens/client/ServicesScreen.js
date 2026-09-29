@@ -18,10 +18,12 @@ import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 import { distanceKm, getCurrentPosition } from '../../utils/geo';
 import NearbyCard from '../../components/NearbyCard';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
+import ReservationRapide from '../../components/ReservationRapide';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function ServicesScreen({ navigation, route }) {
+  const [serviceRapide, setServiceRapide] = useState(null);
   const { theme } = useTheme();
 
   const [services, setServices] = useState([]);
@@ -376,7 +378,7 @@ export default function ServicesScreen({ navigation, route }) {
                           })
                       : undefined
                   }
-                  onBook={() => navigation.navigate('BookingWizard', { serviceId: svc.id, service: svc })}
+                  onBook={() => setServiceRapide(svc)}
                 />
               );
             })}
@@ -386,6 +388,7 @@ export default function ServicesScreen({ navigation, route }) {
       </ScrollView>
 
       <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
+      <ReservationRapide service={serviceRapide} onClose={() => setServiceRapide(null)} navigation={navigation} />
     </View>
   );
 }

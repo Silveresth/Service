@@ -545,14 +545,14 @@ export default function MesReservations() {
                     {r.statut === 'confirmee' && user?.type_compte === 'client' && (
                       <div style={{ background: 'var(--bg-trust-box, #f0fdf4)', border: '1px solid var(--border-trust-box, #bbf7d0)', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: 'var(--text-trust-box, #166534)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
                         <i className="bi bi-shield-fill-check" style={{ color: '#22c55e', fontSize: '1rem' }}></i>
-                        <span><strong>Tiers de confiance :</strong> Votre paiement de {Number(r.montant).toLocaleString()} F est bloqué en séquestre. Le prestataire ne sera crédité que lorsque vous cliquerez sur le bouton <strong>"Terminé"</strong>.</span>
+                        <span><strong>Tiers de confiance :</strong> Votre paiement de {Number(r.montant).toLocaleString()} F est bloqué en paiement protégé. Le prestataire ne sera crédité que lorsque vous cliquerez sur le bouton <strong>"Terminé"</strong>.</span>
                       </div>
                     )}
 
                     {r.statut === 'confirmee' && user?.type_compte === 'prestataire' && (
                       <div style={{ background: 'var(--bg-warn-box, #fffbeb)', border: '1px solid var(--border-warn-box, #fef3c7)', borderRadius: 12, padding: '10px 14px', fontSize: '0.8rem', color: 'var(--text-warn-box, #b45309)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
                         <i className="bi bi-lock-fill" style={{ color: '#f59e0b', fontSize: '1rem' }}></i>
-                        <span><strong>Fonds en séquestre :</strong> Le paiement de {Number(r.montant).toLocaleString()} F est sécurisé par la plateforme. Il sera ajouté à votre solde dès que le client aura marqué la prestation comme <strong>"Terminée"</strong>.</span>
+                        <span><strong>Fonds en paiement protégé :</strong> Le paiement de {Number(r.montant).toLocaleString()} F est sécurisé par la plateforme. Il sera ajouté à votre solde dès que le client aura marqué la prestation comme <strong>"Terminée"</strong>.</span>
                       </div>
                     )}
 

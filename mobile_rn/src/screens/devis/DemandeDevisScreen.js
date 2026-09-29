@@ -1,0 +1,139 @@
+/* Devis en photos (client) : 1 à 3 photos du problème, une note vocale ou quelques
+   mots ; les artisans proches du métier choisi envoient leur prix. */
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
+import { Ecran, Carte, Titre, Bouton, Champ, Puces, erreurApi } from '../../components/ui';
+import NoteVocale, { fichierAudio } from '../../components/NoteVocale';
+import { CategoryIcon } from '../../utils/categories';
+import { getCurrentPosition } from '../../utils/geo';
+import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
+import api from '../../api/axios';
+
+const MAX_PHOTOS = 3;
+
+export default function DemandeDevisScreen({ navigation }) {
+  const { theme } = useTheme();
+  const { user } = useAuth();
+  const { showToast } = useNotification();
+  const [categories, setCategories] = useState([]);
+  const [categorie, setCategorie] = useState(null);
+  const [photos, setPhotos] = useState([]);
+  const [note, setNote] = useState(null);
+  const [description, setDescription] = useState('');
+  const [position, setPosition] = useState(null);
+  const [lieu, setLieu] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+
+  useEffect(() => {
+    api.get('/categories/').then((r) => setCategories(Array.isArray(r.data) ? r.data : r.data?.results || [])).catch(() => {});
+    getCurrentPosition({ withAddress: true }).then((pos) => {
+      if (!pos) return;
+      setPosition(pos);
+      setLieu(pos.adresse || '');
+    });
+  }, []);
+
+  const ajouterPhoto = async (camera) => {
+    const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      showToast(camera ? 'Autorisez l’appareil photo.' : 'Autorisez l’accès aux photos.', 'warning');
+      return;
+    }
+    const options = { mediaTypes: ['images'], quality: 0.6, allowsMultipleSelection: !camera, selectionLimit: MAX_PHOTOS - photos.length };
+    const res = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    if (!res.canceled) setPhotos((p) => [...p, ...res.assets.map((a) => a.uri)].slice(0, MAX_PHOTOS));
+  };
+
+  const envoyer = async () => {
+    if (!user) {
+      navigation.navigate('Login');
+      return;
+    }
+    if (!categorie) return showToast('Choisissez le type de travaux.', 'warning');
+    if (!photos.length) return showToast('Ajoutez au moins une photo du problème.', 'warning');
+    if (!position) return showToast('Activez la localisation pour trouver les artisans proches.', 'warning');
+    const fd = new FormData();
+    fd.append('categorie', String(categorie));
+    fd.append('description', description.trim());
+    fd.append('lieu', lieu.trim());
+    fd.append('latitude', position.lat.toFixed(6));
+    fd.append('longitude', position.lng.toFixed(6));
+    photos.forEach((uri, i) => fd.append(`photo_${i + 1}`, { uri, name: `photo_${i + 1}.jpg`, type: 'image/jpeg' }));
+    if (note) fd.append('note_vocale', fichierAudio(note));
+    setEnvoi(true);
+    try {
+      await api.post('/devis/', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      showToast('Demande envoyée : les artisans proches vont proposer leur prix.', 'success');
+      navigation.replace('MesDevis');
+    } catch (err) {
+      showToast(erreurApi(err), 'error');
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <Ecran navigation={navigation} titre="Devis en photos" bas={<Bouton titre="Recevoir des devis" icone="send" onPress={envoyer} chargement={envoi} />}>
+      <Carte style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Ionicons name="pricetags" size={26} color={theme.primary} />
+        <Text style={{ color: theme.textMuted, flex: 1, fontSize: 13 }}>
+          Montrez le problème en photo. Les artisans proches vous envoient leur prix pendant 3 jours : vous choisissez le meilleur.
+        </Text>
+      </Carte>
+
+      <Titre>1. Le type de travaux</Titre>
+      <Puces
+        options={categories.map((c) => ({ valeur: c.id, label: c.nom }))}
+        valeur={categorie}
+        onChange={setCategorie}
+      />
+      {categorie ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <CategoryIcon nom={categories.find((c) => c.id === categorie)?.nom} size={16} color={theme.primary} />
+          <Text style={{ color: theme.textSub, fontSize: 12 }}>Les artisans de ce métier à moins de 30 km seront prévenus.</Text>
+        </View>
+      ) : null}
+
+      <Titre sous={`${photos.length}/${MAX_PHOTOS}`}>2. Les photos du problème</Titre>
+      <View style={s.photos}>
+        {photos.map((uri) => (
+          <View key={uri}>
+            <Image source={{ uri }} style={s.photo} />
+            <TouchableOpacity style={s.retirer} onPress={() => setPhotos((p) => p.filter((x) => x !== uri))} accessibilityLabel="Retirer la photo">
+              <Ionicons name="close" size={14} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        ))}
+        {photos.length < MAX_PHOTOS && (
+          <>
+            <TouchableOpacity style={[s.photo, s.ajout, { borderColor: theme.border }]} onPress={() => ajouterPhoto(true)}>
+              <Ionicons name="camera" size={26} color={theme.primary} />
+              <Text style={{ color: theme.textSub, fontSize: 11 }}>Prendre</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[s.photo, s.ajout, { borderColor: theme.border }]} onPress={() => ajouterPhoto(false)}>
+              <Ionicons name="images" size={26} color={theme.primary} />
+              <Text style={{ color: theme.textSub, fontSize: 11 }}>Galerie</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+
+      <Titre>3. Expliquez (facultatif)</Titre>
+      <NoteVocale uri={note} onChange={setNote} />
+      <Champ value={description} onChangeText={setDescription} placeholder="Ex. : fuite sous l’évier depuis hier" multiline />
+      <Champ label="Lieu" value={lieu} onChangeText={setLieu} placeholder="Quartier, repère…" />
+    </Ecran>
+  );
+}
+
+const s = StyleSheet.create({
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  photo: { width: 96, height: 96, borderRadius: 12 },
+  ajout: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  retirer: { position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+});

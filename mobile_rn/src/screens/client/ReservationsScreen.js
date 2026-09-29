@@ -379,7 +379,7 @@ export default function ReservationsScreen({ navigation }) {
       updateOne(litigeModal.id, res.data?.id ? res.data : { statut: 'en_litige' });
       setLitigeModal(null);
       setSelectedId(null);
-      showAlert('Le litige a bien été enregistré. Les fonds sont bloqués en séquestre.', 'Litige déclaré');
+      showAlert('Le litige a bien été enregistré. L’argent reste bloqué le temps de régler le problème.', 'Litige déclaré');
     } catch (e) {
       setLitigeError(apiError(e, 'Erreur lors de la déclaration du litige.'));
     } finally {
@@ -1047,7 +1047,7 @@ export default function ReservationsScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 14 }}>
-              Les fonds de cette réservation seront bloqués en séquestre. L'administration interviendra pour résoudre le conflit.
+              L’argent de cette réservation restera bloqué. L'administration interviendra pour résoudre le conflit.
             </Text>
 
             <Text style={[styles.inputLabel, { color: theme.textMuted }]}>MOTIF DU LITIGE</Text>

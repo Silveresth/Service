@@ -88,7 +88,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
             'Pour un dépannage en plomberie à Lomé, le tarif moyen se situe entre 5 000 et 15 000 FCFA selon la complexité. Vous pouvez consulter nos plombiers certifiés dans l’onglet **Services** !';
         } else if (q.includes('electricien') || q.includes('panne') || q.includes('courant')) {
           reply =
-            'Nos électriciens interviennent rapidement à Tokoin, Agoè, Bè et partout à Lomé. Pour les urgences, activez le **Radar Express** sur l’accueil !';
+            'Nos électriciens interviennent rapidement à Tokoin, Agoè, Bè et partout à Lomé. Pour les urgences, touchez **J’ai besoin d’un artisan** sur l’accueil !';
         } else if (q.includes('reserver') || q.includes('comment')) {
           reply =
             'Pour réserver : choisissez un service, cliquez sur **Réserver**, indiquez l’adresse et le créneau souhaité, puis validez avec T-Money, Flooz ou espèces.';

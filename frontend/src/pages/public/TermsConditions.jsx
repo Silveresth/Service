@@ -64,7 +64,7 @@ export default function TermsConditions() {
                 3. Sécurisation des paiements (Escrow)
               </h2>
               <p>
-                Afin de garantir la confiance mutuelle, les paiements d'acompte ou de prestations transitent par notre compte séquestre sécurisé. Les fonds ne sont libérés en faveur de l'artisan qu'après validation de l'achèvement des travaux par le client ou arbitrage du support en cas de litige.
+                Afin de garantir la confiance mutuelle, les paiements d'acompte ou de prestations transitent par notre compte paiement protégé sécurisé. Les fonds ne sont libérés en faveur de l'artisan qu'après validation de l'achèvement des travaux par le client ou arbitrage du support en cas de litige.
               </p>
             </section>
 

@@ -586,7 +586,7 @@ export default function ServiceDetail() {
                 <h4>Nos engagements</h4>
                 <div className="sd-commitment-list">
                   {[
-                    { icon: 'shield-fill-check',    color: '#10b981', text: 'Transactions sécurisées sous séquestre' },
+                    { icon: 'shield-fill-check',    color: '#10b981', text: 'Paiement protégé jusqu’à la fin du travail' },
                     { icon: 'chat-left-text-fill',  color: '#0284c7', text: 'Assistance client disponible 7j/7' },
                     { icon: 'patch-check-fill',     color: '#8b5cf6', text: 'Prestataires togolais certifiés' },
                     { icon: 'arrow-counterclockwise', color: '#ea580c', text: 'Litige et remboursement garantis' },

@@ -27,12 +27,16 @@ import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
+import ReservationRapide from '../../components/ReservationRapide';
+import BoutonEcouter from '../../components/BoutonEcouter';
+import { NUMERO_SMS, ouvrirSms } from '../../utils/sms';
 
 // Guide de découverte côté client (clés de traduction, dans l'ordre de présentation)
 const ETAPES_CLIENT = [
-  { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
-  { cible: 'proximite', titre: 'guide.proximite.titre', texte: 'guide.proximite.texte' },
   { cible: 'trouver', titre: 'guide.trouver.titre', texte: 'guide.trouver.texte' },
+  { cible: 'modules', titre: 'guide.modules.titre', texte: 'guide.modules.texte' },
+  { cible: 'proximite', titre: 'guide.proximite.titre', texte: 'guide.proximite.texte' },
+  { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
   { cible: 'categories', titre: 'guide.categories.titre', texte: 'guide.categories.texte' },
   { cible: 'assistant', titre: 'guide.assistant.titre', texte: 'guide.assistant.texte' },
   { cible: 'onglet.accueil', titre: 'guide.accueil.titre', texte: 'guide.accueil.texte' },
@@ -42,6 +46,14 @@ const ETAPES_CLIENT = [
   { cible: 'onglet.profil', titre: 'guide.profil.titre', texte: 'guide.profil.texte' },
 ];
 
+
+// Modules accessibles depuis l'accueil
+const MODULES = [
+  { route: 'DemandeDevis', icone: 'camera', titre: 'module.devis', sous: 'module.devis.sous', couleur: '#0284c7', fond: 'rgba(2,132,199,0.12)' },
+  { route: 'Materiaux', icone: 'hammer', titre: 'module.materiaux', sous: 'module.materiaux.sous', couleur: '#d97706', fond: 'rgba(245,158,11,0.12)' },
+  { route: 'NouvelleCourse', icone: 'bicycle', titre: 'module.courses', sous: 'module.courses.sous', couleur: '#10b981', fond: 'rgba(16,185,129,0.12)' },
+  { route: 'Ateliers', icone: 'map', titre: 'module.ateliers', sous: 'module.ateliers.sous', couleur: '#8b5cf6', fond: 'rgba(139,92,246,0.12)' },
+];
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CAT_PAGE_WIDTH = SCREEN_WIDTH - 32; // largeur utile (marges de 16 px)
@@ -57,6 +69,8 @@ export default function HomeScreen({ navigation }) {
   const refCloche = useCibleVisite('cloche');
   const refProximite = useCibleVisite('proximite', defiler);
   const refTrouver = useCibleVisite('trouver', defiler);
+  const refModules = useCibleVisite('modules', defiler);
+  const [serviceRapide, setServiceRapide] = useState(null);
   const refCategories = useCibleVisite('categories', defiler);
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -250,7 +264,13 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.offlinePillContainer}>
           <View style={styles.offlinePill}>
             <Ionicons name="cloud-offline-outline" size={14} color="#f59e0b" />
-            <Text style={styles.offlinePillText}>Mode hors-ligne (données enregistrées)</Text>
+            <Text style={styles.offlinePillText}>{t('accueil.hors_ligne')}</Text>
+            {NUMERO_SMS ? (
+              <TouchableOpacity onPress={() => ouvrirSms('ARTISAN ')} style={styles.smsBtn}>
+                <Ionicons name="chatbox-ellipses-outline" size={13} color="#ffffff" />
+                <Text style={styles.smsBtnText}>{t('accueil.par_sms')}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       )}
@@ -268,7 +288,54 @@ export default function HomeScreen({ navigation }) {
           />
         }
       >
-        {/* 1. TOP SECTION: Artisans les plus proches de vous (GPS Live) */}
+        {/* 1. Le bouton principal : un seul geste pour trouver un artisan */}
+        <TouchableOpacity
+          ref={refTrouver}
+          collapsable={false}
+          style={[styles.besoinBtn, { backgroundColor: theme.primary }]}
+          onPress={() => {
+            setMatchTab('express');
+            express.reset();
+            setMatchModal(true);
+          }}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          <View style={styles.besoinIcone}>
+            <Ionicons name="construct" size={28} color="#ffffff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.besoinTitre}>{t('accueil.besoin')}</Text>
+            <Text style={styles.besoinSous}>{t('accueil.besoin.sous')}</Text>
+          </View>
+          <Ionicons name="arrow-forward-circle" size={30} color="#ffffff" />
+        </TouchableOpacity>
+        <View style={{ alignItems: 'flex-end', marginTop: -6, marginBottom: 14 }}>
+          <BoutonEcouter cles={['accueil.besoin', 'accueil.besoin.sous', 'guide.modules.texte']} couleur={theme.primary} fond={theme.surface} />
+        </View>
+
+        {/* 2. Les autres services de l'application */}
+        <View style={styles.modulesGrille} ref={refModules} collapsable={false}>
+          {MODULES.map((m) => (
+            <TouchableOpacity
+              key={m.route}
+              style={[styles.moduleTuile, { backgroundColor: theme.card, borderColor: theme.border }]}
+              onPress={() => navigation.navigate(m.route)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+            >
+              <View style={[styles.tileIcon, { backgroundColor: m.fond }]}>
+                <Ionicons name={m.icone} size={20} color={m.couleur} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tileLabel, { color: theme.textMain }]} numberOfLines={1}>{t(m.titre)}</Text>
+                <Text style={{ color: theme.textSub, fontSize: 10 }} numberOfLines={2}>{t(m.sous)}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* 3. Artisans les plus proches (GPS) */}
         <View style={styles.sectionHeaderRow} ref={refProximite} collapsable={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={[styles.sectionIconBadge, { backgroundColor: theme.surface }]}>
@@ -318,95 +385,13 @@ export default function HomeScreen({ navigation }) {
                         })
                     : undefined
                 }
-                onBook={() => navigation.navigate('BookingWizard', { serviceId: artisan.serviceId, service: artisan.service })}
+                onBook={() => setServiceRapide(artisan.service)}
               />
             ))}
           </View>
         )}
 
-        {/* 2. UNIFIED 2-IN-1 ACTION BANNER: Trouver un Artisan (Express / Guidé) */}
-        <TouchableOpacity
-          ref={refTrouver}
-          collapsable={false}
-          style={[styles.matchHubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-          onPress={() => {
-            setMatchTab('express');
-            express.reset();
-            setMatchModal(true);
-          }}
-          activeOpacity={0.85}
-        >
-          <View style={styles.matchHubLeft}>
-            <View style={[styles.matchHubIconWrap, { backgroundColor: theme.surface }]}>
-              <Ionicons name="flash" size={24} color={theme.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.matchHubBadgeRow}>
-                <View style={[styles.hubTag, { backgroundColor: 'rgba(2, 132, 199, 0.12)' }]}>
-                  <Text style={[styles.hubTagText, { color: theme.primary }]}>SMART MATCH 2-EN-1</Text>
-                </View>
-              </View>
-              <Text style={[styles.matchHubTitle, { color: theme.textMain }]}>
-                Trouver un artisan immédiatement
-              </Text>
-              <Text style={[styles.matchHubSub, { color: theme.textSub }]}>
-                Mode Radar 30s ou Recherche sur-mesure par critères
-              </Text>
-            </View>
-          </View>
-          <View style={[styles.matchHubArrow, { backgroundColor: theme.surface }]}>
-            <Ionicons name="arrow-forward" size={18} color={theme.textMain} />
-          </View>
-        </TouchableOpacity>
-
-        {/* 3. QUICK NAVIGATION TILES (4 solid tiles) */}
-        <View style={styles.quickNavGrid}>
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Services')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="grid-outline" size={20} color={theme.primary} />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Tous les Services</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Ateliers')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="storefront-outline" size={20} color="#10b981" />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Carte Ateliers</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Reservations')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="calendar-outline" size={20} color="#8b5cf6" />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Mes Réservations</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Secteurs')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="apps-outline" size={20} color="#f59e0b" />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Secteurs d'activité</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 4. CATEGORIES SECTION */}
+        {/* 4. Catégories */}
         <View style={styles.sectionHeaderRow} ref={refCategories} collapsable={false}>
           <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{t('accueil.categories')}</Text>
           {totalCatPages > 1 && (
@@ -524,14 +509,9 @@ export default function HomeScreen({ navigation }) {
 
                     <TouchableOpacity
                       style={[styles.bookBtn, { backgroundColor: theme.primary }]}
-                      onPress={() =>
-                        navigation.navigate('BookingWizard', {
-                          serviceId: service.id,
-                          service,
-                        })
-                      }
+                      onPress={() => setServiceRapide(service)}
                     >
-                      <Text style={styles.bookBtnText}>Réserver</Text>
+                      <Text style={styles.bookBtnText}>{t('commun.reserver')}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -555,9 +535,9 @@ export default function HomeScreen({ navigation }) {
             {/* Modal Header */}
             <View style={styles.modalHeaderRow}>
               <View>
-                <Text style={[styles.modalTitle, { color: theme.textMain }]}>Trouver un Artisan</Text>
+                <Text style={[styles.modalTitle, { color: theme.textMain }]}>{t('accueil.besoin')}</Text>
                 <Text style={[styles.modalSub, { color: theme.textSub }]}>
-                  Mise en relation intelligente & rapide
+                  Choisissez le métier : on prévient l’artisan le plus proche
                 </Text>
               </View>
               <TouchableOpacity
@@ -588,7 +568,7 @@ export default function HomeScreen({ navigation }) {
                     { color: matchTab === 'express' ? theme.textMain : theme.textSub },
                   ]}
                 >
-                  Radar Express (30s)
+                  {t('trouver.vite')}
                 </Text>
               </TouchableOpacity>
 
@@ -610,7 +590,7 @@ export default function HomeScreen({ navigation }) {
                     { color: matchTab === 'guided' ? theme.textMain : theme.textSub },
                   ]}
                 >
-                  Mode Guidé
+                  {t('trouver.guidee')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -621,7 +601,7 @@ export default function HomeScreen({ navigation }) {
                 {express.step === 'select' && (
                   <View>
                     <Text style={[styles.stepInstruction, { color: theme.textMuted }]}>
-                      Sélectionnez le métier recherché pour localiser l'artisan disponible le plus proche :
+                      Quel métier ? L’artisan disponible le plus proche sera prévenu :
                     </Text>
                     <ScrollView style={{ maxHeight: 260, marginTop: 10 }}>
                       <View style={{ gap: 8 }}>
@@ -767,7 +747,7 @@ export default function HomeScreen({ navigation }) {
                   <Ionicons name="sparkles" size={32} color={theme.primary} />
                 </View>
                 <Text style={[styles.modalTitle, { color: theme.textMain, marginTop: 12 }]}>
-                  Matching par Critères Précis
+                  Décrire mon besoin en détail
                 </Text>
                 <Text
                   style={{
@@ -779,7 +759,7 @@ export default function HomeScreen({ navigation }) {
                     paddingHorizontal: 16,
                   }}
                 >
-                  Définissez votre budget max, vos délais et vos besoins spécifiques pour que l'algorithme sélectionne l'artisan idéal.
+                  Indiquez votre budget, la date et la distance : on vous propose les artisans qui correspondent.
                 </Text>
 
                 <TouchableOpacity
@@ -793,7 +773,7 @@ export default function HomeScreen({ navigation }) {
                   }}
                 >
                   <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
-                    Ouvrir le formulaire guidé
+                    Continuer
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -802,6 +782,7 @@ export default function HomeScreen({ navigation }) {
         </View>
       </Modal>
       <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
+      <ReservationRapide service={serviceRapide} onClose={() => setServiceRapide(null)} navigation={navigation} />
     </View>
   );
 }
@@ -825,6 +806,68 @@ const styles = StyleSheet.create({
     color: '#d97706',
     fontSize: 12,
     fontWeight: '700',
+  },
+  smsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#d97706',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginLeft: 4,
+  },
+  smsBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  besoinBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    marginBottom: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  besoinIcone: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  besoinTitre: {
+    color: '#ffffff',
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  besoinSous: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 12,
+    marginTop: 3,
+  },
+  modulesGrille: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 22,
+  },
+  moduleTuile: {
+    width: (SCREEN_WIDTH - 42) / 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 10,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -850,7 +893,7 @@ const styles = StyleSheet.create({
   seeAllText: {
     fontSize: 13,
     fontWeight: '700',
-  },
+  },
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -60,7 +60,7 @@ export default function AbonnementClientScreen({ navigation }) {
         showToast(
           plan === 'gratuit'
             ? 'Retour au plan Gratuit effectué.'
-            : 'Félicitations ! Votre Pack Drive est maintenant activé pour 30 jours.',
+            : 'Félicitations ! Votre Formule Plus est maintenant activée pour 30 jours.',
           'success'
         );
       }
@@ -78,13 +78,13 @@ export default function AbonnementClientScreen({ navigation }) {
         showToast('Vous êtes déjà sur le plan Gratuit.', 'info');
         return;
       }
-      const ok = await showConfirm('Résilier votre Pack Drive et repasser en Gratuit ?', 'Plan Gratuit');
+      const ok = await showConfirm('Résilier votre Formule Plus et repasser en Gratuit ?', 'Plan Gratuit');
       if (ok) subscribe('gratuit');
       return;
     }
     if (isDriveActive) {
       // Déjà payé pour la période en cours : pas de double paiement
-      showToast(`Votre Pack Drive est déjà actif${dateExpiration ? ` jusqu'au ${dateExpiration}` : ''}.`, 'info');
+      showToast(`Votre Formule Plus est déjà active${dateExpiration ? ` jusqu'au ${dateExpiration}` : ''}.`, 'info');
       return;
     }
     setShowPayModal(true);
@@ -119,7 +119,7 @@ export default function AbonnementClientScreen({ navigation }) {
           </View>
           <Text style={styles.bannerTitle}>Service Market Privilège</Text>
           <Text style={styles.bannerSub}>
-            Plan actuel : {isDriveActive ? 'Pack Drive' : 'Gratuit'} — {isDriveActive ? '10' : '2'} réservations / jour
+            Plan actuel : {isDriveActive ? 'Formule Plus' : 'Gratuit'} — {isDriveActive ? '10' : '2'} réservations / jour
             {isDriveActive && clientAbonnement.date_expiration_abonnement
               ? `\nExpire le ${new Date(clientAbonnement.date_expiration_abonnement).toLocaleDateString('fr-FR')}`
               : ''}
@@ -172,7 +172,7 @@ export default function AbonnementClientScreen({ navigation }) {
 
           <View style={styles.planHeader}>
             <View>
-              <Text style={[styles.planTitle, { color: theme.textMain }]}>Pack DRIVE {isDriveActive ? '(actif)' : ''}</Text>
+              <Text style={[styles.planTitle, { color: theme.textMain }]}>Formule Plus {isDriveActive ? '(actif)' : ''}</Text>
               <Text style={{ color: theme.textMuted, fontSize: 13 }}>Valable 30 jours</Text>
             </View>
             <Text style={[styles.planPrice, { color: '#f59e0b' }]}>1 500 F / mois</Text>
@@ -185,7 +185,7 @@ export default function AbonnementClientScreen({ navigation }) {
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Radar express sous 30 minutes</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>Recherche « Trouver vite » prioritaire</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
@@ -216,7 +216,7 @@ export default function AbonnementClientScreen({ navigation }) {
                   ? 'Repasser en Gratuit'
                   : 'Plan actuel'
                 : isDriveActive
-                ? `Pack Drive actif${dateExpiration ? ` jusqu'au ${dateExpiration}` : ''}`
+                ? `Formule Plus active${dateExpiration ? ` jusqu'au ${dateExpiration}` : ''}`
                 : 'Souscrire avec T-Money / Flooz'}
             </Text>
             <Ionicons name="arrow-forward" size={18} color="#ffffff" />
@@ -229,14 +229,14 @@ export default function AbonnementClientScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Pack Drive Client</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Formule Plus</Text>
               <TouchableOpacity onPress={() => setShowPayModal(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
 
             <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
-              Formule : <Text style={{ color: '#f59e0b', fontWeight: '800' }}>Pack Drive (1 500 FCFA / 30 jours)</Text>
+              Formule : <Text style={{ color: '#f59e0b', fontWeight: '800' }}>Formule Plus (1 500 FCFA / 30 jours)</Text>
             </Text>
 
             <Text style={[styles.inputLabel, { color: theme.textMain }]}>Réseau Mobile Money *</Text>

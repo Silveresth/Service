@@ -763,7 +763,9 @@ export default function DashboardScreen({ navigation }) {
         {/* Actions rapides */}
         <View style={styles.quickGrid}>
           {[
+            { label: 'Demandes de devis', icon: 'pricetags', color: '#0284c7', onPress: () => navigation.navigate('DevisArtisan') },
             { label: 'Ajouter service', icon: 'add-circle', color: theme.primary, onPress: () => navigation.navigate('AjouterService') },
+            { label: 'Matériaux', icon: 'hammer', color: '#d97706', onPress: () => navigation.navigate('Materiaux') },
             { label: 'Mes services', icon: 'list', color: '#10b981', onPress: () => navigation.navigate('MesServices') },
             { label: 'Mon atelier', icon: 'storefront', color: '#8b5cf6', onPress: () => navigation.navigate('MonAtelier') },
             { label: 'Mon portfolio', icon: 'images', color: '#a855f7', onPress: () => setShowPortfolio(true) },

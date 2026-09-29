@@ -42,8 +42,10 @@ export default {
   'guide.notifications.texte': 'Le nombre sur la cloche indique vos notifications non lues.',
   'guide.proximite.titre': 'Artisans à proximité',
   'guide.proximite.texte': 'Les artisans les plus proches de vous, avec la distance réelle. Le bouton vert lance le GPS.',
-  'guide.trouver.titre': 'Trouver un artisan',
-  'guide.trouver.texte': 'Mode express : l’artisan disponible le plus proche est prévenu en 30 secondes. Mode guidé : décrivez votre besoin.',
+  'guide.trouver.titre': "J'ai besoin d'un artisan",
+  'guide.trouver.texte': 'Choisissez le métier : l’artisan disponible le plus proche est prévenu tout de suite.',
+  'guide.modules.titre': 'Devis, matériaux et courses',
+  'guide.modules.texte': 'Recevez plusieurs prix avec 3 photos, achetez vos matériaux ou faites livrer par un zémidjan.',
   'guide.categories.titre': 'Catégories',
   'guide.categories.texte': 'Balayez pour voir tous les métiers, puis touchez-en un pour voir ses artisans.',
   'guide.assistant.titre': 'Assistant',
@@ -71,6 +73,35 @@ export default {
   'accueil.recommandes': 'Services recommandés',
   'accueil.catalogue': 'Voir catalogue',
   'accueil.trouver': 'Trouver un artisan',
+  'accueil.besoin': "J'ai besoin d'un artisan",
+  'accueil.besoin.sous': 'Choisissez le métier, on prévient les artisans proches',
+  'accueil.hors_ligne': 'Pas de réseau : données enregistrées',
+  'accueil.par_sms': 'Demander par SMS',
+  'commun.ecouter': 'Écouter',
+  'commun.arreter': 'Arrêter',
+
+  // Modules
+  'module.devis': 'Devis en photos',
+  'module.devis.sous': 'Plusieurs prix, vous choisissez',
+  'module.materiaux': 'Matériaux',
+  'module.materiaux.sous': 'Prix des quincailleries',
+  'module.courses': 'Courses',
+  'module.courses.sous': 'Un zémidjan récupère pour vous',
+  'module.ateliers': 'Carte des ateliers',
+  'module.ateliers.sous': 'Les ateliers autour de vous',
+
+  // Recherche d'artisan
+  'trouver.vite': 'Trouver vite',
+  'trouver.guidee': 'Recherche guidée',
+
+  // Réservation rapide
+  'rapide.titre': 'Réserver rapidement',
+  'rapide.adresse': 'Adresse',
+  'rapide.quand': 'Dès que possible',
+  'rapide.paiement': 'Paiement',
+  'rapide.envoyer': 'Envoyer la demande',
+  'rapide.explication': "L'artisan vous écrit dans la discussion pour préciser le travail et le prix.",
+  'rapide.date_precise': 'Choisir une date précise',
 
   // Connexion
   'connexion.titre': 'Connexion',

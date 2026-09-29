@@ -450,7 +450,7 @@ export default function MonAbonnementClient() {
       triggerToast(
         planKey === 'gratuit'
           ? "Retour au plan Gratuit effectué."
-          : "Félicitations ! Votre Pack Drive est maintenant activé pour 30 jours."
+          : "Félicitations ! Votre Formule Plus est maintenant activée pour 30 jours."
       );
       setSelectedPlan(null);
       setTimeout(() => {
@@ -492,7 +492,7 @@ export default function MonAbonnementClient() {
         
         {/* HEADER */}
         <div className="sub-header">
-          <h2>Mon Pack Drive Client</h2>
+          <h2>Mon Formule Plus</h2>
           <p>Profitez de réservations quotidiennes illimitées pour trouver les meilleurs prestataires.</p>
         </div>
 
@@ -505,7 +505,7 @@ export default function MonAbonnementClient() {
             <div style={{ textAlign: 'left' }}>
               <div className="sub-current-title">Votre formule actuelle</div>
               <h3 className="sub-current-plan-name">
-                {isDriveActive ? 'Pack Drive Client' : 'Plan Standard Gratuit'}
+                {isDriveActive ? 'Formule Plus' : 'Plan Standard Gratuit'}
                 {isDriveActive && <i className="bi bi-patch-check-fill" style={{ color: '#0284c7', fontSize: '1.2rem' }} />}
               </h3>
               {isDriveActive && clientAbonnement.date_expiration_abonnement && (
@@ -567,7 +567,7 @@ export default function MonAbonnementClient() {
             <span className="sub-badge-pop" style={{ background: '#e0f2fe', color: '#0284c7' }}>
               Recommandé
             </span>
-            <h4 className="sub-card-title">Pack DRIVE</h4>
+            <h4 className="sub-card-title">Formule Plus</h4>
             <div className="sub-card-price">
               1 500 <span>FCFA / mois</span>
             </div>
@@ -596,7 +596,7 @@ export default function MonAbonnementClient() {
               disabled={isDriveActive || submitting}
               onClick={() => setSelectedPlan('drive')}
             >
-              {isDriveActive ? '✓ Activé' : 'Activer Pack Drive'}
+              {isDriveActive ? '✓ Activé' : 'Activer Formule Plus'}
             </button>
           </div>
 
@@ -609,7 +609,7 @@ export default function MonAbonnementClient() {
         <div className="sub-modal-overlay" onClick={e => e.target === e.currentTarget && setSelectedPlan(null)}>
           <div className="sub-modal-box">
             <div className="sub-modal-header">
-              <h3 className="sub-modal-title">Souscrire au Pack Drive</h3>
+              <h3 className="sub-modal-title">Souscrire au Formule Plus</h3>
               <button className="sub-modal-close" onClick={() => setSelectedPlan(null)}>
                 <i className="bi bi-x-lg" />
               </button>

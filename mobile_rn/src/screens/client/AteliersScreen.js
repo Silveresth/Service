@@ -149,7 +149,7 @@ export default function AteliersScreen({ navigation }) {
         {isDriveSubscriber && (
           <View style={[styles.driveBanner, { backgroundColor: '#0284c7' }]}>
             <Ionicons name="car-sport" size={20} color="#ffffff" />
-            <Text style={styles.driveBannerText}>Pack Drive actif : jusqu'à 10 réservations par jour.</Text>
+            <Text style={styles.driveBannerText}>Formule Plus active : jusqu'à 10 réservations par jour.</Text>
           </View>
         )}
 

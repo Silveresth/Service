@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useLangue } from '../i18n';
+import BoutonEcouter from './BoutonEcouter';
 
 /**
  * Guide de découverte (au premier lancement, puis à la demande depuis le Profil) :
@@ -170,6 +171,9 @@ function Surimpression({ etape, numero, total, rect, onSuivant, onPasser }) {
             {t(etape.titre)}
           </Text>
           <Text style={[styles.texte, { color: theme.textMuted }]}>{t(etape.texte)}</Text>
+          <View style={{ marginTop: 8 }}>
+            <BoutonEcouter cles={[etape.titre, etape.texte]} couleur={theme.primary} fond={theme.surface} />
+          </View>
           <View style={[styles.actions, { borderTopColor: theme.border }]}>
             <TouchableOpacity onPress={onPasser} style={styles.passer} accessibilityRole="button">
               <Text style={{ color: theme.textSub, fontWeight: '700', fontSize: 15 }}>{t('commun.passer')}</Text>

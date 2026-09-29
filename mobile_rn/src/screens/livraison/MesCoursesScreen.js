@@ -1,0 +1,81 @@
+/* Mes courses (demandeur) : suivi, livreur, code de livraison. */
+import React, { useCallback, useState } from 'react';
+import { View, Text, Linking } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Ecran, Carte, Bouton, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { STATUTS_COURSE } from '../materiaux/constantes';
+import { useTheme } from '../../context/ThemeContext';
+import { useNotification } from '../../context/NotificationContext';
+import api from '../../api/axios';
+
+export default function MesCoursesScreen({ navigation }) {
+  const { theme } = useTheme();
+  const { showToast, showConfirm } = useNotification();
+  const [courses, setCourses] = useState(null);
+  const [rafraichir, setRafraichir] = useState(false);
+
+  const charger = useCallback(async () => {
+    try {
+      const r = await api.get('/commerce/courses/', { params: { role: 'demandeur' } });
+      setCourses(Array.isArray(r.data) ? r.data : r.data?.results || []);
+    } catch (err) {
+      setCourses([]);
+      showToast(erreurApi(err), 'error');
+    } finally {
+      setRafraichir(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => void charger(), [charger]));
+
+  const annuler = async (c) => {
+    if (!(await showConfirm('Annuler cette course ?', 'Annuler'))) return;
+    try {
+      await api.post(`/commerce/courses/${c.id}/annuler/`);
+      charger();
+    } catch (err) {
+      showToast(erreurApi(err), 'error');
+    }
+  };
+
+  return (
+    <Ecran navigation={navigation} titre="Mes courses" onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
+      <Bouton titre="Nouvelle course" icone="bicycle" variante="clair" onPress={() => navigation.navigate('NouvelleCourse')} />
+      {courses === null ? (
+        <Chargement />
+      ) : !courses.length ? (
+        <Vide icone="bicycle-outline" texte="Aucune course. Un zémidjan inscrit peut récupérer une pièce chez un fournisseur pour vous." />
+      ) : (
+        courses.map((c) => {
+          const [texte, couleur] = STATUTS_COURSE[c.statut] || STATUTS_COURSE.en_attente;
+          return (
+            <Carte key={c.id}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ color: theme.textMain, fontWeight: '800', flex: 1 }} numberOfLines={2}>{c.description}</Text>
+                <Statut texte={texte} couleur={couleur} />
+              </View>
+              <Ligne icone="storefront-outline">{c.adresse_depart}</Ligne>
+              <Ligne icone="home-outline">{c.adresse_arrivee}</Ligne>
+              <Ligne icone="cash-outline">{fcfa(c.prix)} · {c.distance_km} km</Ligne>
+              {c.livreur && (
+                <>
+                  <Ligne icone="bicycle">{c.livreur.nom} · {c.livreur.vehicule} {c.livreur.immatriculation}</Ligne>
+                  {c.livreur.telephone ? (
+                    <Bouton titre="Appeler le livreur" icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.livreur.telephone}`)} />
+                  ) : null}
+                </>
+              )}
+              {c.code_livraison && ['acceptee', 'recuperee'].includes(c.statut) && (
+                <View style={{ backgroundColor: theme.primaryGlow, borderRadius: 12, padding: 12, alignItems: 'center' }}>
+                  <Text style={{ color: theme.textMuted, fontSize: 12 }}>Code à donner au livreur à l’arrivée</Text>
+                  <Text style={{ color: theme.primary, fontSize: 28, fontWeight: '900', letterSpacing: 8 }}>{c.code_livraison}</Text>
+                </View>
+              )}
+              {c.statut === 'en_attente' && <Bouton titre="Annuler" variante="danger" style={{ paddingVertical: 10 }} onPress={() => annuler(c)} />}
+            </Carte>
+          );
+        })
+      )}
+    </Ecran>
+  );
+}

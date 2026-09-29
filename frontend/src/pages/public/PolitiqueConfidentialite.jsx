@@ -57,7 +57,7 @@ export default function PolitiqueConfidentialite() {
               <ul style={{ paddingLeft: 20 }}>
                 <li><strong>Informations de compte :</strong> Nom, prénom, adresse e-mail, numéro de téléphone (indispensable pour les paiements Mobile Money et contacts), mot de passe chiffré.</li>
                 <li><strong>Pour les prestataires (Artisans) :</strong> Documents justificatifs d'identité (CNI, Passeport, permis de conduire), photo de profil, descriptifs et photos de vos réalisations (Portfolio) aux fins de validation du dossier KYC (Know Your Customer).</li>
-                <li><strong>Données de géolocalisation :</strong> Avec votre consentement préalable, nous collectons les coordonnées GPS de votre atelier ou de votre appareil mobile pour vous proposer les prestataires ou les demandes les plus proches de chez vous (système de mise en relation SmartMatch).</li>
+                <li><strong>Données de géolocalisation :</strong> Avec votre consentement préalable, nous collectons les coordonnées GPS de votre atelier ou de votre appareil mobile pour vous proposer les prestataires ou les demandes les plus proches de chez vous (système de mise en relation Recherche guidée).</li>
                 <li><strong>Données de messagerie :</strong> Historique de vos discussions écrites et images échangées au sein du chat sécurisé pour le suivi des commandes.</li>
               </ul>
             </section>

@@ -322,7 +322,7 @@ export default function BookingWizardScreen({ navigation, route }) {
       const low = String(msg).toLowerCase();
       const isLimit = ['limit', 'quota', 'abonne', 'pack'].some((k) => low.includes(k));
       if ((err.response?.status === 403 || err.response?.status === 400) && isLimit) {
-        await showAlert(`${msg}\n\nPassez au Pack Drive Client pour des réservations illimitées.`, 'Limite atteinte ');
+        await showAlert(`${msg}\n\nPassez à la Formule Plus pour des réservations illimitées.`, 'Limite atteinte ');
         navigation.navigate('AbonnementClient');
         return;
       }
@@ -853,7 +853,7 @@ export default function BookingWizardScreen({ navigation, route }) {
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>Moyen de paiement</Text>
               <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2, marginBottom: 12 }}>
-                Paiement sécurisé par compte séquestre Service Market Togo
+                Paiement protégé : l’artisan est payé une fois le travail terminé
               </Text>
 
               <View style={{ gap: 10 }}>

@@ -1,5 +1,17 @@
 from django.contrib import admin
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, FCMDevice
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, FCMDevice, DemandeDevis, OffreDevis
+
+
+class OffreDevisInline(admin.TabularInline):
+    model = OffreDevis
+    extra = 0
+
+
+@admin.register(DemandeDevis)
+class DemandeDevisAdmin(admin.ModelAdmin):
+    list_display = ('id', 'client', 'categorie', 'statut', 'expire_le', 'date_creation')
+    list_filter = ('statut', 'categorie')
+    inlines = [OffreDevisInline]
 
 # Configuration de l'affichage des comptes
 @admin.register(Compte)
