@@ -4,6 +4,13 @@ import commerce.models
 from django.db import migrations, models
 
 
+def codes_distincts(apps, schema_editor):
+    """Chaque course existante reçoit son propre code (la valeur par défaut n'est calculée qu'une fois)."""
+    Course = apps.get_model('commerce', 'Course')
+    for course in Course.objects.all().only('pk'):
+        Course.objects.filter(pk=course.pk).update(code_recuperation=commerce.models.code_aleatoire())
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -14,7 +21,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='course',
             name='code_recuperation',
-            field=models.CharField(default=models.CharField(default=commerce.models.code_livraison, max_length=4), max_length=4),
+            field=models.CharField(default=commerce.models.code_aleatoire, max_length=4),
         ),
         migrations.AddField(
             model_name='livreur',
@@ -36,4 +43,5 @@ class Migration(migrations.Migration):
             name='statut',
             field=models.CharField(choices=[('en_attente', 'En attente de validation'), ('valide', 'Validé'), ('refuse', 'Refusé'), ('suspendu', 'Suspendu')], default='en_attente', max_length=12),
         ),
+        migrations.RunPython(codes_distincts, migrations.RunPython.noop),
     ]
