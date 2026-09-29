@@ -12,6 +12,7 @@ export default function Header({
   rightAction,
   onRefresh,
   navigation,
+  refCloche,
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -96,6 +97,8 @@ export default function Header({
 
             {/* Notification button */}
             <TouchableOpacity
+              ref={refCloche}
+              collapsable={false}
               style={[styles.iconButton, { backgroundColor: theme.card, borderColor: theme.border }]}
               onPress={handleNotifications}
               activeOpacity={0.7}

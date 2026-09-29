@@ -21,16 +21,43 @@ import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { distanceKm, getCurrentPosition } from '../../utils/geo';
 import NearbyCard from '../../components/NearbyCard';
 import { CategoryIcon } from '../../utils/categories';
+import { useLangue } from '../../i18n';
+import { useVisite, useCibleVisite } from '../../components/Visite';
 import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
+
+// Guide de découverte côté client (clés de traduction, dans l'ordre de présentation)
+const ETAPES_CLIENT = [
+  { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
+  { cible: 'proximite', titre: 'guide.proximite.titre', texte: 'guide.proximite.texte' },
+  { cible: 'trouver', titre: 'guide.trouver.titre', texte: 'guide.trouver.texte' },
+  { cible: 'categories', titre: 'guide.categories.titre', texte: 'guide.categories.texte' },
+  { cible: 'assistant', titre: 'guide.assistant.titre', texte: 'guide.assistant.texte' },
+  { cible: 'onglet.accueil', titre: 'guide.accueil.titre', texte: 'guide.accueil.texte' },
+  { cible: 'onglet.explorer', titre: 'guide.explorer.titre', texte: 'guide.explorer.texte' },
+  { cible: 'onglet.reservations', titre: 'guide.reservations.titre', texte: 'guide.reservations.texte' },
+  { cible: 'onglet.messages', titre: 'guide.messages.titre', texte: 'guide.messages.texte' },
+  { cible: 'onglet.profil', titre: 'guide.profil.titre', texte: 'guide.profil.texte' },
+];
+
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CAT_PAGE_WIDTH = SCREEN_WIDTH - 32; // largeur utile (marges de 16 px)
 
 export default function HomeScreen({ navigation }) {
   const { theme } = useTheme();
+  const { t } = useLangue();
+  const visite = useVisite();
+  const defileurRef = useRef(null);
+  const positionDefilement = useRef(0);
+  const defiler = (delta) =>
+    defileurRef.current?.scrollTo({ y: Math.max(0, positionDefilement.current + delta), animated: true });
+  const refCloche = useCibleVisite('cloche');
+  const refProximite = useCibleVisite('proximite', defiler);
+  const refTrouver = useCibleVisite('trouver', defiler);
+  const refCategories = useCibleVisite('categories', defiler);
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
 
@@ -100,6 +127,23 @@ export default function HomeScreen({ navigation }) {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    if (loading || visite.active) return undefined;
+    let annule = false;
+    (async () => {
+      const demandee = visite.demande === 'client';
+      if (demandee || !(await visite.dejaVue('client'))) {
+        if (!annule) {
+          defileurRef.current?.scrollTo({ y: 0, animated: false });
+          setTimeout(() => !annule && visite.demarrer('client', ETAPES_CLIENT), 600);
+        }
+      }
+    })();
+    return () => {
+      annule = true;
+    };
+  }, [loading, visite.demande]);
 
   // Radar Animation
   useEffect(() => {
@@ -199,7 +243,7 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header navigation={navigation} onRefresh={() => fetchData(true)} />
+      <Header navigation={navigation} onRefresh={() => fetchData(true)} refCloche={refCloche} />
 
       {/* Discreet Non-Blocking Offline Pill */}
       {isOffline && (
@@ -212,6 +256,9 @@ export default function HomeScreen({ navigation }) {
       )}
 
       <ScrollView
+        ref={defileurRef}
+        onScroll={(e) => (positionDefilement.current = e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={64}
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}
         refreshControl={
           <RefreshControl
@@ -222,22 +269,22 @@ export default function HomeScreen({ navigation }) {
         }
       >
         {/* 1. TOP SECTION: Artisans les plus proches de vous (GPS Live) */}
-        <View style={styles.sectionHeaderRow}>
+        <View style={styles.sectionHeaderRow} ref={refProximite} collapsable={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={[styles.sectionIconBadge, { backgroundColor: theme.surface }]}>
               <Ionicons name="location" size={16} color={theme.primary} />
             </View>
             <View>
               <Text style={[styles.sectionTitle, { color: theme.textMain }]}>
-                Artisans à proximité
+                {t('accueil.proximite')}
               </Text>
               <Text style={[styles.sectionSubtitle, { color: theme.textSub }]}>
-                {userLocation ? (userLocation.ville ? `Autour de vous · ${userLocation.ville}` : 'Autour de votre position') : 'Activez la localisation pour voir les distances'}
+                {userLocation ? (userLocation.ville ? `${t('accueil.proximite.autour')} · ${userLocation.ville}` : t('accueil.proximite.autour')) : t('accueil.proximite.activer')}
               </Text>
             </View>
           </View>
           <TouchableOpacity onPress={() => navigation.navigate('Services')}>
-            <Text style={[styles.seeAllText, { color: theme.primary }]}>Voir tout</Text>
+            <Text style={[styles.seeAllText, { color: theme.primary }]}>{t('commun.voir_tout')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -279,6 +326,8 @@ export default function HomeScreen({ navigation }) {
 
         {/* 2. UNIFIED 2-IN-1 ACTION BANNER: Trouver un Artisan (Express / Guidé) */}
         <TouchableOpacity
+          ref={refTrouver}
+          collapsable={false}
           style={[styles.matchHubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
           onPress={() => {
             setMatchTab('express');
@@ -358,8 +407,8 @@ export default function HomeScreen({ navigation }) {
         </View>
 
         {/* 4. CATEGORIES SECTION */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Catégories</Text>
+        <View style={styles.sectionHeaderRow} ref={refCategories} collapsable={false}>
+          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{t('accueil.categories')}</Text>
           {totalCatPages > 1 && (
             <View style={styles.catPaginationDots}>
               {Array.from({ length: totalCatPages }).map((_, idx) => (
@@ -419,9 +468,9 @@ export default function HomeScreen({ navigation }) {
 
         {/* 5. POPULAR SERVICES CATALOG */}
         <View style={[styles.sectionHeaderRow, { marginTop: 14 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Services Recommandés</Text>
+          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{t('accueil.recommandes')}</Text>
           <TouchableOpacity onPress={() => navigation.navigate('Services')}>
-            <Text style={[styles.seeAllText, { color: theme.primary }]}>Voir catalogue</Text>
+            <Text style={[styles.seeAllText, { color: theme.primary }]}>{t('accueil.catalogue')}</Text>
           </TouchableOpacity>
         </View>
 

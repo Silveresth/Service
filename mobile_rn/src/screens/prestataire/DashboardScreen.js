@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import Header from '../../components/Header';
+import { useVisite, useCibleVisite } from '../../components/Visite';
 import SkeletonList from '../../components/Skeleton';
 import MediaLightbox from '../../components/MediaLightbox';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
@@ -35,6 +36,18 @@ import {
   extractList,
   apiError,
 } from '../../utils/reservation';
+
+// Guide de découverte côté prestataire
+const ETAPES_PRESTATAIRE = [
+  { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
+  { cible: 'onglet.dashboard', titre: 'guide.dashboard.titre', texte: 'guide.dashboard.texte' },
+  { cible: 'onglet.mes_services', titre: 'guide.mes_services.titre', texte: 'guide.mes_services.texte' },
+  { cible: 'onglet.reservations', titre: 'guide.reservations.titre', texte: 'guide.reservations.texte' },
+  { cible: 'onglet.messages', titre: 'guide.messages.titre', texte: 'guide.messages.texte' },
+  { cible: 'assistant', titre: 'guide.assistant.titre', texte: 'guide.assistant.texte' },
+  { cible: 'onglet.profil', titre: 'guide.profil.titre', texte: 'guide.profil.texte' },
+];
+
 
 /* ── Badges fidélité (identiques à la version Capacitor) ── */
 const BADGES = [
@@ -77,6 +90,21 @@ export default function DashboardScreen({ navigation }) {
   const [retraitHistory, setRetraitHistory] = useState([]);
   const [portfolioItems, setPortfolioItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const visite = useVisite();
+  const refCloche = useCibleVisite('cloche');
+
+  useEffect(() => {
+    if (loading || visite.active) return undefined;
+    let annule = false;
+    (async () => {
+      if (visite.demande === 'prestataire' || !(await visite.dejaVue('prestataire'))) {
+        setTimeout(() => !annule && visite.demarrer('prestataire', ETAPES_PRESTATAIRE), 600);
+      }
+    })();
+    return () => {
+      annule = true;
+    };
+  }, [loading, visite.demande]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('demandes');
   const [statutActivite, setStatutActivite] = useState('disponible');
@@ -616,7 +644,7 @@ export default function DashboardScreen({ navigation }) {
   /* ── Rendu ──────────────────────────────────────────────────────────── */
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="Tableau de bord" showBack={false} navigation={navigation} onRefresh={() => loadData({ pull: true })} />
+      <Header title="Tableau de bord" showBack={false} navigation={navigation} onRefresh={() => loadData({ pull: true })} refCloche={refCloche} />
 
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}

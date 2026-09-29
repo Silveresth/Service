@@ -7,6 +7,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { PlatformPressable } from '@react-navigation/elements';
+import { useLangue } from '../i18n';
+import { useCibleVisite } from '../components/Visite';
 
 // Contexts
 import { useAuth } from '../context/AuthContext';
@@ -44,9 +48,25 @@ import NotificationsScreen from '../screens/shared/NotificationsScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+// Bouton d'onglet enveloppé pour être présenté par le guide de découverte
+function BoutonOnglet({ cible, style, ...props }) {
+  const ref = useCibleVisite(cible);
+  return (
+    <View ref={ref} collapsable={false} style={style}>
+      <PlatformPressable {...props} style={{ flex: 1 }} />
+    </View>
+  );
+}
+const bouton = (cible) => {
+  const Bouton = (props) => <BoutonOnglet cible={cible} {...props} />;
+  Bouton.displayName = `Onglet(${cible})`;
+  return Bouton;
+};
+
 function MainTabs() {
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { t } = useLangue();
   const insets = useSafeAreaInsets();
   const isPrestataire = user?.type_compte === 'prestataire' || user?.is_prestataire;
 
@@ -76,7 +96,8 @@ function MainTabs() {
             name="DashboardTab"
             component={DashboardScreen}
             options={{
-              tabBarLabel: 'Dashboard',
+              tabBarLabel: t('onglet.dashboard'),
+              tabBarButton: bouton('onglet.dashboard'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="speedometer" size={size || 22} color={color} />
               ),
@@ -86,7 +107,8 @@ function MainTabs() {
             name="MesServicesTab"
             component={MesServicesScreen}
             options={{
-              tabBarLabel: 'Services',
+              tabBarLabel: t('onglet.services'),
+              tabBarButton: bouton('onglet.mes_services'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="grid" size={size || 22} color={color} />
               ),
@@ -99,7 +121,8 @@ function MainTabs() {
             name="HomeTab"
             component={HomeScreen}
             options={{
-              tabBarLabel: 'Accueil',
+              tabBarLabel: t('onglet.accueil'),
+              tabBarButton: bouton('onglet.accueil'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="home" size={size || 22} color={color} />
               ),
@@ -109,7 +132,8 @@ function MainTabs() {
             name="ServicesTab"
             component={ServicesScreen}
             options={{
-              tabBarLabel: 'Explorer',
+              tabBarLabel: t('onglet.explorer'),
+              tabBarButton: bouton('onglet.explorer'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="grid" size={size || 22} color={color} />
               ),
@@ -122,7 +146,8 @@ function MainTabs() {
         name="ReservationsTab"
         component={ReservationsScreen}
         options={{
-          tabBarLabel: 'Réservations',
+          tabBarLabel: t('onglet.reservations'),
+          tabBarButton: bouton('onglet.reservations'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="receipt" size={size || 22} color={color} />
           ),
@@ -133,7 +158,8 @@ function MainTabs() {
         name="ChatTab"
         component={ChatScreen}
         options={{
-          tabBarLabel: 'Messages',
+          tabBarLabel: t('onglet.messages'),
+          tabBarButton: bouton('onglet.messages'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="chatbubbles" size={size || 22} color={color} />
           ),
@@ -144,7 +170,8 @@ function MainTabs() {
         name="CompteTab"
         component={CompteScreen}
         options={{
-          tabBarLabel: 'Profil',
+          tabBarLabel: t('onglet.profil'),
+          tabBarButton: bouton('onglet.profil'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size || 22} color={color} />
           ),

@@ -17,11 +17,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { signInWithGoogle } from '../../services/googleAuth';
+import { useLangue } from '../../i18n';
 import { capaciteBiometrique, compteBiometrique, connexionBiometrique } from '../../services/biometrie';
 import api from '../../api/axios';
 
 export default function LoginScreen({ navigation, route }) {
   const { theme } = useTheme();
+  const { t } = useLangue();
   const insets = useSafeAreaInsets();
   const { login } = useAuth();
 
@@ -287,7 +289,7 @@ export default function LoginScreen({ navigation, route }) {
               <Ionicons name="person-outline" size={18} color={theme.textSub} style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: theme.textMain }]}
-                placeholder="Ex: 90 00 00 00 ou nom d'utilisateur"
+                placeholder={t('connexion.identifiant')}
                 placeholderTextColor={theme.textSub}
                 value={identifier}
                 onChangeText={(t) => {
@@ -311,7 +313,7 @@ export default function LoginScreen({ navigation, route }) {
                   setShowForgot(true);
                 }}
               >
-                <Text style={[styles.forgotLink, { color: theme.primary }]}>Mot de passe oublié ?</Text>
+                <Text style={[styles.forgotLink, { color: theme.primary }]}>{t('connexion.oublie')}</Text>
               </TouchableOpacity>
             </View>
             <View
@@ -323,7 +325,7 @@ export default function LoginScreen({ navigation, route }) {
               <Ionicons name="lock-closed-outline" size={18} color={theme.textSub} style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { color: theme.textMain }]}
-                placeholder="Entrez votre mot de passe"
+                placeholder={t('connexion.mot_de_passe')}
                 placeholderTextColor={theme.textSub}
                 value={password}
                 onChangeText={(t) => {
@@ -355,7 +357,7 @@ export default function LoginScreen({ navigation, route }) {
             {loading ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <Text style={styles.submitBtnText}>Se connecter</Text>
+              <Text style={styles.submitBtnText}>{t('connexion.se_connecter')}</Text>
             )}
           </TouchableOpacity>
 
@@ -405,7 +407,7 @@ export default function LoginScreen({ navigation, route }) {
               <>
                 <Ionicons name="logo-google" size={18} color="#ea4335" style={{ marginRight: 8 }} />
                 <Text style={[styles.googleBtnText, { color: theme.textMain }]}>
-                  Continuer avec Google
+                  {t('connexion.google')}
                 </Text>
               </>
             )}

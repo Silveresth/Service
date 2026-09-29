@@ -22,6 +22,8 @@ import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { emit } from '../../utils/events';
 import { telechargerReleve } from '../../services/releve';
+import { useLangue, LANGUES } from '../../i18n';
+import { useVisite } from '../../components/Visite';
 import { capaciteBiometrique, compteBiometrique, activerBiometrie, desactiverBiometrie } from '../../services/biometrie';
 import { getMediaUrl, extractList, apiError } from '../../utils/reservation';
 
@@ -65,6 +67,9 @@ export default function CompteScreen({ navigation }) {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const [downloadingReleve, setDownloadingReleve] = useState(false);
+  const { t, langue, setLangue } = useLangue();
+  const visite = useVisite();
+  const [showLangues, setShowLangues] = useState(false);
 
   // Connexion biométrique (réglage propre à ce téléphone)
   const [bioCapacite, setBioCapacite] = useState(null);
@@ -510,6 +515,38 @@ export default function CompteScreen({ navigation }) {
             <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
           </TouchableOpacity>
 
+          {/* Langue */}
+          <TouchableOpacity style={styles.menuRow} onPress={() => setShowLangues(true)} accessibilityRole="button">
+            <View style={[styles.menuIcon, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
+              <Ionicons name="language" size={18} color="#10b981" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>{t('langue.titre')}</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                {LANGUES.find((l) => l.code === langue)?.nom}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
+          </TouchableOpacity>
+
+          {/* Revoir le guide de découverte */}
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => {
+              visite.relancer(isPrestataire ? 'prestataire' : 'client');
+              navigation.navigate('MainTabs', { screen: isPrestataire ? 'DashboardTab' : 'HomeTab' });
+            }}
+            accessibilityRole="button"
+          >
+            <View style={[styles.menuIcon, { backgroundColor: 'rgba(2, 132, 199, 0.15)' }]}>
+              <Ionicons name="compass-outline" size={18} color="#0284c7" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuItemTitle, { color: theme.textMain }]}>{t('guide.revoir')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.textSub} />
+          </TouchableOpacity>
+
           {/* Favorites */}
           {user && (
             <TouchableOpacity style={styles.menuRow} onPress={openFavorites}>
@@ -787,6 +824,46 @@ export default function CompteScreen({ navigation }) {
                   </View>
                 ))}
               </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Choix de la langue */}
+      <Modal visible={showLangues} transparent animationType="fade" onRequestClose={() => setShowLangues(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.themeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{t('langue.choisir')}</Text>
+              <TouchableOpacity onPress={() => setShowLangues(false)} accessibilityLabel="Fermer">
+                <Ionicons name="close" size={22} color={theme.textSub} />
+              </TouchableOpacity>
+            </View>
+            {LANGUES.map((l) => {
+              const actif = l.code === langue;
+              return (
+                <TouchableOpacity
+                  key={l.code}
+                  style={[
+                    styles.themeOption,
+                    { backgroundColor: theme.surface, borderColor: actif ? theme.primary : theme.border, borderWidth: actif ? 2 : 1 },
+                  ]}
+                  onPress={() => {
+                    setLangue(l.code);
+                    setShowLangues(false);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: actif }}
+                >
+                  <Text style={[styles.themeLabel, { color: theme.textMain }]}>{l.nom}</Text>
+                  {actif && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}
+                </TouchableOpacity>
+              );
+            })}
+            {LANGUES.some((l) => l.automatique) && (
+              <Text style={{ color: theme.textSub, fontSize: 11, marginTop: 10, lineHeight: 16 }}>
+                Éwé, kabiyè : {t('langue.traduction_auto')}
+              </Text>
             )}
           </View>
         </View>
