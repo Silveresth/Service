@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import InteractiveMap from '../../components/InteractiveMap';
 import ChoixLieu from '../../components/ChoixLieu';
-import { Ecran, Carte, Bouton, Champ, Ligne, fcfa, erreurApi } from '../../components/ui';
+import DetailPrixCourse from '../../components/DetailPrixCourse';
+import { Ecran, Carte, Bouton, Champ, fcfa, erreurApi } from '../../components/ui';
 import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -99,15 +100,7 @@ export default function NouvelleCourseScreen({ navigation }) {
 
       {estimation && (
         <Carte>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textMuted }}>{tr('Distance')}</Text>
-            <Text style={{ color: theme.textMain, fontWeight: '700' }}>{estimation.distance_km} {tr('km')}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textMuted }}>{tr('Prix de la course')}</Text>
-            <Text style={{ color: theme.primary, fontWeight: '900' }}>{fcfa(estimation.prix)}</Text>
-          </View>
-          {!estimation.possible && <Ligne icone="alert-circle-outline">{tr('Trajet trop long pour une course en zémidjan (40 km maximum).')}</Ligne>}
+          <DetailPrixCourse estimation={estimation} />
           <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Payé au livreur à la livraison. Donnez-lui le code affiché dans « Mes courses » à l’arrivée.')}</Text>
         </Carte>
       )}

@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from django.contrib.auth import get_user_model
 from service.models import Compte, Client, Prestataire, Service, Categorie, Reservation
+from service.utils import reference
 
 User = get_user_model()
 
@@ -483,7 +484,7 @@ class SecuritePaiementTests(APITestCase):
         self.resa.refresh_from_db()
         self.assertTrue(self.resa.ecart_prix_signale)
         self.assertEqual(int(self.resa.montant_declare_client), 25000)
-        self.assertTrue(Notification.objects.filter(user=admin, message__contains=f'#{self.resa.id}').exists())
+        self.assertTrue(Notification.objects.filter(user=admin, message__contains=reference('RES', self.resa.pk)).exists())
 
     def test_montant_conforme_non_signale(self):
         self.resa.moyen_paiement = 'cash'

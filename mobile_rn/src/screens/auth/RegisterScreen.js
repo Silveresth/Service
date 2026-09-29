@@ -20,6 +20,7 @@ import api from '../../api/axios';
 import { tr } from '../../i18n';
 
 import BoutonLecturePage from '../../components/BoutonLecturePage';
+import BoutonMaPosition from '../../components/BoutonMaPosition';
 export default function RegisterScreen({ navigation, route }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -534,6 +535,7 @@ export default function RegisterScreen({ navigation, route }) {
                 value={form.adresse}
                 onChangeText={(val) => setForm((f) => ({ ...f, adresse: val }))}
               />
+              <BoutonMaPosition onPosition={(pos) => setForm((f) => ({ ...f, adresse: pos.adresse || pos.ville || f.adresse }))} />
             </View>
 
             {typeCompte === 'prestataire' && categories.length > 0 && (

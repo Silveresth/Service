@@ -687,91 +687,51 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def soumettre_kyc(self, request):
-        """Soumettre les documents KYC du prestataire"""
+        """Dossier de vérification d'identité : pièce d'identité RECTO et VERSO obligatoires
+        (+ diplôme ou attestation facultatif). Toujours validé par un administrateur :
+        aucune vérification « automatique » déclarée par l'application n'est acceptée."""
+        from ..utils import fichier_media_valide
         try:
             prestataire = Prestataire.objects.get(user=request.user)
         except Prestataire.DoesNotExist:
             return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
-            
-        identite = request.FILES.get('document_identite')
+        if prestataire.statut_verification == 'verifie':
+            return Response({'error': 'Votre identité est déjà vérifiée.'}, status=400)
+
+        from ..kyc import consommer_defi, defi_en_cours
+        recto = request.FILES.get('document_identite') or request.FILES.get('recto')
+        verso = request.FILES.get('document_identite_verso') or request.FILES.get('verso')
+        selfie = request.FILES.get('selfie')
         certification = request.FILES.get('document_certification')
-        
-        if not identite and not certification:
-            return Response({'error': 'Veuillez envoyer au moins un document (identité ou certification).'}, status=400)
-            
-        if identite:
-            prestataire.document_identite = identite
+        atelier = request.FILES.get('photo_atelier')
+        for f in (recto, verso, selfie, certification, atelier):
+            if not fichier_media_valide(f, ['image']):
+                return Response({'error': 'Photo invalide (image de 10 Mo maximum).'}, status=400)
+        if not (recto or prestataire.document_identite) or not (verso or prestataire.document_identite_verso):
+            return Response({'error': "Photographiez le recto ET le verso de votre pièce d'identité."}, status=400)
+        if not (selfie or prestataire.selfie):
+            return Response({'error': 'Prenez le selfie avec le geste demandé.'}, status=400)
+        if selfie and not defi_en_cours(request.user):
+            return Response({'error': 'Le geste demandé a expiré : reprenez le selfie.'}, status=400)
+
+        if recto:
+            prestataire.document_identite = recto
+        if verso:
+            prestataire.document_identite_verso = verso
         if certification:
             prestataire.document_certification = certification
-            
-        # --- Smile Identity Integration (Automated KYC & Liveness Check) ---
-        liveness_verified = request.data.get('liveness_verified')
-        biometric_score = request.data.get('biometric_confidence_score')
-        ocr_extracted_data = request.data.get('ocr_extracted_data')
-        
-        is_auto_verified = False
-        score_val = 0.0
-        
-        if liveness_verified == 'true' and biometric_score:
-            try:
-                score_val = float(biometric_score)
-            except ValueError:
-                score_val = 0.0
-                
-            if score_val >= 90.0:
-                is_auto_verified = True
-                
-        if is_auto_verified:
-            prestataire.statut_verification = 'verifie'
-            # Automatic extraction & updating of Togo CNI / Passport details
-            import json
-            try:
-                if ocr_extracted_data:
-                    ocr_data = json.loads(ocr_extracted_data)
-                    user = prestataire.user
-                    modified_user = False
-                    if ocr_data.get('firstname') and not user.first_name:
-                        user.first_name = ocr_data['firstname']
-                        modified_user = True
-                    if ocr_data.get('lastname') and not user.last_name:
-                        user.last_name = ocr_data['lastname']
-                        modified_user = True
-                    if modified_user:
-                        user.save()
-            except Exception as e:
-                logger.warning(f"[SmileID OCR] Impossible de parser/enregistrer les donnees OCR : {e}")
-        else:
-            prestataire.statut_verification = 'en_cours'
-            
+        if atelier:
+            prestataire.photo_atelier = atelier
+        if selfie:
+            prestataire.selfie = selfie
+            prestataire.selfie_defi = consommer_defi(request.user) or ''
+        prestataire.statut_verification = 'en_cours'
+        prestataire.motif_rejet_kyc = ''
         prestataire.save()
-        
-        from ..models import Administrateur
-        # Notify user and admins
-        if is_auto_verified:
-            create_notification(
-                prestataire.user,
-                f"Félicitations ! Vos documents KYC ont été vérifiés automatiquement par l'IA de Smile Identity (Score de confiance biométrique : {score_val}%). Votre badge 'Artisan vérifié' est maintenant actif !",
-                'systeme'
-            )
-            # Notify admins of automated verification
-            for admin_profile in Administrateur.objects.all():
-                create_notification(
-                    admin_profile.user,
-                    f"Vérification automatique KYC réussie pour @{prestataire.user.username} via Smile Identity (Liveness check validé, Confiance : {score_val}%).",
-                    'systeme'
-                )
-        else:
-            # Fallback manual validation path
-            for admin_profile in Administrateur.objects.all():
-                create_notification(
-                    admin_profile.user,
-                    f"KYC soumis manuellement par le Prestataire {prestataire.user.username}. En attente de validation.",
-                    'systeme'
-                )
-            
+
+        for admin in Compte.objects.filter(is_staff=True, is_active=True):
+            create_notification(admin, f"Dossier d'identité à vérifier : prestataire {prestataire.user.username}.", 'systeme')
         return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
-
-
 
 
 class AtelierViewSet(viewsets.ModelViewSet):

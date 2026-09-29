@@ -7,12 +7,12 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from service.utils import fichier_media_valide
+from service.utils import fichier_media_valide, reference
 from service.utils_notifications import create_notification
 
 from .models import Boutique, Commande, Course, LigneCommande, Livreur, Produit
 from .serializers import BoutiqueSerializer, CommandeSerializer, CourseSerializer, LivreurSerializer, ProduitSerializer
-from .tarifs import DISTANCE_MAX_KM, coordonnees_valides, distance_km, prix_course
+from .tarifs import bareme, coordonnees_valides, detail_prix, distance_km, distance_max_km, prix_course
 
 logger = logging.getLogger(__name__)
 RAYON_LIVREUR_KM = 15
@@ -185,7 +185,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             frais = 0
             if mode == 'livraison' and boutique.latitude is not None:
                 km = distance_km(boutique.latitude, boutique.longitude, d['latitude'], d['longitude'])
-                if km > DISTANCE_MAX_KM:
+                if km > distance_max_km():
                     return Response({'error': f'Adresse trop éloignée de la boutique ({round(km)} km).'}, status=400)
                 frais = prix_course(km)
             commande = Commande.objects.create(
@@ -197,7 +197,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             for l in a_creer:
                 l.commande = commande
             LigneCommande.objects.bulk_create(a_creer)
-        create_notification(boutique.proprietaire, f"Nouvelle commande #{commande.id} ({total} FCFA) dans votre boutique.", 'reservation')
+        create_notification(boutique.proprietaire, f"Nouvelle commande {reference('CMD', commande.pk)} ({total} FCFA) dans votre boutique.", 'reservation')
         return Response(CommandeSerializer(commande, context={'request': request}).data, status=201)
 
     def _ma_commande_boutique(self, pk):
@@ -220,7 +220,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
                     Produit.objects.filter(pk=p.pk).update(stock=F('stock') - ligne.quantite)
             commande.statut = 'confirmee'
             commande.save(update_fields=['statut', 'date_maj'])
-        create_notification(commande.client, f"Votre commande #{commande.id} chez {commande.boutique.nom} est confirmée.", 'reservation')
+        create_notification(commande.client, f"Votre commande {reference('CMD', commande.pk)} chez {commande.boutique.nom} est confirmée.", 'reservation')
         return Response(CommandeSerializer(commande, context={'request': request}).data)
 
     @action(detail=True, methods=['post'])
@@ -230,7 +230,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Commande déjà traitée.'}, status=400)
         commande.statut = 'refusee'
         commande.save(update_fields=['statut', 'date_maj'])
-        create_notification(commande.client, f"Votre commande #{commande.id} n'a pas pu être acceptée par {commande.boutique.nom}.", 'reservation')
+        create_notification(commande.client, f"Votre commande {reference('CMD', commande.pk)} n'a pas pu être acceptée par {commande.boutique.nom}.", 'reservation')
         return Response(CommandeSerializer(commande, context={'request': request}).data)
 
     @action(detail=True, methods=['post'])
@@ -245,16 +245,16 @@ class CommandeViewSet(viewsets.ModelViewSet):
                 km = distance_km(b.latitude, b.longitude, commande.latitude, commande.longitude)
                 Course.objects.create(
                     demandeur=b.proprietaire, type='commande', commande=commande,
-                    description=f'Commande #{commande.id} de {b.nom}',
+                    description=f'Commande {reference("CMD", commande.pk)} de {b.nom}',
                     adresse_depart=b.adresse, latitude_depart=b.latitude, longitude_depart=b.longitude,
                     adresse_arrivee=commande.adresse_livraison or 'Adresse du client',
                     latitude_arrivee=commande.latitude, longitude_arrivee=commande.longitude,
                     distance_km=round(km, 2), prix=commande.frais_livraison or prix_course(km))
                 commande.statut = 'en_livraison'
-                message = f"Votre commande #{commande.id} est prête : un livreur va la récupérer."
+                message = f"Votre commande {reference('CMD', commande.pk)} est prête : un livreur va la récupérer."
             else:
                 commande.statut = 'prete'
-                message = f"Votre commande #{commande.id} est prête à retirer chez {b.nom}. Code de retrait : {commande.code_retrait}."
+                message = f"Votre commande {reference('CMD', commande.pk)} est prête à retirer chez {b.nom}. Montrez votre code de retrait (chiffres ou QR code) dans « Mes commandes »."
             commande.save(update_fields=['statut', 'date_maj'])
         create_notification(commande.client, message, 'reservation')
         return Response(CommandeSerializer(commande, context={'request': request}).data)
@@ -269,6 +269,22 @@ class CommandeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Code de retrait incorrect.'}, status=400)
         commande.statut = 'terminee'
         commande.save(update_fields=['statut', 'date_maj'])
+        return Response(CommandeSerializer(commande, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], url_path='remettre-livreur')
+    def remettre_livreur(self, request, pk=None):
+        """Livraison : la boutique remet le colis au livreur après avoir vérifié son code
+        (saisi ou lu dans son QR code) — preuve que c'est bien le livreur attribué."""
+        commande = self._ma_commande_boutique(pk)
+        with transaction.atomic():
+            course = Course.objects.select_for_update().filter(commande=commande).first()
+            if not course or course.statut != 'acceptee':
+                return Response({'error': 'Aucun livreur n’a encore accepté cette livraison.'}, status=400)
+            if str(request.data.get('code', '')).strip() != course.code_recuperation:
+                return Response({'error': 'Code du livreur incorrect.'}, status=400)
+            course.statut = 'recuperee'
+            course.save(update_fields=['statut', 'date_maj'])
+        create_notification(commande.client, f"Votre commande {reference('CMD', commande.pk)} est en route. Donnez le code de livraison au livreur à l’arrivée.", 'reservation')
         return Response(CommandeSerializer(commande, context={'request': request}).data)
 
     @action(detail=True, methods=['post'])
@@ -291,23 +307,49 @@ class LivreurViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['get', 'post', 'patch'])
     def moi(self, request):
+        """Inscription du livreur (pièce d'identité recto ET verso obligatoires), disponibilité,
+        position, et nouvel envoi des documents après un refus. La validation est faite par
+        un administrateur depuis le panel admin."""
         livreur = Livreur.objects.filter(compte=request.user).first()
         if request.method == 'GET':
             return Response({'livreur': LivreurSerializer(livreur).data if livreur else None})
+
+        from service.kyc import consommer_defi, defi_en_cours
+        fichiers = {champ: request.FILES.get(champ) for champ in Livreur.DOCUMENTS}
+        for f in fichiers.values():
+            if not fichier_media_valide(f, ['image']):
+                return Response({'error': 'Photo invalide (image de 10 Mo maximum).'}, status=400)
+        fichiers = {k: v for k, v in fichiers.items() if v}
+        if fichiers.get('selfie') and not defi_en_cours(request.user):
+            return Response({'error': 'Le geste demandé a expiré : reprenez le selfie.'}, status=400)
+        if fichiers.get('selfie'):
+            fichiers['selfie_defi'] = consommer_defi(request.user) or ''
+
         if request.method == 'POST':
             if livreur:
                 return Response({'error': 'Vous êtes déjà inscrit comme livreur.'}, status=400)
+            manquants = [libelle for champ, libelle in Livreur.DOCUMENTS.items() if champ not in fichiers]
+            if manquants:
+                return Response({'error': 'Documents manquants : ' + ', '.join(manquants) + '.'}, status=400)
             s = LivreurSerializer(data=request.data)
             s.is_valid(raise_exception=True)
-            livreur = s.save(compte=request.user, disponible=False)
-            from django.contrib.auth import get_user_model
-            for admin in get_user_model().objects.filter(is_staff=True):
-                create_notification(admin, f"Nouvelle inscription livreur à valider : {request.user.username}.", 'systeme')
+            livreur = s.save(compte=request.user, disponible=False, **fichiers)
+            self._prevenir_admins(request.user)
             return Response({'livreur': LivreurSerializer(livreur).data}, status=201)
-        # PATCH : disponibilité, position, zone
+
+        # PATCH : disponibilité, position, zone, documents (nouvel envoi après un refus)
         if not livreur:
             return Response({'error': "Vous n'êtes pas inscrit comme livreur."}, status=404)
         champs = {}
+        if fichiers:
+            if livreur.statut == 'suspendu':
+                return Response({'error': 'Votre compte livreur est suspendu. Contactez le support.'}, status=403)
+            champs.update(fichiers)
+            for k, v in fichiers.items():
+                setattr(livreur, k, v)
+            if livreur.statut == 'refuse' and not livreur.documents_manquants():
+                champs['statut'] = 'en_attente'
+                champs['motif_refus'] = ''
         if 'disponible' in request.data:
             veut = request.data.get('disponible') in (True, 'true', '1', 1)
             if veut and livreur.statut != 'valide':
@@ -321,22 +363,15 @@ class LivreurViewSet(viewsets.GenericViewSet):
         for k, v in champs.items():
             setattr(livreur, k, v)
         livreur.save()
+        if champs.get('statut') == 'en_attente':
+            self._prevenir_admins(request.user)
         return Response({'livreur': LivreurSerializer(livreur).data})
 
-    @action(detail=False, methods=['get'], permission_classes=[permissions.IsAdminUser], url_path='a-valider')
-    def a_valider(self, request):
-        return Response(LivreurSerializer(self.queryset.exclude(statut='valide'), many=True).data)
-
-    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
-    def valider(self, request, pk=None):
-        livreur = self.get_object()
-        livreur.statut = 'valide' if request.data.get('decision', 'valider') == 'valider' else 'suspendu'
-        if livreur.statut != 'valide':
-            livreur.disponible = False
-        livreur.save()
-        create_notification(livreur.compte, 'Votre compte livreur est validé : activez votre disponibilité pour recevoir des courses.'
-                            if livreur.statut == 'valide' else 'Votre compte livreur a été suspendu.', 'systeme')
-        return Response(LivreurSerializer(livreur).data)
+    @staticmethod
+    def _prevenir_admins(compte):
+        from django.contrib.auth import get_user_model
+        for admin in get_user_model().objects.filter(is_staff=True, is_active=True):
+            create_notification(admin, f"Inscription livreur à vérifier (pièce d'identité) : {compte.username}.", 'systeme')
 
 
 # ── Courses ─────────────────────────────────────────────────────────────────
@@ -362,7 +397,14 @@ class CourseViewSet(viewsets.ModelViewSet):
                 and coordonnees_valides(d.get('latitude_arrivee'), d.get('longitude_arrivee'))):
             return Response({'error': 'Points de départ et d’arrivée requis.'}, status=400)
         km = distance_km(d['latitude_depart'], d['longitude_depart'], d['latitude_arrivee'], d['longitude_arrivee'])
-        return Response({'distance_km': round(km, 2), 'prix': prix_course(km), 'possible': km <= DISTANCE_MAX_KM})
+        detail = detail_prix(km)
+        return Response({'distance_km': round(km, 2), 'prix': detail['total'], 'detail': detail,
+                         'possible': km <= distance_max_km()})
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def tarifs(self, request):
+        """Barème public des courses (affiché dans l'application)."""
+        return Response(bareme())
 
     def create(self, request, *args, **kwargs):
         d = request.data
@@ -375,8 +417,8 @@ class CourseViewSet(viewsets.ModelViewSet):
         if Course.objects.filter(demandeur=request.user, statut='en_attente').count() >= 3:
             return Response({'error': 'Vous avez déjà 3 courses en attente.'}, status=429)
         km = distance_km(d['latitude_depart'], d['longitude_depart'], d['latitude_arrivee'], d['longitude_arrivee'])
-        if km > DISTANCE_MAX_KM:
-            return Response({'error': f'Trajet trop long ({round(km)} km, maximum {DISTANCE_MAX_KM} km).'}, status=400)
+        if km > distance_max_km():
+            return Response({'error': f'Trajet trop long ({round(km)} km, maximum {distance_max_km()} km).'}, status=400)
         course = Course.objects.create(
             demandeur=request.user, type='course', description=description[:500],
             adresse_depart=str(d.get('adresse_depart') or 'Point de départ')[:255],
@@ -420,7 +462,7 @@ class CourseViewSet(viewsets.ModelViewSet):
             course.statut = 'acceptee'
             course.save(update_fields=['livreur', 'statut', 'date_maj'])
         destinataire = course.commande.client if course.commande_id else course.demandeur
-        create_notification(destinataire, f"Un livreur ({livreur.get_vehicule_display()} {livreur.immatriculation}) a pris votre course #{course.id}.", 'reservation')
+        create_notification(destinataire, f"Un livreur ({livreur.get_vehicule_display()} {livreur.immatriculation}) a pris votre course {reference('CRS', course.pk)}.", 'reservation')
         return Response(CourseSerializer(course, context={'request': request}).data)
 
     def _ma_course(self, pk):
@@ -434,10 +476,12 @@ class CourseViewSet(viewsets.ModelViewSet):
         course = self._ma_course(pk)
         if course.statut != 'acceptee':
             return Response({'error': 'Étape invalide.'}, status=400)
+        if course.commande_id:
+            return Response({'error': 'Pour une commande, c’est la boutique qui valide la remise avec votre code.'}, status=400)
         course.statut = 'recuperee'
         course.save(update_fields=['statut', 'date_maj'])
         destinataire = course.commande.client if course.commande_id else course.demandeur
-        create_notification(destinataire, f"Votre course #{course.id} est en route. Donnez le code de livraison au livreur à l’arrivée.", 'reservation')
+        create_notification(destinataire, f"Votre course {reference('CRS', course.pk)} est en route. Donnez le code de livraison au livreur à l’arrivée.", 'reservation')
         return Response(CourseSerializer(course, context={'request': request}).data)
 
     @action(detail=True, methods=['post'])

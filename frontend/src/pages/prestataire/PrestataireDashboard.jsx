@@ -57,6 +57,9 @@ export default function PrestataireDashboard() {
   const [portfolioUploading, setPortfolioUploading] = useState(false);
   const [kycVerif, setKycVerif] = useState(null); // null | 'non_verifie' | 'en_cours' | 'verifie' | 'rejete'
   const [kycDocIdentite, setKycDocIdentite] = useState(null);
+  const [kycDocVerso, setKycDocVerso] = useState(null);
+  const [kycSelfie, setKycSelfie] = useState(null);
+  const [kycDefi, setKycDefi] = useState('');
   const [kycDocCertif, setKycDocCertif] = useState(null);
   const [kycUploading, setKycUploading] = useState(false);
   const [showKycModal, setShowKycModal] = useState(false);
@@ -278,12 +281,25 @@ export default function PrestataireDashboard() {
     }
   };
 
+  // Geste imposé par le serveur pour le selfie (preuve que la photo est prise en direct)
+  const obtenirDefiKyc = async () => {
+    try {
+      const res = await api.get('/comptes/kyc-defi/');
+      setKycDefi(res.data.defi);
+    } catch {
+      showToast('Impossible de récupérer le geste à faire. Réessayez.');
+    }
+  };
+
   const handleKycSubmit = async (e) => {
     e.preventDefault();
-    if (!kycDocIdentite && !kycDocCertif) return showToast('Veuillez sélectionner au moins un document.');
+    if (!kycDocIdentite || !kycDocVerso) return showToast("Ajoutez le recto ET le verso de votre pièce d'identité.");
+    if (!kycSelfie) return showToast('Prenez le selfie avec le geste demandé.');
     setKycUploading(true);
     const data = new FormData();
-    if (kycDocIdentite) data.append('document_identite', kycDocIdentite);
+    data.append('document_identite', kycDocIdentite);
+    data.append('document_identite_verso', kycDocVerso);
+    data.append('selfie', kycSelfie);
     if (kycDocCertif) data.append('document_certification', kycDocCertif);
     try {
       const res = await api.post('/prestataires/soumettre_kyc/', data, {
@@ -292,8 +308,8 @@ export default function PrestataireDashboard() {
       setKycVerif(res.data.statut_verification);
       setShowKycModal(false);
       showToast('Dossier KYC soumis avec succès ! En attente de validation.');
-    } catch {
-      showToast('Erreur lors de la soumission du dossier.');
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Erreur lors de la soumission du dossier.');
     } finally {
       setKycUploading(false);
     }
@@ -1107,7 +1123,7 @@ export default function PrestataireDashboard() {
                 <div style={{ marginBottom: 16 }}>
                   <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: 'var(--text-dark)' }}>
                     <i className="bi bi-card-text" style={{ color: '#0284c7' }}></i>
-                    Pièce d'identité (CNI, Passeport) <span style={{ color: '#ef4444' }}>*</span>
+                    Pièce d'identité — RECTO <span style={{ color: '#ef4444' }}>*</span>
                   </label>
                   <div
                     onClick={() => document.getElementById('kyc-identite-input').click()}
@@ -1118,7 +1134,7 @@ export default function PrestataireDashboard() {
                       transition: 'all 0.2s ease',
                     }}
                   >
-                    <input type="file" id="kyc-identite-input" hidden accept="image/*,application/pdf"
+                    <input type="file" id="kyc-identite-input" hidden accept="image/*"
                       onChange={(e) => setKycDocIdentite(e.target.files[0])} />
                     {kycDocIdentite ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
@@ -1134,10 +1150,67 @@ export default function PrestataireDashboard() {
                       <>
                         <i className="bi bi-cloud-arrow-up" style={{ fontSize: '2rem', color: '#7dd3fc', display: 'block', marginBottom: 8 }}></i>
                         <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
-                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>JPG, PNG ou PDF · Max 5 MB</div>
+                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Photo JPG ou PNG, bien lisible</div>
                       </>
                     )}
                   </div>
+                </div>
+
+                {/* Upload Pièce d'identité — verso */}
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: 'var(--text-dark)' }}>
+                    <i className="bi bi-card-text" style={{ color: '#0284c7' }}></i>
+                    Pièce d'identité — VERSO <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
+                  <div
+                    onClick={() => document.getElementById('kyc-verso-input').click()}
+                    style={{
+                      border: `2px dashed ${kycDocVerso ? '#0284c7' : '#cbd5e1'}`,
+                      borderRadius: 16, padding: '24px 16px', textAlign: 'center', cursor: 'pointer',
+                      background: kycDocVerso ? 'linear-gradient(135deg, #eff6ff, #f0f9ff)' : '#f8fafc',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <input type="file" id="kyc-verso-input" hidden accept="image/*"
+                      onChange={(e) => setKycDocVerso(e.target.files[0])} />
+                    {kycDocVerso ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
+                        <div style={{ width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg, #0284c7, #0369a1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <i className="bi bi-file-earmark-check-fill" style={{ color: 'white', fontSize: '1.2rem' }}></i>
+                        </div>
+                        <div style={{ textAlign: 'left' }}>
+                          <div style={{ fontWeight: 700, color: '#0284c7', fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{kycDocVerso.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{(kycDocVerso.size / 1024).toFixed(0)} KB · Cliquer pour changer</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <i className="bi bi-cloud-arrow-up" style={{ fontSize: '2rem', color: '#7dd3fc', display: 'block', marginBottom: 8 }}></i>
+                        <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.85rem', marginBottom: 4 }}>Cliquer pour téléverser</div>
+                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Photo JPG ou PNG, bien lisible</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Selfie avec le geste demandé (vérification du visage) */}
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, color: 'var(--text-dark)' }}>
+                    <i className="bi bi-person-bounding-box" style={{ color: '#0284c7' }}></i>
+                    Selfie de vérification <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
+                  {kycDefi ? (
+                    <div style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 12, padding: '10px 12px', fontSize: '0.82rem', marginBottom: 10 }}>
+                      <strong>Geste à faire sur la photo (valable 15 min) :</strong> {kycDefi}
+                    </div>
+                  ) : (
+                    <button type="button" className="btn-outline-primary-custom btn-sm-custom" onClick={obtenirDefiKyc} style={{ marginBottom: 10 }}>
+                      <i className="bi bi-shuffle"></i> Afficher le geste à faire
+                    </button>
+                  )}
+                  <input type="file" id="kyc-selfie-input" accept="image/*" capture="user" disabled={!kycDefi}
+                    onChange={(e) => setKycSelfie(e.target.files[0])} />
+                  {kycSelfie && <div style={{ fontSize: '0.75rem', color: '#0284c7', marginTop: 6 }}>{kycSelfie.name}</div>}
                 </div>
 
                 {/* Upload Diplôme */}

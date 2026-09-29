@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { tr } from '../../i18n';
 
 function Quantite({ valeur, max, onChange }) {
@@ -39,6 +40,7 @@ export default function BoutiqueScreen({ navigation, route }) {
   const [boutique, setBoutique] = useState(null);
   const [produits, setProduits] = useState(null);
   const [panier, setPanier] = useState({}); // { idProduit: quantité }
+  const [destination, setDestination] = useState(null);
 
   useEffect(() => {
     Promise.all([api.get(`/commerce/boutiques/${id}/`), api.get('/commerce/produits/', { params: { boutique: id } })])
@@ -86,9 +88,20 @@ export default function BoutiqueScreen({ navigation, route }) {
         <Ligne icone={boutique.livraison_possible ? 'bicycle' : 'walk-outline'}>
           {boutique.livraison_possible ? tr('Retrait sur place ou livraison par zémidjan') : tr('Retrait sur place uniquement')}
         </Ligne>
-        {boutique.telephone ? (
-          <Bouton titre={tr('Appeler la boutique')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${boutique.telephone}`)} />
-        ) : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {boutique.latitude != null && boutique.longitude != null ? (
+            <Bouton
+              titre={tr('Itinéraire')}
+              icone="navigate"
+              variante="clair"
+              style={{ flex: 1, paddingVertical: 10 }}
+              onPress={() => setDestination({ latitude: boutique.latitude, longitude: boutique.longitude, nom: boutique.nom, adresse: boutique.adresse, telephone: boutique.telephone })}
+            />
+          ) : null}
+          {boutique.telephone ? (
+            <Bouton titre={tr('Appeler')} icone="call" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${boutique.telephone}`)} />
+          ) : null}
+        </View>
       </Carte>
 
       {produits === null ? (
@@ -110,6 +123,7 @@ export default function BoutiqueScreen({ navigation, route }) {
           </Carte>
         ))
       )}
+      <GPSNavigationModal destination={destination} onClose={() => setDestination(null)} />
     </Ecran>
   );
 }

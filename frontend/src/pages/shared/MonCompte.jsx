@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 import { telechargerReleve } from '../../utils/releve';
+import BoutonMaPosition from '../../components/BoutonMaPosition';
 
 const MC_STYLES = `
   /* Police uniformisée: Plus Jakarta Sans */
@@ -401,6 +402,7 @@ export default function MonCompte() {
                     </FieldWrap>
                     <FieldWrap label="Adresse" icon="geo-alt">
                       <input type="text" className="mc-input" placeholder="Lomé, Togo" value={form.adresse} onChange={setF('adresse')} />
+                      <BoutonMaPosition onPosition={(pos) => setForm((f) => ({ ...f, adresse: pos.adresse || pos.ville || f.adresse }))} />
                     </FieldWrap>
                   </div>
                   <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>

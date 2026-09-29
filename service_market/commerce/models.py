@@ -14,6 +14,8 @@ import secrets
 from django.conf import settings
 from django.db import models
 
+from service.stockage import NomAleatoire
+
 
 class Boutique(models.Model):
     STATUTS = (('active', 'Active'), ('suspendue', 'Suspendue'))
@@ -111,7 +113,8 @@ class LigneCommande(models.Model):
 
 
 class Livreur(models.Model):
-    STATUTS = (('en_attente', 'En attente de validation'), ('valide', 'Validé'), ('suspendu', 'Suspendu'))
+    STATUTS = (('en_attente', 'En attente de validation'), ('valide', 'Validé'), ('refuse', 'Refusé'),
+               ('suspendu', 'Suspendu'))
     VEHICULES = (('moto', 'Moto (zémidjan)'), ('tricycle', 'Tricycle'), ('voiture', 'Voiture'))
     compte = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='livreur')
     vehicule = models.CharField(max_length=10, choices=VEHICULES, default='moto')
@@ -121,6 +124,28 @@ class Livreur(models.Model):
     disponible = models.BooleanField(default=False)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # Vérification d'identité (contrôlée par un administrateur avant la première course)
+    piece_identite_recto = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    piece_identite_verso = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    selfie = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    selfie_defi = models.CharField(max_length=200, blank=True, default='')
+    permis_conduire = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    photo_vehicule = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    photo_plaque = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+
+    # Documents exigés avant la validation (champ → libellé)
+    DOCUMENTS = {
+        'piece_identite_recto': "pièce d'identité (recto)",
+        'piece_identite_verso': "pièce d'identité (verso)",
+        'selfie': 'selfie avec le geste demandé',
+        'permis_conduire': 'permis de conduire',
+        'photo_vehicule': 'photo du véhicule',
+        'photo_plaque': "photo de la plaque d'immatriculation",
+    }
+
+    def documents_manquants(self):
+        return [libelle for champ, libelle in self.DOCUMENTS.items() if not getattr(self, champ)]
+    motif_refus = models.CharField(max_length=255, blank=True, default='')
     date_inscription = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -147,7 +172,8 @@ class Course(models.Model):
     distance_km = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     prix = models.PositiveIntegerField()
     statut = models.CharField(max_length=12, choices=STATUTS, default='en_attente')
-    code_livraison = models.CharField(max_length=4, default=code_livraison)
+    code_livraison = models.CharField(max_length=4, default=code_livraison)  # détenu par le destinataire
+    code_recuperation = models.CharField(max_length=4, default=code_livraison)  # détenu par le livreur (commande en boutique)
     date_creation = models.DateTimeField(auto_now_add=True)
     date_maj = models.DateTimeField(auto_now=True)
 

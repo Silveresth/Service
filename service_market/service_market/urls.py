@@ -7,7 +7,8 @@ from .views import index
 
 urlpatterns = [
     path('', index, name='home'),
-    path('admin/', admin.site.urls),
+    # Adresse de l'admin Django réglable (ADMIN_URL) : ne pas la laisser à « admin/ » en production
+    path(settings.ADMIN_URL, admin.site.urls),
     path('api/commerce/', include('commerce.urls')),
     path('api/', include('service.urls')),
 ]

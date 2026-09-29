@@ -1,4 +1,5 @@
 from django.db import models
+from .stockage import NomAleatoire
 from django.contrib.auth.models import AbstractUser
 from cloudinary_storage.storage import VideoMediaCloudinaryStorage, RawMediaCloudinaryStorage
 
@@ -131,13 +132,26 @@ class Prestataire(models.Model):
         help_text="Statut de vérification de l'identité / KYC"
     )
     document_identite = models.ImageField(
-        upload_to='kyc/identite/',
+        upload_to=NomAleatoire('kyc/identite'),
         blank=True,
         null=True,
-        help_text="Pièce d'identité (CNI, Passeport, etc.)"
+        help_text="Pièce d'identité — RECTO (CNI, Passeport, etc.)"
     )
+    document_identite_verso = models.ImageField(
+        upload_to=NomAleatoire('kyc/identite'),
+        blank=True,
+        null=True,
+        help_text="Pièce d'identité — VERSO"
+    )
+    motif_rejet_kyc = models.CharField(max_length=255, blank=True, default='',
+                                       help_text="Motif du dernier refus du dossier (affiché au prestataire)")
+    # Selfie « vivant » : pris avec la caméra avant, en faisant le geste imposé par le serveur
+    selfie = models.ImageField(upload_to=NomAleatoire('kyc/selfies'), blank=True, null=True)
+    selfie_defi = models.CharField(max_length=200, blank=True, default='', help_text="Geste demandé lors du selfie")
+    photo_atelier = models.ImageField(upload_to=NomAleatoire('kyc/ateliers'), blank=True, null=True,
+                                      help_text="Photo de l'atelier ou des outils (facultatif)")
     document_certification = models.ImageField(
-        upload_to='kyc/certifs/',
+        upload_to=NomAleatoire('kyc/certifs'),
         blank=True,
         null=True,
         help_text="Diplômes, certifications ou attestation d'atelier"

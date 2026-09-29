@@ -46,6 +46,13 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Service Market utilise l'appareil photo pour scanner les QR codes de retrait et de livraison.",
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-font",
       "expo-audio",
       "expo-video",

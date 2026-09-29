@@ -509,6 +509,14 @@ class CompteViewSet(viewsets.ModelViewSet):
             return user
         return super().get_object()
 
+    def get_queryset(self):
+        # Un utilisateur n'« existe » que pour lui-même : demander le compte d'un autre
+        # répond 404, sans révéler si ce numéro de compte existe.
+        user = self.request.user
+        if user.is_authenticated and user.is_staff:
+            return Compte.objects.all()
+        return Compte.objects.filter(pk=getattr(user, 'pk', None))
+
     def get_permissions(self):
         # Liste complète des comptes réservée aux administrateurs ;
         # /comptes/me/ reste accessible à chaque utilisateur pour son propre profil.
@@ -568,6 +576,12 @@ class CompteViewSet(viewsets.ModelViewSet):
             return Response({'error': str(e)}, status=e.status)
         Compte.objects.filter(pk=request.user.pk).update(telephone_verifie=True)
         return Response({'ok': True, 'telephone_verifie': True})
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated], url_path='kyc-defi')
+    def kyc_defi(self, request):
+        """Geste à faire sur le selfie de vérification (tiré au hasard, valable 15 minutes)."""
+        from ..kyc import nouveau_defi
+        return Response({'defi': nouveau_defi(request.user), 'validite_minutes': 15})
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def souscrire_abonnement_client(self, request):

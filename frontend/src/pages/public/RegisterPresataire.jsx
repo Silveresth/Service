@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import GoogleLoginButton from '../../components/GoogleLoginButton';
+import BoutonMaPosition from '../../components/BoutonMaPosition';
 
 /* ─── InputField hors du parent ─── */
 function InputField({ label, name, type = 'text', placeholder, icon, value, onChange, error }) {
@@ -640,6 +641,7 @@ export default function RegisterPrestataire() {
                 <div className="rp-grid">
                   <InputField label="Téléphone" name="telephone" type="tel" placeholder="+228 90 00 00 00" icon="telephone" value={form.telephone} onChange={set('telephone')} error={errors.telephone} />
                   <InputField label="Adresse" name="adresse" placeholder="Lomé, Togo" icon="geo-alt" value={form.adresse} onChange={set('adresse')} error={errors.adresse} />
+                  <BoutonMaPosition onPosition={(pos) => setForm((f) => ({ ...f, adresse: pos.adresse || pos.ville || f.adresse }))} />
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 6px' }}>

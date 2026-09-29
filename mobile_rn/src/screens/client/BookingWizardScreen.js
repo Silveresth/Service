@@ -583,7 +583,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                   >
                     <Ionicons name="navigate" size={18} color={theme.primary} />
                     <Text style={[styles.gpsAutoText, { color: theme.primary }]}>
-                      {gpsLoading ? tr('Localisation en cours...') : tr('Utiliser ma position GPS actuelle')}
+                      {gpsLoading ? tr('Localisation en cours...') : tr('Utiliser ma position actuelle')}
                     </Text>
                   </TouchableOpacity>
 

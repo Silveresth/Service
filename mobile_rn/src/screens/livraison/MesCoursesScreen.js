@@ -4,6 +4,7 @@ import { View, Text, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { STATUTS_COURSE } from '../materiaux/constantes';
+import { CodeRemise, TYPES_CODE } from '../../components/CodeRemise';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
@@ -52,7 +53,10 @@ export default function MesCoursesScreen({ navigation }) {
           return (
             <Carte key={c.id}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ color: theme.textMain, fontWeight: '800', flex: 1 }} numberOfLines={2}>{c.description}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.textMain, fontWeight: '800' }} numberOfLines={2}>{c.description}</Text>
+                  <Text style={{ color: theme.textSub, fontSize: 11 }}>{c.reference}</Text>
+                </View>
                 <Statut texte={tr(texte)} couleur={couleur} />
               </View>
               <Ligne icone="storefront-outline">{c.adresse_depart}</Ligne>
@@ -67,10 +71,7 @@ export default function MesCoursesScreen({ navigation }) {
                 </>
               )}
               {c.code_livraison && ['acceptee', 'recuperee'].includes(c.statut) && (
-                <View style={{ backgroundColor: theme.primaryGlow, borderRadius: 12, padding: 12, alignItems: 'center' }}>
-                  <Text style={{ color: theme.textMuted, fontSize: 12 }}>{tr('Code à donner au livreur à l’arrivée')}</Text>
-                  <Text style={{ color: theme.primary, fontSize: 28, fontWeight: '900', letterSpacing: 8 }}>{c.code_livraison}</Text>
-                </View>
+                <CodeRemise libelle={tr('Code à donner au livreur à l’arrivée')} code={c.code_livraison} type={TYPES_CODE.LIVRAISON} reference={c.reference} />
               )}
               {c.statut === 'en_attente' && <Bouton titre={tr('Annuler')} variante="danger" style={{ paddingVertical: 10 }} onPress={() => annuler(c)} />}
             </Carte>

@@ -117,7 +117,7 @@ function AppContent() {
   }, []);
 
   // Envoi automatique, au retour du réseau, de ce qui a été fait hors connexion
-  useEffect(() => (user ? surveillerConnexion() : undefined), [user?.id]);
+  useEffect(() => (user ? surveillerConnexion(user.id) : undefined), [user?.id]);
 
   // Le splash natif (logo) reste affiché jusqu'à ce que l'app soit prête : un seul écran, sans flash
   useEffect(() => {
@@ -137,9 +137,11 @@ function AppContent() {
 
   return (
     // key={langue} : changer de langue redessine tous les écrans dans la nouvelle langue
-    // La racine sert aussi de repère au guide de découverte (mesures et surimpression)
+    // La racine sert aussi de repère au guide de découverte (mesures et surimpression).
+    // key : changer de langue, de compte ou de mode (client / artisan) repart d'écrans
+    // vierges — aucune donnée du compte précédent ne peut rester affichée.
     <View
-      key={langue}
+      key={`${langue}-${user?.id || 'visiteur'}-${user?.type_compte || ''}`}
       ref={visite.racineRef}
       collapsable={false}
       onLayout={(e) => visite.setHauteur(e.nativeEvent.layout.height)}

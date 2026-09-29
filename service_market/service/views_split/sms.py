@@ -11,6 +11,7 @@ import base64
 import hashlib
 import hmac
 import logging
+from ..utils import reference
 import re
 import unicodedata
 from xml.sax.saxutils import escape
@@ -132,9 +133,9 @@ def sms_entrant(request):
             client=client, service=service, montant=0, statut='en_attente', type_demande='urgente',
             lieu=compte.adresse or '', notes='Demande envoyée par SMS. Appelez le client pour préciser le besoin.',
             moyen_paiement='Cash')
-        create_notification(service.prestataire.user, f"Nouvelle demande par SMS (réservation n° {reservation.id}) : {service.nom}.", 'reservation')
+        create_notification(service.prestataire.user, f"Nouvelle demande par SMS (réservation {reference('RES', reservation.pk)}) : {service.nom}.", 'reservation')
         cache.delete(f'sms_recherche:{huit_chiffres(numero)}')
-        return reponse(f"Demande n° {reservation.id} envoyee a {service.prestataire.user.get_full_name() or service.prestataire.user.username}. "
+        return reponse(f"Demande {reference('RES', reservation.pk)} envoyee a {service.prestataire.user.get_full_name() or service.prestataire.user.username}. "
                        "L'artisan vous contacte pour fixer le prix.")
 
     return reponse(AIDE)

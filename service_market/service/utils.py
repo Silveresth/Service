@@ -262,3 +262,16 @@ def send_resend_email(subject, body_text, body_html, to_email):
         logger.error(f"Échec envoi email via Resend : {e}")
         return False
 
+
+def reference(prefixe, pk):
+    """Référence publique d'un objet (ex. « CMD-7K3QF2 ») à afficher à la place de son
+    numéro interne : impossible à deviner ou à énumérer, et elle ne révèle pas le
+    volume d'activité (contrairement à #1, #2, #3…). Calculée avec SECRET_KEY."""
+    import base64
+    import hashlib
+    import hmac
+    from django.conf import settings
+    if pk is None:
+        return ''
+    brut = hmac.new(settings.SECRET_KEY.encode(), f'{prefixe}:{pk}'.encode(), hashlib.sha256).digest()
+    return f'{prefixe}-{base64.b32encode(brut).decode()[:6]}'

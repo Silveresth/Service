@@ -42,6 +42,7 @@ const QUICK_LINKS = [
   { to:'/admin/all-ateliers',     icon:'geo-alt-fill',     label:'Ateliers',      desc:'Localisations',             color:'#14b8a6', bg:'#ccfbf1' },
   { to:'/admin/all-signalements', icon:'exclamation-octagon-fill', label:'Signalements', desc:'Signalements clients',    color:'#ef4444', bg:'#fee2e2' },
   { to:'/admin/all-kyc',          icon:'patch-check-fill',  label:'Dossiers KYC',  desc:'Vérification prestataires', color:'#0ea5e9', bg:'#f0f9ff' },
+  { to:'/admin/livreurs',          icon:'bicycle',           label:'Livreurs',      desc:'Vérification des zémidjans', color:'#10b981', bg:'#f0fdf4' },
   { to:'/admin/all-litiges',      icon:'shield-exclamation', label:'Litiges',       desc:'Arbitrage & remboursements', color:'#dc2626', bg:'#fef2f2' },
   { to:'/admin/retraits',         icon:'cash-stack',          label:'Retraits',      desc:'Demandes de retrait',        color:'#10b981', bg:'#d1fae5' },
 ];
@@ -775,9 +776,10 @@ export default function AdminDashboard() {
             { label:'Réservations',   value:stats.total_reservations, icon:'calendar-check-fill', bg:'#fef3c7', ic:'#d97706', trend:'+24%' },
             { label:'Prestataires',   value:stats.total_prestataires, icon:'person-badge-fill',   bg:'#ede9fe', ic:'#8b5cf6', trend:'+5%' },
             { label:'Litiges actifs', value:stats.total_litiges_actifs, icon:'shield-exclamation', bg:'#fee2e2', ic:'#dc2626', trend:'À arbitrer', urgent: true },
-            { label:'KYC en attente', value:stats.total_kyc_en_attente, icon:'patch-exclamation-fill', bg:'#fef3c7', ic:'#d97706', trend:'À valider', urgent: false },
+            { label:'KYC en attente', value:stats.total_kyc_en_attente, icon:'patch-exclamation-fill', bg:'#fef3c7', ic:'#d97706', trend:'À valider', urgent: false, to:'/admin/all-kyc' },
+            { label:'Livreurs à vérifier', value:stats.total_livreurs_en_attente, icon:'bicycle', bg:'#dcfce7', ic:'#16a34a', trend:'À valider', urgent: false, to:'/admin/livreurs' },
           ].map((s,i) => (
-            <div key={i} className="adash-stat adash-fade" style={{ 
+            <Link key={i} to={s.to || '#'} onClick={(e) => { if (!s.to) e.preventDefault(); }} className="adash-stat adash-fade" style={{ textDecoration: 'none', cursor: s.to ? 'pointer' : 'default', 
               display: 'flex', 
               flexDirection: 'row', 
               alignItems: 'center', 
@@ -820,7 +822,7 @@ export default function AdminDashboard() {
                   <div style={{ fontSize: '0.72rem', color: s.urgent ? '#dc2626' : '#d97706', fontWeight: 700, marginTop: 3 }}>{s.trend}</div>
                 )}
               </div>
-            </div>
+            </Link>
           ))}
         </div>
 

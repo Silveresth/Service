@@ -2,6 +2,7 @@
 les artisans de la catégorie situés à proximité proposent un prix ;
 le client retient une offre, ce qui crée une réservation à prix fixé."""
 import logging
+from ..utils import reference
 
 from django.db import transaction
 from django.utils import timezone
@@ -53,7 +54,7 @@ def serialiser_offre(offre, montrer_contact=False):
 def serialiser_demande(demande, request, vue_artisan=None):
     photos = [url_fichier(getattr(demande, f'photo_{i}'), request) for i in (1, 2, 3)]
     data = {
-        'id': demande.id, 'categorie': demande.categorie_id, 'categorie_nom': demande.categorie.nom,
+        'id': demande.id, 'reference': reference('DEV', demande.pk), 'categorie': demande.categorie_id, 'categorie_nom': demande.categorie.nom,
         'description': demande.description, 'photos': [p for p in photos if p],
         'audio_url': url_fichier(demande.audio, request), 'lieu': demande.lieu,
         'statut': demande.statut, 'expire_le': demande.expire_le, 'date_creation': demande.date_creation,
@@ -142,7 +143,7 @@ class DevisViewSet(viewsets.GenericViewSet):
         def prevenir():
             for prest in artisans_proches(categorie, lat, lng):
                 if prest.user_id != request.user.id:
-                    create_notification(prest.user, f"Nouvelle demande de devis en {categorie.nom} près de chez vous (n° {demande_id}). Proposez votre prix.", 'reservation')
+                    create_notification(prest.user, f"Nouvelle demande de devis en {categorie.nom} près de chez vous ({reference('DEV', demande_id)}). Proposez votre prix.", 'reservation')
         lancer(prevenir)
         return Response(serialiser_demande(demande, request), status=201)
 
@@ -176,7 +177,7 @@ class DevisViewSet(viewsets.GenericViewSet):
                 client=demande.client, service=service, montant=offre.montant, prix_fixe=True, confirmation=True,
                 statut='en_attente_paiement', type_demande='planifiee', lieu=demande.lieu,
                 latitude=demande.latitude, longitude=demande.longitude,
-                notes=f'Devis n° {demande.id} : {texte}'[:2000],
+                notes=f'Devis {reference("DEV", demande.pk)} : {texte}'[:2000],
                 photo_1=demande.photo_1, photo_2=demande.photo_2, photo_3=demande.photo_3, audio=demande.audio)
             offre.statut = 'acceptee'
             offre.save(update_fields=['statut'])
@@ -186,9 +187,9 @@ class DevisViewSet(viewsets.GenericViewSet):
             demande.reservation = reservation
             demande.save(update_fields=['statut', 'reservation'])
 
-        create_notification(offre.prestataire.user, f"Votre devis de {offre.montant} FCFA a été retenu (demande n° {demande.id}). Discutez avec le client dans la réservation n° {reservation.id}.", 'reservation')
+        create_notification(offre.prestataire.user, f"Votre devis de {offre.montant} FCFA a été retenu (demande {reference('DEV', demande.pk)}). Discutez avec le client dans la réservation {reference('RES', reservation.pk)}.", 'reservation')
         for o in perdantes:
-            create_notification(o.prestataire.user, f"Le client a retenu une autre offre pour la demande de devis n° {demande.id}.", 'reservation')
+            create_notification(o.prestataire.user, f"Le client a retenu une autre offre pour la demande de devis {reference('DEV', demande.pk)}.", 'reservation')
         return Response({'reservation_id': reservation.id, 'montant': offre.montant})
 
     # ── Côté artisan ─────────────────────────────────────────────────────────
