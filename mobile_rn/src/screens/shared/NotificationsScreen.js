@@ -14,6 +14,7 @@ import SkeletonList from '../../components/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
+import { tr } from '../../i18n';
 
 export default function NotificationsScreen({ navigation }) {
   const { theme } = useTheme();
@@ -81,7 +82,7 @@ export default function NotificationsScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Notifications"
+        title={tr('Notifications')}
         showBack={true}
         navigation={navigation}
         onRefresh={() => fetchNotifications(true)}
@@ -100,12 +101,12 @@ export default function NotificationsScreen({ navigation }) {
         {/* Header bar */}
         <View style={styles.topRow}>
           <Text style={[styles.title, { color: theme.textMain }]}>
-            Alertes {unreadCount > 0 && `(${unreadCount} non lue${unreadCount > 1 ? 's' : ''})`}
+            {tr('Alertes')} {unreadCount > 0 && tr('({0} non lue{1})', [unreadCount, unreadCount > 1 ? 's' : ''])}
           </Text>
           {unreadCount > 0 && (
             <TouchableOpacity onPress={markAllRead}>
               <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>
-                Tout marquer lu
+                {tr('Tout marquer lu')}
               </Text>
             </TouchableOpacity>
           )}
@@ -116,9 +117,9 @@ export default function NotificationsScreen({ navigation }) {
         ) : notifs.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="notifications-off-outline" size={44} color={theme.textSub} />
-            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucune notification</Text>
+            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>{tr('Aucune notification')}</Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
-              Vous êtes à jour ! Vos alertes et confirmations s'afficheront ici.
+              {tr('Vous êtes à jour ! Vos alertes et confirmations s\'afficheront ici.')}
             </Text>
           </View>
         ) : (
@@ -143,7 +144,7 @@ export default function NotificationsScreen({ navigation }) {
 
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.notifMessage, { color: theme.textMain }]}>
-                      {n.message || n.titre || 'Nouvelle notification'}
+                      {n.message || n.titre || tr('Nouvelle notification')}
                     </Text>
                     <Text style={{ color: theme.textSub, fontSize: 11, marginTop: 4 }}>
                       {n.date_creation
@@ -153,7 +154,7 @@ export default function NotificationsScreen({ navigation }) {
                             hour: '2-digit',
                             minute: '2-digit',
                           })
-                        : 'Récemment'}
+                        : tr('Récemment')}
                     </Text>
                   </View>
 

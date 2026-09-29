@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import api from '../api/axios';
 import { getCurrentPosition } from '../utils/geo';
+import { tr } from '../i18n';
 
 const DELAI_CONFIRMATION_S = 30;
 
@@ -53,7 +54,7 @@ export default function useExpressMatch() {
       bookingRef.current = res.data?.id || null;
       setBookingId(res.data?.id || null);
     } catch (err) {
-      setError(err.response?.data?.error || 'Impossible de créer la demande express.');
+      setError(err.response?.data?.error || tr('Impossible de créer la demande express.'));
       setStep('failure');
     }
   }, []);
@@ -68,7 +69,7 @@ export default function useExpressMatch() {
 
     const pos = await getCurrentPosition({ withAddress: true });
     if (!pos) {
-      setError("Activez la localisation : le radar express a besoin de votre position réelle.");
+      setError(tr('Activez la localisation : le radar express a besoin de votre position réelle.'));
       setStep('failure');
       return;
     }
@@ -84,14 +85,14 @@ export default function useExpressMatch() {
       });
       const list = res.data?.top_matches || [];
       if (!list.length) {
-        setError(res.data?.message || 'Aucun prestataire actif trouvé dans cette catégorie.');
+        setError(res.data?.message || tr('Aucun prestataire actif trouvé dans cette catégorie.'));
         setStep('failure');
         return;
       }
       setMatches(list);
       proposeTo(list, 0);
     } catch (err) {
-      setError('Une erreur est survenue lors de la recherche.');
+      setError(tr('Une erreur est survenue lors de la recherche.'));
       setStep('failure');
     }
   }, [proposeTo]);
@@ -106,7 +107,7 @@ export default function useExpressMatch() {
       if (nextIdx < matches.length) {
         proposeTo(matches, nextIdx);
       } else {
-        setError("Aucun prestataire n'est disponible actuellement.");
+        setError(tr('Aucun prestataire n\'est disponible actuellement.'));
         setStep('failure');
       }
     };

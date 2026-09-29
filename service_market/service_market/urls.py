@@ -8,6 +8,7 @@ from .views import index
 urlpatterns = [
     path('', index, name='home'),
     path('admin/', admin.site.urls),
+    path('api/commerce/', include('commerce.urls')),
     path('api/', include('service.urls')),
 ]
 

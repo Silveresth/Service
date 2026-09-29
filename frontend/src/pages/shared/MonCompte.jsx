@@ -423,7 +423,7 @@ export default function MonCompte() {
             return (
               <div className="mc-card">
                 <div className="mc-card-header">
-                  <h2 className="mc-card-title"><i className="bi bi-speedometer2"></i> Mon Pack Drive Client</h2>
+                  <h2 className="mc-card-title"><i className="bi bi-speedometer2"></i> Mon Formule Plus</h2>
                   {isDrive ? (
                     <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: '#dcfce7', color: '#15803d' }}>PACK ACTIVE</span>
                   ) : (
@@ -442,7 +442,7 @@ export default function MonCompte() {
                     onClick={() => navigate('/client/abonnement')}
                     className={`mc-btn ${isDrive ? 'mc-btn-danger' : 'mc-btn-primary'} mc-btn-full`}
                   >
-                    {isDrive ? 'Gérer ou résilier mon Pack Drive' : 'Activer le Pack Drive'}
+                    {isDrive ? 'Gérer ou résilier mon Formule Plus' : 'Activer le Formule Plus'}
                   </button>
                 </div>
               </div>

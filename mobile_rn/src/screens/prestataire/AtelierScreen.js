@@ -17,6 +17,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { getCurrentPosition, reverseGeocode } from '../../utils/geo';
+import { tr } from '../../i18n';
 
 const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const TYPES_LIEU = ['Atelier', 'Garage', 'Boutique / Salon', 'À domicile'];
@@ -100,11 +101,11 @@ export default function AtelierScreen({ navigation, route }) {
     try {
       const pos = await getCurrentPosition();
       if (!pos) {
-        showToast('Localisation refusée ou indisponible. Autorisez le GPS.', 'warning');
+        showToast(tr('Localisation refusée ou indisponible. Autorisez le GPS.'), 'warning');
         return;
       }
       await appliquerPosition(pos.lat, pos.lng);
-      showToast('Position GPS détectée avec succès !', 'success');
+      showToast(tr('Position GPS détectée avec succès !'), 'success');
     } finally {
       setLocating(false);
     }
@@ -120,16 +121,16 @@ export default function AtelierScreen({ navigation, route }) {
 
   const handleSave = async () => {
     if (!nomAtelier.trim()) {
-      showToast("Veuillez renseigner le nom de l'atelier / établissement.", 'warning');
+      showToast(tr('Veuillez renseigner le nom de l\'atelier / établissement.'), 'warning');
       return;
     }
 
     if (!ville.trim()) {
-      showToast('Indiquez votre ville (ou utilisez « Mon GPS »).', 'warning');
+      showToast(tr('Indiquez votre ville (ou utilisez « Mon GPS »).'), 'warning');
       return;
     }
     if (telephone.replace(/\D/g, '').length < 8) {
-      showToast("Numéro de téléphone de l'atelier invalide (8 chiffres minimum).", 'warning');
+      showToast(tr('Numéro de téléphone de l\'atelier invalide (8 chiffres minimum).'), 'warning');
       return;
     }
 
@@ -162,12 +163,12 @@ export default function AtelierScreen({ navigation, route }) {
         annees_experience: parseInt(experienceYears, 10) || 0,
       });
 
-      showToast('Atelier et localisation enregistrés avec succès !', 'success');
+      showToast(tr('Atelier et localisation enregistrés avec succès !'), 'success');
     } catch (err) {
       const d = err.response?.data;
       const detail =
         d && typeof d === 'object' ? d.error || d.detail || Object.values(d).flat().find((v) => typeof v === 'string') : null;
-      showToast(detail || 'Erreur lors de la sauvegarde de votre atelier.', 'error');
+      showToast(detail || tr('Erreur lors de la sauvegarde de votre atelier.'), 'error');
     } finally {
       setSaving(false);
     }
@@ -177,7 +178,7 @@ export default function AtelierScreen({ navigation, route }) {
     return (
       <View style={[styles.loadingCenter, { backgroundColor: theme.bg }]}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={{ color: theme.textMuted, marginTop: 12 }}>Chargement de votre atelier...</Text>
+        <Text style={{ color: theme.textMuted, marginTop: 12 }}>{tr('Chargement de votre atelier...')}</Text>
       </View>
     );
   }
@@ -185,7 +186,7 @@ export default function AtelierScreen({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Mon Atelier & Localisation"
+        title={tr('Mon Atelier & Localisation')}
         showBack={true}
         navigation={navigation}
       />
@@ -200,16 +201,16 @@ export default function AtelierScreen({ navigation, route }) {
             <Ionicons name="storefront" size={26} color="#a855f7" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.bannerTitle, { color: theme.textMain }]}>Vitrine & Géolocalisation</Text>
+            <Text style={[styles.bannerTitle, { color: theme.textMain }]}>{tr('Vitrine & Géolocalisation')}</Text>
             <Text style={[styles.bannerSub, { color: theme.textMuted }]}>
-              Positionnez votre atelier sur la carte interactive pour que les clients des alentours vous trouvent facilement.
+              {tr('Positionnez votre atelier sur la carte interactive pour que les clients des alentours vous trouvent facilement.')}
             </Text>
           </View>
         </View>
 
         {/* Type de lieu */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Type d'établissement</Text>
+          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{tr('Type d\'établissement')}</Text>
           <View style={styles.pillRow}>
             {TYPES_LIEU.map((t) => (
               <TouchableOpacity
@@ -237,10 +238,10 @@ export default function AtelierScreen({ navigation, route }) {
 
         {/* Nom & Téléphone */}
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Nom de l'atelier / Société *</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>{tr('Nom de l\'atelier / Société *')}</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-            placeholder="Ex: Garage Moderne de Lomé, Salon Élégance..."
+            placeholder={tr('Ex: Garage Moderne de Lomé, Salon Élégance...')}
             placeholderTextColor={theme.textSub}
             value={nomAtelier}
             onChangeText={setNomAtelier}
@@ -248,10 +249,10 @@ export default function AtelierScreen({ navigation, route }) {
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Téléphone direct atelier</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>{tr('Téléphone direct atelier')}</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-            placeholder="Ex: +228 90 00 00 00"
+            placeholder={tr('Ex: +228 90 00 00 00')}
             placeholderTextColor={theme.textSub}
             keyboardType="phone-pad"
             value={telephone}
@@ -261,10 +262,10 @@ export default function AtelierScreen({ navigation, route }) {
 
         {/* Ville & Adresse */}
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Ville *</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>{tr('Ville *')}</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-            placeholder="Remplie automatiquement avec « Mon GPS »"
+            placeholder={tr('Remplie automatiquement avec « Mon GPS »')}
             placeholderTextColor={theme.textSub}
             value={ville}
             onChangeText={setVille}
@@ -272,10 +273,10 @@ export default function AtelierScreen({ navigation, route }) {
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Adresse / Quartier détaillé</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>{tr('Adresse / Quartier détaillé')}</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-            placeholder="Ex: Bè Klikamé, face pharmacie de la Paix"
+            placeholder={tr('Ex: Bè Klikamé, face pharmacie de la Paix')}
             placeholderTextColor={theme.textSub}
             value={adresseAtelier}
             onChangeText={setAdresseAtelier}
@@ -285,7 +286,7 @@ export default function AtelierScreen({ navigation, route }) {
         {/* Carte Interactive & GPS */}
         <View style={styles.section}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Emplacement sur la carte GPS</Text>
+            <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{tr('Emplacement sur la carte GPS')}</Text>
             <TouchableOpacity
               style={[styles.gpsBtn, { backgroundColor: theme.primary }]}
               onPress={handleGetCurrentLocation}
@@ -296,14 +297,14 @@ export default function AtelierScreen({ navigation, route }) {
               ) : (
                 <>
                   <Ionicons name="locate" size={16} color="#ffffff" />
-                  <Text style={styles.gpsBtnText}>Mon GPS</Text>
+                  <Text style={styles.gpsBtnText}>{tr('Mon GPS')}</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
 
           <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 10 }}>
-            Appuyez n'importe où sur la carte pour déplacer l'emplacement précis de votre atelier.
+            {tr('Appuyez n\'importe où sur la carte pour déplacer l\'emplacement précis de votre atelier.')}
           </Text>
 
           <View style={[styles.mapContainer, { borderColor: theme.border }]}>
@@ -316,7 +317,7 @@ export default function AtelierScreen({ navigation, route }) {
                 {
                   lat: latitude,
                   lng: longitude,
-                  title: nomAtelier || 'Votre atelier',
+                  title: nomAtelier || tr('Votre atelier'),
                   snippet: adresseAtelier || ville,
                 },
               ]}
@@ -327,14 +328,14 @@ export default function AtelierScreen({ navigation, route }) {
           <View style={[styles.coordsCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Ionicons name="pin" size={16} color="#10b981" />
             <Text style={{ color: theme.textMuted, fontSize: 12 }}>
-              Coordonnées : {latitude.toFixed(5)}, {longitude.toFixed(5)}
+              {tr('Coordonnées :')} {latitude.toFixed(5)}, {longitude.toFixed(5)}
             </Text>
           </View>
         </View>
 
         {/* Jours d'ouverture */}
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub, marginBottom: 8 }]}>Jours d'ouverture</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSub, marginBottom: 8 }]}>{tr('Jours d\'ouverture')}</Text>
           <View style={styles.pillRow}>
             {JOURS_SEMAINE.map((j) => {
               const active = selectedJours.includes(j);
@@ -365,7 +366,7 @@ export default function AtelierScreen({ navigation, route }) {
 
         {/* Moyen de transport */}
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub, marginBottom: 8 }]}>Moyen de déplacement pour interventions</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSub, marginBottom: 8 }]}>{tr('Moyen de déplacement pour interventions')}</Text>
           <View style={styles.pillRow}>
             {MOYENS_TRANSPORT.map((m) => (
               <TouchableOpacity
@@ -384,7 +385,7 @@ export default function AtelierScreen({ navigation, route }) {
                     moyenTransport === m && { color: '#ffffff', fontWeight: '800' },
                   ]}
                 >
-                  {m}
+                  {tr(m)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -393,10 +394,10 @@ export default function AtelierScreen({ navigation, route }) {
 
         {/* Expérience */}
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>Années d'expérience dans le métier</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSub }]}>{tr('Années d\'expérience dans le métier')}</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-            placeholder="Ex: 5"
+            placeholder={tr('Ex: 5')}
             placeholderTextColor={theme.textSub}
             keyboardType="numeric"
             value={experienceYears}
@@ -407,9 +408,9 @@ export default function AtelierScreen({ navigation, route }) {
         {/* Actif / Ouvert Switch */}
         <View style={[styles.switchCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.switchTitle, { color: theme.textMain }]}>Atelier actif et visible</Text>
+            <Text style={[styles.switchTitle, { color: theme.textMain }]}>{tr('Atelier actif et visible')}</Text>
             <Text style={[styles.switchSub, { color: theme.textMuted }]}>
-              Désactivez si votre atelier est temporairement fermé aux clients
+              {tr('Désactivez si votre atelier est temporairement fermé aux clients')}
             </Text>
           </View>
           <Switch
@@ -431,7 +432,7 @@ export default function AtelierScreen({ navigation, route }) {
           ) : (
             <>
               <Ionicons name="checkmark-circle" size={20} color="#ffffff" />
-              <Text style={styles.saveBtnText}>Enregistrer mon Atelier</Text>
+              <Text style={styles.saveBtnText}>{tr('Enregistrer mon Atelier')}</Text>
             </>
           )}
         </TouchableOpacity>

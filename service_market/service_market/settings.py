@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     'corsheaders',
     # Ton app
     'service',
+    'commerce',
 ]
 
 MIDDLEWARE = [
@@ -203,6 +204,11 @@ WHATSAPP_API_VERSION = config('WHATSAPP_API_VERSION', default='v21.0')
 # 2) ...ou Twilio WhatsApp (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN ci-dessus) :
 TWILIO_WHATSAPP_FROM = config('TWILIO_WHATSAPP_FROM', default='')         # ex. "whatsapp:+14155238886"
 TWILIO_WHATSAPP_CONTENT_SID = config('TWILIO_WHATSAPP_CONTENT_SID', default='')  # modèle approuvé (variable {{1}} = code)
+
+# ─── SMS entrants (zones mal couvertes) ───────────────────────────────────────
+# Webhook Twilio « A message comes in » → https://<api>/api/sms/entrant/
+# URL publique exacte déclarée chez Twilio (sert à vérifier la signature X-Twilio-Signature).
+SMS_WEBHOOK_URL = config('SMS_WEBHOOK_URL', default='')
 
 # Simulation des paiements (environnement de TEST uniquement). Quand elle est
 # active, aucun argent réel ne circule : les retraits sont donc refusés.

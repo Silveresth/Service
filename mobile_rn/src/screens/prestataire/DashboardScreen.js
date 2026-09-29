@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import Header from '../../components/Header';
+import { useVisite, useCibleVisite } from '../../components/Visite';
 import SkeletonList from '../../components/Skeleton';
 import MediaLightbox from '../../components/MediaLightbox';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
@@ -35,6 +36,19 @@ import {
   extractList,
   apiError,
 } from '../../utils/reservation';
+
+import { tr } from '../../i18n';
+// Guide de découverte côté prestataire
+const ETAPES_PRESTATAIRE = [
+  { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
+  { cible: 'onglet.dashboard', titre: 'guide.dashboard.titre', texte: 'guide.dashboard.texte' },
+  { cible: 'onglet.mes_services', titre: 'guide.mes_services.titre', texte: 'guide.mes_services.texte' },
+  { cible: 'onglet.reservations', titre: 'guide.reservations.titre', texte: 'guide.reservations.texte' },
+  { cible: 'onglet.messages', titre: 'guide.messages.titre', texte: 'guide.messages.texte' },
+  { cible: 'assistant', titre: 'guide.assistant.titre', texte: 'guide.assistant.texte' },
+  { cible: 'onglet.profil', titre: 'guide.profil.titre', texte: 'guide.profil.texte' },
+];
+
 
 /* ── Badges fidélité (identiques à la version Capacitor) ── */
 const BADGES = [
@@ -77,6 +91,21 @@ export default function DashboardScreen({ navigation }) {
   const [retraitHistory, setRetraitHistory] = useState([]);
   const [portfolioItems, setPortfolioItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const visite = useVisite();
+  const refCloche = useCibleVisite('cloche');
+
+  useEffect(() => {
+    if (loading || visite.active) return undefined;
+    let annule = false;
+    (async () => {
+      if (visite.demande === 'prestataire' || !(await visite.dejaVue('prestataire'))) {
+        setTimeout(() => !annule && visite.demarrer('prestataire', ETAPES_PRESTATAIRE), 600);
+      }
+    })();
+    return () => {
+      annule = true;
+    };
+  }, [loading, visite.demande]);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('demandes');
   const [statutActivite, setStatutActivite] = useState('disponible');
@@ -172,10 +201,10 @@ export default function DashboardScreen({ navigation }) {
     setStatutActivite(next);
     try {
       await api.post('/prestataires/modifier_statut/', { statut_activite: next });
-      showToast('Statut mis à jour', 'success');
+      showToast(tr('Statut mis à jour'), 'success');
     } catch (e) {
       setStatutActivite(prev);
-      showToast(apiError(e, 'Impossible de mettre à jour le statut.'), 'error');
+      showToast(apiError(e, tr('Impossible de mettre à jour le statut.')), 'error');
     }
   };
 
@@ -185,24 +214,24 @@ export default function DashboardScreen({ navigation }) {
     try {
       const res = await api.post(`/reservations/${r.id}/confirmer/`);
       replaceReservation(r.id, res.data);
-      showToast('Réservation confirmée !', 'success');
+      showToast(tr('Réservation confirmée !'), 'success');
     } catch (e) {
-      showToast(apiError(e, 'Impossible de confirmer.'), 'error');
+      showToast(apiError(e, tr('Impossible de confirmer.')), 'error');
     } finally {
       setActionLoading(null);
     }
   };
 
   const handleRefuser = async (r) => {
-    const ok = await showConfirm('Refuser cette demande ?', 'Refuser');
+    const ok = await showConfirm(tr('Refuser cette demande ?'), tr('Refuser'));
     if (!ok) return;
     setActionLoading(`refuse-${r.id}`);
     try {
       await api.patch(`/reservations/${r.id}/`, { statut: 'refusee' });
       replaceReservation(r.id, { statut: 'refusee' });
-      showToast('Demande refusée.', 'info');
+      showToast(tr('Demande refusée.'), 'info');
     } catch (e) {
-      showToast(apiError(e, 'Impossible de refuser.'), 'error');
+      showToast(apiError(e, tr('Impossible de refuser.')), 'error');
     } finally {
       setActionLoading(null);
     }
@@ -210,16 +239,16 @@ export default function DashboardScreen({ navigation }) {
 
 
   const handleTerminer = async (r) => {
-    const ok = await showConfirm('Marquer la mission comme terminée ?', 'Terminer');
+    const ok = await showConfirm(tr('Marquer la mission comme terminée ?'), tr('Terminer'));
     if (!ok) return;
     setActionLoading(`complete-${r.id}`);
     try {
       await api.patch(`/reservations/${r.id}/`, { statut: 'terminee' });
       replaceReservation(r.id, { statut: 'terminee' });
-      showToast('Mission terminée !', 'success');
+      showToast(tr('Mission terminée !'), 'success');
       loadData({ silent: true });
     } catch (e) {
-      showToast(apiError(e, 'Impossible de valider la fin de mission.'), 'error');
+      showToast(apiError(e, tr('Impossible de valider la fin de mission.')), 'error');
     } finally {
       setActionLoading(null);
     }
@@ -234,7 +263,7 @@ export default function DashboardScreen({ navigation }) {
   const handleSendProposal = async () => {
     const montant = Number(String(quotePrice).replace(/\s/g, ''));
     if (!Number.isInteger(montant) || montant < 100 || montant > 2000000) {
-      showToast('Tarif invalide : nombre entier entre 100 et 2 000 000 FCFA.', 'warning');
+      showToast(tr('Tarif invalide : nombre entier entre 100 et 2 000 000 FCFA.'), 'warning');
       return;
     }
     setQuoteLoading(true);
@@ -250,9 +279,9 @@ export default function DashboardScreen({ navigation }) {
           .catch(() => {});
       }
       setQuoteDemande(null);
-      showToast('Devis envoyé ! En attente du paiement client.', 'success');
+      showToast(tr('Devis envoyé ! En attente du paiement client.'), 'success');
     } catch (e) {
-      showToast(apiError(e, "Impossible d'envoyer le devis."), 'error');
+      showToast(apiError(e, tr('Impossible d\'envoyer le devis.')), 'error');
     } finally {
       setQuoteLoading(false);
     }
@@ -268,7 +297,7 @@ export default function DashboardScreen({ navigation }) {
         telephone: getClientPhone(r),
       });
     } else {
-      showToast("Cette réservation n'a pas de coordonnées GPS.", 'warning');
+      showToast(tr('Cette réservation n\'a pas de coordonnées GPS.'), 'warning');
     }
   };
 
@@ -284,19 +313,19 @@ export default function DashboardScreen({ navigation }) {
   const handleRetrait = async () => {
     const montant = parseFloat(String(retraitAmount).replace(',', '.'));
     if (!montant || montant <= 0 || !Number.isInteger(montant)) {
-      showToast('Montant invalide (nombre entier de FCFA).', 'warning');
+      showToast(tr('Montant invalide (nombre entier de FCFA).'), 'warning');
       return;
     }
     if (montant < 100) {
-      showToast('Le montant minimum de retrait est de 100 FCFA.', 'warning');
+      showToast(tr('Le montant minimum de retrait est de 100 FCFA.'), 'warning');
       return;
     }
     if (montant > solde) {
-      showToast('Solde insuffisant.', 'warning');
+      showToast(tr('Solde insuffisant.'), 'warning');
       return;
     }
     if (!retraitNumero.trim()) {
-      showToast('Renseignez le numéro de paiement.', 'warning');
+      showToast(tr('Renseignez le numéro de paiement.'), 'warning');
       return;
     }
     setRetraitLoading(true);
@@ -309,7 +338,7 @@ export default function DashboardScreen({ navigation }) {
         return;
       }
       if (!/^\d{6}$/.test(retraitCode.trim())) {
-        showToast('Saisissez le code à 6 chiffres reçu.', 'warning');
+        showToast(tr('Saisissez le code à 6 chiffres reçu.'), 'warning');
         return;
       }
       // Étape 2 : retrait confirmé par le code
@@ -319,13 +348,13 @@ export default function DashboardScreen({ navigation }) {
         numero_paiement: retraitNumero.trim(),
         code: retraitCode.trim(),
       });
-      showToast('Demande de retrait envoyée !', 'success');
+      showToast(tr('Demande de retrait envoyée !'), 'success');
       fermerRetrait();
       setRetraitAmount('');
       setRetraitNumero('');
       loadData();
     } catch (e) {
-      showToast(apiError(e, 'Erreur lors du retrait.'), 'error');
+      showToast(apiError(e, tr('Erreur lors du retrait.')), 'error');
     } finally {
       setRetraitLoading(false);
     }
@@ -338,7 +367,7 @@ export default function DashboardScreen({ navigation }) {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        showToast('Permission requise.', 'warning');
+        showToast(tr('Permission requise.'), 'warning');
         return;
       }
       const res = fromCamera
@@ -346,13 +375,13 @@ export default function DashboardScreen({ navigation }) {
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
       if (!res.canceled && res.assets?.[0]) setter(res.assets[0]);
     } catch (e) {
-      showToast('Erreur lors de la sélection.', 'error');
+      showToast(tr('Erreur lors de la sélection.'), 'error');
     }
   };
 
   const handleKycSubmit = async () => {
     if (!kycIdentite && !kycCertif) {
-      showToast("Ajoutez au moins votre pièce d'identité.", 'warning');
+      showToast(tr('Ajoutez au moins votre pièce d\'identité.'), 'warning');
       return;
     }
     setKycUploading(true);
@@ -365,9 +394,9 @@ export default function DashboardScreen({ navigation }) {
       setShowKyc(false);
       setKycIdentite(null);
       setKycCertif(null);
-      showToast('Dossier KYC soumis ! En attente de validation (24-48h).', 'success');
+      showToast(tr('Dossier KYC soumis ! En attente de validation (24-48h).'), 'success');
     } catch (e) {
-      showToast(apiError(e, 'Impossible de soumettre le dossier. Réessayez.'), 'error');
+      showToast(apiError(e, tr('Impossible de soumettre le dossier. Réessayez.')), 'error');
     } finally {
       setKycUploading(false);
     }
@@ -380,7 +409,7 @@ export default function DashboardScreen({ navigation }) {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        showToast('Permission requise.', 'warning');
+        showToast(tr('Permission requise.'), 'warning');
         return;
       }
       const res = fromCamera
@@ -388,13 +417,13 @@ export default function DashboardScreen({ navigation }) {
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.8 });
       if (!res.canceled && res.assets) setPortfolioFiles((prev) => [...prev, ...res.assets]);
     } catch (e) {
-      showToast('Erreur lors de la sélection.', 'error');
+      showToast(tr('Erreur lors de la sélection.'), 'error');
     }
   };
 
   const handlePortfolioAdd = async () => {
     if (!portfolioFiles.length) {
-      showToast('Sélectionnez au moins une image.', 'warning');
+      showToast(tr('Sélectionnez au moins une image.'), 'warning');
       return;
     }
     setPortfolioLoading(true);
@@ -406,23 +435,23 @@ export default function DashboardScreen({ navigation }) {
       setPortfolioItems((prev) => [...prev, ...(res.data?.portfolio || [])]);
       setPortfolioFiles([]);
       setPortfolioDesc('');
-      showToast('Images ajoutées au portfolio !', 'success');
+      showToast(tr('Images ajoutées au portfolio !'), 'success');
     } catch (e) {
-      showToast(apiError(e, "Erreur lors de l'ajout."), 'error');
+      showToast(apiError(e, tr('Erreur lors de l\'ajout.')), 'error');
     } finally {
       setPortfolioLoading(false);
     }
   };
 
   const handlePortfolioDelete = async (id) => {
-    const ok = await showConfirm('Supprimer cette réalisation du portfolio ?', 'Supprimer');
+    const ok = await showConfirm(tr('Supprimer cette réalisation du portfolio ?'), tr('Supprimer'));
     if (!ok) return;
     try {
       await api.post('/prestataires/supprimer_portfolio/', { portfolio_id: id });
       setPortfolioItems((prev) => prev.filter((i) => i.id !== id));
-      showToast('Image supprimée.', 'info');
+      showToast(tr('Image supprimée.'), 'info');
     } catch (e) {
-      showToast(apiError(e, 'Erreur lors de la suppression.'), 'error');
+      showToast(apiError(e, tr('Erreur lors de la suppression.')), 'error');
     }
   };
 
@@ -448,7 +477,7 @@ export default function DashboardScreen({ navigation }) {
     if (!photos.length && !video && !audio) return null;
     return (
       <View style={[styles.mediaBox, { backgroundColor: theme.surface }]}>
-        <Text style={{ color: theme.textSub, fontSize: 11, fontWeight: '700', marginBottom: 8 }}>FICHIERS DU CLIENT</Text>
+        <Text style={{ color: theme.textSub, fontSize: 11, fontWeight: '700', marginBottom: 8 }}>{tr('FICHIERS DU CLIENT')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {photos.map((url, idx) => (
             <TouchableOpacity key={idx} onPress={() => setLightboxMedia({ url, type: 'image' })}>
@@ -491,7 +520,7 @@ export default function DashboardScreen({ navigation }) {
       ) : (
         <>
           {!!icon && <Ionicons name={icon} size={14} color={filled ? '#ffffff' : color} />}
-          <Text style={{ color: filled ? '#ffffff' : color, fontWeight: '800', fontSize: 12 }}>{label}</Text>
+          <Text style={{ color: filled ? '#ffffff' : color, fontWeight: '800', fontSize: 12 }}>{tr(label)}</Text>
         </>
       )}
     </TouchableOpacity>
@@ -502,10 +531,10 @@ export default function DashboardScreen({ navigation }) {
       <View style={styles.bookingTopRow}>
         <View style={[styles.svcBadge, { backgroundColor: `${badgeColor}1f` }]}>
           <Text style={{ color: badgeColor, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>
-            {badgeLabel}
+            {tr(badgeLabel)}
           </Text>
         </View>
-        {!!right && <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '700' }}>{right}</Text>}
+        {!!right && <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '700' }}>{tr(right)}</Text>}
       </View>
       <Text style={[styles.bookingTitle, { color: theme.textMain }]}>{getClientName(r)}</Text>
     </>
@@ -518,7 +547,7 @@ export default function DashboardScreen({ navigation }) {
         {!!r.lieu && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.lieu}</Text>}
         {!!r.moyen_paiement && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.moyen_paiement}</Text>}
         {r.client_se_deplace && (
-          <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>Le client vient à l'atelier</Text>
+          <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>{tr('Le client vient à l\'atelier')}</Text>
         )}
         {!!r.notes && (
           <Text style={[styles.descBox, { backgroundColor: theme.surface, color: theme.textMain }]}>« {r.notes} »</Text>
@@ -526,8 +555,8 @@ export default function DashboardScreen({ navigation }) {
       </View>
       {renderMedia(r)}
       <View style={[styles.bookingActionsRow, { borderTopColor: theme.border }]}>
-        <SmallBtn label="Refuser" icon="close" color="#ef4444" filled={false} onPress={() => handleRefuser(r)} loadingKey={`refuse-${r.id}`} />
-        <SmallBtn label="Confirmer" icon="checkmark-circle" color="#10b981" onPress={() => handleConfirmer(r)} loadingKey={`confirm-${r.id}`} />
+        <SmallBtn label={tr('Refuser')} icon="close" color="#ef4444" filled={false} onPress={() => handleRefuser(r)} loadingKey={`refuse-${r.id}`} />
+        <SmallBtn label={tr('Confirmer')} icon="checkmark-circle" color="#10b981" onPress={() => handleConfirmer(r)} loadingKey={`confirm-${r.id}`} />
       </View>
     </View>
   );
@@ -543,14 +572,14 @@ export default function DashboardScreen({ navigation }) {
           right={r.prix_fixe ? fmtMontant(r.montant) : 'Prix à fixer'}
         />
         <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 4 }}>
-          {!r.prix_fixe ? 'Réservation confirmée. Fixez le prix final pour le client.' : 'En attente du paiement client…'}
+          {!r.prix_fixe ? tr('Réservation confirmée. Fixez le prix final pour le client.') : tr('En attente du paiement client…')}
         </Text>
         <View style={[styles.bookingActionsRow, { borderTopColor: theme.border }]}>
-          <SmallBtn label="Contacter" icon="chatbubbles" color="#38bdf8" filled={false} onPress={() => navigation.navigate('Chat', { reservationId: r.id })} />
-          {!r.prix_fixe && <SmallBtn label="Fixer le prix" icon="pricetag" color="#10b981" onPress={() => openQuote(r)} />}
-          {hasGps && <SmallBtn label="Intervenir (GPS)" icon="compass" color="#0284c7" wide onPress={() => handleIntervenir(r)} />}
+          <SmallBtn label={tr('Contacter')} icon="chatbubbles" color="#38bdf8" filled={false} onPress={() => navigation.navigate('Chat', { reservationId: r.id })} />
+          {!r.prix_fixe && <SmallBtn label={tr('Fixer le prix')} icon="pricetag" color="#10b981" onPress={() => openQuote(r)} />}
+          {hasGps && <SmallBtn label={tr('Intervenir (GPS)')} icon="compass" color="#0284c7" wide onPress={() => handleIntervenir(r)} />}
           {r.prix_fixe && isCash(r.moyen_paiement) && (
-            <SmallBtn label="Terminer la mission" icon="checkmark-circle" color="#10b981" wide onPress={() => handleTerminer(r)} loadingKey={`complete-${r.id}`} />
+            <SmallBtn label={tr('Terminer la mission')} icon="checkmark-circle" color="#10b981" wide onPress={() => handleTerminer(r)} loadingKey={`complete-${r.id}`} />
           )}
         </View>
       </View>
@@ -569,20 +598,20 @@ export default function DashboardScreen({ navigation }) {
           right={fmtMontant(r.montant)}
         />
         <View style={{ gap: 3, marginTop: 4 }}>
-          {!!r.service?.nom && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.service.nom}</Text>}
+          {!!r.service?.nom && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{tr(r.service.nom)}</Text>}
           {!!r.lieu && <Text style={{ color: theme.textMuted, fontSize: 12 }}>{r.lieu}</Text>}
           {r.client_se_deplace && (
-            <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>Le client vient à l'atelier</Text>
+            <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>{tr('Le client vient à l\'atelier')}</Text>
           )}
         </View>
         {renderMedia(r)}
         <View style={[styles.bookingActionsRow, { borderTopColor: theme.border }]}>
-          <SmallBtn label="Contacter" icon="chatbubbles" color="#38bdf8" filled={false} onPress={() => navigation.navigate('Chat', { reservationId: r.id })} />
-          {!r.prix_fixe && <SmallBtn label="Fixer Prix" icon="pricetag" color="#10b981" filled={false} onPress={() => openQuote(r)} />}
-          {hasGps && <SmallBtn label="Intervenir" icon="compass" color="#0284c7" onPress={() => handleIntervenir(r)} />}
+          <SmallBtn label={tr('Contacter')} icon="chatbubbles" color="#38bdf8" filled={false} onPress={() => navigation.navigate('Chat', { reservationId: r.id })} />
+          {!r.prix_fixe && <SmallBtn label={tr('Fixer Prix')} icon="pricetag" color="#10b981" filled={false} onPress={() => openQuote(r)} />}
+          {hasGps && <SmallBtn label={tr('Intervenir')} icon="compass" color="#0284c7" onPress={() => handleIntervenir(r)} />}
           {/* Terminer : réservé au prestataire uniquement pour les paiements en espèces */}
           {isCash(r.moyen_paiement) && (
-            <SmallBtn label="Terminer" icon="checkmark-circle" color="#10b981" onPress={() => handleTerminer(r)} loadingKey={`complete-${r.id}`} />
+            <SmallBtn label={tr('Terminer')} icon="checkmark-circle" color="#10b981" onPress={() => handleTerminer(r)} loadingKey={`complete-${r.id}`} />
           )}
         </View>
       </View>
@@ -596,7 +625,7 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.bookingTopRow}>
           <View style={[styles.svcBadge, { backgroundColor: `${cfg.color}1f`, flexDirection: 'row', gap: 4 }]}>
             <Ionicons name={cfg.icon} size={12} color={cfg.color} />
-            <Text style={{ color: cfg.color, fontSize: 11, fontWeight: '800' }}>{cfg.label}</Text>
+            <Text style={{ color: cfg.color, fontSize: 11, fontWeight: '800' }}>{tr(cfg.label)}</Text>
           </View>
           <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '700' }}>{fmtMontant(r.montant)}</Text>
         </View>
@@ -609,14 +638,14 @@ export default function DashboardScreen({ navigation }) {
   const emptyBox = (icon, text) => (
     <View style={[styles.emptyBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <Ionicons name={icon} size={36} color={theme.textSub} />
-      <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 8 }}>{text}</Text>
+      <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 8 }}>{tr(text)}</Text>
     </View>
   );
 
   /* ── Rendu ──────────────────────────────────────────────────────────── */
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="Tableau de bord" showBack={false} navigation={navigation} onRefresh={() => loadData({ pull: true })} />
+      <Header title={tr('Tableau de bord')} showBack={false} navigation={navigation} onRefresh={() => loadData({ pull: true })} refCloche={refCloche} />
 
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}
@@ -626,20 +655,20 @@ export default function DashboardScreen({ navigation }) {
         <View style={[styles.profileStrip, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Text style={[styles.profileTitle, { color: theme.textMain }]}>
-              Bonjour, {user?.first_name || user?.username} 
+              {tr('Bonjour,')} {user?.first_name || user?.username} 
             </Text>
             {typeAbo === 'pro' && (
               <View style={[styles.aboPill, { backgroundColor: '#22c55e' }]}>
-                <Text style={styles.aboPillText}>PRO</Text>
+                <Text style={styles.aboPillText}>{tr('PRO')}</Text>
               </View>
             )}
             {typeAbo === 'prestige' && (
               <View style={[styles.aboPill, { backgroundColor: '#d97706' }]}>
-                <Text style={styles.aboPillText}>PRESTIGE</Text>
+                <Text style={styles.aboPillText}>{tr('PRESTIGE')}</Text>
               </View>
             )}
           </View>
-          <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2, marginBottom: 10 }}>Espace Prestataire Partner</Text>
+          <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2, marginBottom: 10 }}>{tr('Espace Prestataire Partner')}</Text>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {STATUT_ACTIVITE.map((s) => {
               const active = statutActivite === s.id;
@@ -653,7 +682,7 @@ export default function DashboardScreen({ navigation }) {
                   onPress={() => !active && handleStatutActivite(s.id)}
                 >
                   <View style={[styles.dispoDot, { backgroundColor: s.color }]} />
-                  <Text style={{ color: active ? s.color : theme.textMuted, fontSize: 11, fontWeight: '800' }}>{s.label}</Text>
+                  <Text style={{ color: active ? s.color : theme.textMuted, fontSize: 11, fontWeight: '800' }}>{tr(s.label)}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -667,7 +696,7 @@ export default function DashboardScreen({ navigation }) {
               <View style={[styles.walletIconBox, { backgroundColor: theme.surface }]}>
                 <Ionicons name="wallet" size={18} color={theme.primary} />
               </View>
-              <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: '700' }}>Portefeuille Pro</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: '700' }}>{tr('Portefeuille Pro')}</Text>
             </View>
             <View style={[styles.aboTag, { backgroundColor: theme.surface }]}>
               <Text style={[styles.aboTagText, { color: theme.primary }]}>{typeAbo.toUpperCase()}</Text>
@@ -675,20 +704,20 @@ export default function DashboardScreen({ navigation }) {
           </View>
           <View style={styles.walletBalanceRow}>
             <Text style={[styles.balanceAmount, { color: theme.textMain }]}>{solde.toLocaleString('fr-FR')}</Text>
-            <Text style={[styles.currencyText, { color: theme.primary }]}>FCFA</Text>
+            <Text style={[styles.currencyText, { color: theme.primary }]}>{tr('FCFA')}</Text>
           </View>
           <View style={[styles.walletActionsRow, { borderTopColor: theme.border }]}>
             <TouchableOpacity style={[styles.walletBtn, { backgroundColor: '#10b981' }]} onPress={() => navigation.navigate('MonAbonnement')}>
               <Ionicons name="add-circle" size={16} color="#ffffff" />
-              <Text style={styles.walletBtnText}>Recharger</Text>
+              <Text style={styles.walletBtnText}>{tr('Recharger')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.walletBtn, { backgroundColor: '#3b82f6' }]} onPress={() => setShowRetrait(true)}>
               <Ionicons name="arrow-up-circle" size={16} color="#ffffff" />
-              <Text style={styles.walletBtnText}>Retrait</Text>
+              <Text style={styles.walletBtnText}>{tr('Retrait')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.walletBtn, { backgroundColor: theme.surface }]} onPress={() => setShowRetraitHist(true)}>
               <Ionicons name="time" size={16} color={theme.textMain} />
-              <Text style={[styles.walletBtnText, { color: theme.textMain }]}>Historique</Text>
+              <Text style={[styles.walletBtnText, { color: theme.textMain }]}>{tr('Historique')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -697,15 +726,15 @@ export default function DashboardScreen({ navigation }) {
         <View style={[styles.kycBanner, { borderColor: kyc.color, backgroundColor: `${kyc.color}0d` }]}>
           <Ionicons name={kyc.icon} size={24} color={kyc.color} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 13 }}>{kyc.label}</Text>
-            <Text style={{ color: theme.textSub, fontSize: 11, marginTop: 1 }}>+80% de réservations avec un profil vérifié</Text>
+            <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 13 }}>{tr(kyc.label)}</Text>
+            <Text style={{ color: theme.textSub, fontSize: 11, marginTop: 1 }}>{tr('+80% de réservations avec un profil vérifié')}</Text>
           </View>
           {['non_verifie', 'rejete'].includes(kycVerif) && (
             <TouchableOpacity
               style={[styles.kycBtn, { backgroundColor: kycVerif === 'rejete' ? '#dc2626' : '#10b981' }]}
               onPress={() => setShowKyc(true)}
             >
-              <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12 }}>{kycVerif === 'rejete' ? 'Resoumettre' : 'Vérifier'}</Text>
+              <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12 }}>{kycVerif === 'rejete' ? tr('Resoumettre') : tr('Vérifier')}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -713,10 +742,10 @@ export default function DashboardScreen({ navigation }) {
         {/* Stats rapides */}
         <View style={styles.statsGrid}>
           {[
-            { val: avgNote ? `${Number(avgNote).toFixed(1)} ★` : '—', label: `Avis clients (${nbNotes})`, color: '#f59e0b', icon: 'star' },
-            { val: `${acceptRate.toFixed(0)}%`, label: "Taux d'acceptation", color: '#3b82f6', icon: 'trending-up' },
-            { val: String(servicesCount), label: 'Services actifs', color: '#10b981', icon: 'grid' },
-            { val: `${points} pts`, label: `Niveau ${badge.level}`, color: badge.color, icon: badge.icon },
+            { val: avgNote ? `${Number(avgNote).toFixed(1)} ★` : '—', label: tr('Avis clients ({0})', [nbNotes]), color: '#f59e0b', icon: 'star' },
+            { val: `${acceptRate.toFixed(0)}%`, label: tr('Taux d\'acceptation'), color: '#3b82f6', icon: 'trending-up' },
+            { val: String(servicesCount), label: tr('Services actifs'), color: '#10b981', icon: 'grid' },
+            { val: `${points} pts`, label: tr('Niveau {0}', [badge.level]), color: badge.color, icon: badge.icon },
           ].map((s) => (
             <View key={s.label} style={[styles.singleStatCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <View style={[styles.statIconBox, { backgroundColor: `${s.color}1f` }]}>
@@ -725,7 +754,7 @@ export default function DashboardScreen({ navigation }) {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.statValue, { color: theme.textMain }]}>{s.val}</Text>
                 <Text style={[styles.statLabelText, { color: theme.textMuted }]} numberOfLines={1}>
-                  {s.label}
+                  {tr(s.label)}
                 </Text>
               </View>
             </View>
@@ -735,11 +764,13 @@ export default function DashboardScreen({ navigation }) {
         {/* Actions rapides */}
         <View style={styles.quickGrid}>
           {[
-            { label: 'Ajouter service', icon: 'add-circle', color: theme.primary, onPress: () => navigation.navigate('AjouterService') },
-            { label: 'Mes services', icon: 'list', color: '#10b981', onPress: () => navigation.navigate('MesServices') },
-            { label: 'Mon atelier', icon: 'storefront', color: '#8b5cf6', onPress: () => navigation.navigate('MonAtelier') },
-            { label: 'Mon portfolio', icon: 'images', color: '#a855f7', onPress: () => setShowPortfolio(true) },
-            { label: 'Toutes mes réservations', icon: 'calendar', color: '#f59e0b', onPress: () => navigation.navigate('Reservations') },
+            { label: tr('Demandes de devis'), icon: 'pricetags', color: '#0284c7', onPress: () => navigation.navigate('DevisArtisan') },
+            { label: tr('Ajouter service'), icon: 'add-circle', color: theme.primary, onPress: () => navigation.navigate('AjouterService') },
+            { label: tr('Matériaux'), icon: 'hammer', color: '#d97706', onPress: () => navigation.navigate('Materiaux') },
+            { label: tr('Mes services'), icon: 'list', color: '#10b981', onPress: () => navigation.navigate('MesServices') },
+            { label: tr('Mon atelier'), icon: 'storefront', color: '#8b5cf6', onPress: () => navigation.navigate('MonAtelier') },
+            { label: tr('Mon portfolio'), icon: 'images', color: '#a855f7', onPress: () => setShowPortfolio(true) },
+            { label: tr('Toutes mes réservations'), icon: 'calendar', color: '#f59e0b', onPress: () => navigation.navigate('Reservations') },
           ].map((a) => (
             <TouchableOpacity
               key={a.label}
@@ -748,7 +779,7 @@ export default function DashboardScreen({ navigation }) {
             >
               <Ionicons name={a.icon} size={18} color={a.color} />
               <Text style={[styles.quickTileText, { color: theme.textMain }]} numberOfLines={1}>
-                {a.label}
+                {tr(a.label)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -757,16 +788,16 @@ export default function DashboardScreen({ navigation }) {
         {/* Onglets */}
         <View style={[styles.tabsBar, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {[
-            { id: 'demandes', label: `Demandes (${pendingReq.length + waitPayReq.length})` },
-            { id: 'active', label: `En cours (${activeMiss.length})` },
-            { id: 'archive', label: `Historique (${finishedMiss.length})` },
+            { id: 'demandes', label: tr('Demandes ({0})', [pendingReq.length + waitPayReq.length]) },
+            { id: 'active', label: tr('En cours ({0})', [activeMiss.length]) },
+            { id: 'archive', label: tr('Historique ({0})', [finishedMiss.length]) },
           ].map((t) => (
             <TouchableOpacity
               key={t.id}
               style={[styles.tabBtn, activeTab === t.id && { backgroundColor: '#10b981' }]}
               onPress={() => setActiveTab(t.id)}
             >
-              <Text style={{ color: activeTab === t.id ? '#ffffff' : theme.textMuted, fontWeight: '800', fontSize: 11 }}>{t.label}</Text>
+              <Text style={{ color: activeTab === t.id ? '#ffffff' : theme.textMuted, fontWeight: '800', fontSize: 11 }}>{tr(t.label)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -781,14 +812,14 @@ export default function DashboardScreen({ navigation }) {
               ) : (
                 <>
                   {pendingReq.length > 0 && (
-                    <Text style={[styles.sectionLabel, { color: '#f59e0b' }]}>NOUVELLES DEMANDES ({pendingReq.length})</Text>
+                    <Text style={[styles.sectionLabel, { color: '#f59e0b' }]}>{tr('NOUVELLES DEMANDES (')}{pendingReq.length})</Text>
                   )}
                   {pendingReq.map((r) => (
                     <DemandeCard key={r.id} r={r} />
                   ))}
                   {waitPayReq.length > 0 && (
                     <Text style={[styles.sectionLabel, { color: '#3b82f6', marginTop: 4 }]}>
-                      EN ATTENTE DE PAIEMENT CLIENT ({waitPayReq.length})
+                      {tr('EN ATTENTE DE PAIEMENT CLIENT (')}{waitPayReq.length})
                     </Text>
                   )}
                   {waitPayReq.map((r) => (
@@ -819,34 +850,34 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Proposer un devis</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Proposer un devis')}</Text>
               <TouchableOpacity onPress={() => setQuoteDemande(null)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 14 }}>
-              Pour {quoteDemande ? getClientName(quoteDemande) : ''} — {quoteDemande?.service?.nom || 'service'}
+              {tr('Pour')} {quoteDemande ? getClientName(quoteDemande) : ''} — {quoteDemande?.service?.nom || tr('service')}
             </Text>
-            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Tarif (FCFA) *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Tarif (FCFA) *')}</Text>
             <TextInput
               style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-              placeholder="Ex: 15000"
+              placeholder={tr('Ex: 15000')}
               placeholderTextColor={theme.textSub}
               keyboardType="numeric"
               value={quotePrice}
               onChangeText={setQuotePrice}
             />
-            <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>Remarques (optionnel)</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>{tr('Remarques (optionnel)')}</Text>
             <TextInput
               style={[styles.modalArea, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-              placeholder="Main d'œuvre, matériaux inclus…"
+              placeholder={tr('Main d\'œuvre, matériaux inclus…')}
               placeholderTextColor={theme.textSub}
               multiline
               value={quoteDetails}
               onChangeText={setQuoteDetails}
             />
             <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#10b981' }]} onPress={handleSendProposal} disabled={quoteLoading}>
-              {quoteLoading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitBtnText}>Envoyer le devis</Text>}
+              {quoteLoading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitBtnText}>{tr('Envoyer le devis')}</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -857,28 +888,28 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Demander un retrait</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Demander un retrait')}</Text>
               <TouchableOpacity onPress={fermerRetrait}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
-              Solde actuel : <Text style={{ color: '#10b981', fontWeight: '800' }}>{fmtMontant(solde)}</Text>
+              {tr('Solde actuel :')} <Text style={{ color: '#10b981', fontWeight: '800' }}>{fmtMontant(solde)}</Text>
             </Text>
-            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Montant (FCFA) *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Montant (FCFA) *')}</Text>
             <TextInput
               style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-              placeholder="Ex: 5000"
+              placeholder={tr('Ex: 5000')}
               placeholderTextColor={theme.textSub}
               keyboardType="numeric"
               value={retraitAmount}
               onChangeText={setRetraitAmount}
             />
-            <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>Méthode *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>{tr('Méthode *')}</Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {[
-                { id: 'flooz', label: 'Flooz' },
-                { id: 'tmoney', label: 'T-Money / Mix' },
+                { id: 'flooz', label: tr('Flooz') },
+                { id: 'tmoney', label: tr('T-Money / Mix') },
               ].map((m) => (
                 <TouchableOpacity
                   key={m.id}
@@ -889,14 +920,14 @@ export default function DashboardScreen({ navigation }) {
                   ]}
                   onPress={() => setRetraitMethode(m.id)}
                 >
-                  <Text style={{ fontWeight: '800', color: retraitMethode === m.id ? theme.primary : theme.textMain }}>{m.label}</Text>
+                  <Text style={{ fontWeight: '800', color: retraitMethode === m.id ? theme.primary : theme.textMain }}>{tr(m.label)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>Numéro de paiement *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>{tr('Numéro de paiement *')}</Text>
             <TextInput
               style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-              placeholder="Ex: 97430290"
+              placeholder={tr('Ex: 97430290')}
               placeholderTextColor={theme.textSub}
               keyboardType="phone-pad"
               value={retraitNumero}
@@ -905,9 +936,9 @@ export default function DashboardScreen({ navigation }) {
             />
             {!!retraitCodeInfo && (
               <>
-                <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>Code de confirmation *</Text>
+                <Text style={[styles.inputLabel, { color: theme.textMain, marginTop: 12 }]}>{tr('Code de confirmation *')}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 6 }}>
-                  Code à 6 chiffres envoyé par {{ whatsapp: 'WhatsApp', sms: 'SMS' }[retraitCodeInfo.canal] || 'email'} au {retraitCodeInfo.destination}.
+                  {tr('Code à 6 chiffres envoyé par')} {{ whatsapp: 'WhatsApp', sms: 'SMS' }[retraitCodeInfo.canal] || tr('email')} {tr('au')} {retraitCodeInfo.destination}.
                 </Text>
                 <TextInput
                   style={[
@@ -922,7 +953,7 @@ export default function DashboardScreen({ navigation }) {
                   autoComplete="sms-otp"
                   value={retraitCode}
                   onChangeText={setRetraitCode}
-                  accessibilityLabel="Code de confirmation à 6 chiffres"
+                  accessibilityLabel={tr('Code de confirmation à 6 chiffres')}
                 />
               </>
             )}
@@ -930,7 +961,7 @@ export default function DashboardScreen({ navigation }) {
               {retraitLoading ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
-                <Text style={styles.submitBtnText}>{retraitCodeInfo ? 'Confirmer le retrait' : 'Recevoir le code de confirmation'}</Text>
+                <Text style={styles.submitBtnText}>{retraitCodeInfo ? tr('Confirmer le retrait') : tr('Recevoir le code de confirmation')}</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -942,7 +973,7 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.sheetOverlay}>
           <View style={[styles.sheetCard, { backgroundColor: theme.card, borderColor: theme.border, paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Historique des retraits</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Historique des retraits')}</Text>
               <TouchableOpacity onPress={() => setShowRetraitHist(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
@@ -951,7 +982,7 @@ export default function DashboardScreen({ navigation }) {
               {retraitHistory.length === 0 ? (
                 <View style={{ alignItems: 'center', paddingVertical: 30 }}>
                   <Ionicons name="wallet-outline" size={32} color={theme.textSub} />
-                  <Text style={{ color: theme.textSub, marginTop: 8 }}>Aucun retrait effectué.</Text>
+                  <Text style={{ color: theme.textSub, marginTop: 8 }}>{tr('Aucun retrait effectué.')}</Text>
                 </View>
               ) : (
                 retraitHistory.map((r) => {
@@ -970,7 +1001,7 @@ export default function DashboardScreen({ navigation }) {
                         )}
                       </View>
                       <View style={[styles.svcBadge, { backgroundColor: `${c}22` }]}>
-                        <Text style={{ color: c, fontSize: 11, fontWeight: '800' }}>{ok ? 'Validée' : rej ? 'Rejetée' : 'En attente'}</Text>
+                        <Text style={{ color: c, fontSize: 11, fontWeight: '800' }}>{ok ? tr('Validée') : rej ? tr('Rejetée') : tr('En attente')}</Text>
                       </View>
                     </View>
                   );
@@ -986,25 +1017,25 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.sheetOverlay}>
           <View style={[styles.sheetCard, { backgroundColor: theme.card, borderColor: theme.border, paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Vérification d'identité (KYC)</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Vérification d\'identité (KYC)')}</Text>
               <TouchableOpacity onPress={() => setShowKyc(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 14 }}>
-              Votre dossier sera examiné dans les 24-48h. Vous recevrez une notification dès la validation.
+              {tr('Votre dossier sera examiné dans les 24-48h. Vous recevrez une notification dès la validation.')}
             </Text>
             {[
-              { label: "Pièce d'identité (CNI, Passeport) *", value: kycIdentite, setter: setKycIdentite, color: '#3b82f6' },
-              { label: 'Diplôme / Attestation (optionnel)', value: kycCertif, setter: setKycCertif, color: '#10b981' },
+              { label: tr('Pièce d\'identité (CNI, Passeport) *'), value: kycIdentite, setter: setKycIdentite, color: '#3b82f6' },
+              { label: tr('Diplôme / Attestation (optionnel)'), value: kycCertif, setter: setKycCertif, color: '#10b981' },
             ].map((doc) => (
               <View key={doc.label} style={{ marginBottom: 14 }}>
-                <Text style={[styles.inputLabel, { color: theme.textMain }]}>{doc.label}</Text>
+                <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr(doc.label)}</Text>
                 {doc.value && (
                   <View style={[styles.docPreview, { backgroundColor: theme.surface }]}>
                     <Image source={{ uri: doc.value.uri }} style={{ width: 44, height: 44, borderRadius: 8 }} />
                     <Text style={{ color: theme.textMain, fontSize: 12, flex: 1 }} numberOfLines={1}>
-                      {doc.value.fileName || 'Document sélectionné'}
+                      {doc.value.fileName || tr('Document sélectionné')}
                     </Text>
                     <TouchableOpacity onPress={() => doc.setter(null)}>
                       <Ionicons name="close-circle" size={20} color="#ef4444" />
@@ -1017,20 +1048,20 @@ export default function DashboardScreen({ navigation }) {
                     onPress={() => pickDocument(doc.setter, false)}
                   >
                     <Ionicons name="images" size={20} color={doc.color} />
-                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>Galerie</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>{tr('Galerie')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.pickBtn, { borderColor: `${doc.color}66`, backgroundColor: theme.surface }]}
                     onPress={() => pickDocument(doc.setter, true)}
                   >
                     <Ionicons name="camera" size={20} color={doc.color} />
-                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>Appareil photo</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>{tr('Appareil photo')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             ))}
             <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#10b981', marginTop: 6 }]} onPress={handleKycSubmit} disabled={kycUploading}>
-              {kycUploading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitBtnText}>Soumettre le dossier</Text>}
+              {kycUploading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitBtnText}>{tr('Soumettre le dossier')}</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -1041,14 +1072,14 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.sheetOverlay}>
           <View style={[styles.sheetCard, { backgroundColor: theme.card, borderColor: theme.border, paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Mon Portfolio de Réalisations</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Mon Portfolio de Réalisations')}</Text>
               <TouchableOpacity onPress={() => setShowPortfolio(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
             <ScrollView>
               <View style={[styles.mediaBox, { backgroundColor: theme.surface, marginTop: 0 }]}>
-                <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700', marginBottom: 10 }}>Ajouter des réalisations</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700', marginBottom: 10 }}>{tr('Ajouter des réalisations')}</Text>
                 {portfolioFiles.length > 0 && (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                     {portfolioFiles.map((f, idx) => (
@@ -1067,36 +1098,36 @@ export default function DashboardScreen({ navigation }) {
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TouchableOpacity style={[styles.pickBtn, { borderColor: 'rgba(168,85,247,0.4)', backgroundColor: theme.card }]} onPress={() => pickPortfolio(false)}>
                     <Ionicons name="images" size={20} color="#a855f7" />
-                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>Galerie</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>{tr('Galerie')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.pickBtn, { borderColor: 'rgba(168,85,247,0.4)', backgroundColor: theme.card }]} onPress={() => pickPortfolio(true)}>
                     <Ionicons name="camera" size={20} color="#a855f7" />
-                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>Appareil</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>{tr('Appareil')}</Text>
                   </TouchableOpacity>
                 </View>
                 <TextInput
                   style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain, marginTop: 10 }]}
-                  placeholder="Description (ex: Pose de carrelage salon)"
+                  placeholder={tr('Description (ex: Pose de carrelage salon)')}
                   placeholderTextColor={theme.textSub}
                   value={portfolioDesc}
                   onChangeText={setPortfolioDesc}
                 />
                 <Text style={{ color: portfolioFiles.length ? '#a855f7' : theme.textSub, fontSize: 11, fontWeight: '700', marginTop: 8 }}>
-                  {portfolioFiles.length} image(s) sélectionnée(s)
+                  {portfolioFiles.length} {tr('image(s) sélectionnée(s)')}
                 </Text>
                 <TouchableOpacity
                   style={[styles.submitBtn, { backgroundColor: portfolioFiles.length ? '#7c3aed' : theme.border, marginTop: 10 }]}
                   onPress={handlePortfolioAdd}
                   disabled={portfolioLoading || !portfolioFiles.length}
                 >
-                  {portfolioLoading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitBtnText}>Ajouter au portfolio</Text>}
+                  {portfolioLoading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitBtnText}>{tr('Ajouter au portfolio')}</Text>}
                 </TouchableOpacity>
               </View>
 
               {portfolioItems.length === 0 ? (
                 <View style={{ alignItems: 'center', padding: 24 }}>
                   <Ionicons name="camera-outline" size={30} color={theme.textSub} />
-                  <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 6 }}>Portfolio vide. Ajoutez vos premières réalisations !</Text>
+                  <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 6 }}>{tr('Portfolio vide. Ajoutez vos premières réalisations !')}</Text>
                 </View>
               ) : (
                 <View style={styles.portfolioGrid}>

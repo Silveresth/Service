@@ -719,7 +719,7 @@ export default function Home() {
                     gap: 6
                   }}
                 >
-                  <i className="bi bi-lightning-fill"></i> Express Match 
+                  <i className="bi bi-lightning-fill"></i> Trouver vite 
                 </button>
               </div>
 
@@ -1471,7 +1471,7 @@ export default function Home() {
                   }}>
                     <i className="bi bi-lightning-fill" />
                   </div>
-                  <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, color: '#fff', margin: '0 0 4px' }}>Express Match</h3>
+                  <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, color: '#fff', margin: '0 0 4px' }}>Trouver vite</h3>
                   <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0 }}>Quel type de prestataire recherchez-vous en urgence ?</p>
                 </div>
 
@@ -1508,7 +1508,7 @@ export default function Home() {
                 <div style={{ textAlign: 'center' }}>
                   <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 800, color: '#fff', margin: '0 0 4px' }}>Lieu d'intervention</h3>
                   <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: '0 0 16px' }}>
-                    Confirmez votre adresse et votre position sur la carte pour l'Express Match.
+                    Confirmez votre adresse et votre position sur la carte pour « Trouver vite ».
                   </p>
                 </div>
 

@@ -596,7 +596,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
           <div className="sm-header-top">
             <div className="sm-header-title">
               <i className="bi bi-stars" />
-              Smart Matching IA
+              Recherche guidée
             </div>
             <button className="sm-close-btn" onClick={reset}><i className="bi bi-x-lg" /></button>
           </div>
@@ -649,7 +649,7 @@ const SmartMatchButton = ({ onMatches, setMatches, setShowModal, categories = []
           <i className="bi bi-stars" />
         </div>
         <div className="sm-launcher-text">
-          <p className="sm-launcher-title">Smart Matching IA</p>
+          <p className="sm-launcher-title">Recherche guidée</p>
           <p className="sm-launcher-sub">Trouvez votre prestataire idéal</p>
         </div>
         <i className="bi bi-chevron-right sm-launcher-arrow" />

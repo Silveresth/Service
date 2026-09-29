@@ -385,7 +385,7 @@ export default function Reserver() {
           <>
             {msg}{' '}
             <span style={{ cursor: 'pointer', textDecoration: 'underline', color: '#0284c7', fontWeight: 800 }} onClick={() => navigate('/client/abonnement')}>
-              Passer au Pack Drive Client pour obtenir des réservations illimitées.
+              Passez à la Formule Plus pour obtenir des réservations illimitées.
             </span>
           </>
         );

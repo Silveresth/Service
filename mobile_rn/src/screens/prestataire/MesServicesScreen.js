@@ -19,6 +19,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 export default function MesServicesScreen({ navigation }) {
   const { theme } = useTheme();
@@ -60,9 +61,9 @@ export default function MesServicesScreen({ navigation }) {
     try {
       const res = await api.patch(`/services/${svc.id}/`, { disponibilite: !svc.disponibilite });
       setServices((prev) => prev.map((s) => (s.id === svc.id ? { ...s, disponibilite: res.data.disponibilite } : s)));
-      showToast(res.data.disponibilite ? 'Service visible par les clients' : 'Service masqué', 'info');
+      showToast(res.data.disponibilite ? tr('Service visible par les clients') : tr('Service masqué'), 'info');
     } catch (err) {
-      showToast('Impossible de changer la visibilité.', 'error');
+      showToast(tr('Impossible de changer la visibilité.'), 'error');
     } finally {
       setTogglingId(null);
     }
@@ -80,24 +81,24 @@ export default function MesServicesScreen({ navigation }) {
 
   const handleDeleteService = async (serviceId) => {
     const ok = await showConfirm(
-      'Voulez-vous vraiment supprimer cette prestation ?',
-      'Suppression'
+      tr('Voulez-vous vraiment supprimer cette prestation ?'),
+      tr('Suppression')
     );
     if (!ok) return;
 
     try {
       await api.delete(`/services/${serviceId}/`);
-      showToast('Service supprimé avec succès', 'info');
+      showToast(tr('Service supprimé avec succès'), 'info');
       setServices((prev) => prev.filter((s) => s.id !== serviceId));
     } catch (err) {
-      showToast('Impossible de supprimer ce service', 'error');
+      showToast(tr('Impossible de supprimer ce service'), 'error');
     }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Mes Prestations"
+        title={tr('Mes Prestations')}
         showBack={true}
         navigation={navigation}
         onRefresh={() => fetchMyServices(true)}
@@ -126,7 +127,7 @@ export default function MesServicesScreen({ navigation }) {
             end={{ x: 1, y: 1 }}
           >
             <Ionicons name="add-circle" size={20} color="#ffffff" />
-            <Text style={styles.addBtnText}>Ajouter une nouvelle prestation</Text>
+            <Text style={styles.addBtnText}>{tr('Ajouter une nouvelle prestation')}</Text>
           </LinearGradient>
         </TouchableOpacity>
 
@@ -137,7 +138,7 @@ export default function MesServicesScreen({ navigation }) {
               <Ionicons name="search" size={16} color={theme.textSub} />
               <TextInput
                 style={{ flex: 1, color: theme.textMain, fontSize: 14, height: 42 }}
-                placeholder="Rechercher un service ou une catégorie…"
+                placeholder={tr('Rechercher un service ou une catégorie…')}
                 placeholderTextColor={theme.textSub}
                 value={search}
                 onChangeText={setSearch}
@@ -145,9 +146,9 @@ export default function MesServicesScreen({ navigation }) {
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
               {[
-                { id: 'all', label: `Tous (${services.length})` },
-                { id: 'active', label: `Actifs (${totalActifs})` },
-                { id: 'hidden', label: `Masqués (${totalMasques})` },
+                { id: 'all', label: tr('Tous ({0})', [services.length]) },
+                { id: 'active', label: tr('Actifs ({0})', [totalActifs]) },
+                { id: 'hidden', label: tr('Masqués ({0})', [totalMasques]) },
               ].map((f) => (
                 <TouchableOpacity
                   key={f.id}
@@ -159,7 +160,7 @@ export default function MesServicesScreen({ navigation }) {
                   onPress={() => setFilterDispo(f.id)}
                 >
                   <Text style={{ color: filterDispo === f.id ? '#ffffff' : theme.textMain, fontSize: 12, fontWeight: '700' }}>
-                    {f.label}
+                    {tr(f.label)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -173,12 +174,12 @@ export default function MesServicesScreen({ navigation }) {
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="construct-outline" size={44} color={theme.textSub} />
             <Text style={[styles.emptyTitle, { color: theme.textMain }]}>
-              {services.length === 0 ? 'Aucun service publié' : 'Aucun service ne correspond'}
+              {services.length === 0 ? tr('Aucun service publié') : tr('Aucun service ne correspond')}
             </Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
               {services.length === 0
-                ? 'Commencez à proposer vos compétences aux clients togolais dès maintenant.'
-                : 'Modifiez la recherche ou le filtre.'}
+                ? tr('Commencez à proposer vos compétences aux clients togolais dès maintenant.')
+                : tr('Modifiez la recherche ou le filtre.')}
             </Text>
           </View>
         ) : (
@@ -204,13 +205,13 @@ export default function MesServicesScreen({ navigation }) {
 
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.serviceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                      {svc.nom || svc.titre}
+                      {svc.nom || tr(svc.titre)}
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
-                      {svc.categorie?.nom || 'Général'}
+                      {svc.categorie?.nom || tr('Général')}
                     </Text>
                     <Text style={[styles.servicePrice, { color: theme.primary, marginTop: 4 }]}>
-                      {typeof svc.prix === 'number' ? `${svc.prix.toLocaleString('fr-FR')} FCFA` : (svc.prix || 'Sur devis')}
+                      {typeof svc.prix === 'number' ? tr('{0} FCFA', [svc.prix.toLocaleString('fr-FR')]) : (svc.prix || tr('Sur devis'))}
                     </Text>
                     <Text
                       style={{
@@ -220,7 +221,7 @@ export default function MesServicesScreen({ navigation }) {
                         marginTop: 4,
                       }}
                     >
-                      {svc.disponibilite === false ? '● Masqué' : '● Visible'}
+                      {svc.disponibilite === false ? tr('● Masqué') : tr('● Visible')}
                     </Text>
                   </View>
                 </View>
@@ -237,7 +238,7 @@ export default function MesServicesScreen({ navigation }) {
                       <>
                         <Ionicons name={svc.disponibilite === false ? 'eye-outline' : 'eye-off-outline'} size={16} color={theme.textMain} />
                         <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 13 }}>
-                          {svc.disponibilite === false ? 'Afficher' : 'Masquer'}
+                          {svc.disponibilite === false ? tr('Afficher') : tr('Masquer')}
                         </Text>
                       </>
                     )}
@@ -247,7 +248,7 @@ export default function MesServicesScreen({ navigation }) {
                     onPress={() => navigation.navigate('AjouterService', { serviceId: svc.id, service: svc })}
                   >
                     <Ionicons name="create-outline" size={16} color={theme.textMain} />
-                    <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 13 }}>Modifier</Text>
+                    <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 13 }}>{tr('Modifier')}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -255,7 +256,7 @@ export default function MesServicesScreen({ navigation }) {
                     onPress={() => handleDeleteService(svc.id)}
                   >
                     <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                    <Text style={{ color: '#ef4444', fontWeight: '700', fontSize: 13 }}>Supprimer</Text>
+                    <Text style={{ color: '#ef4444', fontWeight: '700', fontSize: 13 }}>{tr('Supprimer')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>

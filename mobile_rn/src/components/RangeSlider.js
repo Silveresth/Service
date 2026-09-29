@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, PanResponder, StyleSheet } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 
+import { tr } from '../i18n';
 /**
  * Curseur de valeur (glisser ou toucher la barre) avec boutons − / +.
  * Aucune dépendance native.
@@ -38,7 +39,7 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
         <TouchableOpacity
           style={[styles.pas, { backgroundColor: theme.surface, borderColor: theme.border }]}
           onPress={() => onChange(borner(valeurRef.current - step))}
-          accessibilityLabel="Diminuer"
+          accessibilityLabel={tr('Diminuer')}
         >
           <Ionicons name="remove" size={18} color={theme.textMain} />
         </TouchableOpacity>
@@ -48,7 +49,7 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
         <TouchableOpacity
           style={[styles.pas, { backgroundColor: theme.surface, borderColor: theme.border }]}
           onPress={() => onChange(borner(valeurRef.current + step))}
-          accessibilityLabel="Augmenter"
+          accessibilityLabel={tr('Augmenter')}
         >
           <Ionicons name="add" size={18} color={theme.textMain} />
         </TouchableOpacity>
@@ -63,7 +64,7 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
         {...pan.panHandlers}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel="Rayon de recherche"
+        accessibilityLabel={tr('Rayon de recherche')}
         accessibilityValue={{ min, max, now: value, text: `${value} ${unit}` }}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'increment') onChange(borner(value + step));

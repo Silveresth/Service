@@ -12,6 +12,9 @@ import RootNavigator from './src/navigation/RootNavigator';
 import Onboarding from './src/components/Onboarding';
 import ChatbotModal from './src/components/ChatbotModal';
 import ChatbotAvatar from './src/components/ChatbotAvatar';
+import { LangueProvider, useLangue, tr } from './src/i18n';
+import { VisiteProvider, useCibleVisite } from './src/components/Visite';
+import { surveillerConnexion } from './src/services/fileAttente';
 
 // Garde le splash natif affiché pendant le chargement initial (session, onboarding)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -20,6 +23,7 @@ SplashScreen.setOptions?.({ duration: 250, fade: true });
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 function DraggableChatbotButton({ onPress, theme }) {
+  const refVisite = useCibleVisite('assistant');
   const pan = useRef(new Animated.ValueXY({ x: SCREEN_WIDTH - 74, y: SCREEN_HEIGHT - 170 })).current;
   const isDragging = useRef(false);
 
@@ -63,6 +67,8 @@ function DraggableChatbotButton({ onPress, theme }) {
 
   return (
     <Animated.View
+      ref={refVisite}
+      collapsable={false}
       style={[
         styles.draggableWrapper,
         {
@@ -80,7 +86,7 @@ function DraggableChatbotButton({ onPress, theme }) {
         }}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel="Ouvrir l’assistant Service Market"
+        accessibilityLabel={tr('Ouvrir l’assistant Service Market')}
       >
         <ChatbotAvatar size={58} enLigne />
       </TouchableOpacity>
@@ -90,7 +96,8 @@ function DraggableChatbotButton({ onPress, theme }) {
 
 function AppContent() {
   const { theme } = useTheme();
-  const { authChecked } = useAuth();
+  const { langue } = useLangue();
+  const { authChecked, user } = useAuth();
 
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -107,6 +114,9 @@ function AppContent() {
     const timer = setTimeout(() => setDelaiDepasse(true), 3000);
     return () => clearTimeout(timer);
   }, []);
+
+  // Envoi automatique, au retour du réseau, de ce qui a été fait hors connexion
+  useEffect(() => (user ? surveillerConnexion() : undefined), [user?.id]);
 
   // Le splash natif (logo) reste affiché jusqu'à ce que l'app soit prête : un seul écran, sans flash
   useEffect(() => {
@@ -125,7 +135,8 @@ function AppContent() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    // key={langue} : changer de langue redessine tous les écrans dans la nouvelle langue
+    <View key={langue} style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={theme.statusBarStyle || 'light'} />
       <RootNavigator />
 
@@ -148,11 +159,15 @@ function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>
-          <NotificationProvider>
-            <AppContent />
-          </NotificationProvider>
-        </AuthProvider>
+        <LangueProvider>
+          <AuthProvider>
+            <NotificationProvider>
+              <VisiteProvider>
+                <AppContent />
+              </VisiteProvider>
+            </NotificationProvider>
+          </AuthProvider>
+        </LangueProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

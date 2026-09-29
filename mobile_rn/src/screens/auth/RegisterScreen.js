@@ -17,7 +17,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { signInWithGoogle } from '../../services/googleAuth';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
+import BoutonLecturePage from '../../components/BoutonLecturePage';
 export default function RegisterScreen({ navigation, route }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -66,7 +68,7 @@ export default function RegisterScreen({ navigation, route }) {
           navigation.replace('MainTabs', { screen: 'HomeTab' });
         }
       } else {
-        setError('Inscription Google temporairement indisponible.');
+        setError(tr('Inscription Google temporairement indisponible.'));
       }
     } catch (e) {
       const detail =
@@ -89,7 +91,7 @@ export default function RegisterScreen({ navigation, route }) {
       }
       await handleGoogleAuthWithToken(result.idToken);
     } catch (e) {
-      setError(e.message || 'Impossible de lancer la connexion Google.');
+      setError(e.message || tr('Impossible de lancer la connexion Google.'));
       setGoogleLoading(false);
     }
   };
@@ -138,7 +140,7 @@ export default function RegisterScreen({ navigation, route }) {
 
     if (step === 1) {
       if (!typeCompte) {
-        setError('Veuillez choisir un type de profil.');
+        setError(tr('Veuillez choisir un type de profil.'));
         return;
       }
       setStep(2);
@@ -147,15 +149,15 @@ export default function RegisterScreen({ navigation, route }) {
 
     if (step === 2) {
       if (!form.prenom.trim()) {
-        setError('Le prénom est obligatoire.');
+        setError(tr('Le prénom est obligatoire.'));
         return;
       }
       if (!form.nom.trim()) {
-        setError('Le nom de famille est obligatoire.');
+        setError(tr('Le nom de famille est obligatoire.'));
         return;
       }
       if (!form.username.trim()) {
-        setError("Le nom d'utilisateur est obligatoire.");
+        setError(tr('Le nom d\'utilisateur est obligatoire.'));
         return;
       }
       setLoading(true);
@@ -171,27 +173,27 @@ export default function RegisterScreen({ navigation, route }) {
 
     if (step === 3) {
       if (!form.email.trim()) {
-        setError("L'adresse email est obligatoire.");
+        setError(tr('L\'adresse email est obligatoire.'));
         return;
       }
       if (!/\S+@\S+\.\S+/.test(form.email)) {
-        setError("Format de l'adresse email invalide.");
+        setError(tr('Format de l\'adresse email invalide.'));
         return;
       }
       if (!form.telephone.trim()) {
-        setError('Le numéro de téléphone est obligatoire.');
+        setError(tr('Le numéro de téléphone est obligatoire.'));
         return;
       }
       if (form.telephone.replace(/\D/g, '').length < 8) {
-        setError('Le numéro de téléphone doit contenir au moins 8 chiffres.');
+        setError(tr('Le numéro de téléphone doit contenir au moins 8 chiffres.'));
         return;
       }
       if (!form.adresse.trim()) {
-        setError("L'adresse / quartier est obligatoire.");
+        setError(tr('L\'adresse / quartier est obligatoire.'));
         return;
       }
       if (typeCompte === 'prestataire' && !form.specialite) {
-        setError('Veuillez sélectionner une spécialité.');
+        setError(tr('Veuillez sélectionner une spécialité.'));
         return;
       }
       setLoading(true);
@@ -208,15 +210,15 @@ export default function RegisterScreen({ navigation, route }) {
 
     if (step === 4) {
       if (!form.password || form.password.length < 8) {
-        setError('Le mot de passe doit contenir au moins 8 caractères.');
+        setError(tr('Le mot de passe doit contenir au moins 8 caractères.'));
         return;
       }
       if (/^\d+$/.test(form.password)) {
-        setError('Le mot de passe ne peut pas être composé uniquement de chiffres.');
+        setError(tr('Le mot de passe ne peut pas être composé uniquement de chiffres.'));
         return;
       }
       if (form.password !== form.confirm_password) {
-        setError('Les mots de passe ne correspondent pas.');
+        setError(tr('Les mots de passe ne correspondent pas.'));
         return;
       }
       handleSubmit();
@@ -291,7 +293,7 @@ export default function RegisterScreen({ navigation, route }) {
           "Erreur lors de l'inscription. Veuillez réessayer.";
         setError(String(msg));
       } else {
-        setError("Erreur lors de l'inscription. Vérifiez votre connexion et réessayez.");
+        setError(tr('Erreur lors de l\'inscription. Vérifiez votre connexion et réessayez.'));
       }
     } finally {
       setLoading(false);
@@ -303,6 +305,8 @@ export default function RegisterScreen({ navigation, route }) {
       style={{ flex: 1, backgroundColor: theme.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      {/* Lire la page à voix haute */}
+      <BoutonLecturePage style={{ position: 'absolute', top: insets.top + 10, right: 16, zIndex: 10 }} />
       <ScrollView
         contentContainerStyle={[
           styles.container,
@@ -319,7 +323,7 @@ export default function RegisterScreen({ navigation, route }) {
             <Ionicons name="arrow-back" size={20} color={theme.textMain} />
           </TouchableOpacity>
           <Text style={[styles.stepIndicator, { color: theme.textMuted }]}>
-            Étape {step} sur 4
+            {tr('Étape')} {step} {tr('sur 4')}
           </Text>
         </View>
 
@@ -336,16 +340,16 @@ export default function RegisterScreen({ navigation, route }) {
         {/* Title */}
         <View style={styles.titleSection}>
           <Text style={[styles.screenTitle, { color: theme.textMain }]}>
-            {step === 1 && 'Choisissez votre profil'}
-            {step === 2 && 'Votre identité'}
-            {step === 3 && 'Vos coordonnées'}
-            {step === 4 && 'Sécurité du compte'}
+            {step === 1 && tr('Choisissez votre profil')}
+            {step === 2 && tr('Votre identité')}
+            {step === 3 && tr('Vos coordonnées')}
+            {step === 4 && tr('Sécurité du compte')}
           </Text>
           <Text style={[styles.screenSub, { color: theme.textMuted }]}>
-            {step === 1 && 'Souhaitez-vous commander un service ou en proposer ?'}
-            {step === 2 && 'Indiquez vos nom, prénom et identifiant'}
-            {step === 3 && 'Comment pouvons-nous vous joindre à Lomé / Togo ?'}
-            {step === 4 && 'Choisissez un mot de passe sécurisé'}
+            {step === 1 && tr('Souhaitez-vous commander un service ou en proposer ?')}
+            {step === 2 && tr('Indiquez vos nom, prénom et identifiant')}
+            {step === 3 && tr('Comment pouvons-nous vous joindre à Lomé / Togo ?')}
+            {step === 4 && tr('Choisissez un mot de passe sécurisé')}
           </Text>
         </View>
 
@@ -353,7 +357,7 @@ export default function RegisterScreen({ navigation, route }) {
         {!!error && (
           <View style={styles.errorBox}>
             <Ionicons name="alert-circle" size={18} color="#ef4444" />
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.errorText}>{tr(error)}</Text>
           </View>
         )}
 
@@ -374,9 +378,9 @@ export default function RegisterScreen({ navigation, route }) {
                   <Ionicons name="person" size={28} color="#10b981" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.typeTitle, { color: theme.textMain }]}>Client / Particulier</Text>
+                  <Text style={[styles.typeTitle, { color: theme.textMain }]}>{tr('Client / Particulier')}</Text>
                   <Text style={[styles.typeDesc, { color: theme.textMuted }]}>
-                    Je cherche des artisans et services de qualité à domicile.
+                    {tr('Je cherche des artisans et services de qualité à domicile.')}
                   </Text>
                 </View>
                 {typeCompte === 'client' && (
@@ -397,9 +401,9 @@ export default function RegisterScreen({ navigation, route }) {
                   <Ionicons name="construct" size={28} color="#38bdf8" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.typeTitle, { color: theme.textMain }]}>Artisan / Prestataire</Text>
+                  <Text style={[styles.typeTitle, { color: theme.textMain }]}>{tr('Artisan / Prestataire')}</Text>
                   <Text style={[styles.typeDesc, { color: theme.textMuted }]}>
-                    Je propose mes compétences, reçois des clients et développe mon atelier.
+                    {tr('Je propose mes compétences, reçois des clients et développe mon atelier.')}
                   </Text>
                 </View>
                 {typeCompte === 'prestataire' && (
@@ -411,7 +415,7 @@ export default function RegisterScreen({ navigation, route }) {
             {/* Séparateur Google */}
             <View style={styles.dividerRow}>
               <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-              <Text style={[styles.dividerText, { color: theme.textSub }]}>OU VIA GOOGLE</Text>
+              <Text style={[styles.dividerText, { color: theme.textSub }]}>{tr('OU VIA GOOGLE')}</Text>
               <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
             </View>
 
@@ -428,7 +432,7 @@ export default function RegisterScreen({ navigation, route }) {
                 <>
                   <Ionicons name="logo-google" size={18} color="#ea4335" style={{ marginRight: 8 }} />
                   <Text style={[styles.googleBtnText, { color: theme.textMain }]}>
-                    S'inscrire avec Google ({typeCompte === 'prestataire' ? 'Prestataire' : 'Client'})
+                    {tr('S\'inscrire avec Google (')}{typeCompte === 'prestataire' ? tr('Prestataire') : tr('Client')})
                   </Text>
                 </>
               )}
@@ -440,13 +444,13 @@ export default function RegisterScreen({ navigation, route }) {
         {step === 2 && (
           <View style={styles.formGroup}>
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Prénom</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Prénom')}</Text>
               <TextInput
                 style={[
                   styles.input,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Ex: Koffi"
+                placeholder={tr('Ex: Koffi')}
                 placeholderTextColor={theme.textSub}
                 value={form.prenom}
                 onChangeText={(val) => updateName('prenom', val)}
@@ -454,13 +458,13 @@ export default function RegisterScreen({ navigation, route }) {
             </View>
 
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Nom de famille</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Nom de famille')}</Text>
               <TextInput
                 style={[
                   styles.input,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Ex: Mensah"
+                placeholder={tr('Ex: Mensah')}
                 placeholderTextColor={theme.textSub}
                 value={form.nom}
                 onChangeText={(val) => updateName('nom', val)}
@@ -468,13 +472,13 @@ export default function RegisterScreen({ navigation, route }) {
             </View>
 
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Nom d'utilisateur</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Nom d\'utilisateur')}</Text>
               <TextInput
                 style={[
                   styles.input,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="koffimensah"
+                placeholder={tr('koffimensah')}
                 placeholderTextColor={theme.textSub}
                 value={form.username}
                 onChangeText={(val) => setForm((f) => ({ ...f, username: val }))}
@@ -488,13 +492,13 @@ export default function RegisterScreen({ navigation, route }) {
         {step === 3 && (
           <View style={styles.formGroup}>
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Numéro de téléphone</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Numéro de téléphone')}</Text>
               <TextInput
                 style={[
                   styles.input,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Ex: +228 90 00 00 00"
+                placeholder={tr('Ex: +228 90 00 00 00')}
                 placeholderTextColor={theme.textSub}
                 value={form.telephone}
                 onChangeText={(val) => setForm((f) => ({ ...f, telephone: val }))}
@@ -503,13 +507,13 @@ export default function RegisterScreen({ navigation, route }) {
             </View>
 
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Adresse Email</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Adresse Email')}</Text>
               <TextInput
                 style={[
                   styles.input,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Ex: koffi.mensah@gmail.com"
+                placeholder={tr('Ex: koffi.mensah@gmail.com')}
                 placeholderTextColor={theme.textSub}
                 value={form.email}
                 onChangeText={(val) => setForm((f) => ({ ...f, email: val }))}
@@ -519,13 +523,13 @@ export default function RegisterScreen({ navigation, route }) {
             </View>
 
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Ville / Quartier</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Ville / Quartier')}</Text>
               <TextInput
                 style={[
                   styles.input,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Ex: Lomé, Tokoin"
+                placeholder={tr('Ex: Lomé, Tokoin')}
                 placeholderTextColor={theme.textSub}
                 value={form.adresse}
                 onChangeText={(val) => setForm((f) => ({ ...f, adresse: val }))}
@@ -534,7 +538,7 @@ export default function RegisterScreen({ navigation, route }) {
 
             {typeCompte === 'prestataire' && categories.length > 0 && (
               <View style={styles.inputField}>
-                <Text style={[styles.label, { color: theme.textMuted }]}>Spécialité / Métier</Text>
+                <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Spécialité / Métier')}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     {categories.map((cat) => (
@@ -557,7 +561,7 @@ export default function RegisterScreen({ navigation, route }) {
                             form.specialite === String(cat.id) && { color: theme.primary, fontWeight: '700' },
                           ]}
                         >
-                          {cat.nom}
+                          {tr(cat.nom)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -572,7 +576,7 @@ export default function RegisterScreen({ navigation, route }) {
         {step === 4 && (
           <View style={styles.formGroup}>
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Mot de passe</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Mot de passe')}</Text>
               <View
                 style={[
                   styles.passwordWrapper,
@@ -581,7 +585,7 @@ export default function RegisterScreen({ navigation, route }) {
               >
                 <TextInput
                   style={[styles.passwordInput, { color: theme.textMain }]}
-                  placeholder="Minimum 6 caractères"
+                  placeholder={tr('Minimum 6 caractères')}
                   placeholderTextColor={theme.textSub}
                   secureTextEntry={!showPassword}
                   value={form.password}
@@ -598,7 +602,7 @@ export default function RegisterScreen({ navigation, route }) {
             </View>
 
             <View style={styles.inputField}>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Confirmer le mot de passe</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Confirmer le mot de passe')}</Text>
               <View
                 style={[
                   styles.passwordWrapper,
@@ -607,7 +611,7 @@ export default function RegisterScreen({ navigation, route }) {
               >
                 <TextInput
                   style={[styles.passwordInput, { color: theme.textMain }]}
-                  placeholder="Répétez le mot de passe"
+                  placeholder={tr('Répétez le mot de passe')}
                   placeholderTextColor={theme.textSub}
                   secureTextEntry={!showConfirm}
                   value={form.confirm_password}
@@ -636,13 +640,13 @@ export default function RegisterScreen({ navigation, route }) {
           ]}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel={step === 4 ? "Finaliser l'inscription" : 'Continuer'}
+          accessibilityLabel={step === 4 ? tr('Finaliser l\'inscription') : tr('Continuer')}
         >
           {loading ? (
             <ActivityIndicator color="#ffffff" />
           ) : (
             <>
-              <Text style={styles.btnText}>{step === 4 ? "Finaliser l'inscription" : 'Continuer'}</Text>
+              <Text style={styles.btnText}>{step === 4 ? tr('Finaliser l\'inscription') : tr('Continuer')}</Text>
               <Ionicons name={step === 4 ? 'checkmark-circle' : 'arrow-forward'} size={20} color="#ffffff" />
             </>
           )}
@@ -650,9 +654,9 @@ export default function RegisterScreen({ navigation, route }) {
 
         {/* Already have account */}
         <View style={styles.loginRow}>
-          <Text style={{ color: theme.textMuted, fontSize: 14 }}>Vous avez déjà un compte ? </Text>
+          <Text style={{ color: theme.textMuted, fontSize: 14 }}>{tr('Vous avez déjà un compte ?')} </Text>
           <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-            <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 14 }}>Se connecter</Text>
+            <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 14 }}>{tr('Se connecter')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

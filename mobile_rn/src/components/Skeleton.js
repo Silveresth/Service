@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, View, StyleSheet, AccessibilityInfo } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import { tr } from '../i18n';
 
 /* Une seule animation partagée par tous les blocs : pulsation fluide sur le thread natif. */
 const pulse = new Animated.Value(0.45);
@@ -74,7 +75,7 @@ export default function SkeletonList({ count = 4, ...cardProps }) {
     }
   }, []);
   return (
-    <View style={{ gap: 12 }} accessibilityRole="progressbar" accessibilityLabel="Chargement en cours">
+    <View style={{ gap: 12 }} accessibilityRole="progressbar" accessibilityLabel={tr('Chargement en cours')}>
       {Array.from({ length: count }).map((_, i) => (
         <SkeletonCard key={i} {...cardProps} />
       ))}

@@ -7,6 +7,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { PlatformPressable } from '@react-navigation/elements';
+import { useLangue } from '../i18n';
+import { useCibleVisite } from '../components/Visite';
 
 // Contexts
 import { useAuth } from '../context/AuthContext';
@@ -35,6 +39,23 @@ import AjouterServiceScreen from '../screens/prestataire/AjouterServiceScreen';
 import AtelierScreen from '../screens/prestataire/AtelierScreen';
 import AbonnementScreen from '../screens/prestataire/AbonnementScreen';
 
+// Devis en photos
+import DemandeDevisScreen from '../screens/devis/DemandeDevisScreen';
+import MesDevisScreen from '../screens/devis/MesDevisScreen';
+import DevisArtisanScreen from '../screens/devis/DevisArtisanScreen';
+
+// Matériaux
+import MateriauxScreen from '../screens/materiaux/MateriauxScreen';
+import BoutiqueScreen from '../screens/materiaux/BoutiqueScreen';
+import PanierScreen from '../screens/materiaux/PanierScreen';
+import CommandesScreen from '../screens/materiaux/CommandesScreen';
+import MaBoutiqueScreen from '../screens/materiaux/MaBoutiqueScreen';
+
+// Livraisons et courses
+import NouvelleCourseScreen from '../screens/livraison/NouvelleCourseScreen';
+import MesCoursesScreen from '../screens/livraison/MesCoursesScreen';
+import EspaceLivreurScreen from '../screens/livraison/EspaceLivreurScreen';
+
 // Shared Screens
 import ChatScreen from '../screens/shared/ChatScreen';
 import CallScreen from '../screens/shared/CallScreen';
@@ -44,9 +65,26 @@ import NotificationsScreen from '../screens/shared/NotificationsScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+// Bouton d'onglet enveloppé pour être présenté par le guide de découverte
+function BoutonOnglet({ cible, style, ...props }) {
+  const ref = useCibleVisite(cible);
+  return (
+    <View ref={ref} collapsable={false} style={{ flex: 1 }}>
+      {/* Le style d'origine (centrage de l'icône et du libellé) reste sur le bouton */}
+      <PlatformPressable {...props} style={[style, { flex: 1 }]} />
+    </View>
+  );
+}
+const bouton = (cible) => {
+  const Bouton = (props) => <BoutonOnglet cible={cible} {...props} />;
+  Bouton.displayName = `Onglet(${cible})`;
+  return Bouton;
+};
+
 function MainTabs() {
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { t } = useLangue();
   const insets = useSafeAreaInsets();
   const isPrestataire = user?.type_compte === 'prestataire' || user?.is_prestataire;
 
@@ -76,7 +114,8 @@ function MainTabs() {
             name="DashboardTab"
             component={DashboardScreen}
             options={{
-              tabBarLabel: 'Dashboard',
+              tabBarLabel: t('onglet.dashboard'),
+              tabBarButton: bouton('onglet.dashboard'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="speedometer" size={size || 22} color={color} />
               ),
@@ -86,7 +125,8 @@ function MainTabs() {
             name="MesServicesTab"
             component={MesServicesScreen}
             options={{
-              tabBarLabel: 'Services',
+              tabBarLabel: t('onglet.services'),
+              tabBarButton: bouton('onglet.mes_services'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="grid" size={size || 22} color={color} />
               ),
@@ -99,7 +139,8 @@ function MainTabs() {
             name="HomeTab"
             component={HomeScreen}
             options={{
-              tabBarLabel: 'Accueil',
+              tabBarLabel: t('onglet.accueil'),
+              tabBarButton: bouton('onglet.accueil'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="home" size={size || 22} color={color} />
               ),
@@ -109,7 +150,8 @@ function MainTabs() {
             name="ServicesTab"
             component={ServicesScreen}
             options={{
-              tabBarLabel: 'Explorer',
+              tabBarLabel: t('onglet.explorer'),
+              tabBarButton: bouton('onglet.explorer'),
               tabBarIcon: ({ color, size }) => (
                 <Ionicons name="grid" size={size || 22} color={color} />
               ),
@@ -122,7 +164,8 @@ function MainTabs() {
         name="ReservationsTab"
         component={ReservationsScreen}
         options={{
-          tabBarLabel: 'Réservations',
+          tabBarLabel: t('onglet.reservations'),
+          tabBarButton: bouton('onglet.reservations'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="receipt" size={size || 22} color={color} />
           ),
@@ -133,7 +176,8 @@ function MainTabs() {
         name="ChatTab"
         component={ChatScreen}
         options={{
-          tabBarLabel: 'Messages',
+          tabBarLabel: t('onglet.messages'),
+          tabBarButton: bouton('onglet.messages'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="chatbubbles" size={size || 22} color={color} />
           ),
@@ -144,7 +188,8 @@ function MainTabs() {
         name="CompteTab"
         component={CompteScreen}
         options={{
-          tabBarLabel: 'Profil',
+          tabBarLabel: t('onglet.profil'),
+          tabBarButton: bouton('onglet.profil'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size || 22} color={color} />
           ),
@@ -195,6 +240,23 @@ export default function RootNavigator() {
         <Stack.Screen name="AjouterService" component={AjouterServiceScreen} />
         <Stack.Screen name="MonAtelier" component={AtelierScreen} />
         <Stack.Screen name="MonAbonnement" component={AbonnementScreen} />
+
+        {/* Devis en photos */}
+        <Stack.Screen name="DemandeDevis" component={DemandeDevisScreen} />
+        <Stack.Screen name="MesDevis" component={MesDevisScreen} />
+        <Stack.Screen name="DevisArtisan" component={DevisArtisanScreen} />
+
+        {/* Matériaux */}
+        <Stack.Screen name="Materiaux" component={MateriauxScreen} />
+        <Stack.Screen name="Boutique" component={BoutiqueScreen} />
+        <Stack.Screen name="Panier" component={PanierScreen} />
+        <Stack.Screen name="Commandes" component={CommandesScreen} />
+        <Stack.Screen name="MaBoutique" component={MaBoutiqueScreen} />
+
+        {/* Livraisons et courses */}
+        <Stack.Screen name="NouvelleCourse" component={NouvelleCourseScreen} />
+        <Stack.Screen name="MesCourses" component={MesCoursesScreen} />
+        <Stack.Screen name="EspaceLivreur" component={EspaceLivreurScreen} />
 
         {/* Shared Flow */}
         <Stack.Screen name="Chat" component={ChatScreen} />

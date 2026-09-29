@@ -21,11 +21,14 @@ import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
+import ReservationRapide from '../../components/ReservationRapide';
 import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 
+import { tr } from '../../i18n';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function ServiceDetailScreen({ navigation, route }) {
+  const [serviceRapide, setServiceRapide] = useState(null);
   const { id } = route.params || {};
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -88,7 +91,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
 
   const toggleFavorite = async () => {
     if (!user) {
-      showToast('Connectez-vous pour ajouter aux favoris', 'info');
+      showToast(tr('Connectez-vous pour ajouter aux favoris'), 'info');
       navigation.navigate('Login');
       return;
     }
@@ -96,10 +99,10 @@ export default function ServiceDetailScreen({ navigation, route }) {
       const res = await api.post('/favoris/toggle/', { prestataire: service.prestataire.id });
       if (res.data?.status === 'added') {
         setLiked(true);
-        showToast('Ajouté aux favoris', 'success');
+        showToast(tr('Ajouté aux favoris'), 'success');
       } else {
         setLiked(false);
-        showToast('Retiré des favoris', 'info');
+        showToast(tr('Retiré des favoris'), 'info');
       }
     } catch (err) {
       console.warn('[ServiceDetail] Fav error:', err);
@@ -108,7 +111,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
 
   const handleSendReport = async () => {
     if (!reportJustification.trim()) {
-      showToast('Veuillez fournir une justification', 'warning');
+      showToast(tr('Veuillez fournir une justification'), 'warning');
       return;
     }
     setReportLoading(true);
@@ -120,9 +123,9 @@ export default function ServiceDetailScreen({ navigation, route }) {
       });
       setShowReport(false);
       setReportJustification('');
-      showToast('Signalement transmis à notre équipe.', 'success');
+      showToast(tr('Signalement transmis à notre équipe.'), 'success');
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur lors du signalement.', 'error');
+      showToast(err.response?.data?.error || tr('Erreur lors du signalement.'), 'error');
     } finally {
       setReportLoading(false);
     }
@@ -131,7 +134,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <Header title="Service" showBack navigation={navigation} />
+        <Header title={tr('Service')} showBack navigation={navigation} />
         <View style={{ padding: 16, gap: 14 }}>
           <SkeletonBlock height={220} radius={18} />
           <SkeletonBlock width="70%" height={20} />
@@ -147,12 +150,12 @@ export default function ServiceDetailScreen({ navigation, route }) {
     return (
       <View style={[styles.centerLoading, { backgroundColor: theme.bg }]}>
         <Ionicons name="alert-circle-outline" size={44} color={theme.textSub} style={{ marginBottom: 12 }} />
-        <Text style={[styles.errorTitle, { color: theme.textMain }]}>Service introuvable</Text>
+        <Text style={[styles.errorTitle, { color: theme.textMain }]}>{tr('Service introuvable')}</Text>
         <TouchableOpacity
           style={[styles.backBtn, { backgroundColor: theme.primary, marginTop: 16 }]}
           onPress={() => navigation.goBack()}
         >
-          <Text style={{ color: '#ffffff', fontWeight: '700' }}>Retour</Text>
+          <Text style={{ color: '#ffffff', fontWeight: '700' }}>{tr('Retour')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -207,12 +210,12 @@ export default function ServiceDetailScreen({ navigation, route }) {
             style={styles.imageGradientOverlay}
           >
             <View>
-              <Text style={styles.overlayCategory}>{service.categorie?.nom || 'Prestation'}</Text>
-              <Text style={styles.overlayTitle}>{service.nom || service.titre}</Text>
+              <Text style={styles.overlayCategory}>{service.categorie?.nom || tr('Prestation')}</Text>
+              <Text style={styles.overlayTitle}>{service.nom || tr(service.titre)}</Text>
             </View>
             <View style={styles.overlayPriceBadge}>
               <Text style={styles.overlayPrice}>
-                {typeof service.prix === 'number' ? `${Number(service.prix).toLocaleString('fr-FR')} FCFA` : (service.prix || 'Sur devis')}
+                {typeof service.prix === 'number' ? tr('{0} FCFA', [Number(service.prix).toLocaleString('fr-FR')]) : (service.prix || tr('Sur devis'))}
               </Text>
             </View>
           </LinearGradient>
@@ -226,7 +229,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
             onPress={() => setActiveTab('description')}
           >
             <Text style={[styles.tabText, { color: activeTab === 'description' ? theme.primary : theme.textMuted }]}>
-              Description
+              {tr('Description')}
             </Text>
           </TouchableOpacity>
 
@@ -235,7 +238,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
             onPress={() => setActiveTab('prestataire')}
           >
             <Text style={[styles.tabText, { color: activeTab === 'prestataire' ? theme.primary : theme.textMuted }]}>
-              Prestataire
+              {tr('Prestataire')}
             </Text>
           </TouchableOpacity>
 
@@ -244,7 +247,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
             onPress={() => setActiveTab('avis')}
           >
             <Text style={[styles.tabText, { color: activeTab === 'avis' ? theme.primary : theme.textMuted }]}>
-              Avis ({evaluations.length})
+              {tr('Avis (')}{evaluations.length})
             </Text>
           </TouchableOpacity>
         </View>
@@ -253,23 +256,23 @@ export default function ServiceDetailScreen({ navigation, route }) {
         {activeTab === 'description' && (
           <View style={styles.tabContent}>
             <View style={[styles.infoCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>À propos de cette prestation</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('À propos de cette prestation')}</Text>
               <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 8 }]}>
-                {service.description || "Aucune description détaillée n'est disponible pour ce service."}
+                {service.description || tr('Aucune description détaillée n\'est disponible pour ce service.')}
               </Text>
 
               <View style={styles.featuresList}>
                 <View style={styles.featureRow}>
                   <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-                  <Text style={[styles.featureText, { color: theme.textMain }]}>Intervention garantie et sécurisée</Text>
+                  <Text style={[styles.featureText, { color: theme.textMain }]}>{tr('Intervention garantie et sécurisée')}</Text>
                 </View>
                 <View style={styles.featureRow}>
                   <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-                  <Text style={[styles.featureText, { color: theme.textMain }]}>Paiement après validation du devis</Text>
+                  <Text style={[styles.featureText, { color: theme.textMain }]}>{tr('Paiement après validation du devis')}</Text>
                 </View>
                 <View style={styles.featureRow}>
                   <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-                  <Text style={[styles.featureText, { color: theme.textMain }]}>Matériel professionnel adapté</Text>
+                  <Text style={[styles.featureText, { color: theme.textMain }]}>{tr('Matériel professionnel adapté')}</Text>
                 </View>
               </View>
             </View>
@@ -291,17 +294,17 @@ export default function ServiceDetailScreen({ navigation, route }) {
                   {service.prestataire?.statut_verification === 'verifie' ? (
                     <View style={styles.verifiedRow}>
                       <Ionicons name="shield-checkmark" size={16} color="#10b981" />
-                      <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '700' }}>Identité vérifiée</Text>
+                      <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '700' }}>{tr('Identité vérifiée')}</Text>
                     </View>
                   ) : (
                     <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2 }}>
-                      {service.prestataire?.specialite || 'Artisan'}
+                      {service.prestataire?.specialite || tr('Artisan')}
                     </Text>
                   )}
                 </View>
                 <View style={styles.ratingBadge}>
                   <Ionicons name="star" size={14} color="#f59e0b" />
-                  <Text style={{ color: '#f59e0b', fontWeight: '800', fontSize: 13 }}>{avgNote || 'Nouveau'}</Text>
+                  <Text style={{ color: '#f59e0b', fontWeight: '800', fontSize: 13 }}>{avgNote || tr('Nouveau')}</Text>
                 </View>
               </View>
 
@@ -311,14 +314,14 @@ export default function ServiceDetailScreen({ navigation, route }) {
                   service.prestataire?.annees_experience ? `${service.prestataire.annees_experience} an(s) d'expérience` : null,
                   service.prestataire?.ville,
                   service.prestataire?.reservations_count ? `${service.prestataire.reservations_count} réservation(s)` : null,
-                ].filter(Boolean).join(' · ') || 'Informations non renseignées par le prestataire.'}
+                ].filter(Boolean).join(' · ') || tr('Informations non renseignées par le prestataire.')}
               </Text>
 
               {atelier && (
                 <View style={[styles.atelierBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <Ionicons name="storefront" size={22} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.atelierTitle, { color: theme.textMain }]}>{atelier.nom}</Text>
+                    <Text style={[styles.atelierTitle, { color: theme.textMain }]}>{tr(atelier.nom)}</Text>
                     <Text style={{ color: theme.textMuted, fontSize: 12 }}>{atelier.adresse}</Text>
                   </View>
                   {!!atelier.latitude && !!atelier.longitude && (
@@ -352,12 +355,12 @@ export default function ServiceDetailScreen({ navigation, route }) {
                   <Ionicons key={s} name={avgNote && s <= Math.round(avgNote) ? 'star' : 'star-outline'} size={18} color="#f59e0b" />
                 ))}
               </View>
-              <Text style={{ color: theme.textMuted, fontSize: 13 }}>Basé sur {evaluations.length} avis vérifiés</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 13 }}>{tr('Basé sur')} {evaluations.length} {tr('avis vérifiés')}</Text>
             </View>
 
             {evaluations.length === 0 ? (
               <View style={{ alignItems: 'center', paddingVertical: 24 }}>
-                <Text style={{ color: theme.textMuted, fontSize: 14 }}>Aucun avis pour l'instant.</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 14 }}>{tr('Aucun avis pour l\'instant.')}</Text>
               </View>
             ) : (
               <View style={{ gap: 10, marginTop: 12 }}>
@@ -365,7 +368,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
                   <View key={idx} style={[styles.reviewCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                     <View style={styles.reviewHeader}>
                       <Text style={[styles.reviewerName, { color: theme.textMain }]}>
-                        {ev.client_nom || ev.client || 'Client'}
+                        {ev.client_nom || ev.client || tr('Client')}
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 2 }}>
                         {[...Array(Number(ev.note) || 0)].map((_, i) => (
@@ -397,7 +400,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
           style={[styles.chatBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
           onPress={() => {
             if (!user) {
-              showToast('Connectez-vous pour échanger avec l’artisan', 'info');
+              showToast(tr('Connectez-vous pour échanger avec l’artisan'), 'info');
               navigation.navigate('Login');
               return;
             }
@@ -405,18 +408,18 @@ export default function ServiceDetailScreen({ navigation, route }) {
           }}
         >
           <Ionicons name="chatbubbles-outline" size={20} color={theme.textMain} />
-          <Text style={[styles.chatBtnText, { color: theme.textMain }]}>Message</Text>
+          <Text style={[styles.chatBtnText, { color: theme.textMain }]}>{tr('Message')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.bookMainBtn}
           onPress={() => {
             if (!user) {
-              showToast('Connectez-vous pour réserver cette prestation', 'info');
+              showToast(tr('Connectez-vous pour réserver cette prestation'), 'info');
               navigation.navigate('Login');
               return;
             }
-            navigation.navigate('BookingWizard', { serviceId: service.id, service });
+            setServiceRapide(service);
           }}
           activeOpacity={0.85}
         >
@@ -427,7 +430,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
             end={{ x: 1, y: 1 }}
           >
             <Ionicons name="calendar-outline" size={18} color="#ffffff" />
-            <Text style={styles.bookMainBtnText}>Réserver ce service</Text>
+            <Text style={styles.bookMainBtnText}>{tr('Réserver ce service')}</Text>
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -437,14 +440,14 @@ export default function ServiceDetailScreen({ navigation, route }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.reportModal, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Signaler ce prestataire</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Signaler ce prestataire')}</Text>
               <TouchableOpacity onPress={() => setShowReport(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
 
             <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 12 }}>
-              Aidez-nous à garantir des prestations irréprochables au Togo.
+              {tr('Aidez-nous à garantir des prestations irréprochables au Togo.')}
             </Text>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
@@ -461,7 +464,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
                     backgroundColor: reportMotif === m ? 'rgba(239,68,68,0.12)' : theme.surface,
                   }}
                 >
-                  <Text style={{ color: reportMotif === m ? '#ef4444' : theme.textMain, fontSize: 12, fontWeight: '700' }}>{m}</Text>
+                  <Text style={{ color: reportMotif === m ? '#ef4444' : theme.textMain, fontSize: 12, fontWeight: '700' }}>{tr(m)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -471,7 +474,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
                 styles.reportInput,
                 { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
               ]}
-              placeholder="Expliquez la situation..."
+              placeholder={tr('Expliquez la situation...')}
               placeholderTextColor={theme.textSub}
               multiline
               numberOfLines={4}
@@ -488,7 +491,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
                 {reportLoading ? (
                   <ActivityIndicator color="#ffffff" />
                 ) : (
-                  <Text style={{ color: '#ffffff', fontWeight: '800' }}>Envoyer le signalement</Text>
+                  <Text style={{ color: '#ffffff', fontWeight: '800' }}>{tr('Envoyer le signalement')}</Text>
                 )}
               </LinearGradient>
             </TouchableOpacity>
@@ -496,6 +499,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
         </View>
       </Modal>
       <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
+      <ReservationRapide service={serviceRapide} onClose={() => setServiceRapide(null)} navigation={navigation} />
     </View>
   );
 }

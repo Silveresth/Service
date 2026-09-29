@@ -216,6 +216,11 @@ class Categorie(models.Model):
     nom = models.CharField(max_length=100)
     icone = models.CharField(max_length=50, help_text="Nom de l'icône Bootstrap (ex: bi-lightbulb)")
 
+    class Meta:
+        ordering = ['id']
+        # Une même catégorie ne peut exister deux fois (quelle que soit la casse)
+        constraints = [models.UniqueConstraint(models.functions.Lower('nom'), name='categorie_nom_unique')]
+
     def __str__(self):
         return self.nom
 
@@ -563,3 +568,55 @@ class CodeVerification(models.Model):
         indexes = [models.Index(fields=['user', 'objet', 'utilise'])]
         verbose_name = "Code de vérification"
         verbose_name_plural = "Codes de vérification"
+
+
+def expiration_devis():
+    from datetime import timedelta
+    from django.utils import timezone
+    return timezone.now() + timedelta(days=3)
+
+
+class DemandeDevis(models.Model):
+    """Devis en photos : le client décrit son problème (photos, note vocale) ;
+    les artisans de la catégorie proches proposent un prix ; le client choisit."""
+    STATUTS = (('ouverte', 'Ouverte'), ('attribuee', 'Attribuée'), ('fermee', 'Fermée'), ('expiree', 'Expirée'))
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='demandes_devis')
+    categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name='demandes_devis')
+    description = models.TextField(blank=True, default='')
+    photo_1 = models.ImageField(upload_to='devis/photos/')
+    photo_2 = models.ImageField(upload_to='devis/photos/', blank=True, null=True)
+    photo_3 = models.ImageField(upload_to='devis/photos/', blank=True, null=True)
+    audio = models.FileField(upload_to='devis/audios/', storage=VideoMediaCloudinaryStorage(), blank=True, null=True)
+    lieu = models.CharField(max_length=300, blank=True, default='')
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    statut = models.CharField(max_length=12, choices=STATUTS, default='ouverte')
+    expire_le = models.DateTimeField(default=expiration_devis)
+    reservation = models.OneToOneField(Reservation, on_delete=models.SET_NULL, null=True, blank=True, related_name='demande_devis')
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date_creation']
+        indexes = [models.Index(fields=['categorie', 'statut'])]
+        verbose_name = "Demande de devis"
+        verbose_name_plural = "Demandes de devis"
+
+    def __str__(self):
+        return f"Devis {self.id} - {self.categorie}"
+
+
+class OffreDevis(models.Model):
+    STATUTS = (('proposee', 'Proposée'), ('acceptee', 'Acceptée'), ('refusee', 'Non retenue'))
+    demande = models.ForeignKey(DemandeDevis, on_delete=models.CASCADE, related_name='offres')
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name='offres_devis')
+    montant = models.PositiveIntegerField(help_text="Prix proposé en FCFA")
+    delai = models.CharField(max_length=80, blank=True, default='', help_text="Ex. : demain matin, sous 2 jours")
+    message = models.TextField(blank=True, default='')
+    statut = models.CharField(max_length=10, choices=STATUTS, default='proposee')
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['montant']
+        constraints = [models.UniqueConstraint(fields=['demande', 'prestataire'], name='une_offre_par_artisan')]
+        verbose_name = "Offre de devis"
+        verbose_name_plural = "Offres de devis"

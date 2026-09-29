@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { tr } from '../i18n';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -51,7 +52,7 @@ export function AudioPlayerInline({ url, color = '#10b981', textColor = '#f8fafc
           <View style={[styles.audioFill, { width: `${progress * 100}%`, backgroundColor: color }]} />
         </View>
         <Text style={{ color: textColor, fontSize: 11, marginTop: 4, fontWeight: '600' }}>
-          {label} • {fmt(status.currentTime)}{status.duration ? ` / ${fmt(status.duration)}` : ''}
+          {tr(label)} • {fmt(status.currentTime)}{status.duration ? ` / ${fmt(status.duration)}` : ''}
         </Text>
       </View>
     </View>
@@ -76,7 +77,7 @@ export default function MediaLightbox({ media, onClose }) {
         {media?.type === 'audio' && (
           <View style={styles.audioCard}>
             <Ionicons name="mic" size={42} color="#10b981" style={{ alignSelf: 'center', marginBottom: 14 }} />
-            <AudioPlayerInline url={media.url} label="Note vocale" autoPlay />
+            <AudioPlayerInline url={media.url} label={tr('Note vocale')} autoPlay />
           </View>
         )}
       </View>

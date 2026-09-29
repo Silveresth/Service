@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
+import { tr } from '../i18n';
 // Émojis et pictogrammes retirés des réponses de l'assistant (rendu sobre)
 const PICTOS = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 
@@ -63,19 +64,19 @@ export default function RichText({ texte, style, lienStyle, onLien, couleurPuce 
       {blocs.map((b) => {
         if (b.type === 'espace') return <View key={b.key} style={{ height: 6 }} />;
         if (b.type === 'titre') {
-          return <Ligne key={b.key} texte={b.texte} style={[style, { fontWeight: '800' }]} lienStyle={lienStyle} onLien={onLien} />;
+          return <Ligne key={b.key} texte={tr(b.texte)} style={[style, { fontWeight: '800' }]} lienStyle={lienStyle} onLien={onLien} />;
         }
         if (b.type === 'puce' || b.type === 'numero') {
           return (
             <View key={b.key} style={styles.item}>
               <Text style={[style, styles.marque, { color: couleurPuce }]}>{b.type === 'puce' ? '•' : `${b.n}.`}</Text>
               <View style={{ flex: 1 }}>
-                <Ligne texte={b.texte} style={style} lienStyle={lienStyle} onLien={onLien} />
+                <Ligne texte={tr(b.texte)} style={style} lienStyle={lienStyle} onLien={onLien} />
               </View>
             </View>
           );
         }
-        return <Ligne key={b.key} texte={b.texte} style={style} lienStyle={lienStyle} onLien={onLien} />;
+        return <Ligne key={b.key} texte={tr(b.texte)} style={style} lienStyle={lienStyle} onLien={onLien} />;
       })}
     </View>
   );

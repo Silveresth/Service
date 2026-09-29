@@ -19,6 +19,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import { distanceKm, formatDistance, getCurrentPosition } from '../../utils/geo';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 const TOUTES = 'Toutes';
 
@@ -48,7 +49,7 @@ export default function AteliersScreen({ navigation }) {
       const res = await api.get('/ateliers/');
       setAteliers(Array.isArray(res.data) ? res.data : res.data?.results || []);
     } catch (err) {
-      showToast('Impossible de charger les ateliers.', 'error');
+      showToast(tr('Impossible de charger les ateliers.'), 'error');
     } finally {
       setLoading(false);
     }
@@ -109,7 +110,7 @@ export default function AteliersScreen({ navigation }) {
 
   const handleCall = (phone) => {
     if (!phone) {
-      showToast('Numéro non renseigné pour cet atelier', 'info');
+      showToast(tr('Numéro non renseigné pour cet atelier'), 'info');
       return;
     }
     Linking.openURL(`tel:${phone}`);
@@ -118,7 +119,7 @@ export default function AteliersScreen({ navigation }) {
   // Navigation GPS interne à l'application (plus de redirection vers Google Maps)
   const handleNavigateGPS = (a) => {
     if (!a.latitude || !a.longitude) {
-      showToast('Coordonnées GPS non disponibles pour cet atelier.', 'warning');
+      showToast(tr('Coordonnées GPS non disponibles pour cet atelier.'), 'warning');
       return;
     }
     setGpsDestination({
@@ -138,7 +139,7 @@ export default function AteliersScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Ateliers & Garages Agréés"
+        title={tr('Ateliers & Garages Agréés')}
         showBack={true}
         navigation={navigation}
         onRefresh={loadData}
@@ -149,7 +150,7 @@ export default function AteliersScreen({ navigation }) {
         {isDriveSubscriber && (
           <View style={[styles.driveBanner, { backgroundColor: '#0284c7' }]}>
             <Ionicons name="car-sport" size={20} color="#ffffff" />
-            <Text style={styles.driveBannerText}>Pack Drive actif : jusqu'à 10 réservations par jour.</Text>
+            <Text style={styles.driveBannerText}>{tr('Formule Plus active : jusqu\'à 10 réservations par jour.')}</Text>
           </View>
         )}
 
@@ -165,7 +166,7 @@ export default function AteliersScreen({ navigation }) {
               <Ionicons name="search" size={18} color={theme.textSub} style={{ marginRight: 8 }} />
               <TextInput
                 style={[styles.searchInput, { color: theme.textMain }]}
-                placeholder="Rechercher un atelier, une ville, un artisan…"
+                placeholder={tr('Rechercher un atelier, une ville, un artisan…')}
                 placeholderTextColor={theme.textSub}
                 value={search}
                 onChangeText={setSearch}
@@ -263,7 +264,7 @@ export default function AteliersScreen({ navigation }) {
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={[styles.atelierName, { color: theme.textMain, flex: 1 }]} numberOfLines={1}>
-                    {selectedAtelier.nom}
+                    {tr(selectedAtelier.nom)}
                   </Text>
                   <TouchableOpacity onPress={() => setSelectedAtelier(null)}>
                     <Ionicons name="close" size={20} color={theme.textSub} />
@@ -281,14 +282,14 @@ export default function AteliersScreen({ navigation }) {
                     onPress={() => handleNavigateGPS(selectedAtelier)}
                   >
                     <Ionicons name="navigate" size={16} color="#ffffff" />
-                    <Text style={styles.actionBtnText}>Itinéraire</Text>
+                    <Text style={styles.actionBtnText}>{tr('Itinéraire')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: theme.primary }]}
                     onPress={() => handleCall(selectedAtelier.telephone)}
                   >
                     <Ionicons name="call" size={16} color="#ffffff" />
-                    <Text style={styles.actionBtnText}>Appeler</Text>
+                    <Text style={styles.actionBtnText}>{tr('Appeler')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -303,16 +304,16 @@ export default function AteliersScreen({ navigation }) {
             {/* Header info */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <Text style={{ color: theme.textMuted, fontSize: 13 }}>
-                {filteredAteliers.length} atelier(s) trouvé(s)
+                {filteredAteliers.length} {tr('atelier(s) trouvé(s)')}
               </Text>
             </View>
 
             {filteredAteliers.length === 0 ? (
               <View style={styles.emptyCenter}>
                 <Ionicons name="storefront-outline" size={42} color={theme.textSub} style={{ marginBottom: 12 }} />
-                <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucun atelier trouvé</Text>
+                <Text style={[styles.emptyTitle, { color: theme.textMain }]}>{tr('Aucun atelier trouvé')}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 6 }}>
-                  Essayez de changer les filtres de ville ou votre recherche.
+                  {tr('Essayez de changer les filtres de ville ou votre recherche.')}
                 </Text>
               </View>
             ) : (
@@ -334,7 +335,7 @@ export default function AteliersScreen({ navigation }) {
                           <Ionicons name="storefront" size={22} color="#10b981" />
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={[styles.atelierName, { color: theme.textMain }]}>{a.nom}</Text>
+                          <Text style={[styles.atelierName, { color: theme.textMain }]}>{tr(a.nom)}</Text>
                           <Text style={[styles.atelierProvider, { color: theme.textMuted }]}>
                             {nomPrestataire(a.prestataire)}
                             {a.prestataire?.specialite ? ` · ${a.prestataire.specialite}` : ''}
@@ -350,7 +351,7 @@ export default function AteliersScreen({ navigation }) {
                       <View style={styles.cardInfoRow}>
                         <Ionicons name="location-outline" size={16} color={theme.textSub} />
                         <Text style={[styles.infoText, { color: theme.textMuted, flex: 1 }]}>
-                          {[a.adresse, a.ville].filter(Boolean).join(' · ') || 'Adresse non renseignée'}
+                          {[a.adresse, a.ville].filter(Boolean).join(' · ') || tr('Adresse non renseignée')}
                         </Text>
                       </View>
 
@@ -361,7 +362,7 @@ export default function AteliersScreen({ navigation }) {
                             onPress={() => handleNavigateGPS(a)}
                           >
                             <Ionicons name="navigate-outline" size={15} color="#10b981" />
-                            <Text style={{ color: '#10b981', fontWeight: '700', fontSize: 12 }}>GPS</Text>
+                            <Text style={{ color: '#10b981', fontWeight: '700', fontSize: 12 }}>{tr('GPS')}</Text>
                           </TouchableOpacity>
                         )}
 
@@ -370,7 +371,7 @@ export default function AteliersScreen({ navigation }) {
                           onPress={() => handleCall(phone)}
                         >
                           <Ionicons name="call-outline" size={15} color={theme.textMain} />
-                          <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 12 }}>Appel</Text>
+                          <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 12 }}>{tr('Appel')}</Text>
                         </TouchableOpacity>
 
                         {/* Le chat s'ouvre après une réservation : on propose donc ses services */}
@@ -379,7 +380,7 @@ export default function AteliersScreen({ navigation }) {
                           onPress={() => voirServices(a)}
                         >
                           <Ionicons name="briefcase" size={15} color="#ffffff" />
-                          <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 12 }}>Services</Text>
+                          <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 12 }}>{tr('Services')}</Text>
                         </TouchableOpacity>
                       </View>
                     </View>

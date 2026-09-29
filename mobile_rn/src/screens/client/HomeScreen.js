@@ -21,16 +21,56 @@ import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { distanceKm, getCurrentPosition } from '../../utils/geo';
 import NearbyCard from '../../components/NearbyCard';
 import { CategoryIcon } from '../../utils/categories';
+import { useLangue, tr } from '../../i18n';
+import { useVisite, useCibleVisite } from '../../components/Visite';
 import { nomPrestataire, noteAffichee } from '../../utils/reservation';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
+import ReservationRapide from '../../components/ReservationRapide';
+import BoutonEcouter from '../../components/BoutonEcouter';
+import { NUMERO_SMS, ouvrirSms } from '../../utils/sms';
+
+// Guide de découverte côté client (clés de traduction, dans l'ordre de présentation)
+const ETAPES_CLIENT = [
+  { cible: 'proximite', titre: 'guide.proximite.titre', texte: 'guide.proximite.texte' },
+  { cible: 'trouver', titre: 'guide.trouver.titre', texte: 'guide.trouver.texte' },
+  { cible: 'modules', titre: 'guide.modules.titre', texte: 'guide.modules.texte' },
+  { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
+  { cible: 'categories', titre: 'guide.categories.titre', texte: 'guide.categories.texte' },
+  { cible: 'assistant', titre: 'guide.assistant.titre', texte: 'guide.assistant.texte' },
+  { cible: 'onglet.accueil', titre: 'guide.accueil.titre', texte: 'guide.accueil.texte' },
+  { cible: 'onglet.explorer', titre: 'guide.explorer.titre', texte: 'guide.explorer.texte' },
+  { cible: 'onglet.reservations', titre: 'guide.reservations.titre', texte: 'guide.reservations.texte' },
+  { cible: 'onglet.messages', titre: 'guide.messages.titre', texte: 'guide.messages.texte' },
+  { cible: 'onglet.profil', titre: 'guide.profil.titre', texte: 'guide.profil.texte' },
+];
+
+
+// Modules accessibles depuis l'accueil
+const MODULES = [
+  { route: 'DemandeDevis', icone: 'camera', titre: 'module.devis', sous: 'module.devis.sous', couleur: '#0284c7', fond: 'rgba(2,132,199,0.12)' },
+  { route: 'Materiaux', icone: 'hammer', titre: 'module.materiaux', sous: 'module.materiaux.sous', couleur: '#d97706', fond: 'rgba(245,158,11,0.12)' },
+  { route: 'NouvelleCourse', icone: 'bicycle', titre: 'module.courses', sous: 'module.courses.sous', couleur: '#10b981', fond: 'rgba(16,185,129,0.12)' },
+  { route: 'Ateliers', icone: 'map', titre: 'module.ateliers', sous: 'module.ateliers.sous', couleur: '#8b5cf6', fond: 'rgba(139,92,246,0.12)' },
+];
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CAT_PAGE_WIDTH = SCREEN_WIDTH - 32; // largeur utile (marges de 16 px)
 
 export default function HomeScreen({ navigation }) {
   const { theme } = useTheme();
+  const { t } = useLangue();
+  const visite = useVisite();
+  const defileurRef = useRef(null);
+  const positionDefilement = useRef(0);
+  const defiler = (delta) =>
+    defileurRef.current?.scrollTo({ y: Math.max(0, positionDefilement.current + delta), animated: true });
+  const refCloche = useCibleVisite('cloche');
+  const refProximite = useCibleVisite('proximite', defiler);
+  const refTrouver = useCibleVisite('trouver', defiler);
+  const refModules = useCibleVisite('modules', defiler);
+  const [serviceRapide, setServiceRapide] = useState(null);
+  const refCategories = useCibleVisite('categories', defiler);
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
 
@@ -50,12 +90,6 @@ export default function HomeScreen({ navigation }) {
   const [matchTab, setMatchTab] = useState('express'); // 'express' | 'guided'
   const express = useExpressMatch();
   const radarAnim = useRef(new Animated.Value(1)).current;
-
-  // Category pagination (6 per view)
-  const [catPage, setCatPage] = useState(0);
-  const catScrollRef = useRef(null);
-  const catTouchRef = useRef(0);
-  const CAT_PER_PAGE = 6;
 
   useEffect(() => {
     getCurrentPosition({ withAddress: true }).then((pos) => pos && setUserLocation(pos));
@@ -100,6 +134,23 @@ export default function HomeScreen({ navigation }) {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    if (loading || visite.active) return undefined;
+    let annule = false;
+    (async () => {
+      const demandee = visite.demande === 'client';
+      if (demandee || !(await visite.dejaVue('client'))) {
+        if (!annule) {
+          defileurRef.current?.scrollTo({ y: 0, animated: false });
+          setTimeout(() => !annule && visite.demarrer('client', ETAPES_CLIENT), 600);
+        }
+      }
+    })();
+    return () => {
+      annule = true;
+    };
+  }, [loading, visite.demande]);
 
   // Radar Animation
   useEffect(() => {
@@ -173,45 +224,47 @@ export default function HomeScreen({ navigation }) {
 
     return Array.from(map.values())
       .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
-      .slice(0, 4);
+      .slice(0, 3);
   }, [services, ateliers, userLocation]);
 
-  const categoryPages = React.useMemo(() => {
-    const pages = [];
-    for (let i = 0; i < categories.length; i += CAT_PER_PAGE) pages.push(categories.slice(i, i + CAT_PER_PAGE));
-    return pages;
+  // Catégories sans doublon (même nom), rangées par colonnes de deux
+  const colonnesCategories = React.useMemo(() => {
+    const vus = new Set();
+    const uniques = categories.filter((c) => {
+      const cle = (c.nom || '').trim().toLowerCase();
+      if (vus.has(cle)) return false;
+      vus.add(cle);
+      return true;
+    });
+    const colonnes = [];
+    for (let i = 0; i < uniques.length; i += 2) colonnes.push(uniques.slice(i, i + 2));
+    return colonnes;
   }, [categories]);
-  const totalCatPages = categoryPages.length;
-
-  // Défilement automatique toutes les 5 s, suspendu 8 s après une interaction de l'utilisateur
-  useEffect(() => {
-    if (totalCatPages < 2) return undefined;
-    const t = setInterval(() => {
-      if (Date.now() - catTouchRef.current < 8000) return;
-      setCatPage((p) => {
-        const suivante = (p + 1) % totalCatPages;
-        catScrollRef.current?.scrollTo({ x: suivante * CAT_PAGE_WIDTH, animated: true });
-        return suivante;
-      });
-    }, 5000);
-    return () => clearInterval(t);
-  }, [totalCatPages]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header navigation={navigation} onRefresh={() => fetchData(true)} />
+      <Header navigation={navigation} onRefresh={() => fetchData(true)} refCloche={refCloche} />
 
       {/* Discreet Non-Blocking Offline Pill */}
       {isOffline && (
         <View style={styles.offlinePillContainer}>
           <View style={styles.offlinePill}>
             <Ionicons name="cloud-offline-outline" size={14} color="#f59e0b" />
-            <Text style={styles.offlinePillText}>Mode hors-ligne (données enregistrées)</Text>
+            <Text style={styles.offlinePillText}>{t('accueil.hors_ligne')}</Text>
+            {NUMERO_SMS ? (
+              <TouchableOpacity onPress={() => ouvrirSms('ARTISAN ')} style={styles.smsBtn}>
+                <Ionicons name="chatbox-ellipses-outline" size={13} color="#ffffff" />
+                <Text style={styles.smsBtnText}>{t('accueil.par_sms')}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       )}
 
       <ScrollView
+        ref={defileurRef}
+        onScroll={(e) => (positionDefilement.current = e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={64}
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}
         refreshControl={
           <RefreshControl
@@ -221,23 +274,23 @@ export default function HomeScreen({ navigation }) {
           />
         }
       >
-        {/* 1. TOP SECTION: Artisans les plus proches de vous (GPS Live) */}
-        <View style={styles.sectionHeaderRow}>
+        {/* 1. Artisans les plus proches (GPS) : en premier */}
+        <View style={styles.sectionHeaderRow} ref={refProximite} collapsable={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={[styles.sectionIconBadge, { backgroundColor: theme.surface }]}>
               <Ionicons name="location" size={16} color={theme.primary} />
             </View>
             <View>
               <Text style={[styles.sectionTitle, { color: theme.textMain }]}>
-                Artisans à proximité
+                {t('accueil.proximite')}
               </Text>
               <Text style={[styles.sectionSubtitle, { color: theme.textSub }]}>
-                {userLocation ? (userLocation.ville ? `Autour de vous · ${userLocation.ville}` : 'Autour de votre position') : 'Activez la localisation pour voir les distances'}
+                {userLocation ? (userLocation.ville ? `${t('accueil.proximite.autour')} · ${userLocation.ville}` : t('accueil.proximite.autour')) : t('accueil.proximite.activer')}
               </Text>
             </View>
           </View>
           <TouchableOpacity onPress={() => navigation.navigate('Services')}>
-            <Text style={[styles.seeAllText, { color: theme.primary }]}>Voir tout</Text>
+            <Text style={[styles.seeAllText, { color: theme.primary }]}>{t('commun.voir_tout')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -246,12 +299,12 @@ export default function HomeScreen({ navigation }) {
             <ActivityIndicator size="small" color={theme.primary} />
           </View>
         ) : (
-          <View style={{ gap: 10, marginBottom: 20 }}>
+          <View style={{ gap: 10, marginBottom: 14 }}>
             {nearbyProviders.map((artisan) => (
               <NearbyCard
                 key={artisan.id}
-                title={artisan.nom}
-                subtitle={artisan.metier}
+                title={tr(artisan.nom)}
+                subtitle={tr(artisan.metier)}
                 photo={artisan.photo}
                 verifie={artisan.verifie}
                 distanceKm={artisan.distanceKm}
@@ -271,145 +324,81 @@ export default function HomeScreen({ navigation }) {
                         })
                     : undefined
                 }
-                onBook={() => navigation.navigate('BookingWizard', { serviceId: artisan.serviceId, service: artisan.service })}
+                onBook={() => setServiceRapide(artisan.service)}
               />
             ))}
           </View>
         )}
 
-        {/* 2. UNIFIED 2-IN-1 ACTION BANNER: Trouver un Artisan (Express / Guidé) */}
+        {/* 2. Aucun ne convient ? Le bouton principal, juste sous la liste */}
         <TouchableOpacity
-          style={[styles.matchHubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+          ref={refTrouver}
+          collapsable={false}
+          style={[styles.besoinBtn, { backgroundColor: theme.primary }]}
           onPress={() => {
             setMatchTab('express');
             express.reset();
             setMatchModal(true);
           }}
           activeOpacity={0.85}
+          accessibilityRole="button"
         >
-          <View style={styles.matchHubLeft}>
-            <View style={[styles.matchHubIconWrap, { backgroundColor: theme.surface }]}>
-              <Ionicons name="flash" size={24} color={theme.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.matchHubBadgeRow}>
-                <View style={[styles.hubTag, { backgroundColor: 'rgba(2, 132, 199, 0.12)' }]}>
-                  <Text style={[styles.hubTagText, { color: theme.primary }]}>SMART MATCH 2-EN-1</Text>
-                </View>
-              </View>
-              <Text style={[styles.matchHubTitle, { color: theme.textMain }]}>
-                Trouver un artisan immédiatement
-              </Text>
-              <Text style={[styles.matchHubSub, { color: theme.textSub }]}>
-                Mode Radar 30s ou Recherche sur-mesure par critères
-              </Text>
-            </View>
+          <View style={styles.besoinIcone}>
+            <Ionicons name="construct" size={28} color="#ffffff" />
           </View>
-          <View style={[styles.matchHubArrow, { backgroundColor: theme.surface }]}>
-            <Ionicons name="arrow-forward" size={18} color={theme.textMain} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.besoinTitre}>{t('accueil.besoin')}</Text>
+            <Text style={styles.besoinSous}>{t('accueil.besoin.sous')}</Text>
           </View>
+          <Ionicons name="arrow-forward-circle" size={30} color="#ffffff" />
         </TouchableOpacity>
-
-        {/* 3. QUICK NAVIGATION TILES (4 solid tiles) */}
-        <View style={styles.quickNavGrid}>
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Services')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="grid-outline" size={20} color={theme.primary} />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Tous les Services</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Ateliers')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="storefront-outline" size={20} color="#10b981" />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Carte Ateliers</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Reservations')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="calendar-outline" size={20} color="#8b5cf6" />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Mes Réservations</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.navTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('Secteurs')}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.tileIcon, { backgroundColor: theme.surface }]}>
-              <Ionicons name="apps-outline" size={20} color="#f59e0b" />
-            </View>
-            <Text style={[styles.tileLabel, { color: theme.textMain }]}>Secteurs d'activité</Text>
-          </TouchableOpacity>
+        <View style={{ alignItems: 'flex-end', marginTop: -6, marginBottom: 14 }}>
+          <BoutonEcouter cles={['accueil.besoin', 'accueil.besoin.sous', 'guide.modules.texte']} couleur={theme.primary} fond={theme.surface} />
         </View>
 
-        {/* 4. CATEGORIES SECTION */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Catégories</Text>
-          {totalCatPages > 1 && (
-            <View style={styles.catPaginationDots}>
-              {Array.from({ length: totalCatPages }).map((_, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  onPress={() => {
-                    setCatPage(idx);
-                    catScrollRef.current?.scrollTo({ x: idx * CAT_PAGE_WIDTH, animated: true });
-                  }}
-                  accessibilityLabel={`Page ${idx + 1} des catégories`}
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                  style={[
-                    styles.catDot,
-                    {
-                      backgroundColor: idx === catPage ? theme.primary : theme.border,
-                      width: idx === catPage ? 14 : 6,
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-          )}
+        {/* 3. Les autres services de l'application */}
+        <View style={styles.modulesGrille} ref={refModules} collapsable={false}>
+          {MODULES.map((m) => (
+            <TouchableOpacity
+              key={m.route}
+              style={[styles.moduleTuile, { backgroundColor: theme.card, borderColor: theme.border }]}
+              onPress={() => navigation.navigate(m.route)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+            >
+              <View style={[styles.tileIcon, { backgroundColor: m.fond }]}>
+                <Ionicons name={m.icone} size={20} color={m.couleur} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tileLabel, { color: theme.textMain }]} numberOfLines={1}>{t(m.titre)}</Text>
+                <Text style={{ color: theme.textSub, fontSize: 10 }} numberOfLines={2}>{t(m.sous)}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
         </View>
 
-        {/* Carrousel : pages de 6 catégories, balayage gauche/droite + défilement automatique */}
-        <ScrollView
-          ref={catScrollRef}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(e) => setCatPage(Math.round(e.nativeEvent.contentOffset.x / CAT_PAGE_WIDTH))}
-          onTouchStart={() => (catTouchRef.current = Date.now())}
-          style={{ marginBottom: 20 }}
-        >
-          {categoryPages.map((page, pageIdx) => (
-            <View key={pageIdx} style={[styles.categoriesGrid, { width: CAT_PAGE_WIDTH }]}>
-              {page.map((cat) => (
+        {/* 4. Catégories : pastilles compactes sur deux lignes, défilement horizontal */}
+        <View style={styles.sectionHeaderRow} ref={refCategories} collapsable={false}>
+          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{t('accueil.categories')}</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Secteurs')}>
+            <Text style={[styles.seeAllText, { color: theme.primary }]}>{t('commun.voir_tout')}</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 18, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+          {colonnesCategories.map((colonne, idx) => (
+            <View key={idx} style={{ gap: 8 }}>
+              {colonne.map((cat) => (
                 <TouchableOpacity
                   key={cat.id}
-                  style={[styles.categoryCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+                  style={[styles.categoryChip, { backgroundColor: theme.card, borderColor: theme.border }]}
                   onPress={() => navigation.navigate('Services', { categoryId: cat.id, categoryName: cat.nom })}
                   activeOpacity={0.7}
                   accessibilityRole="button"
-                  accessibilityLabel={cat.nom}
+                  accessibilityLabel={tr(cat.nom)}
                 >
-                  <View style={[styles.categoryIconWrap, { backgroundColor: theme.surface }]}>
-                    <CategoryIcon nom={cat.nom} size={22} color={theme.primary} />
-                  </View>
+                  <CategoryIcon nom={cat.nom} size={16} color={theme.primary} />
                   <Text style={[styles.categoryName, { color: theme.textMain }]} numberOfLines={1}>
-                    {cat.nom}
+                    {tr(cat.nom)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -419,9 +408,9 @@ export default function HomeScreen({ navigation }) {
 
         {/* 5. POPULAR SERVICES CATALOG */}
         <View style={[styles.sectionHeaderRow, { marginTop: 14 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Services Recommandés</Text>
+          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{t('accueil.recommandes')}</Text>
           <TouchableOpacity onPress={() => navigation.navigate('Services')}>
-            <Text style={[styles.seeAllText, { color: theme.primary }]}>Voir catalogue</Text>
+            <Text style={[styles.seeAllText, { color: theme.primary }]}>{t('accueil.catalogue')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -451,7 +440,7 @@ export default function HomeScreen({ navigation }) {
 
                 <View style={styles.serviceBody}>
                   <Text style={[styles.serviceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                    {service.nom || service.titre}
+                    {service.nom || tr(service.titre)}
                   </Text>
 
                   <View style={styles.providerRow}>
@@ -461,28 +450,23 @@ export default function HomeScreen({ navigation }) {
                     </Text>
                     <View style={styles.ratingBadge}>
                       <Ionicons name="star" size={11} color="#f59e0b" />
-                      <Text style={styles.ratingText}>{rating || 'Nouveau'}</Text>
+                      <Text style={styles.ratingText}>{rating || tr('Nouveau')}</Text>
                     </View>
                   </View>
 
                   <View style={styles.serviceFooter}>
                     <Text style={[styles.priceText, { color: theme.primary }]}>
                       {typeof service.prix === 'number'
-                        ? `${Number(service.prix).toLocaleString('fr-FR')} FCFA`
-                        : (service.prix || 'Sur devis')}
+                        ? tr('{0} FCFA', [Number(service.prix).toLocaleString('fr-FR')])
+                        : (service.prix || tr('Sur devis'))}
                     </Text>
 
 
                     <TouchableOpacity
                       style={[styles.bookBtn, { backgroundColor: theme.primary }]}
-                      onPress={() =>
-                        navigation.navigate('BookingWizard', {
-                          serviceId: service.id,
-                          service,
-                        })
-                      }
+                      onPress={() => setServiceRapide(service)}
                     >
-                      <Text style={styles.bookBtnText}>Réserver</Text>
+                      <Text style={styles.bookBtnText}>{t('commun.reserver')}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -506,9 +490,9 @@ export default function HomeScreen({ navigation }) {
             {/* Modal Header */}
             <View style={styles.modalHeaderRow}>
               <View>
-                <Text style={[styles.modalTitle, { color: theme.textMain }]}>Trouver un Artisan</Text>
+                <Text style={[styles.modalTitle, { color: theme.textMain }]}>{t('accueil.besoin')}</Text>
                 <Text style={[styles.modalSub, { color: theme.textSub }]}>
-                  Mise en relation intelligente & rapide
+                  {tr('Choisissez le métier : on prévient l’artisan le plus proche')}
                 </Text>
               </View>
               <TouchableOpacity
@@ -539,7 +523,7 @@ export default function HomeScreen({ navigation }) {
                     { color: matchTab === 'express' ? theme.textMain : theme.textSub },
                   ]}
                 >
-                  Radar Express (30s)
+                  {t('trouver.vite')}
                 </Text>
               </TouchableOpacity>
 
@@ -561,7 +545,7 @@ export default function HomeScreen({ navigation }) {
                     { color: matchTab === 'guided' ? theme.textMain : theme.textSub },
                   ]}
                 >
-                  Mode Guidé
+                  {t('trouver.guidee')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -572,7 +556,7 @@ export default function HomeScreen({ navigation }) {
                 {express.step === 'select' && (
                   <View>
                     <Text style={[styles.stepInstruction, { color: theme.textMuted }]}>
-                      Sélectionnez le métier recherché pour localiser l'artisan disponible le plus proche :
+                      {tr('Quel métier ? L’artisan disponible le plus proche sera prévenu :')}
                     </Text>
                     <ScrollView style={{ maxHeight: 260, marginTop: 10 }}>
                       <View style={{ gap: 8 }}>
@@ -587,7 +571,7 @@ export default function HomeScreen({ navigation }) {
                           >
                             <CategoryIcon nom={c.nom} size={20} color={theme.primary} />
                             <Text style={[styles.expressCatName, { color: theme.textMain }]}>
-                              {c.nom}
+                              {tr(c.nom)}
                             </Text>
                             <Ionicons name="chevron-forward" size={16} color={theme.textSub} />
                           </TouchableOpacity>
@@ -612,10 +596,10 @@ export default function HomeScreen({ navigation }) {
                       <Ionicons name="radio" size={28} color="#ffffff" />
                     </View>
                     <Text style={[styles.radarSearchTitle, { color: theme.textMain, marginTop: 16 }]}>
-                      {express.loadingText || 'Recherche en cours...'}
+                      {express.loadingText || tr('Recherche en cours...')}
                     </Text>
                     <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 4 }}>
-                      Catégorie : {express.category?.nom}
+                      {tr('Catégorie :')} {express.category?.nom}
                     </Text>
                   </View>
                 )}
@@ -626,17 +610,17 @@ export default function HomeScreen({ navigation }) {
                       <Text style={{ color: '#ffffff', fontSize: 22, fontWeight: '900' }}>{express.countdown}</Text>
                     </View>
                     <Text style={[styles.radarSearchTitle, { color: theme.textMain, marginTop: 16 }]}>
-                      En attente de confirmation…
+                      {tr('En attente de confirmation…')}
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
-                      {express.currentMatch?.prestataire || 'Artisan'} —{' '}
+                      {express.currentMatch?.prestataire || tr('Artisan')} —{' '}
                       {express.currentMatch?.nom}
                       {express.currentMatch?.distance != null
-                        ? ` (${Number(express.currentMatch.distance).toFixed(1)} km)`
+                        ? tr('({0} km)', [Number(express.currentMatch.distance).toFixed(1)])
                         : ''}
                     </Text>
                     <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 6 }}>
-                      Prestataire {express.currentIdx + 1} / {express.matches.length}
+                      {tr('Prestataire')} {express.currentIdx + 1} / {express.matches.length}
                     </Text>
                   </View>
                 )}
@@ -645,16 +629,16 @@ export default function HomeScreen({ navigation }) {
                   <View style={{ alignItems: 'center', paddingVertical: 20 }}>
                     <Ionicons name="sad-outline" size={48} color="#ef4444" />
                     <Text style={[styles.modalTitle, { color: theme.textMain, marginTop: 8 }]}>
-                      Aucun artisan disponible
+                      {tr('Aucun artisan disponible')}
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4, paddingHorizontal: 16 }}>
-                      {express.error}
+                      {tr(express.error)}
                     </Text>
                     <TouchableOpacity
                       style={[styles.modalConfirmBtn, { backgroundColor: theme.primary, width: '100%', marginTop: 20 }]}
                       onPress={() => express.reset()}
                     >
-                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>Réessayer</Text>
+                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>{tr('Réessayer')}</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -665,7 +649,7 @@ export default function HomeScreen({ navigation }) {
                       <Ionicons name="checkmark-circle" size={48} color="#10b981" />
                     </View>
                     <Text style={[styles.modalTitle, { color: theme.textMain, marginTop: 8 }]}>
-                      Artisan confirmé !
+                      {tr('Artisan confirmé !')}
                     </Text>
                     <Text
                       style={{
@@ -676,8 +660,7 @@ export default function HomeScreen({ navigation }) {
                         paddingHorizontal: 16,
                       }}
                     >
-                      {express.currentMatch?.prestataire || 'Un artisan'} a accepté votre demande express et
-                      arrive à votre position. Vous pouvez discuter avec lui dès maintenant.
+                      {express.currentMatch?.prestataire || tr('Un artisan')} {tr('a accepté votre demande express et arrive à votre position. Vous pouvez discuter avec lui dès maintenant.')}
                     </Text>
 
                     <TouchableOpacity
@@ -693,7 +676,7 @@ export default function HomeScreen({ navigation }) {
                       }}
                     >
                       <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
-                        Contacter l'artisan
+                        {tr('Contacter l\'artisan')}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -704,7 +687,7 @@ export default function HomeScreen({ navigation }) {
                         navigation.navigate('Reservations');
                       }}
                     >
-                      <Text style={{ color: theme.primary, fontWeight: '700' }}>Voir mes réservations</Text>
+                      <Text style={{ color: theme.primary, fontWeight: '700' }}>{tr('Voir mes réservations')}</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -718,7 +701,7 @@ export default function HomeScreen({ navigation }) {
                   <Ionicons name="sparkles" size={32} color={theme.primary} />
                 </View>
                 <Text style={[styles.modalTitle, { color: theme.textMain, marginTop: 12 }]}>
-                  Matching par Critères Précis
+                  {tr('Décrire mon besoin en détail')}
                 </Text>
                 <Text
                   style={{
@@ -730,7 +713,7 @@ export default function HomeScreen({ navigation }) {
                     paddingHorizontal: 16,
                   }}
                 >
-                  Définissez votre budget max, vos délais et vos besoins spécifiques pour que l'algorithme sélectionne l'artisan idéal.
+                  {tr('Indiquez votre budget, la date et la distance : on vous propose les artisans qui correspondent.')}
                 </Text>
 
                 <TouchableOpacity
@@ -744,7 +727,7 @@ export default function HomeScreen({ navigation }) {
                   }}
                 >
                   <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
-                    Ouvrir le formulaire guidé
+                    {tr('Continuer')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -753,6 +736,7 @@ export default function HomeScreen({ navigation }) {
         </View>
       </Modal>
       <GPSNavigationModal destination={gpsDestination} onClose={() => setGpsDestination(null)} />
+      <ReservationRapide service={serviceRapide} onClose={() => setServiceRapide(null)} navigation={navigation} />
     </View>
   );
 }
@@ -776,6 +760,68 @@ const styles = StyleSheet.create({
     color: '#d97706',
     fontSize: 12,
     fontWeight: '700',
+  },
+  smsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#d97706',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginLeft: 4,
+  },
+  smsBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  besoinBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    marginBottom: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  besoinIcone: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  besoinTitre: {
+    color: '#ffffff',
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  besoinSous: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 12,
+    marginTop: 3,
+  },
+  modulesGrille: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 22,
+  },
+  moduleTuile: {
+    width: (SCREEN_WIDTH - 42) / 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 10,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -801,7 +847,7 @@ const styles = StyleSheet.create({
   seeAllText: {
     fontSize: 13,
     fontWeight: '700',
-  },
+  },
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -891,41 +937,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     flex: 1,
   },
-  catPaginationDots: {
+  categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  catDot: {
-    height: 6,
-    borderRadius: 3,
-  },
-  categoriesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignContent: 'flex-start',
-    gap: 10,
-  },
-  categoryCard: {
-    width: (CAT_PAGE_WIDTH - 20) / 3,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1,
     gap: 6,
-  },
-  categoryIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    maxWidth: 190,
   },
   categoryName: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    textAlign: 'center',
-    paddingHorizontal: 4,
   },
   serviceCard: {
     flexDirection: 'row',

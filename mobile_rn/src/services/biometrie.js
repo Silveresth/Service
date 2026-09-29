@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../api/axios';
 import { isExpoGo } from '../utils/environnement';
 
+import { tr } from '../i18n';
 /**
  * Connexion par empreinte digitale (ou reconnaissance faciale).
  * L'empreinte ne quitte jamais le téléphone : Android / iOS vérifient l'utilisateur,
@@ -27,7 +28,7 @@ export async function capaciteBiometrique() {
     const visage = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
     return {
       disponible: true,
-      libelle: empreinte || !visage ? 'empreinte digitale' : 'reconnaissance faciale',
+      libelle: empreinte || !visage ? tr('empreinte digitale') : tr('reconnaissance faciale'),
       icone: empreinte || !visage ? 'finger-print' : 'scan-outline',
     };
   } catch {

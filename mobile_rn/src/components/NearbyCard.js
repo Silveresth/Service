@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { formatDistance } from '../utils/geo';
 
+import { tr } from '../i18n';
 /**
  * Ligne « à proximité » (accueil + page Services) : photo, titre, sous-titre,
  * distance réelle (ou ville), note, bouton GPS interne et bouton Réserver.
@@ -46,7 +47,7 @@ export default function NearbyCard({
 
       <View style={{ flex: 1, paddingRight: 8 }}>
         <Text style={[styles.title, { color: theme.textMain }]} numberOfLines={1}>
-          {title}
+          {tr(title)}
         </Text>
         {!!subtitle && (
           <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={1}>
@@ -57,7 +58,7 @@ export default function NearbyCard({
           {distanceKm != null ? (
             <View style={styles.metaItem}>
               <Ionicons name="navigate" size={11} color={theme.primary} />
-              <Text style={[styles.metaText, { color: theme.primary }]}>à {formatDistance(distanceKm)}</Text>
+              <Text style={[styles.metaText, { color: theme.primary }]}>{tr('à')} {formatDistance(distanceKm)}</Text>
             </View>
           ) : (
             !!ville && (
@@ -70,7 +71,7 @@ export default function NearbyCard({
           <View style={styles.metaItem}>
             <Ionicons name="star" size={11} color="#f59e0b" />
             <Text style={[styles.metaText, { color: '#f59e0b' }]}>
-              {note ? `${note}${nbAvis ? ` (${nbAvis})` : ''}` : 'Nouveau'}
+              {note ? `${note}${nbAvis ? ` (${nbAvis})` : ''}` : tr('Nouveau')}
             </Text>
           </View>
         </View>
@@ -80,7 +81,7 @@ export default function NearbyCard({
         <TouchableOpacity
           style={styles.gpsBtn}
           onPress={onGps}
-          accessibilityLabel={`Itinéraire vers ${title}`}
+          accessibilityLabel={tr('Itinéraire vers {0}', [title])}
           activeOpacity={0.8}
         >
           <Ionicons name="navigate" size={16} color="#10b981" />
@@ -92,9 +93,9 @@ export default function NearbyCard({
           style={[styles.bookBtn, { backgroundColor: theme.primary }]}
           onPress={onBook}
           activeOpacity={0.8}
-          accessibilityLabel={`Réserver ${title}`}
+          accessibilityLabel={tr('Réserver {0}', [title])}
         >
-          <Text style={styles.bookText}>Réserver</Text>
+          <Text style={styles.bookText}>{tr('Réserver')}</Text>
         </TouchableOpacity>
       )}
     </TouchableOpacity>

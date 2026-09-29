@@ -3,6 +3,7 @@ import { View, Text, Modal, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from './ThemeContext';
+import { tr } from '../i18n';
 
 const NotificationContext = createContext();
 
@@ -111,7 +112,7 @@ export function NotificationProvider({ children }) {
                   size={24}
                   color={theme.primary}
                 />
-                <Text style={[styles.popupTitle, { color: theme.textMain }]}>{popup.title}</Text>
+                <Text style={[styles.popupTitle, { color: theme.textMain }]}>{tr(popup.title)}</Text>
               </View>
               <Text style={[styles.popupMessage, { color: theme.textMuted }]}>{popup.message}</Text>
               <View style={styles.popupActions}>
@@ -121,13 +122,13 @@ export function NotificationProvider({ children }) {
                       style={[styles.btn, styles.btnCancel, { borderColor: theme.border }]}
                       onPress={popup.onCancel}
                     >
-                      <Text style={[styles.btnText, { color: theme.textMuted }]}>Annuler</Text>
+                      <Text style={[styles.btnText, { color: theme.textMuted }]}>{tr('Annuler')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.btn, styles.btnConfirm, { backgroundColor: theme.primary }]}
                       onPress={popup.onConfirm}
                     >
-                      <Text style={[styles.btnText, { color: '#ffffff' }]}>Confirmer</Text>
+                      <Text style={[styles.btnText, { color: '#ffffff' }]}>{tr('Confirmer')}</Text>
                     </TouchableOpacity>
                   </>
                 ) : (
@@ -135,7 +136,7 @@ export function NotificationProvider({ children }) {
                     style={[styles.btn, styles.btnConfirm, { backgroundColor: theme.primary, width: '100%' }]}
                     onPress={popup.resolve}
                   >
-                    <Text style={[styles.btnText, { color: '#ffffff' }]}>OK</Text>
+                    <Text style={[styles.btnText, { color: '#ffffff' }]}>{tr('OK')}</Text>
                   </TouchableOpacity>
                 )}
               </View>
