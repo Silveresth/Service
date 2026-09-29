@@ -71,6 +71,10 @@ def code_livraison():
     return f'{secrets.randbelow(10 ** 4):04d}'
 
 
+# Alias : dans la classe Course, le nom « code_livraison » désigne le CHAMP, pas cette fonction
+code_aleatoire = code_livraison
+
+
 class Commande(models.Model):
     STATUTS = (
         ('en_attente', 'En attente de la boutique'), ('confirmee', 'Confirmée'), ('prete', 'Prête'),
@@ -173,7 +177,7 @@ class Course(models.Model):
     prix = models.PositiveIntegerField()
     statut = models.CharField(max_length=12, choices=STATUTS, default='en_attente')
     code_livraison = models.CharField(max_length=4, default=code_livraison)  # détenu par le destinataire
-    code_recuperation = models.CharField(max_length=4, default=code_livraison)  # détenu par le livreur (commande en boutique)
+    code_recuperation = models.CharField(max_length=4, default=code_aleatoire)  # détenu par le livreur (commande en boutique)
     date_creation = models.DateTimeField(auto_now_add=True)
     date_maj = models.DateTimeField(auto_now=True)
 
