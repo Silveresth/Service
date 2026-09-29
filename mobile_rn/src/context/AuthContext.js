@@ -5,6 +5,7 @@ import { emit } from '../utils/events';
 import { registerForPushNotifications, unregisterPushNotifications } from '../services/pushNotifications';
 import { signOutGoogle } from '../services/googleAuth';
 import { setMonitoringUser } from '../services/monitoring';
+import { viderPourDeconnexion } from '../services/fileAttente';
 
 const AuthContext = createContext();
 
@@ -164,6 +165,11 @@ export function AuthProvider({ children }) {
       await AsyncStorage.removeItem('refresh_token');
       await AsyncStorage.removeItem('sm_cached_user');
       await AsyncStorage.removeItem('sm_skipped_login');
+      // Envois hors connexion de ce compte : jamais rejoués avec un autre compte
+      await viderPourDeconnexion();
+      // Données mises en cache pour ce compte (réservations…) : effacées
+      const cles = await AsyncStorage.getAllKeys();
+      await AsyncStorage.multiRemove(cles.filter((c) => c.startsWith('sm_cached_reservations')));
       if (socketRef.current) {
         socketRef.current.close();
       }

@@ -26,6 +26,7 @@ import { useLangue, LANGUES, tr } from '../../i18n';
 import { useVisite } from '../../components/Visite';
 import { capaciteBiometrique, compteBiometrique, activerBiometrie, desactiverBiometrie } from '../../services/biometrie';
 import { getMediaUrl, extractList, apiError } from '../../utils/reservation';
+import BoutonMaPosition from '../../components/BoutonMaPosition';
 
 // Accès aux modules Devis, Matériaux et Courses depuis le profil
 const MA_BOUTIQUE = { route: 'MaBoutique', icone: 'storefront', titre: 'Ma quincaillerie', sous: 'Publier mes prix, recevoir des commandes', couleur: '#d97706', fond: 'rgba(245, 158, 11, 0.15)' };
@@ -486,6 +487,7 @@ export default function CompteScreen({ navigation }) {
                     value={form.adresse}
                     onChangeText={(val) => setForm((f) => ({ ...f, adresse: val }))}
                   />
+                  <BoutonMaPosition onPosition={(pos) => setForm((f) => ({ ...f, adresse: pos.adresse || pos.ville || f.adresse }))} />
                 </View>
 
                 <TouchableOpacity

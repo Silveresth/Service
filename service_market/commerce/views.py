@@ -12,7 +12,7 @@ from service.utils_notifications import create_notification
 
 from .models import Boutique, Commande, Course, LigneCommande, Livreur, Produit
 from .serializers import BoutiqueSerializer, CommandeSerializer, CourseSerializer, LivreurSerializer, ProduitSerializer
-from .tarifs import DISTANCE_MAX_KM, coordonnees_valides, distance_km, prix_course
+from .tarifs import bareme, coordonnees_valides, detail_prix, distance_km, distance_max_km, prix_course
 
 logger = logging.getLogger(__name__)
 RAYON_LIVREUR_KM = 15
@@ -185,7 +185,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             frais = 0
             if mode == 'livraison' and boutique.latitude is not None:
                 km = distance_km(boutique.latitude, boutique.longitude, d['latitude'], d['longitude'])
-                if km > DISTANCE_MAX_KM:
+                if km > distance_max_km():
                     return Response({'error': f'Adresse trop éloignée de la boutique ({round(km)} km).'}, status=400)
                 frais = prix_course(km)
             commande = Commande.objects.create(
@@ -314,35 +314,40 @@ class LivreurViewSet(viewsets.GenericViewSet):
         if request.method == 'GET':
             return Response({'livreur': LivreurSerializer(livreur).data if livreur else None})
 
-        recto = request.FILES.get('piece_identite_recto')
-        verso = request.FILES.get('piece_identite_verso')
-        for f in (recto, verso):
+        from service.kyc import consommer_defi, defi_en_cours
+        fichiers = {champ: request.FILES.get(champ) for champ in Livreur.DOCUMENTS}
+        for f in fichiers.values():
             if not fichier_media_valide(f, ['image']):
                 return Response({'error': 'Photo invalide (image de 10 Mo maximum).'}, status=400)
+        fichiers = {k: v for k, v in fichiers.items() if v}
+        if fichiers.get('selfie') and not defi_en_cours(request.user):
+            return Response({'error': 'Le geste demandé a expiré : reprenez le selfie.'}, status=400)
+        if fichiers.get('selfie'):
+            fichiers['selfie_defi'] = consommer_defi(request.user) or ''
 
         if request.method == 'POST':
             if livreur:
                 return Response({'error': 'Vous êtes déjà inscrit comme livreur.'}, status=400)
-            if not (recto and verso):
-                return Response({'error': "Photographiez le recto ET le verso de votre pièce d'identité."}, status=400)
+            manquants = [libelle for champ, libelle in Livreur.DOCUMENTS.items() if champ not in fichiers]
+            if manquants:
+                return Response({'error': 'Documents manquants : ' + ', '.join(manquants) + '.'}, status=400)
             s = LivreurSerializer(data=request.data)
             s.is_valid(raise_exception=True)
-            livreur = s.save(compte=request.user, disponible=False, piece_identite_recto=recto, piece_identite_verso=verso)
+            livreur = s.save(compte=request.user, disponible=False, **fichiers)
             self._prevenir_admins(request.user)
             return Response({'livreur': LivreurSerializer(livreur).data}, status=201)
 
-        # PATCH : disponibilité, position, zone, nouveaux documents
+        # PATCH : disponibilité, position, zone, documents (nouvel envoi après un refus)
         if not livreur:
             return Response({'error': "Vous n'êtes pas inscrit comme livreur."}, status=404)
         champs = {}
-        if recto or verso:
+        if fichiers:
             if livreur.statut == 'suspendu':
                 return Response({'error': 'Votre compte livreur est suspendu. Contactez le support.'}, status=403)
-            if recto:
-                champs['piece_identite_recto'] = recto
-            if verso:
-                champs['piece_identite_verso'] = verso
-            if livreur.statut == 'refuse':
+            champs.update(fichiers)
+            for k, v in fichiers.items():
+                setattr(livreur, k, v)
+            if livreur.statut == 'refuse' and not livreur.documents_manquants():
                 champs['statut'] = 'en_attente'
                 champs['motif_refus'] = ''
         if 'disponible' in request.data:
@@ -392,7 +397,14 @@ class CourseViewSet(viewsets.ModelViewSet):
                 and coordonnees_valides(d.get('latitude_arrivee'), d.get('longitude_arrivee'))):
             return Response({'error': 'Points de départ et d’arrivée requis.'}, status=400)
         km = distance_km(d['latitude_depart'], d['longitude_depart'], d['latitude_arrivee'], d['longitude_arrivee'])
-        return Response({'distance_km': round(km, 2), 'prix': prix_course(km), 'possible': km <= DISTANCE_MAX_KM})
+        detail = detail_prix(km)
+        return Response({'distance_km': round(km, 2), 'prix': detail['total'], 'detail': detail,
+                         'possible': km <= distance_max_km()})
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def tarifs(self, request):
+        """Barème public des courses (affiché dans l'application)."""
+        return Response(bareme())
 
     def create(self, request, *args, **kwargs):
         d = request.data
@@ -405,8 +417,8 @@ class CourseViewSet(viewsets.ModelViewSet):
         if Course.objects.filter(demandeur=request.user, statut='en_attente').count() >= 3:
             return Response({'error': 'Vous avez déjà 3 courses en attente.'}, status=429)
         km = distance_km(d['latitude_depart'], d['longitude_depart'], d['latitude_arrivee'], d['longitude_arrivee'])
-        if km > DISTANCE_MAX_KM:
-            return Response({'error': f'Trajet trop long ({round(km)} km, maximum {DISTANCE_MAX_KM} km).'}, status=400)
+        if km > distance_max_km():
+            return Response({'error': f'Trajet trop long ({round(km)} km, maximum {distance_max_km()} km).'}, status=400)
         course = Course.objects.create(
             demandeur=request.user, type='course', description=description[:500],
             adresse_depart=str(d.get('adresse_depart') or 'Point de départ')[:255],

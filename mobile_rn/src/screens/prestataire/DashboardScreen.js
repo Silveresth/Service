@@ -37,6 +37,7 @@ import {
   apiError,
 } from '../../utils/reservation';
 import { tr } from '../../i18n';
+import SelfieVerification from '../../components/SelfieVerification';
 
 // Guide de découverte côté prestataire
 const ETAPES_PRESTATAIRE = [
@@ -135,6 +136,8 @@ export default function DashboardScreen({ navigation }) {
   const [showKyc, setShowKyc] = useState(false);
   const [kycIdentite, setKycIdentite] = useState(null);
   const [kycVerso, setKycVerso] = useState(null);
+  const [kycSelfie, setKycSelfie] = useState(null); // uri (caméra avant)
+  const [kycAtelier, setKycAtelier] = useState(null);
   const [kycCertif, setKycCertif] = useState(null);
   const [kycUploading, setKycUploading] = useState(false);
 
@@ -385,17 +388,25 @@ export default function DashboardScreen({ navigation }) {
       showToast(tr("Photographiez le recto ET le verso de votre pièce d'identité."), 'warning');
       return;
     }
+    if (!kycSelfie) {
+      showToast(tr('Prenez le selfie avec le geste demandé.'), 'warning');
+      return;
+    }
     setKycUploading(true);
     try {
       const data = new FormData();
       data.append('document_identite', toUpload(kycIdentite, 'identite_recto'));
       data.append('document_identite_verso', toUpload(kycVerso, 'identite_verso'));
+      data.append('selfie', { uri: kycSelfie, name: 'selfie.jpg', type: 'image/jpeg' });
+      if (kycAtelier) data.append('photo_atelier', toUpload(kycAtelier, 'atelier'));
       if (kycCertif) data.append('document_certification', toUpload(kycCertif, 'certification'));
       const res = await api.post('/prestataires/soumettre_kyc/', data, { headers: { 'Content-Type': 'multipart/form-data' } });
       setKycVerif(res.data?.statut_verification || 'en_cours');
       setShowKyc(false);
       setKycIdentite(null);
       setKycVerso(null);
+      setKycSelfie(null);
+      setKycAtelier(null);
       setKycCertif(null);
       showToast(tr('Dossier KYC soumis ! En attente de validation (24-48h).'), 'success');
     } catch (e) {
@@ -1028,10 +1039,12 @@ export default function DashboardScreen({ navigation }) {
             <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 14 }}>
               {tr('Votre dossier sera examiné dans les 24-48h. Vous recevrez une notification dès la validation.')}
             </Text>
+            <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
             {[
               { label: tr("Pièce d'identité — RECTO *"), value: kycIdentite, setter: setKycIdentite, color: '#3b82f6' },
               { label: tr("Pièce d'identité — VERSO *"), value: kycVerso, setter: setKycVerso, color: '#3b82f6' },
               { label: tr('Diplôme / Attestation (optionnel)'), value: kycCertif, setter: setKycCertif, color: '#10b981' },
+              { label: tr('Photo de votre atelier ou de vos outils (optionnel)'), value: kycAtelier, setter: setKycAtelier, color: '#8b5cf6' },
             ].map((doc) => (
               <View key={doc.label} style={{ marginBottom: 14 }}>
                 <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr(doc.label)}</Text>
@@ -1064,9 +1077,11 @@ export default function DashboardScreen({ navigation }) {
                 </View>
               </View>
             ))}
-            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#10b981', marginTop: 6 }]} onPress={handleKycSubmit} disabled={kycUploading}>
+            <SelfieVerification uri={kycSelfie} onChange={setKycSelfie} />
+            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#10b981', marginTop: 12 }]} onPress={handleKycSubmit} disabled={kycUploading}>
               {kycUploading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitBtnText}>{tr('Soumettre le dossier')}</Text>}
             </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>

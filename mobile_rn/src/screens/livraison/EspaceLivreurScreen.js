@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { CodeRemise, SaisieCode, TYPES_CODE } from '../../components/CodeRemise';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
+import SelfieVerification from '../../components/SelfieVerification';
 import { STATUTS_COURSE, VEHICULES } from '../materiaux/constantes';
 import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
@@ -50,20 +51,40 @@ function PhotoPiece({ libelle, uri, onChange }) {
   );
 }
 
-function PiecesIdentite({ recto, verso, setRecto, setVerso }) {
+// Documents exigés (mêmes champs que le serveur : commerce/models.py Livreur.DOCUMENTS)
+const PHOTOS_DOSSIER = [
+  { champ: 'piece_identite_recto', libelle: "Pièce d'identité — recto" },
+  { champ: 'piece_identite_verso', libelle: "Pièce d'identité — verso" },
+  { champ: 'permis_conduire', libelle: 'Permis de conduire' },
+  { champ: 'photo_vehicule', libelle: 'Photo du véhicule entier' },
+  { champ: 'photo_plaque', libelle: "Gros plan de la plaque d'immatriculation" },
+];
+
+/** Toutes les photos du dossier livreur + selfie ; `photos` : { champ: uri }. */
+function DossierLivreur({ photos, setPhoto }) {
   const { theme } = useTheme();
   return (
     <>
-      <Titre sous={tr('Obligatoire : un administrateur vérifie votre identité avant votre première course.')}>
-        {tr("Votre pièce d'identité")}
+      <Titre sous={tr('Obligatoire : un administrateur vérifie votre dossier avant votre première course.')}>
+        {tr('Votre dossier de vérification')}
       </Titre>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <PhotoPiece libelle={tr('Recto')} uri={recto} onChange={setRecto} />
-        <PhotoPiece libelle={tr('Verso')} uri={verso} onChange={setVerso} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {PHOTOS_DOSSIER.map((d) => (
+          <View key={d.champ} style={{ width: '47%' }}>
+            <PhotoPiece libelle={tr(d.libelle)} uri={photos[d.champ]} onChange={(u) => setPhoto(d.champ, u)} />
+          </View>
+        ))}
       </View>
-      <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Carte d’identité ou passeport, bien lisible, sans reflet.')}</Text>
+      <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Documents bien lisibles, sans reflet. La plaque doit être lisible en entier.')}</Text>
+      <SelfieVerification uri={photos.selfie} onChange={(u) => setPhoto('selfie', u)} />
     </>
   );
+}
+
+const CHAMPS_DOSSIER = [...PHOTOS_DOSSIER.map((d) => d.champ), 'selfie'];
+
+function ajouterPhotos(fd, photos) {
+  CHAMPS_DOSSIER.forEach((champ) => photos[champ] && fd.append(champ, fichier(photos[champ], champ)));
 }
 
 function Inscription({ onInscrit }) {
@@ -72,19 +93,18 @@ function Inscription({ onInscrit }) {
   const [vehicule, setVehicule] = useState('moto');
   const [immatriculation, setImmatriculation] = useState('');
   const [zone, setZone] = useState('');
-  const [recto, setRecto] = useState(null);
-  const [verso, setVerso] = useState(null);
+  const [photos, setPhotos] = useState({});
   const [envoi, setEnvoi] = useState(false);
+  const setPhoto = (champ, uri) => setPhotos((p) => ({ ...p, [champ]: uri }));
 
   const envoyer = async () => {
     if (immatriculation.trim().length < 3) return showToast(tr('Indiquez la plaque d’immatriculation.'), 'warning');
-    if (!recto || !verso) return showToast(tr("Photographiez le recto ET le verso de votre pièce d'identité."), 'warning');
+    if (CHAMPS_DOSSIER.some((c) => !photos[c])) return showToast(tr('Ajoutez toutes les photos du dossier, selfie compris.'), 'warning');
     const fd = new FormData();
     fd.append('vehicule', vehicule);
     fd.append('immatriculation', immatriculation.trim().toUpperCase());
     fd.append('zone', zone);
-    fd.append('piece_identite_recto', fichier(recto, 'recto'));
-    fd.append('piece_identite_verso', fichier(verso, 'verso'));
+    ajouterPhotos(fd, photos);
     setEnvoi(true);
     try {
       await api.post('/commerce/livreurs/moi/', fd, multipart);
@@ -108,7 +128,7 @@ function Inscription({ onInscrit }) {
       <Puces options={VEHICULES} valeur={vehicule} onChange={setVehicule} />
       <Champ label={tr('Immatriculation')} value={immatriculation} onChangeText={setImmatriculation} autoCapitalize="characters" placeholder={tr('TG-1234-AB')} />
       <Champ label={tr('Quartiers où vous travaillez')} value={zone} onChangeText={setZone} placeholder={tr('Bè, Tokoin, Adidogomé…')} />
-      <PiecesIdentite recto={recto} verso={verso} setRecto={setRecto} setVerso={setVerso} />
+      <DossierLivreur photos={photos} setPhoto={setPhoto} />
       <Bouton titre={tr('Devenir livreur')} icone="bicycle" onPress={envoyer} chargement={envoi} />
     </>
   );
@@ -117,15 +137,14 @@ function Inscription({ onInscrit }) {
 /** Après un refus : motif et nouvel envoi des photos. */
 function RenvoiDocuments({ livreur, onEnvoye }) {
   const { showToast } = useNotification();
-  const [recto, setRecto] = useState(null);
-  const [verso, setVerso] = useState(null);
+  const [photos, setPhotos] = useState({});
   const [envoi, setEnvoi] = useState(false);
+  const setPhoto = (champ, uri) => setPhotos((p) => ({ ...p, [champ]: uri }));
 
   const envoyer = async () => {
-    if (!recto || !verso) return showToast(tr("Photographiez le recto ET le verso de votre pièce d'identité."), 'warning');
+    if (CHAMPS_DOSSIER.some((c) => !photos[c])) return showToast(tr('Ajoutez toutes les photos du dossier, selfie compris.'), 'warning');
     const fd = new FormData();
-    fd.append('piece_identite_recto', fichier(recto, 'recto'));
-    fd.append('piece_identite_verso', fichier(verso, 'verso'));
+    ajouterPhotos(fd, photos);
     setEnvoi(true);
     try {
       await api.patch('/commerce/livreurs/moi/', fd, multipart);
@@ -141,7 +160,7 @@ function RenvoiDocuments({ livreur, onEnvoye }) {
   return (
     <>
       <Vide icone="alert-circle-outline" texte={tr('Votre inscription a été refusée. Motif : {0}', [livreur.motif_refus || '—'])} />
-      <PiecesIdentite recto={recto} verso={verso} setRecto={setRecto} setVerso={setVerso} />
+      <DossierLivreur photos={photos} setPhoto={setPhoto} />
       <Bouton titre={tr('Renvoyer mes documents')} icone="send" onPress={envoyer} chargement={envoi} />
     </>
   );

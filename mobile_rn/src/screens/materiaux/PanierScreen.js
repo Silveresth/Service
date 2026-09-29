@@ -2,15 +2,13 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Ligne, fcfa, erreurApi } from '../../components/ui';
-import { getCurrentPosition, distanceKm } from '../../utils/geo';
+import { getCurrentPosition } from '../../utils/geo';
+import DetailPrixCourse, { useEstimationCourse } from '../../components/DetailPrixCourse';
 import ChoixLieu from '../../components/ChoixLieu';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
-
-// Même calcul que le serveur (commerce/tarifs.py), pour information uniquement
-const estimerLivraison = (km) => Math.max(500, Math.ceil((300 + 150 * km * 1.3) / 50) * 50);
 
 export default function PanierScreen({ navigation, route }) {
   const { theme } = useTheme();
@@ -35,8 +33,12 @@ export default function PanierScreen({ navigation, route }) {
     });
   }, [mode]);
 
-  const km = position && boutique.latitude ? distanceKm(boutique.latitude, boutique.longitude, position.lat, position.lng) : null;
-  const frais = mode === 'livraison' && km != null ? estimerLivraison(km) : 0;
+  // Frais calculés par le serveur (même barème que la commande)
+  const estimation = useEstimationCourse(
+    mode === 'livraison' && boutique.latitude != null ? { lat: boutique.latitude, lng: boutique.longitude } : null,
+    position
+  );
+  const frais = mode === 'livraison' && estimation ? estimation.prix : 0;
 
   const commander = async () => {
     if (mode === 'livraison' && !position) return showToast(tr('Position de livraison requise.'), 'warning');
@@ -93,7 +95,11 @@ export default function PanierScreen({ navigation, route }) {
                 setPosition(l?.lat ? l : null);
               }}
             />
-          {km != null && <Ligne icone="navigate-outline">{tr('Environ')} {km.toFixed(1)} {tr('km · livraison ≈')} {fcfa(frais)}</Ligne>}
+          {estimation ? (
+            <Carte>
+              <DetailPrixCourse estimation={estimation} />
+            </Carte>
+          ) : null}
           <Ligne icone="key-outline">{tr('À l’arrivée, donnez au livreur le code affiché dans « Mes commandes ».')}</Ligne>
         </>
       )}

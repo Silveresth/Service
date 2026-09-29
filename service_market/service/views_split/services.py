@@ -698,14 +698,21 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         if prestataire.statut_verification == 'verifie':
             return Response({'error': 'Votre identité est déjà vérifiée.'}, status=400)
 
+        from ..kyc import consommer_defi, defi_en_cours
         recto = request.FILES.get('document_identite') or request.FILES.get('recto')
         verso = request.FILES.get('document_identite_verso') or request.FILES.get('verso')
+        selfie = request.FILES.get('selfie')
         certification = request.FILES.get('document_certification')
-        for f in (recto, verso, certification):
+        atelier = request.FILES.get('photo_atelier')
+        for f in (recto, verso, selfie, certification, atelier):
             if not fichier_media_valide(f, ['image']):
                 return Response({'error': 'Photo invalide (image de 10 Mo maximum).'}, status=400)
         if not (recto or prestataire.document_identite) or not (verso or prestataire.document_identite_verso):
             return Response({'error': "Photographiez le recto ET le verso de votre pièce d'identité."}, status=400)
+        if not (selfie or prestataire.selfie):
+            return Response({'error': 'Prenez le selfie avec le geste demandé.'}, status=400)
+        if selfie and not defi_en_cours(request.user):
+            return Response({'error': 'Le geste demandé a expiré : reprenez le selfie.'}, status=400)
 
         if recto:
             prestataire.document_identite = recto
@@ -713,6 +720,11 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             prestataire.document_identite_verso = verso
         if certification:
             prestataire.document_certification = certification
+        if atelier:
+            prestataire.photo_atelier = atelier
+        if selfie:
+            prestataire.selfie = selfie
+            prestataire.selfie_defi = consommer_defi(request.user) or ''
         prestataire.statut_verification = 'en_cours'
         prestataire.motif_rejet_kyc = ''
         prestataire.save()

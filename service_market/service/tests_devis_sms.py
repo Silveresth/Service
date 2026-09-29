@@ -125,11 +125,17 @@ class KycTests(Base):
         # Recto seul : refusé
         r = self.client.post('/api/prestataires/soumettre_kyc/', {'document_identite': image()}, format='multipart')
         self.assertEqual(r.status_code, 400)
-        # Une application qui prétend avoir vérifié l'identité n'obtient PAS le badge
+        # Sans selfie : refusé
         r = self.client.post('/api/prestataires/soumettre_kyc/', {
-            'document_identite': image(), 'document_identite_verso': image(),
+            'document_identite': image(), 'document_identite_verso': image()}, format='multipart')
+        self.assertEqual(r.status_code, 400)
+        # Une application qui prétend avoir vérifié l'identité n'obtient PAS le badge
+        self.client.get('/api/comptes/kyc-defi/')
+        r = self.client.post('/api/prestataires/soumettre_kyc/', {
+            'document_identite': image(), 'document_identite_verso': image(), 'selfie': image(),
             'liveness_verified': 'true', 'biometric_confidence_score': '99'}, format='multipart')
         self.assertEqual(r.status_code, 200, r.data)
         prest.refresh_from_db()
         self.assertEqual(prest.statut_verification, 'en_cours')
         self.assertTrue(prest.document_identite_verso)
+        self.assertIn("pièce d'identité", prest.selfie_defi)

@@ -189,6 +189,8 @@ class PrestataireSerializer(serializers.ModelSerializer):
     badges = serializers.SerializerMethodField()
     document_identite_url = serializers.SerializerMethodField()
     document_identite_verso_url = serializers.SerializerMethodField()
+    selfie_url = serializers.SerializerMethodField()
+    photo_atelier_url = serializers.SerializerMethodField()
     document_certification_url = serializers.SerializerMethodField()
 
     class Meta:
@@ -198,7 +200,8 @@ class PrestataireSerializer(serializers.ModelSerializer):
                   'type_abonnement', 'date_expiration_abonnement',
                   'abonnement_paye_type', 'abonnement_paye_expiration', 'abonnements_payes', 'badges',
                   'statut_verification', 'motif_rejet_kyc', 'document_identite', 'document_identite_url',
-                  'document_identite_verso', 'document_identite_verso_url', 'document_certification', 'document_certification_url',
+                  'document_identite_verso', 'document_identite_verso_url', 'selfie_url', 'selfie_defi', 'photo_atelier_url',
+                  'document_certification', 'document_certification_url',
                   'type_lieu', 'nom_atelier', 'adresse', 'ville', 'jours_travail', 'moyen_transport', 'annees_experience']
         # SÉCURITÉ : ces champs ne sont modifiables que par le backend (paiements,
         # abonnements, validation KYC par un admin). Sans cela, un prestataire
@@ -206,7 +209,20 @@ class PrestataireSerializer(serializers.ModelSerializer):
         read_only_fields = ['solde', 'type_abonnement', 'date_expiration_abonnement',
                             'abonnement_paye_type', 'abonnement_paye_expiration',
                             'statut_verification', 'motif_rejet_kyc', 'document_identite', 'document_identite_verso',
-                            'document_certification']
+                            'selfie_defi', 'document_certification']
+
+    def _url(self, champ):
+        if not champ:
+            return None
+        url = champ.url
+        request = self.context.get('request')
+        return url if url.startswith('http') or not request else request.build_absolute_uri(url)
+
+    def get_selfie_url(self, obj):
+        return self._url(obj.selfie)
+
+    def get_photo_atelier_url(self, obj):
+        return self._url(obj.photo_atelier)
 
     def get_document_identite_verso_url(self, obj):
         if not obj.document_identite_verso:
@@ -811,6 +827,38 @@ class ReservationSerializer(serializers.ModelSerializer):
         from .utils import reference
         return reference('RES', obj.pk)
 
+    # Données personnelles de l'autre partie : identité publique uniquement ; le
+    # téléphone n'apparaît qu'une fois la réservation confirmée (payée). Jamais
+    # d'email, d'adresse ni d'indicateurs techniques (is_staff, is_active…).
+    CHAMPS_PUBLICS_COMPTE = ('id', 'username', 'first_name', 'last_name', 'photo_profil', 'type_compte')
+    STATUTS_CONTACT = ('confirmee', 'en_cours', 'terminee', 'en_litige')
+
+    def _filtrer_personnes(self, instance, data):
+        request = self.context.get('request')
+        if request and request.user.is_staff:
+            return data
+        moi = getattr(request, 'user', None)
+        contact = instance.statut in self.STATUTS_CONTACT
+
+        def filtrer(compte):
+            if not isinstance(compte, dict):
+                return compte
+            public = {k: compte[k] for k in self.CHAMPS_PUBLICS_COMPTE if k in compte}
+            if moi is not None and compte.get('id') == moi.id:
+                return compte  # ses propres données
+            if contact and 'telephone' in compte:
+                public['telephone'] = compte['telephone']
+            return public
+
+        if isinstance(data.get('client'), dict):
+            data['client']['user'] = filtrer(data['client'].get('user'))
+        prestataire = (data.get('service') or {}).get('prestataire')
+        if isinstance(prestataire, dict):
+            prestataire['user'] = filtrer(prestataire.get('user'))
+            if not contact:
+                prestataire.pop('adresse', None)
+        return data
+
     def get_paiement_id(self, obj):
         return obj.paiement.id if obj.paiement else None
 
@@ -887,7 +935,7 @@ class ReservationSerializer(serializers.ModelSerializer):
                 return t
             if ret.get('notes'):
                 ret['notes'] = mask(ret['notes'])
-        return ret
+        return self._filtrer_personnes(instance, ret)
 
 
 

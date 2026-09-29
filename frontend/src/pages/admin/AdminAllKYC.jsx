@@ -208,17 +208,17 @@ export default function AdminAllKYC() {
                         <td>{getStatusBadge(k.statut_verification)}</td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {[['Recto', k.document_identite_url], ['Verso', k.document_identite_verso_url]].map(([face, url]) =>
+                            {[['Recto', k.document_identite_url], ['Verso', k.document_identite_verso_url], ['Selfie', k.selfie_url], ['Atelier', k.photo_atelier_url]].map(([face, url]) =>
                               url ? (
                                 <button
                                   key={face}
-                                  onClick={() => setSelectedKyc({ type: `Pièce d'identité — ${face}`, url })}
+                                  onClick={() => setSelectedKyc({ type: face === 'Selfie' || face === 'Atelier' ? face : `Pièce d'identité — ${face}`, url, defi: face === 'Selfie' ? k.selfie_defi : '' })}
                                   className="btn-outline-primary-custom btn-sm-custom"
                                   style={{ display: 'flex', alignItems: 'center', gap: 4 }}
                                 >
                                   <i className="bi bi-eye"></i> {face}
                                 </button>
-                              ) : (
+                              ) : face === 'Atelier' ? null : (
                                 <span key={face} className="text-muted" style={{ fontSize: '0.85rem' }}>{face} manquant</span>
                               )
                             )}
@@ -244,8 +244,8 @@ export default function AdminAllKYC() {
                           <div style={{ display: 'flex', gap: 6 }}>
                             {k.statut_verification !== 'verifie' && (
                               <button
-                                disabled={!k.document_identite_url || !k.document_identite_verso_url}
-                                title={!k.document_identite_url || !k.document_identite_verso_url ? 'Recto et verso requis' : ''}
+                                disabled={!k.document_identite_url || !k.document_identite_verso_url || !k.selfie_url}
+                                title={!k.document_identite_url || !k.document_identite_verso_url || !k.selfie_url ? 'Recto, verso et selfie requis' : ''}
                                 onClick={() => handleApprove(k.id)}
                                 className="btn-primary-custom btn-sm-custom"
                                 style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#10b981', border: 'none' }}
@@ -284,6 +284,11 @@ export default function AdminAllKYC() {
               <button onClick={() => setSelectedKyc(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
             </div>
             <div className="modal-body-custom" style={{ background: 'var(--bg-tertiary)', padding: 20, textAlign: 'center' }}>
+              {selectedKyc.defi && (
+                <p style={{ fontWeight: 700, marginBottom: 12 }}>
+                  Vérifiez que le visage correspond à la pièce d'identité et que la personne fait : « {selectedKyc.defi} »
+                </p>
+              )}
               {selectedKyc.url.match(/\.(pdf)$/i) ? (
                 <iframe src={selectedKyc.url} title="Document" style={{ width: '100%', height: '500px', border: 'none' }}></iframe>
               ) : (

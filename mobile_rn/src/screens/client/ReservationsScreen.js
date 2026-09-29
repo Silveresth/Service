@@ -39,10 +39,19 @@ import {
   apiError,
 } from '../../utils/reservation';
 import { tr } from '../../i18n';
+import { useVisite, useCibleVisite } from '../../components/Visite';
 
-const CACHE_KEY = 'sm_cached_reservations';
+// Cache PAR COMPTE et PAR MODE (client / artisan) : jamais les réservations d'un autre compte
+export const PREFIXE_CACHE_RESERVATIONS = 'sm_cached_reservations';
+const cleCache = (user) => `${PREFIXE_CACHE_RESERVATIONS}_${user?.id || 'aucun'}_${user?.type_compte || ''}`;
 // Mêmes statuts que le serveur (APPEL_STATUTS_AUTORISES)
 const APPEL_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'en_litige'];
+
+// Étapes du guide de la page (clés de traduction)
+const ETAPES_RESERVATIONS = [
+  { cible: 'resa.filtres', titre: 'guide.resa_filtres.titre', texte: 'guide.resa_filtres.texte' },
+  { cible: 'resa.liste', titre: 'guide.resa_liste.titre', texte: 'guide.resa_liste.texte' },
+];
 
 const TABS = [
   { id: 'TOUT', label: 'Toutes' },
@@ -123,6 +132,11 @@ export default function ReservationsScreen({ navigation }) {
   const [actionLoading, setActionLoading] = useState(null); // ex: 'cancel-5'
 
   const [selectedId, setSelectedId] = useState(null);
+
+  // Guide de découverte de la page (première visite, une fois les données chargées)
+  const visite = useVisite();
+  const refFiltres = useCibleVisite('resa.filtres');
+  const refListe = useCibleVisite('resa.liste');
   const [lightboxMedia, setLightboxMedia] = useState(null);
   const [gpsDestination, setGpsDestination] = useState(null);
 
@@ -150,16 +164,16 @@ export default function ReservationsScreen({ navigation }) {
   const saveList = useCallback((list) => {
     setReservations(list);
     hasDataRef.current = list.length > 0;
-    AsyncStorage.setItem(CACHE_KEY, JSON.stringify(list)).catch(() => {});
-  }, []);
+    AsyncStorage.setItem(cleCache(user), JSON.stringify(list)).catch(() => {});
+  }, [user]);
 
   const updateOne = useCallback((id, patch) => {
     setReservations((prev) => {
       const next = prev.map((r) => (r.id === id ? { ...r, ...patch } : r));
-      AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(cleCache(user), JSON.stringify(next)).catch(() => {});
       return next;
     });
-  }, []);
+  }, [user]);
 
   /* ── Fetch ─────────────────────────────────────────────────────────── */
   const fetchReservations = useCallback(
@@ -186,7 +200,12 @@ export default function ReservationsScreen({ navigation }) {
   // Affichage immédiat du cache, puis rafraîchissement réseau
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(CACHE_KEY)
+    if (!user) {
+      fetchReservations();
+      return undefined;
+    }
+    AsyncStorage.removeItem(PREFIXE_CACHE_RESERVATIONS).catch(() => {}); // ancien cache commun à tous les comptes
+    AsyncStorage.getItem(cleCache(user))
       .then((cached) => {
         if (cancelled || !cached || hasDataRef.current) return;
         const list = JSON.parse(cached);
@@ -201,6 +220,18 @@ export default function ReservationsScreen({ navigation }) {
       cancelled = true;
     };
   }, [fetchReservations]);
+
+  useEffect(() => {
+    if (loading || visite.active || !user) return undefined;
+    const role = `reservations_${isClient ? 'client' : 'prestataire'}`;
+    let annule = false;
+    visite.dejaVue(role).then((vue) => {
+      if (!vue && !annule) setTimeout(() => !annule && visite.demarrer(role, ETAPES_RESERVATIONS), 500);
+    });
+    return () => {
+      annule = true;
+    };
+  }, [loading]);
 
   // Changement de rôle : on vide pour éviter tout mélange de données
   useEffect(() => {
@@ -696,6 +727,7 @@ export default function ReservationsScreen({ navigation }) {
         )}
 
         {/* Onglets de statut */}
+        <View ref={refFiltres} collapsable={false}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
           {TABS.map((tab) => {
             const isSelected = activeTab === tab.id;
@@ -722,6 +754,7 @@ export default function ReservationsScreen({ navigation }) {
             );
           })}
         </ScrollView>
+        </View>
 
         {loading ? (
           <SkeletonList count={4} lines={3} />
@@ -745,7 +778,7 @@ export default function ReservationsScreen({ navigation }) {
             )}
           </View>
         ) : (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 12 }} ref={refListe} collapsable={false}>
             {filtered.map((item) => {
               const cfg = getStatusCfg(item.statut);
               const dateStr = fmtDate(item.date_debut);

@@ -86,7 +86,7 @@ export default function AdminLivreurs() {
               <i className="bi bi-bicycle" style={{ color: '#10b981', marginRight: 10 }}></i>
               Vérification des livreurs
             </h1>
-            <p>Contrôlez la pièce d'identité (recto et verso) et le véhicule avant d'autoriser les courses</p>
+            <p>Contrôlez la pièce d'identité (recto et verso), le selfie (même visage, geste demandé), le permis, le véhicule et sa plaque avant d'autoriser les courses</p>
           </div>
           <Link to="/admin-dashboard" className="btn-outline-primary-custom btn-sm-custom" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <i className="bi bi-arrow-left" /> Dashboard Admin
@@ -139,7 +139,7 @@ export default function AdminLivreurs() {
                       <th>Livreur</th>
                       <th>Véhicule</th>
                       <th>Statut</th>
-                      <th>Pièce d'identité</th>
+                      <th>Dossier (identité, selfie, permis, véhicule)</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -164,28 +164,34 @@ export default function AdminLivreurs() {
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {[['Recto', l.piece_identite_recto_url], ['Verso', l.piece_identite_verso_url]].map(([face, url]) =>
-                              url ? (
+                            {(l.documents || []).map((d) =>
+                              d.url ? (
                                 <button
-                                  key={face}
-                                  onClick={() => setDocument({ titre: `${l.nom} — ${face}`, url })}
+                                  key={d.champ}
+                                  onClick={() => setDocument({ titre: `${l.nom} — ${d.libelle}`, url: d.url, defi: d.champ === 'selfie' ? l.selfie_defi : '' })}
                                   className="btn-outline-primary-custom btn-sm-custom"
                                   style={{ display: 'flex', alignItems: 'center', gap: 4 }}
                                 >
-                                  <i className="bi bi-eye"></i> {face}
+                                  <i className="bi bi-eye"></i> {d.libelle}
                                 </button>
                               ) : (
-                                <span key={face} className="text-muted" style={{ fontSize: '0.85rem' }}>{face} manquant</span>
+                                <span key={d.champ} style={{ fontSize: '0.8rem', color: '#ef4444' }}>{d.libelle} : manquant</span>
                               )
                             )}
                           </div>
+                          {l.selfie_defi && (
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                              Geste demandé sur le selfie : <em>{l.selfie_defi}</em>
+                            </div>
+                          )}
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             {l.statut !== 'valide' && (
                               <button
                                 onClick={() => valider(l)}
-                                disabled={!l.piece_identite_recto_url || !l.piece_identite_verso_url}
+                                disabled={!l.documents_envoyes}
+                                title={l.documents_envoyes ? '' : 'Dossier incomplet'}
                                 className="btn-primary-custom btn-sm-custom"
                                 style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#10b981', border: 'none' }}
                               >
@@ -222,7 +228,12 @@ export default function AdminLivreurs() {
               <button onClick={() => setDocument(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
             </div>
             <div className="modal-body-custom" style={{ background: 'var(--bg-tertiary)', padding: 20, textAlign: 'center' }}>
-              <img src={document.url} alt="Pièce d'identité" style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 8 }} />
+              {document.defi && (
+                <p style={{ fontWeight: 700, marginBottom: 12 }}>
+                  Vérifiez que le visage correspond à la pièce d'identité et que la personne fait : « {document.defi} »
+                </p>
+              )}
+              <img src={document.url} alt="Document" style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 8 }} />
             </div>
             <div className="modal-footer-custom" style={{ background: 'var(--bg-tertiary)', display: 'flex', gap: '12px', justifyContent: 'flex-end', padding: '16px 20px' }}>
               <a href={document.url} target="_blank" rel="noreferrer" className="btn-primary-custom" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

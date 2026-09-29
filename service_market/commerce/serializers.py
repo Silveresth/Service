@@ -82,18 +82,22 @@ class LivreurSerializer(serializers.ModelSerializer):
     nom = serializers.SerializerMethodField()
     telephone = serializers.CharField(source='compte.telephone', read_only=True)
     documents_envoyes = serializers.SerializerMethodField()
+    documents_manquants = serializers.SerializerMethodField()
 
     class Meta:
         model = Livreur
         fields = ['id', 'nom', 'telephone', 'vehicule', 'immatriculation', 'zone', 'statut', 'motif_refus', 'disponible',
-                  'latitude', 'longitude', 'documents_envoyes', 'date_inscription']
+                  'latitude', 'longitude', 'documents_envoyes', 'documents_manquants', 'date_inscription']
         read_only_fields = ['id', 'statut', 'motif_refus', 'date_inscription']
 
     def get_nom(self, obj):
         return nom_compte(obj.compte)
 
     def get_documents_envoyes(self, obj):
-        return bool(obj.piece_identite_recto and obj.piece_identite_verso)
+        return not obj.documents_manquants()
+
+    def get_documents_manquants(self, obj):
+        return obj.documents_manquants()
 
 
 class LivreurAdminSerializer(LivreurSerializer):
@@ -101,22 +105,21 @@ class LivreurAdminSerializer(LivreurSerializer):
     email = serializers.EmailField(source='compte.email', read_only=True)
     username = serializers.CharField(source='compte.username', read_only=True)
     reference = serializers.SerializerMethodField()
-    piece_identite_recto_url = serializers.SerializerMethodField()
-    piece_identite_verso_url = serializers.SerializerMethodField()
+    documents = serializers.SerializerMethodField()
     nb_courses_livrees = serializers.SerializerMethodField()
 
     class Meta(LivreurSerializer.Meta):
-        fields = LivreurSerializer.Meta.fields + ['email', 'username', 'reference', 'piece_identite_recto_url',
-                                                  'piece_identite_verso_url', 'nb_courses_livrees']
+        fields = LivreurSerializer.Meta.fields + ['email', 'username', 'reference', 'documents', 'selfie_defi',
+                                                  'nb_courses_livrees']
+
+    def get_documents(self, obj):
+        """Tous les documents à contrôler : [{champ, libelle, url}] (url nulle si absent)."""
+        request = self.context.get('request')
+        return [{'champ': champ, 'libelle': libelle, 'url': url_fichier(getattr(obj, champ), request)}
+                for champ, libelle in Livreur.DOCUMENTS.items()]
 
     def get_reference(self, obj):
         return reference('LIV', obj.pk)
-
-    def get_piece_identite_recto_url(self, obj):
-        return url_fichier(obj.piece_identite_recto, self.context.get('request'))
-
-    def get_piece_identite_verso_url(self, obj):
-        return url_fichier(obj.piece_identite_verso, self.context.get('request'))
 
     def get_nb_courses_livrees(self, obj):
         return obj.courses.filter(statut='livree').count()

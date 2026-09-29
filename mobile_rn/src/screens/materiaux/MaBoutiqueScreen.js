@@ -90,7 +90,7 @@ function FormulaireBoutique({ boutique, onEnregistre }) {
       <Champ label={tr('Adresse')} value={champs.adresse} onChangeText={maj('adresse')} placeholder={tr('Rue, quartier, repère')} />
       <Champ label={tr('Ville')} value={champs.ville} onChangeText={maj('ville')} />
       <Champ label={tr('Description (facultatif)')} value={champs.description} onChangeText={maj('description')} multiline />
-      <Bouton titre={champs.latitude ? tr('Position enregistrée (mettre à jour)') : tr('Ma position (je suis à la boutique)')} icone="locate" variante="clair" onPress={localiser} />
+      <Bouton titre={champs.latitude ? tr('Position enregistrée (mettre à jour)') : tr('Utiliser ma position actuelle (depuis la boutique)')} icone="locate" variante="clair" onPress={localiser} />
       <LigneInterrupteur libelle={tr('Je peux faire livrer par un zémidjan')} valeur={champs.livraison_possible} onChange={maj('livraison_possible')} />
       <Bouton titre={photo ? tr('Photo choisie') : tr('Photo de la boutique (facultatif)')} icone="image" variante="clair" onPress={async () => setPhoto((await choisirPhoto()) || photo)} />
       <Bouton titre={boutique ? tr('Enregistrer') : tr('Créer ma boutique')} onPress={enregistrer} chargement={envoi} />

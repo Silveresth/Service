@@ -210,6 +210,17 @@ TWILIO_WHATSAPP_CONTENT_SID = config('TWILIO_WHATSAPP_CONTENT_SID', default='') 
 # URL publique exacte déclarée chez Twilio (sert à vérifier la signature X-Twilio-Signature).
 SMS_WEBHOOK_URL = config('SMS_WEBHOOK_URL', default='')
 
+# ─── Administration Django ────────────────────────────────────────────────────
+# Adresse non devinable conseillée en production (ex. « gestion-7f3k9/ ») : les robots
+# qui cherchent « /admin/ » ne trouvent rien à attaquer.
+ADMIN_URL = config('ADMIN_URL', default='admin/').strip('/') + '/'
+
+# ─── Tarif des courses / livraisons (FCFA) — voir commerce/tarifs.py ─────────
+TARIF_PRISE_EN_CHARGE = config('TARIF_PRISE_EN_CHARGE', default=300, cast=int)
+TARIF_PAR_KM = config('TARIF_PAR_KM', default=100, cast=int)
+TARIF_MINIMUM = config('TARIF_MINIMUM', default=500, cast=int)
+TARIF_DISTANCE_MAX_KM = config('TARIF_DISTANCE_MAX_KM', default=40, cast=int)
+
 # Simulation des paiements (environnement de TEST uniquement). Quand elle est
 # active, aucun argent réel ne circule : les retraits sont donc refusés.
 SIMULATE_PAYMENTS = config('SIMULATE_PAYMENTS', default=False, cast=bool)
@@ -514,4 +525,4 @@ STORAGES = {
 }
 
 # Firebase Cloud Messaging Credentials Path for Push Notifications
-FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')
+FIREBASE_CREDENTIALS_PATH = config('FIREBASE_CREDENTIALS_PATH', default='')

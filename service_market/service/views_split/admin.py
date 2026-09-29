@@ -59,6 +59,10 @@ class AdminViewSet(viewsets.ViewSet):
             total_prestataires = Prestataire.objects.count()
             total_litiges_actifs = Reservation.objects.filter(statut='en_litige').count()
             total_kyc_en_attente = Prestataire.objects.filter(statut_verification='en_cours').count()
+            from commerce.models import Boutique, Commande, Livreur
+            total_livreurs_en_attente = Livreur.objects.filter(statut='en_attente').count()
+            total_boutiques = Boutique.objects.count()
+            total_commandes = Commande.objects.count()
 
             # Derniers items (pour tableaux)
             services = ServiceSerializer(
@@ -130,6 +134,9 @@ class AdminViewSet(viewsets.ViewSet):
                 'total_prestataires':   total_prestataires,
                 'total_litiges_actifs': total_litiges_actifs,
                 'total_kyc_en_attente': total_kyc_en_attente,
+                'total_livreurs_en_attente': total_livreurs_en_attente,
+                'total_boutiques': total_boutiques,
+                'total_commandes': total_commandes,
                 'services': services,
                 'comptes': comptes,
                 'revenue_monthly': revenue_monthly,
@@ -343,6 +350,8 @@ class AdminViewSet(viewsets.ViewSet):
         """Approuve le dossier KYC d'un prestataire (admin only)"""
         try:
             prestataire = Prestataire.objects.get(pk=pk)
+            if not (prestataire.document_identite and prestataire.document_identite_verso and prestataire.selfie):
+                return Response({'error': "Dossier incomplet : recto, verso de la pièce d'identité et selfie requis."}, status=400)
             prestataire.statut_verification = 'verifie'
             prestataire.save()
             create_notification(
@@ -390,8 +399,9 @@ class AdminViewSet(viewsets.ViewSet):
         livreur = Livreur.objects.filter(pk=pk).select_related('compte').first()
         if not livreur:
             return Response({'error': 'Livreur introuvable.'}, status=404)
-        if not (livreur.piece_identite_recto and livreur.piece_identite_verso):
-            return Response({'error': "Le livreur n'a pas envoyé le recto et le verso de sa pièce d'identité."}, status=400)
+        manquants = livreur.documents_manquants()
+        if manquants:
+            return Response({'error': 'Dossier incomplet : ' + ', '.join(manquants) + '.'}, status=400)
         livreur.statut = 'valide'
         livreur.motif_refus = ''
         livreur.save(update_fields=['statut', 'motif_refus'])

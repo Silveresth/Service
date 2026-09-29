@@ -100,3 +100,37 @@ class RelancesTests(APITestCase):
     def test_rien_si_profil_complet(self):
         u = compte('complet', telephone_verifie=True, photo_profil='profiles/x.jpg')
         self.assertIsNone(verifier_relances(u))
+
+
+class ConfidentialiteTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        cat = Categorie.objects.create(nom='Plomberie', icone='x')
+        self.u = compte('cli3')
+        self.p = compte('art3', 'prestataire')
+        service = Service.objects.create(prestataire=Prestataire.objects.get(user=self.p), nom='S', categorie=cat, description='d')
+        self.resa = Reservation.objects.create(client=Client.objects.get(user=self.u), service=service, montant=1000,
+                                               statut='en_attente_paiement')
+
+    def test_donnees_de_l_autre_partie(self):
+        self.client.force_authenticate(self.u)
+        prest = self.client.get(f'/api/reservations/{self.resa.id}/').data['service']['prestataire']['user']
+        # Avant confirmation : identité publique seulement
+        for champ in ('email', 'telephone', 'adresse', 'is_staff', 'is_active'):
+            self.assertNotIn(champ, prest)
+        self.resa.statut = 'confirmee'
+        self.resa.save()
+        prest = self.client.get(f'/api/reservations/{self.resa.id}/').data['service']['prestataire']['user']
+        self.assertEqual(prest['telephone'], self.p.telephone)
+        self.assertNotIn('email', prest)
+
+    def test_compte_d_un_autre_introuvable(self):
+        self.client.force_authenticate(self.u)
+        self.assertEqual(self.client.get(f'/api/comptes/{self.p.id}/').status_code, 404)
+        self.assertEqual(self.client.get('/api/comptes/me/').status_code, 200)
+
+    def test_tarif_des_courses(self):
+        from commerce.tarifs import detail_prix, prix_course
+        self.assertEqual(prix_course(0.3), 500)            # minimum
+        self.assertEqual(detail_prix(5 / 1.3)['total'], 800)  # 300 + 5 km × 100
+        self.assertEqual(prix_course(10 / 1.3), 1300)       # 300 + 10 km × 100

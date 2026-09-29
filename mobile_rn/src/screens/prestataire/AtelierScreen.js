@@ -126,7 +126,7 @@ export default function AtelierScreen({ navigation, route }) {
     }
 
     if (!ville.trim()) {
-      showToast(tr('Indiquez votre ville (ou utilisez « Mon GPS »).'), 'warning');
+      showToast(tr('Indiquez votre ville (ou touchez « Utiliser ma position actuelle »).'), 'warning');
       return;
     }
     if (telephone.replace(/\D/g, '').length < 8) {
@@ -265,7 +265,7 @@ export default function AtelierScreen({ navigation, route }) {
           <Text style={[styles.fieldLabel, { color: theme.textSub }]}>{tr('Ville *')}</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-            placeholder={tr('Remplie automatiquement avec « Mon GPS »')}
+            placeholder={tr('Remplie automatiquement avec votre position actuelle')}
             placeholderTextColor={theme.textSub}
             value={ville}
             onChangeText={setVille}
@@ -297,7 +297,7 @@ export default function AtelierScreen({ navigation, route }) {
               ) : (
                 <>
                   <Ionicons name="locate" size={16} color="#ffffff" />
-                  <Text style={styles.gpsBtnText}>{tr('Mon GPS')}</Text>
+                  <Text style={styles.gpsBtnText}>{tr('Utiliser ma position actuelle')}</Text>
                 </>
               )}
             </TouchableOpacity>
