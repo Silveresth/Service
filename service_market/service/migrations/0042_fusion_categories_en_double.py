@@ -1,8 +1,9 @@
 """Fusionne les catégories créées en double (même nom, casse ignorée) : les services
 et demandes de devis sont rattachés à la plus ancienne, les copies sont supprimées.
-Une contrainte d'unicité empêche ensuite toute nouvelle copie."""
-import django.db.models.functions.text
-from django.db import migrations, models
+La contrainte d'unicité est ajoutée dans la migration suivante (0043) : PostgreSQL
+refuse de créer un index dans la même transaction que ces modifications de données
+(« pending trigger events »)."""
+from django.db import migrations
 
 
 def fusionner(apps, schema_editor):
@@ -28,9 +29,4 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunPython(fusionner, migrations.RunPython.noop),
-        migrations.AlterModelOptions(name='categorie', options={'ordering': ['id']}),
-        migrations.AddConstraint(
-            model_name='categorie',
-            constraint=models.UniqueConstraint(django.db.models.functions.text.Lower('nom'), name='categorie_nom_unique'),
-        ),
     ]
