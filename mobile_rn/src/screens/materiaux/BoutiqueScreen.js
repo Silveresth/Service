@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 function Quantite({ valeur, max, onChange }) {
   const { theme } = useTheme();
@@ -16,7 +17,7 @@ function Quantite({ valeur, max, onChange }) {
       onPress={() => onChange(valeur + delta)}
       disabled={!actif}
       style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', opacity: actif ? 1 : 0.4 }}
-      accessibilityLabel={delta > 0 ? 'Ajouter' : 'Retirer'}
+      accessibilityLabel={delta > 0 ? tr('Ajouter') : tr('Retirer')}
     >
       <Ionicons name={icone} size={18} color={theme.textMain} />
     </TouchableOpacity>
@@ -65,8 +66,8 @@ export default function BoutiqueScreen({ navigation, route }) {
 
   if (!boutique) {
     return (
-      <Ecran navigation={navigation} titre="Quincaillerie">
-        {produits === null ? <Chargement /> : <Vide texte="Boutique introuvable." />}
+      <Ecran navigation={navigation} titre={tr('Quincaillerie')}>
+        {produits === null ? <Chargement /> : <Vide texte={tr('Boutique introuvable.')} />}
       </Ecran>
     );
   }
@@ -74,36 +75,36 @@ export default function BoutiqueScreen({ navigation, route }) {
   return (
     <Ecran
       navigation={navigation}
-      titre={boutique.nom}
-      bas={lignes.length ? <Bouton titre={`Commander · ${fcfa(total)}`} icone="cart" onPress={commander} /> : null}
+      titre={tr(boutique.nom)}
+      bas={lignes.length ? <Bouton titre={tr('Commander · {0}', [fcfa(total)])} icone="cart" onPress={commander} /> : null}
     >
       <Carte>
         {boutique.photo_url ? <Image source={{ uri: boutique.photo_url }} style={{ width: '100%', height: 140, borderRadius: 12 }} /> : null}
-        <Text style={{ color: theme.textMain, fontWeight: '900', fontSize: 17 }}>{boutique.nom}</Text>
+        <Text style={{ color: theme.textMain, fontWeight: '900', fontSize: 17 }}>{tr(boutique.nom)}</Text>
         {boutique.description ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{boutique.description}</Text> : null}
         <Ligne icone="location-outline">{boutique.adresse}{boutique.ville ? `, ${boutique.ville}` : ''}</Ligne>
         <Ligne icone={boutique.livraison_possible ? 'bicycle' : 'walk-outline'}>
-          {boutique.livraison_possible ? 'Retrait sur place ou livraison par zémidjan' : 'Retrait sur place uniquement'}
+          {boutique.livraison_possible ? tr('Retrait sur place ou livraison par zémidjan') : tr('Retrait sur place uniquement')}
         </Ligne>
         {boutique.telephone ? (
-          <Bouton titre="Appeler la boutique" icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${boutique.telephone}`)} />
+          <Bouton titre={tr('Appeler la boutique')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${boutique.telephone}`)} />
         ) : null}
       </Carte>
 
       {produits === null ? (
         <Chargement />
       ) : !produits.length ? (
-        <Vide icone="cube-outline" texte="Cette boutique n’a pas encore publié de prix." />
+        <Vide icone="cube-outline" texte={tr('Cette boutique n’a pas encore publié de prix.')} />
       ) : (
         produits.map((p) => (
           <Carte key={p.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             {p.photo_url ? <Image source={{ uri: p.photo_url }} style={{ width: 56, height: 56, borderRadius: 10 }} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: theme.textMain, fontWeight: '800' }}>{p.nom}</Text>
+              <Text style={{ color: theme.textMain, fontWeight: '800' }}>{tr(p.nom)}</Text>
               <Text style={{ color: theme.primary, fontWeight: '900' }}>
-                {fcfa(p.prix)} <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '600' }}>/ {p.unite_label}</Text>
+                {fcfa(p.prix)} <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '600' }}>/ {tr(p.unite_label)}</Text>
               </Text>
-              {p.stock != null && <Text style={{ color: theme.textSub, fontSize: 11 }}>{p.stock} en stock</Text>}
+              {p.stock != null && <Text style={{ color: theme.textSub, fontSize: 11 }}>{p.stock} {tr('en stock')}</Text>}
             </View>
             <Quantite valeur={panier[p.id] || 0} max={p.stock} onChange={(q) => setPanier((x) => ({ ...x, [p.id]: Math.max(0, q) }))} />
           </Carte>

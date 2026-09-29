@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, StyleSheet, useWindowDimensions, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Animated, BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -76,6 +76,7 @@ export function VisiteProvider({ children }) {
         const defiler = defileurs.current.get(etape.cible);
         const horsEcran = y < 90 || y + h > hauteurEcran - 260;
         if (horsEcran && defiler && essai < 2) {
+          setRect((r) => (r ? { ...r, enMouvement: true } : r));
           defiler(y - hauteurEcran * 0.3);
           setTimeout(() => mesurer(essai + 1), 380);
           return;
@@ -83,7 +84,6 @@ export function VisiteProvider({ children }) {
         setRect({ x, y, w, h });
       });
     };
-    setRect(null);
     const t = setTimeout(() => mesurer(0), 120);
     return () => {
       annule = true;
@@ -111,29 +111,52 @@ export function VisiteProvider({ children }) {
 function Surimpression({ etape, numero, total, rect, onSuivant, onPasser }) {
   const { theme } = useTheme();
   const { t } = useLangue();
-  const { width: L, height: H } = useWindowDimensions();
-  const apparition = useRef(new Animated.Value(0)).current;
+  const { width: L } = useWindowDimensions();
+  const racine = useRef(null);
+  const [origine, setOrigine] = useState(null); // position de la surimpression dans la fenêtre
+  const [H, setH] = useState(0);
+  const apparition = useRef(new Animated.Value(1)).current;
 
+  // Retour Android = passer le guide
   useEffect(() => {
-    apparition.setValue(0);
-    Animated.timing(apparition, { toValue: 1, duration: 220, useNativeDriver: true }).start();
-  }, [numero, rect, apparition]);
+    const abonnement = BackHandler.addEventListener('hardwareBackPress', () => {
+      onPasser();
+      return true;
+    });
+    return () => abonnement.remove();
+  }, [onPasser]);
 
-  const trou = rect
-    ? { x: Math.max(rect.x - MARGE, 0), y: Math.max(rect.y - MARGE, 0), w: rect.w + MARGE * 2, h: rect.h + MARGE * 2 }
+  // Légère animation seulement quand la nouvelle position est connue (pas de retour au centre)
+  useEffect(() => {
+    if (!rect || rect.enMouvement) return;
+    apparition.setValue(0.6);
+    Animated.timing(apparition, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+  }, [rect, apparition]);
+
+  const mesurerRacine = (e) => {
+    setH(e.nativeEvent.layout.height);
+    racine.current?.measureInWindow((x, y) => setOrigine({ x, y }));
+  };
+
+  const o = origine || { x: 0, y: 0 };
+  const trou = rect && origine && !rect.enMouvement
+    ? { x: Math.max(rect.x - o.x - MARGE, 0), y: Math.max(rect.y - o.y - MARGE, 0), w: rect.w + MARGE * 2, h: rect.h + MARGE * 2 }
     : null;
   const voile = 'rgba(8, 15, 35, 0.72)';
   // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus
   const carteEnBas = !trou || trou.y + trou.h / 2 < H / 2;
-  const positionCarte = !trou
-    ? { top: H * 0.35 }
-    : carteEnBas
+  // Pendant le défilement vers l'élément suivant, la carte reste là où elle était
+  const dernierePosition = useRef(null);
+  if (trou) {
+    dernierePosition.current = carteEnBas
       ? { top: Math.min(trou.y + trou.h + 14, H - 240) }
       : { bottom: Math.max(H - trou.y + 14, 20) };
+  }
+  const positionCarte = dernierePosition.current || { top: H * 0.35 };
   const dernier = numero === total;
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onPasser}>
+    <View ref={racine} onLayout={mesurerRacine} style={styles.racine} collapsable={false}>
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         {trou ? (
           <>
@@ -190,7 +213,7 @@ function Surimpression({ etape, numero, total, rect, onSuivant, onPasser }) {
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -212,6 +235,7 @@ export function useCibleVisite(id, defiler) {
 }
 
 const styles = StyleSheet.create({
+  racine: { ...StyleSheet.absoluteFillObject, zIndex: 100000, elevation: 100 },
   voile: { position: 'absolute' },
   anneau: { position: 'absolute', borderWidth: 2, borderRadius: 16 },
   carte: {

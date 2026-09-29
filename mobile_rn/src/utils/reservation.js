@@ -1,4 +1,5 @@
 import api from '../api/axios';
+import { tr, langueCourante } from '../i18n';
 
 /* ── Statuts de réservation (mêmes libellés que la version Capacitor) ── */
 export const STATUS_CONFIG = {
@@ -15,8 +16,10 @@ export const STATUS_CONFIG = {
 /* Ordre des étapes pour la barre de progression */
 export const STEPS = ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours', 'terminee'];
 
-export const getStatusCfg = (statut) =>
-  STATUS_CONFIG[statut] || { label: statut || '—', color: '#94a3b8', icon: 'ellipse-outline', desc: '' };
+export const getStatusCfg = (statut) => {
+  const cfg = STATUS_CONFIG[statut] || { label: statut || '—', color: '#94a3b8', icon: 'ellipse-outline', desc: '' };
+  return { ...cfg, label: tr(cfg.label), desc: tr(cfg.desc) };
+};
 
 export const isCash = (mp) => {
   if (!mp) return false;
@@ -26,7 +29,7 @@ export const isCash = (mp) => {
 
 export const fmtDate = (d) =>
   d
-    ? new Date(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(d).toLocaleDateString(langueCourante() === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
     : null;
 
 export const fmtMontant = (m) => `${Number(m || 0).toLocaleString('fr-FR')} FCFA`;
@@ -54,23 +57,26 @@ export const getReservationMedia = (r) => {
 const fullName = (u) => (u ? `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username || '' : '');
 
 /** Nom affichable d'un prestataire (objet PublicPrestataire du backend). */
-export const nomPrestataire = (p, fallback = 'Artisan') => fullName(p?.user) || fallback;
+export const nomPrestataire = (p, fallback = tr('Artisan')) => fullName(p?.user) || fallback;
 
 /** Note moyenne réelle formatée, ou null s'il n'y a encore aucun avis. */
 export const noteAffichee = (note) => (note ? Number(note).toFixed(1) : null);
 
 // ReservationSerializer : client = { user: {...}, username }
-export const getClientName = (r) => fullName(r?.client?.user) || r?.client?.username || 'Client';
+export const getClientName = (r) => fullName(r?.client?.user) || r?.client?.username || tr('Client');
 
 // ReservationSerializer : service.prestataire = { user: {...}, ... }
-export const getPrestataireName = (r) => fullName(r?.service?.prestataire?.user) || 'Artisan certifié';
+export const getPrestataireName = (r) => fullName(r?.service?.prestataire?.user) || tr('Artisan certifié');
 
 export const getClientPhone = (r) => r?.client?.user?.telephone || '';
 export const getPrestatairePhone = (r) => r?.service?.prestataire?.user?.telephone || '';
 
 export const extractList = (data) => (Array.isArray(data) ? data : data?.results || []);
 
-export const apiError = (err, fallback) => {
+// Messages du serveur (en français) traduits s'ils sont connus du dictionnaire
+export const apiError = (err, fallback) => tr(messageApi(err, fallback));
+
+const messageApi = (err, fallback) => {
   const d = err?.response?.data;
   if (!d) return fallback;
   if (typeof d === 'string') return fallback;

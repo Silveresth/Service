@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 const LOME = { lat: 6.1319, lng: 1.2228 };
 
@@ -53,9 +54,9 @@ export default function NouvelleCourseScreen({ navigation }) {
 
   const envoyer = async () => {
     if (!user) return navigation.navigate('Login');
-    if (description.trim().length < 3) return showToast('Dites ce qu’il faut récupérer.', 'warning');
+    if (description.trim().length < 3) return showToast(tr('Dites ce qu’il faut récupérer.'), 'warning');
     const { depart, arrivee } = points;
-    if (!depart?.lat || !arrivee?.lat) return showToast('Placez les deux points sur la carte.', 'warning');
+    if (!depart?.lat || !arrivee?.lat) return showToast(tr('Placez les deux points sur la carte.'), 'warning');
     setEnvoi(true);
     try {
       await api.post('/commerce/courses/', {
@@ -63,7 +64,7 @@ export default function NouvelleCourseScreen({ navigation }) {
         adresse_depart: depart.adresse, latitude_depart: depart.lat.toFixed(6), longitude_depart: depart.lng.toFixed(6),
         adresse_arrivee: arrivee.adresse, latitude_arrivee: arrivee.lat.toFixed(6), longitude_arrivee: arrivee.lng.toFixed(6),
       });
-      showToast('Course envoyée aux livreurs proches.', 'success');
+      showToast(tr('Course envoyée aux livreurs proches.'), 'success');
       navigation.replace('MesCourses');
     } catch (err) {
       showToast(erreurApi(err), 'error');
@@ -74,40 +75,40 @@ export default function NouvelleCourseScreen({ navigation }) {
 
   const marqueurs = ['depart', 'arrivee']
     .filter((k) => points[k]?.lat)
-    .map((k) => ({ lat: points[k].lat, lng: points[k].lng, title: k === 'depart' ? 'Récupérer ici' : 'Livrer ici', snippet: points[k].adresse }));
+    .map((k) => ({ lat: points[k].lat, lng: points[k].lng, title: k === 'depart' ? tr('Récupérer ici') : tr('Livrer ici'), snippet: points[k].adresse }));
 
   return (
     <Ecran
       navigation={navigation}
-      titre="Course par zémidjan"
-      bas={<Bouton titre={estimation ? `Demander un livreur · ${fcfa(estimation.prix)}` : 'Demander un livreur'} icone="bicycle" onPress={envoyer} chargement={envoi} desactive={estimation && !estimation.possible} />}
+      titre={tr('Course par zémidjan')}
+      bas={<Bouton titre={estimation ? tr('Demander un livreur · {0}', [fcfa(estimation.prix)]) : tr('Demander un livreur')} icone="bicycle" onPress={envoyer} chargement={envoi} desactive={estimation && !estimation.possible} />}
     >
-      <Champ label="Que faut-il récupérer ?" value={description} onChangeText={setDescription} placeholder="Ex. : robinet commandé chez Quinca Bè, au nom de Kossi" multiline />
+      <Champ label={tr('Que faut-il récupérer ?')} value={description} onChangeText={setDescription} placeholder={tr('Ex. : robinet commandé chez Quinca Bè, au nom de Kossi')} multiline />
 
-      <Titre sous="Choisissez le point puis touchez la carte">Les deux adresses</Titre>
+      <Titre sous={tr('Choisissez le point puis touchez la carte')}>{tr('Les deux adresses')}</Titre>
       <Puces
-        options={[{ valeur: 'depart', label: 'Où récupérer', icone: 'storefront' }, { valeur: 'arrivee', label: 'Où livrer', icone: 'home' }]}
+        options={[{ valeur: 'depart', label: tr('Où récupérer'), icone: 'storefront' }, { valeur: 'arrivee', label: tr('Où livrer'), icone: 'home' }]}
         valeur={actif}
         onChange={setActif}
       />
       <View style={{ height: 240, borderRadius: 14, overflow: 'hidden' }}>
         <InteractiveMap center={points[actif]?.lat ? points[actif] : centre} zoom={14} selectable onLocationSelect={(l) => placer(l.lat, l.lng)} markers={marqueurs} />
       </View>
-      <Champ label="Adresse de récupération" value={points.depart?.adresse || ''} onChangeText={majAdresse('depart')} placeholder="Nom du fournisseur, quartier" />
-      <Champ label="Adresse de livraison" value={points.arrivee?.adresse || ''} onChangeText={majAdresse('arrivee')} placeholder="Quartier, repère" />
+      <Champ label={tr('Adresse de récupération')} value={points.depart?.adresse || ''} onChangeText={majAdresse('depart')} placeholder={tr('Nom du fournisseur, quartier')} />
+      <Champ label={tr('Adresse de livraison')} value={points.arrivee?.adresse || ''} onChangeText={majAdresse('arrivee')} placeholder={tr('Quartier, repère')} />
 
       {estimation && (
         <Carte>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textMuted }}>Distance</Text>
-            <Text style={{ color: theme.textMain, fontWeight: '700' }}>{estimation.distance_km} km</Text>
+            <Text style={{ color: theme.textMuted }}>{tr('Distance')}</Text>
+            <Text style={{ color: theme.textMain, fontWeight: '700' }}>{estimation.distance_km} {tr('km')}</Text>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textMuted }}>Prix de la course</Text>
+            <Text style={{ color: theme.textMuted }}>{tr('Prix de la course')}</Text>
             <Text style={{ color: theme.primary, fontWeight: '900' }}>{fcfa(estimation.prix)}</Text>
           </View>
-          {!estimation.possible && <Ligne icone="alert-circle-outline">Trajet trop long pour une course en zémidjan (40 km maximum).</Ligne>}
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>Payé au livreur à la livraison. Donnez-lui le code affiché dans « Mes courses » à l’arrivée.</Text>
+          {!estimation.possible && <Ligne icone="alert-circle-outline">{tr('Trajet trop long pour une course en zémidjan (40 km maximum).')}</Ligne>}
+          <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Payé au livreur à la livraison. Donnez-lui le code affiché dans « Mes courses » à l’arrivée.')}</Text>
         </Carte>
       )}
     </Ecran>

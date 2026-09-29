@@ -71,6 +71,27 @@ export async function lireCles(cles, langue, t, fin) {
   Speech.speak(texte, { language: synthese || 'fr-FR', rate: 0.95, onDone: fin, onStopped: fin });
 }
 
+/**
+ * Lit toute une page, bloc par bloc (une phrase par bloc de texte affiché).
+ * Anglais : voix anglaise ; autres langues : voix française (les téléphones n'ont
+ * pas de voix éwé ou kabiyè, les blocs sont alors fournis en français).
+ */
+export function lirePage(blocs, langue, fin) {
+  arreterLecture();
+  const monJeton = jeton;
+  finEnCours = fin;
+  setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+  const voix = langue === 'en' ? 'en-US' : 'fr-FR';
+  const terminer = () => {
+    if (monJeton !== jeton) return;
+    finEnCours = null;
+    fin?.();
+  };
+  blocs.forEach((bloc, i) => {
+    Speech.speak(bloc, { language: voix, rate: 0.95, onDone: i === blocs.length - 1 ? terminer : undefined, onError: terminer });
+  });
+}
+
 /** Lit un texte libre (français ou anglais uniquement). */
 export function lireTexte(texte, langue, fin) {
   arreterLecture();

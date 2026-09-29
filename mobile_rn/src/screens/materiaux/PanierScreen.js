@@ -6,6 +6,7 @@ import { getCurrentPosition, distanceKm } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 // Même calcul que le serveur (commerce/tarifs.py), pour information uniquement
 const estimerLivraison = (km) => Math.max(500, Math.ceil((300 + 150 * km * 1.3) / 50) * 50);
@@ -25,7 +26,7 @@ export default function PanierScreen({ navigation, route }) {
     if (mode !== 'livraison' || position) return;
     getCurrentPosition({ withAddress: true }).then((pos) => {
       if (!pos) {
-        showToast('Activez la localisation pour la livraison.', 'warning');
+        showToast(tr('Activez la localisation pour la livraison.'), 'warning');
         return;
       }
       setPosition(pos);
@@ -37,7 +38,7 @@ export default function PanierScreen({ navigation, route }) {
   const frais = mode === 'livraison' && km != null ? estimerLivraison(km) : 0;
 
   const commander = async () => {
-    if (mode === 'livraison' && !position) return showToast('Position de livraison requise.', 'warning');
+    if (mode === 'livraison' && !position) return showToast(tr('Position de livraison requise.'), 'warning');
     setEnvoi(true);
     try {
       await api.post('/commerce/commandes/', {
@@ -49,7 +50,7 @@ export default function PanierScreen({ navigation, route }) {
           ? { adresse_livraison: adresse, latitude: position.lat.toFixed(6), longitude: position.lng.toFixed(6) }
           : {}),
       });
-      showToast('Commande envoyée à la boutique.', 'success');
+      showToast(tr('Commande envoyée à la boutique.'), 'success');
       navigation.navigate('Commandes');
     } catch (err) {
       showToast(erreurApi(err), 'error');
@@ -59,49 +60,49 @@ export default function PanierScreen({ navigation, route }) {
   };
 
   return (
-    <Ecran navigation={navigation} titre="Ma commande" bas={<Bouton titre={`Envoyer la commande · ${fcfa(total + frais)}`} icone="send" onPress={commander} chargement={envoi} />}>
+    <Ecran navigation={navigation} titre={tr('Ma commande')} bas={<Bouton titre={tr('Envoyer la commande · {0}', [fcfa(total + frais)])} icone="send" onPress={commander} chargement={envoi} />}>
       <Carte>
-        <Text style={{ color: theme.textMain, fontWeight: '900' }}>{boutique.nom}</Text>
+        <Text style={{ color: theme.textMain, fontWeight: '900' }}>{tr(boutique.nom)}</Text>
         {lignes.map((l) => (
           <View key={l.produit} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textMuted, flex: 1 }}>{l.quantite} × {l.nom}</Text>
+            <Text style={{ color: theme.textMuted, flex: 1 }}>{l.quantite} {tr('×')} {tr(l.nom)}</Text>
             <Text style={{ color: theme.textMain, fontWeight: '700' }}>{fcfa(l.prix * l.quantite)}</Text>
           </View>
         ))}
       </Carte>
 
-      <Titre>Comment récupérer ?</Titre>
+      <Titre>{tr('Comment récupérer ?')}</Titre>
       <Puces
         options={[
-          { valeur: 'retrait', label: 'Je passe la chercher', icone: 'walk' },
-          ...(boutique.livraison_possible ? [{ valeur: 'livraison', label: 'Livraison par zémidjan', icone: 'bicycle' }] : []),
+          { valeur: 'retrait', label: tr('Je passe la chercher'), icone: 'walk' },
+          ...(boutique.livraison_possible ? [{ valeur: 'livraison', label: tr('Livraison par zémidjan'), icone: 'bicycle' }] : []),
         ]}
         valeur={mode}
         onChange={setMode}
       />
       {mode === 'retrait' ? (
-        <Ligne icone="key-outline">Vous recevrez un code de retrait à donner à la boutique.</Ligne>
+        <Ligne icone="key-outline">{tr('Vous recevrez un code de retrait à donner à la boutique.')}</Ligne>
       ) : (
         <>
-          <Champ label="Adresse de livraison" value={adresse} onChangeText={setAdresse} placeholder="Quartier, repère…" />
-          {km != null && <Ligne icone="navigate-outline">Environ {km.toFixed(1)} km · livraison ≈ {fcfa(frais)}</Ligne>}
-          <Ligne icone="key-outline">À l’arrivée, donnez au livreur le code affiché dans « Mes commandes ».</Ligne>
+          <Champ label={tr('Adresse de livraison')} value={adresse} onChangeText={setAdresse} placeholder={tr('Quartier, repère…')} />
+          {km != null && <Ligne icone="navigate-outline">{tr('Environ')} {km.toFixed(1)} {tr('km · livraison ≈')} {fcfa(frais)}</Ligne>}
+          <Ligne icone="key-outline">{tr('À l’arrivée, donnez au livreur le code affiché dans « Mes commandes ».')}</Ligne>
         </>
       )}
-      <Champ label="Précision pour la boutique (facultatif)" value={note} onChangeText={setNote} multiline />
+      <Champ label={tr('Précision pour la boutique (facultatif)')} value={note} onChangeText={setNote} multiline />
 
       <Carte>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text style={{ color: theme.textMuted }}>Produits</Text>
+          <Text style={{ color: theme.textMuted }}>{tr('Produits')}</Text>
           <Text style={{ color: theme.textMain, fontWeight: '700' }}>{fcfa(total)}</Text>
         </View>
         {mode === 'livraison' && (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textMuted }}>Livraison (estimation)</Text>
+            <Text style={{ color: theme.textMuted }}>{tr('Livraison (estimation)')}</Text>
             <Text style={{ color: theme.textMain, fontWeight: '700' }}>{fcfa(frais)}</Text>
           </View>
         )}
-        <Text style={{ color: theme.textSub, fontSize: 12 }}>Paiement à la boutique ou au livreur (espèces ou Mobile Money).</Text>
+        <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Paiement à la boutique ou au livreur (espèces ou Mobile Money).')}</Text>
       </Carte>
     </Ecran>
   );

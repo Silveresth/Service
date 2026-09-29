@@ -216,6 +216,11 @@ class Categorie(models.Model):
     nom = models.CharField(max_length=100)
     icone = models.CharField(max_length=50, help_text="Nom de l'icône Bootstrap (ex: bi-lightbulb)")
 
+    class Meta:
+        ordering = ['id']
+        # Une même catégorie ne peut exister deux fois (quelle que soit la casse)
+        constraints = [models.UniqueConstraint(models.functions.Lower('nom'), name='categorie_nom_unique')]
+
     def __str__(self):
         return self.nom
 

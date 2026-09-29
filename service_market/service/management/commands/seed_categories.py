@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand
+from django.db import IntegrityError, transaction
 from service.models import Categorie
 
 
@@ -60,10 +61,13 @@ class Command(BaseCommand):
                 skipped_count += 1
                 self.stdout.write(self.style.WARNING(f"  [EXISTANTE] {obj.nom}"))
             else:
-                obj = Categorie.objects.create(
-                    nom=cat["nom"],
-                    icone=cat["icone"]
-                )
+                try:
+                    with transaction.atomic():
+                        obj = Categorie.objects.create(nom=cat["nom"], icone=cat["icone"])
+                except IntegrityError:
+                    # Créée au même moment par un autre lancement de la commande
+                    skipped_count += 1
+                    continue
                 created_count += 1
                 self.stdout.write(self.style.SUCCESS(f"  [CREEE] {obj.nom}"))
 

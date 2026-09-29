@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { navigate } from '../navigation/navigationRef';
 
+import { tr } from '../i18n';
 const DEFAULT_CENTER = { lat: 6.12558, lng: 1.232456 };
 
 const parseCoord = (v) => {
@@ -116,10 +117,10 @@ export default function GPSNavigationModal({ destination, onClose }) {
           coords = route.geometry?.coordinates || null;
         }
       } else {
-        setError("Erreur de calcul d'itinéraire (OSRM).");
+        setError(tr('Erreur de calcul d\'itinéraire (OSRM).'));
       }
     } catch (e) {
-      setError("Impossible de joindre le serveur d'itinéraire.");
+      setError(tr('Impossible de joindre le serveur d\'itinéraire.'));
     }
     webRef.current?.injectJavaScript(
       `window.updateNav && window.updateNav(${user.lat}, ${user.lng}, ${JSON.stringify(coords)}); true;`
@@ -128,14 +129,14 @@ export default function GPSNavigationModal({ destination, onClose }) {
 
   const startNavigation = async () => {
     if (lat === null || lng === null) {
-      setError('Coordonnées de destination invalides.');
+      setError(tr('Coordonnées de destination invalides.'));
       return;
     }
     setError('');
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setError('Permission GPS refusée. Activez la géolocalisation.');
+        setError(tr('Permission GPS refusée. Activez la géolocalisation.'));
         return;
       }
       setNavStarted(true);
@@ -145,7 +146,7 @@ export default function GPSNavigationModal({ destination, onClose }) {
       );
     } catch (e) {
       setNavStarted(false);
-      setError('Position indisponible. GPS activé ?');
+      setError(tr('Position indisponible. GPS activé ?'));
     }
   };
 
@@ -190,18 +191,18 @@ export default function GPSNavigationModal({ destination, onClose }) {
               <Ionicons name="resize" size={18} color="#38bdf8" />
               <View>
                 <Text style={[styles.statVal, { color: theme.textMain }]}>
-                  {routeSummary?.distanceKm != null ? `${routeSummary.distanceKm.toFixed(1)} km` : '…'}
+                  {routeSummary?.distanceKm != null ? tr('{0} km', [routeSummary.distanceKm.toFixed(1)]) : '…'}
                 </Text>
-                <Text style={{ color: theme.textSub, fontSize: 11 }}>Distance</Text>
+                <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Distance')}</Text>
               </View>
             </View>
             <View style={styles.statItem}>
               <Ionicons name="time" size={18} color="#a855f7" />
               <View>
                 <Text style={[styles.statVal, { color: theme.textMain }]}>
-                  {routeSummary?.durationMin != null ? `${Math.round(routeSummary.durationMin)} min` : '…'}
+                  {routeSummary?.durationMin != null ? tr('{0} min', [Math.round(routeSummary.durationMin)]) : '…'}
                 </Text>
-                <Text style={{ color: theme.textSub, fontSize: 11 }}>Durée estimée</Text>
+                <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Durée estimée')}</Text>
               </View>
             </View>
           </View>
@@ -221,7 +222,7 @@ export default function GPSNavigationModal({ destination, onClose }) {
               renderLoading={() => (
                 <View style={[StyleSheet.absoluteFill, styles.loading]}>
                   <ActivityIndicator color="#38bdf8" />
-                  <Text style={{ color: '#64748b', marginTop: 8, fontSize: 13 }}>Chargement de la carte…</Text>
+                  <Text style={{ color: '#64748b', marginTop: 8, fontSize: 13 }}>{tr('Chargement de la carte…')}</Text>
                 </View>
               )}
             />
@@ -233,14 +234,14 @@ export default function GPSNavigationModal({ destination, onClose }) {
           {!!error && (
             <View style={styles.errorBox}>
               <Ionicons name="alert-circle" size={16} color="#ef4444" />
-              <Text style={{ color: '#ef4444', fontSize: 12, flex: 1 }}>{error}</Text>
+              <Text style={{ color: '#ef4444', fontSize: 12, flex: 1 }}>{tr(error)}</Text>
             </View>
           )}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {!navStarted ? (
               <TouchableOpacity style={[styles.mainBtn, { backgroundColor: '#0284c7' }]} onPress={startNavigation}>
                 <Ionicons name="navigate" size={18} color="#ffffff" />
-                <Text style={styles.mainBtnText}>Démarrer la navigation</Text>
+                <Text style={styles.mainBtnText}>{tr('Démarrer la navigation')}</Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
@@ -248,13 +249,13 @@ export default function GPSNavigationModal({ destination, onClose }) {
                 onPress={stopNavigation}
               >
                 <Ionicons name="stop-circle" size={18} color="#ef4444" />
-                <Text style={[styles.mainBtnText, { color: theme.textMain }]}>Arrêter le GPS</Text>
+                <Text style={[styles.mainBtnText, { color: theme.textMain }]}>{tr('Arrêter le GPS')}</Text>
               </TouchableOpacity>
             )}
             {(!!destination?.reservationId || !!destination?.telephone) && (
               <TouchableOpacity
                 style={[styles.callBtn, { borderColor: 'rgba(2,132,199,0.3)' }]}
-                accessibilityLabel="Appeler"
+                accessibilityLabel={tr('Appeler')}
                 onPress={() => {
                   if (destination.reservationId) {
                     // Appel audio interne (WebRTC) lié à la réservation

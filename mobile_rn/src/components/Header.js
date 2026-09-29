@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { tr } from '../i18n';
+import BoutonLecturePage from './BoutonLecturePage';
 
 export default function Header({
   title,
@@ -17,7 +19,6 @@ export default function Header({
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { unreadCount } = useAuth();
-
   const handleBack = () => {
     if (onBack) {
       onBack();
@@ -56,10 +57,10 @@ export default function Header({
         ) : (
           <View style={styles.brandContainer}>
             <View style={styles.brandBadge}>
-              <Text style={styles.brandBadgeText}>Service</Text>
+              <Text style={styles.brandBadgeText}>{tr('Service')}</Text>
             </View>
             <Text style={[styles.brandText, { color: theme.textMain }]}>
-              Market<Text style={{ color: theme.primary }}>.</Text>
+              {tr('Market')}<Text style={{ color: theme.primary }}>.</Text>
             </Text>
           </View>
         )}
@@ -73,13 +74,15 @@ export default function Header({
             numberOfLines={1}
             ellipsizeMode="tail"
           >
-            {title}
+            {tr(title)}
           </Text>
         </View>
       )}
 
       {/* Right side */}
       <View style={styles.rightContainer}>
+        {/* Lire la page à voix haute (toutes les pages) */}
+        <BoutonLecturePage style={{ marginRight: 8 }} />
         {rightAction ? (
           rightAction
         ) : (
@@ -102,7 +105,7 @@ export default function Header({
               style={[styles.iconButton, { backgroundColor: theme.card, borderColor: theme.border }]}
               onPress={handleNotifications}
               activeOpacity={0.7}
-              accessibilityLabel={unreadCount > 0 ? `${unreadCount} notification(s) non lue(s)` : 'Notifications'}
+              accessibilityLabel={unreadCount > 0 ? tr('{0} notification(s) non lue(s)', [unreadCount]) : tr('Notifications')}
             >
               <Ionicons name="notifications-outline" size={19} color={theme.textMain} />
               {unreadCount > 0 && (

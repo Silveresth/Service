@@ -24,7 +24,8 @@ RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', '
 MODELE = 'facebook/nllb-200-distilled-600M'
 CIBLES = {'ee': 'ewe_Latn', 'kbp': 'kbp_Latn'}
 # Noms propres et termes à ne jamais traduire
-PROTEGES = ['Service Market', 'Flooz', 'T-Money', 'Mobile Money', 'Google', 'GPS', 'Togo', 'Wikimedia Commons', 'Email']
+PROTEGES = ['Service Market', 'Flooz', 'T-Money', 'TMoney', 'Mobile Money', 'Mix by Yas', 'PayGate', 'Google', 'GPS', 'Togo',
+            'Wikimedia Commons', 'Email', 'WhatsApp', 'SMS', 'PDF', 'FCFA', 'zémidjan', 'Lomé']
 LIGNE_SIMPLE = re.compile(r"^\s*'([^']+)':\s*'((?:[^'\\]|\\.)*)',\s*$")
 LIGNE_DOUBLE = re.compile(r"^\s*'([^']+)':\s*(\"(?:[^\"\\]|\\.)*\"),\s*$")
 
@@ -63,22 +64,22 @@ def restaurer(texte, table):
     return texte
 
 
-def traducteur(dossier_ct2):
+def traducteur(dossier_ct2, source='eng_Latn', faisceau=4):
     """Renvoie une fonction (textes, langue) -> traductions, selon le moteur disponible."""
     if dossier_ct2:
         import ctranslate2
-        tok = AutoTokenizer.from_pretrained(dossier_ct2, src_lang='eng_Latn')
+        tok = AutoTokenizer.from_pretrained(dossier_ct2, src_lang=source)
         moteur = ctranslate2.Translator(dossier_ct2, device='cpu', compute_type='int8')
 
         def traduire(textes, langue):
             sources = [tok.convert_ids_to_tokens(tok.encode(t)) for t in textes]
-            res = moteur.translate_batch(sources, target_prefix=[[langue]] * len(textes), beam_size=4,
+            res = moteur.translate_batch(sources, target_prefix=[[langue]] * len(textes), beam_size=faisceau,
                                          max_decoding_length=200, no_repeat_ngram_size=3, repetition_penalty=1.2)
             return [tok.decode(tok.convert_tokens_to_ids(r.hypotheses[0][1:]), skip_special_tokens=True) for r in res]
         return traduire
 
     from transformers import AutoModelForSeq2SeqLM
-    tok = AutoTokenizer.from_pretrained(MODELE, src_lang='eng_Latn')
+    tok = AutoTokenizer.from_pretrained(MODELE, src_lang=source)
     modele = AutoModelForSeq2SeqLM.from_pretrained(MODELE)
 
     def traduire(textes, langue):

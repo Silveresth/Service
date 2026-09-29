@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
-import { useLangue, LANGUES } from '../i18n';
+import { useLangue, LANGUES, tr } from '../i18n';
 import CREDITS from '../../assets/onboarding/credits.json';
 import BoutonEcouter from './BoutonEcouter';
 
@@ -54,7 +54,7 @@ export default function Onboarding({ onFinish }) {
                 />
                 {!!credit && (
                   <Text style={[styles.credit, { top: insets.top + 56 }]} numberOfLines={1}>
-                    {t('onboarding.photo')} : {credit.auteur} · {credit.licence} · Wikimedia Commons
+                    {t('onboarding.photo')} : {credit.auteur} · {credit.licence} {tr('· Wikimedia Commons')}
                   </Text>
                 )}
               </View>

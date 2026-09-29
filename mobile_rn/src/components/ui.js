@@ -6,9 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Header from './Header';
 import { useTheme } from '../context/ThemeContext';
+import { tr } from '../i18n';
 
 /** Message d'erreur lisible à partir d'une erreur axios. */
 export function erreurApi(err, defaut = 'Une erreur est survenue. Réessayez.') {
+  return tr(messageErreur(err, defaut));
+}
+
+function messageErreur(err, defaut) {
   const d = err?.response?.data;
   if (!err?.response) return 'Pas de connexion internet.';
   if (typeof d?.error === 'string') return d.error;
@@ -28,7 +33,7 @@ export function Ecran({ navigation, titre, children, onRefresh, refreshing = fal
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header navigation={navigation} title={titre} showBack />
+      <Header navigation={navigation} title={tr(titre)} showBack />
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + (bas ? 110 : 40), gap: 12 }}
         keyboardShouldPersistTaps="handled"
@@ -58,7 +63,7 @@ export function Titre({ children, sous }) {
   return (
     <View style={{ marginTop: 4 }}>
       <Text style={[s.titre, { color: theme.textMain }]}>{children}</Text>
-      {sous ? <Text style={[s.sous, { color: theme.textSub }]}>{sous}</Text> : null}
+      {sous ? <Text style={[s.sous, { color: theme.textSub }]}>{tr(sous)}</Text> : null}
     </View>
   );
 }
@@ -82,7 +87,7 @@ export function Bouton({ titre, onPress, icone, variante = 'plein', chargement =
       ) : (
         <>
           {icone ? <Ionicons name={icone} size={18} color={couleur} /> : null}
-          <Text style={[s.boutonTexte, { color: couleur }]}>{titre}</Text>
+          <Text style={[s.boutonTexte, { color: couleur }]}>{tr(titre)}</Text>
         </>
       )}
     </TouchableOpacity>
@@ -103,7 +108,7 @@ export function Puces({ options, valeur, onChange }) {
             style={[s.puce, { borderColor: actif ? theme.primary : theme.border, backgroundColor: actif ? theme.primaryGlow : theme.surface }]}
           >
             {o.icone ? <Ionicons name={o.icone} size={15} color={actif ? theme.primary : theme.textSub} /> : null}
-            <Text style={{ color: actif ? theme.primary : theme.textMain, fontWeight: '700', fontSize: 13 }}>{o.label}</Text>
+            <Text style={{ color: actif ? theme.primary : theme.textMain, fontWeight: '700', fontSize: 13 }}>{tr(o.label)}</Text>
           </TouchableOpacity>
         );
       })}
@@ -115,7 +120,7 @@ export function Champ({ label, style, ...props }) {
   const { theme } = useTheme();
   return (
     <View style={{ gap: 6 }}>
-      {label ? <Text style={[s.label, { color: theme.textMuted }]}>{label}</Text> : null}
+      {label ? <Text style={[s.label, { color: theme.textMuted }]}>{tr(label)}</Text> : null}
       <TextInput
         placeholderTextColor={theme.textSub}
         style={[s.champ, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, style]}
@@ -130,7 +135,7 @@ export function Vide({ icone = 'file-tray-outline', texte, action }) {
   return (
     <View style={s.vide}>
       <Ionicons name={icone} size={44} color={theme.textSub} />
-      <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 14 }}>{texte}</Text>
+      <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 14 }}>{tr(texte)}</Text>
       {action}
     </View>
   );
@@ -153,7 +158,7 @@ export function Statut({ texte, couleur = 'gris' }) {
   const [fond, c] = COULEURS_STATUT[couleur] || COULEURS_STATUT.gris;
   return (
     <View style={[s.statut, { backgroundColor: fond }]}>
-      <Text style={{ color: c, fontWeight: '800', fontSize: 11 }}>{texte}</Text>
+      <Text style={{ color: c, fontWeight: '800', fontSize: 11 }}>{tr(texte)}</Text>
     </View>
   );
 }

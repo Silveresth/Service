@@ -19,6 +19,7 @@ import Header from '../../components/Header';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 export default function AjouterServiceScreen({ navigation, route }) {
   const { serviceId, service } = route.params || {};
@@ -55,14 +56,14 @@ export default function AjouterServiceScreen({ navigation, route }) {
         if (s.image_url) setImageUri(s.image_url);
         setExistingGallery(s.images || []);
       })
-      .catch(() => showToast('Erreur lors du chargement du service à modifier.', 'error'));
+      .catch(() => showToast(tr('Erreur lors du chargement du service à modifier.'), 'error'));
   }, [serviceId]);
 
   const handlePickGallery = async () => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        showToast('Permission photo nécessaire', 'warning');
+        showToast(tr('Permission photo nécessaire'), 'warning');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -92,7 +93,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        showToast('Permission photo nécessaire pour choisir une image', 'warning');
+        showToast(tr('Permission photo nécessaire pour choisir une image'), 'warning');
         return;
       }
 
@@ -113,11 +114,11 @@ export default function AjouterServiceScreen({ navigation, route }) {
 
   const handleSubmit = async () => {
     if (!titre.trim()) {
-      showToast('Veuillez renseigner un titre de prestation', 'warning');
+      showToast(tr('Veuillez renseigner un titre de prestation'), 'warning');
       return;
     }
     if (!selectedCat) {
-      showToast('Veuillez choisir une catégorie', 'warning');
+      showToast(tr('Veuillez choisir une catégorie'), 'warning');
       return;
     }
 
@@ -164,12 +165,12 @@ export default function AjouterServiceScreen({ navigation, route }) {
         await api.patch(`/services/${serviceId}/`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        showToast('Prestation mise à jour !', 'success');
+        showToast(tr('Prestation mise à jour !'), 'success');
       } else {
         await api.post('/services/', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        showToast('Prestation publiée avec succès !', 'success');
+        showToast(tr('Prestation publiée avec succès !'), 'success');
       }
 
       navigation.goBack();
@@ -177,7 +178,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
       console.warn('[AjouterService] Submit error:', err?.message);
       const d = err.response?.data;
       const firstFieldErr = d && typeof d === 'object' ? Object.values(d).flat().find((v) => typeof v === 'string') : null;
-      showToast(d?.detail || d?.error || firstFieldErr || 'Erreur lors de la publication.', 'error');
+      showToast(d?.detail || d?.error || firstFieldErr || tr('Erreur lors de la publication.'), 'error');
     } finally {
       setLoading(false);
     }
@@ -189,7 +190,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Header
-        title={isEditing ? 'Modifier la prestation' : 'Nouvelle prestation'}
+        title={isEditing ? tr('Modifier la prestation') : tr('Nouvelle prestation')}
         showBack={true}
         navigation={navigation}
       />
@@ -207,7 +208,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
             <View style={{ alignItems: 'center', gap: 8 }}>
               <Ionicons name="camera-outline" size={36} color={theme.textSub} />
               <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: '600' }}>
-                Ajouter une photo de couverture
+                {tr('Ajouter une photo de couverture')}
               </Text>
             </View>
           )}
@@ -216,13 +217,13 @@ export default function AjouterServiceScreen({ navigation, route }) {
         {/* Inputs */}
         <View style={{ gap: 14, marginTop: 16 }}>
           <View>
-            <Text style={[styles.label, { color: theme.textMuted }]}>Titre du service</Text>
+            <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Titre du service')}</Text>
             <TextInput
               style={[
                 styles.input,
                 { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
               ]}
-              placeholder="Ex: Réparation chauffe-eau & plomberie"
+              placeholder={tr('Ex: Réparation chauffe-eau & plomberie')}
               placeholderTextColor={theme.textSub}
               value={titre}
               onChangeText={setTitre}
@@ -230,7 +231,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
           </View>
 
           <View>
-            <Text style={[styles.label, { color: theme.textMuted }]}>Catégorie</Text>
+            <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Catégorie')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {categories.map((c) => {
@@ -252,7 +253,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
                           isSelected && { color: '#ffffff', fontWeight: '800' },
                         ]}
                       >
-                        {c.nom}
+                        {tr(c.nom)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -262,13 +263,13 @@ export default function AjouterServiceScreen({ navigation, route }) {
           </View>
 
           <View>
-            <Text style={[styles.label, { color: theme.textMuted }]}>Tarif estimé en FCFA (optionnel)</Text>
+            <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Tarif estimé en FCFA (optionnel)')}</Text>
             <TextInput
               style={[
                 styles.input,
                 { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
               ]}
-              placeholder="Ex: 10000"
+              placeholder={tr('Ex: 10000')}
               placeholderTextColor={theme.textSub}
               keyboardType="numeric"
               value={prix}
@@ -277,13 +278,13 @@ export default function AjouterServiceScreen({ navigation, route }) {
           </View>
 
           <View>
-            <Text style={[styles.label, { color: theme.textMuted }]}>Description de la prestation</Text>
+            <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Description de la prestation')}</Text>
             <TextInput
               style={[
                 styles.textArea,
                 { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
               ]}
-              placeholder="Détaillez vos garanties, le déroulement de l'intervention..."
+              placeholder={tr('Détaillez vos garanties, le déroulement de l\'intervention...')}
               placeholderTextColor={theme.textSub}
               multiline
               numberOfLines={4}
@@ -295,7 +296,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
 
         {/* Galerie photos supplémentaires */}
         <View style={{ marginTop: 16 }}>
-          <Text style={[styles.label, { color: theme.textMuted }]}>Galerie de photos</Text>
+          <Text style={[styles.label, { color: theme.textMuted }]}>{tr('Galerie de photos')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {existingGallery.map((img) => (
               <View key={`e-${img.id}`}>
@@ -340,9 +341,9 @@ export default function AjouterServiceScreen({ navigation, route }) {
           <Ionicons name={disponibilite ? 'eye' : 'eye-off'} size={20} color={disponibilite ? '#10b981' : '#f59e0b'} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 14 }}>
-              {disponibilite ? 'Visible par les clients' : 'Masqué (brouillon)'}
+              {disponibilite ? tr('Visible par les clients') : tr('Masqué (brouillon)')}
             </Text>
-            <Text style={{ color: theme.textMuted, fontSize: 12 }}>Touchez pour changer la visibilité</Text>
+            <Text style={{ color: theme.textMuted, fontSize: 12 }}>{tr('Touchez pour changer la visibilité')}</Text>
           </View>
           <Ionicons name={disponibilite ? 'toggle' : 'toggle-outline'} size={30} color={disponibilite ? '#10b981' : theme.textSub} />
         </TouchableOpacity>
@@ -364,7 +365,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
               <ActivityIndicator color="#ffffff" />
             ) : (
               <Text style={styles.btnText}>
-                {isEditing ? 'Enregistrer les modifications' : 'Publier la prestation'}
+                {isEditing ? tr('Enregistrer les modifications') : tr('Publier la prestation')}
               </Text>
             )}
           </LinearGradient>

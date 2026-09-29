@@ -69,8 +69,9 @@ const Tab = createBottomTabNavigator();
 function BoutonOnglet({ cible, style, ...props }) {
   const ref = useCibleVisite(cible);
   return (
-    <View ref={ref} collapsable={false} style={style}>
-      <PlatformPressable {...props} style={{ flex: 1 }} />
+    <View ref={ref} collapsable={false} style={{ flex: 1 }}>
+      {/* Le style d'origine (centrage de l'icône et du libellé) reste sur le bouton */}
+      <PlatformPressable {...props} style={[style, { flex: 1 }]} />
     </View>
   );
 }

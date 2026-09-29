@@ -38,6 +38,7 @@ import { on } from '../../utils/events';
 import { mettreEnAttente, erreurReseau } from '../../services/fileAttente';
 import { getStatusCfg, getClientName, getPrestataireName, getMediaUrl, extractList, apiError } from '../../utils/reservation';
 
+import { tr } from '../../i18n';
 const CHAT_COLORS = ['#10b981', '#3b82f6', '#ec4899', '#f59e0b', '#a855f7', '#0284c7'];
 const CHAT_OPEN_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'terminee'];
 const CHAT_CLOSED_STATUTS = ['terminee', 'annulee'];
@@ -180,7 +181,7 @@ export default function ChatScreen({ navigation, route }) {
       });
     } catch (err) {
       if (initialLoad) {
-        setChatError(apiError(err, 'Impossible de charger les messages.'));
+        setChatError(apiError(err, tr('Impossible de charger les messages.')));
         setMessages([]);
       }
     } finally {
@@ -299,13 +300,13 @@ export default function ChatScreen({ navigation, route }) {
           cle: tempId,
         });
         setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, _enAttente: true } : m)));
-        showToast('Pas de réseau : le message sera envoyé dès le retour de la connexion.', 'info');
+        showToast(tr('Pas de réseau : le message sera envoyé dès le retour de la connexion.'), 'info');
         return;
       }
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setInputText(text);
       setReplyTo(cible);
-      setChatError(apiError(err, "Erreur lors de l'envoi."));
+      setChatError(apiError(err, tr('Erreur lors de l\'envoi.')));
     } finally {
       setSending(false);
     }
@@ -319,13 +320,13 @@ export default function ChatScreen({ navigation, route }) {
     setMenuMessage(null);
     if (m?.contenu) {
       await Clipboard.setStringAsync(m.contenu);
-      showToast('Message copié.', 'success');
+      showToast(tr('Message copié.'), 'success');
     }
   };
 
   const supprimerMessage = async (m) => {
     setMenuMessage(null);
-    const ok = await showConfirm('Supprimer ce message pour tout le monde ?', 'Supprimer');
+    const ok = await showConfirm(tr('Supprimer ce message pour tout le monde ?'), tr('Supprimer'));
     if (!ok) return;
     try {
       await api.post(`/reservations/${activeRes.id}/messages/supprimer/`, { message_id: m.id });
@@ -333,7 +334,7 @@ export default function ChatScreen({ navigation, route }) {
         prev.map((x) => (x.id === m.id ? { ...x, supprime: true, contenu: '', image_url: null, audio_url: null } : x))
       );
     } catch (err) {
-      showToast(apiError(err, 'Suppression impossible.'), 'error');
+      showToast(apiError(err, tr('Suppression impossible.')), 'error');
     }
   };
 
@@ -372,7 +373,7 @@ export default function ChatScreen({ navigation, route }) {
       setMessages((prev) => prev.filter((m) => m.id !== res.data?.id).map((m) => (m.id === tempId ? res.data : m)));
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      setChatError(apiError(err, "Erreur lors de l'envoi du fichier."));
+      setChatError(apiError(err, tr('Erreur lors de l\'envoi du fichier.')));
     } finally {
       setSending(false);
     }
@@ -394,7 +395,7 @@ export default function ChatScreen({ navigation, route }) {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        setChatError("Impossible d'accéder à la caméra : permission refusée.");
+        setChatError(tr('Impossible d\'accéder à la caméra : permission refusée.'));
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -404,7 +405,7 @@ export default function ChatScreen({ navigation, route }) {
       });
       if (!result.canceled && result.assets?.[0]) sendPickedAsset(result.assets[0]);
     } catch (e) {
-      setChatError("Impossible d'accéder à la caméra.");
+      setChatError(tr('Impossible d\'accéder à la caméra.'));
     }
   };
 
@@ -412,13 +413,13 @@ export default function ChatScreen({ navigation, route }) {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        showToast("Permission d'accès aux photos requise.", 'warning');
+        showToast(tr('Permission d\'accès aux photos requise.'), 'warning');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.85 });
       if (!result.canceled && result.assets?.[0]) sendPickedAsset(result.assets[0]);
     } catch (e) {
-      showToast('Erreur lors de la sélection du média.', 'error');
+      showToast(tr('Erreur lors de la sélection du média.'), 'error');
     }
   };
 
@@ -427,7 +428,7 @@ export default function ChatScreen({ navigation, route }) {
     try {
       const status = await AudioModule.requestRecordingPermissionsAsync();
       if (!status.granted) {
-        setChatError("Permission microphone refusée. Autorisez l'accès dans les paramètres.");
+        setChatError(tr('Permission microphone refusée. Autorisez l\'accès dans les paramètres.'));
         return;
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
@@ -436,7 +437,7 @@ export default function ChatScreen({ navigation, route }) {
       setIsRecording(true);
       setChatError('');
     } catch (e) {
-      setChatError(`Erreur microphone : ${e?.message || e}`);
+      setChatError(tr('Erreur microphone : {0}', [e?.message || e]));
     }
   };
 
@@ -449,7 +450,7 @@ export default function ChatScreen({ navigation, route }) {
     const uri = recorder.uri;
     if (!send) return;
     if (!uri || recordingSeconds < 1) {
-      setChatError('Enregistrement trop court ou vide.');
+      setChatError(tr('Enregistrement trop court ou vide.'));
       return;
     }
     sendMedia({ uri, field: 'audio', name: `note_vocale_${Date.now()}.m4a`, type: 'audio/m4a' });
@@ -461,15 +462,15 @@ export default function ChatScreen({ navigation, route }) {
   if (!user) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <Header title="Messages" showBack={false} navigation={navigation} />
+        <Header title={tr('Messages')} showBack={false} navigation={navigation} />
         <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border, margin: 16 }]}>
           <Ionicons name="chatbubbles-outline" size={44} color={theme.textSub} />
-          <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Connexion requise</Text>
+          <Text style={[styles.emptyTitle, { color: theme.textMain }]}>{tr('Connexion requise')}</Text>
           <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
-            Connectez-vous pour accéder à vos messages.
+            {tr('Connectez-vous pour accéder à vos messages.')}
           </Text>
           <TouchableOpacity style={[styles.startBtn, { backgroundColor: theme.primary, marginTop: 16 }]} onPress={() => navigation.navigate('Login')}>
-            <Text style={{ color: '#ffffff', fontWeight: '800' }}>Se connecter</Text>
+            <Text style={{ color: '#ffffff', fontWeight: '800' }}>{tr('Se connecter')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -495,7 +496,7 @@ export default function ChatScreen({ navigation, route }) {
               <TouchableOpacity
                 style={[styles.callHeaderBtn, { backgroundColor: 'rgba(16,185,129,0.15)' }]}
                 onPress={() => navigation.navigate('Call', { reservationId: activeRes.id, correspondant: partnerName })}
-                accessibilityLabel={`Appeler ${partnerName}`}
+                accessibilityLabel={tr('Appeler {0}', [partnerName])}
               >
                 <Ionicons name="call" size={18} color="#10b981" />
               </TouchableOpacity>
@@ -510,11 +511,11 @@ export default function ChatScreen({ navigation, route }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ color: theme.textMain, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>
-              {activeRes.service?.nom || 'Service'}
+              {activeRes.service?.nom || tr('Service')}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
               <Ionicons name={cfg.icon} size={12} color={cfg.color} />
-              <Text style={{ color: cfg.color, fontSize: 11, fontWeight: '700' }}>{cfg.label}</Text>
+              <Text style={{ color: cfg.color, fontSize: 11, fontWeight: '700' }}>{tr(cfg.label)}</Text>
             </View>
           </View>
           <TouchableOpacity onPress={closeChat} style={{ padding: 4 }}>
@@ -525,7 +526,7 @@ export default function ChatScreen({ navigation, route }) {
         {!!chatError && (
           <View style={styles.errorBox}>
             <Ionicons name="warning" size={16} color="#f87171" />
-            <Text style={{ color: '#f87171', fontSize: 13, flex: 1 }}>{chatError}</Text>
+            <Text style={{ color: '#f87171', fontSize: 13, flex: 1 }}>{tr(chatError)}</Text>
             <TouchableOpacity onPress={() => setChatError('')}>
               <Ionicons name="close" size={16} color="#f87171" />
             </TouchableOpacity>
@@ -546,7 +547,7 @@ export default function ChatScreen({ navigation, route }) {
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
                 <Ionicons name="mail-open-outline" size={40} color={theme.textSub} />
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 8 }}>
-                  Aucun message pour le moment.{'\n'}Envoyez le premier !
+                  {tr('Aucun message pour le moment.')}{'\n'}{tr('Envoyez le premier !')}
                 </Text>
               </View>
             }
@@ -578,7 +579,7 @@ export default function ChatScreen({ navigation, route }) {
                   <Pressable
                     onLongPress={() => !item._pending && setMenuMessage(item)}
                     delayLongPress={300}
-                    accessibilityHint="Appui long pour répondre, copier ou supprimer"
+                    accessibilityHint={tr('Appui long pour répondre, copier ou supprimer')}
                     style={[
                       styles.bubble,
                       { opacity: item._pending ? 0.7 : 1 },
@@ -602,7 +603,7 @@ export default function ChatScreen({ navigation, route }) {
                         ]}
                       >
                         <Text style={{ fontSize: 11, fontWeight: '800', color: mine ? '#ffffff' : theme.primary }} numberOfLines={1}>
-                          {cite.sender_id === user?.id ? 'Vous' : cite.sender_nom}
+                          {cite.sender_id === user?.id ? tr('Vous') : cite.sender_nom}
                         </Text>
                         <Text style={{ fontSize: 12, color: mine ? 'rgba(255,255,255,0.85)' : theme.textMuted }} numberOfLines={2}>
                           {cite.apercu}
@@ -613,13 +614,13 @@ export default function ChatScreen({ navigation, route }) {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                         <Ionicons name="ban-outline" size={14} color={mine ? 'rgba(255,255,255,0.8)' : theme.textSub} />
                         <Text style={{ fontStyle: 'italic', fontSize: 13, color: mine ? 'rgba(255,255,255,0.8)' : theme.textSub }}>
-                          Ce message a été supprimé
+                          {tr('Ce message a été supprimé')}
                         </Text>
                       </View>
                     )}
                     {!!text && (
                       <LinkedText
-                        text={text}
+                        text={tr(text)}
                         style={[styles.bubbleText, { color: mine ? '#ffffff' : theme.textMain }]}
                         linkColor={mine ? '#e0f2fe' : '#38bdf8'}
                       />
@@ -640,7 +641,7 @@ export default function ChatScreen({ navigation, route }) {
                           onPress={() => setLightboxMedia({ url: imageSrc, type: 'video' })}
                         >
                           <Ionicons name="play-circle" size={44} color="rgba(255,255,255,0.9)" />
-                          <Text style={{ color: '#ffffff', fontSize: 11, marginTop: 4, fontWeight: '700' }}>Vidéo</Text>
+                          <Text style={{ color: '#ffffff', fontSize: 11, marginTop: 4, fontWeight: '700' }}>{tr('Vidéo')}</Text>
                         </TouchableOpacity>
                       ) : (
                         <TouchableOpacity activeOpacity={0.9} onPress={() => setLightboxMedia({ url: imageSrc, type: 'image' })}>
@@ -656,7 +657,7 @@ export default function ChatScreen({ navigation, route }) {
                           name={item._enAttente ? 'cloud-offline-outline' : item._pending ? 'time-outline' : item.lu ? 'checkmark-done' : 'checkmark'}
                           size={13}
                           color={item.lu ? '#bae6fd' : 'rgba(255,255,255,0.75)'}
-                          accessibilityLabel={item._enAttente ? 'Sera envoyé au retour du réseau' : item._pending ? 'Envoi en cours' : item.lu ? 'Lu' : 'Envoyé'}
+                          accessibilityLabel={item._enAttente ? tr('Sera envoyé au retour du réseau') : item._pending ? tr('Envoi en cours') : item.lu ? tr('Lu') : tr('Envoyé')}
                         />
                       )}
                     </View>
@@ -681,19 +682,19 @@ export default function ChatScreen({ navigation, route }) {
                   }}
                 >
                   <Ionicons name="arrow-undo-outline" size={20} color={theme.textMain} />
-                  <Text style={[styles.menuText, { color: theme.textMain }]}>Répondre</Text>
+                  <Text style={[styles.menuText, { color: theme.textMain }]}>{tr('Répondre')}</Text>
                 </TouchableOpacity>
               )}
               {!!menuMessage?.contenu && !menuMessage?.supprime && (
                 <TouchableOpacity style={styles.menuItem} onPress={() => copierMessage(menuMessage)}>
                   <Ionicons name="copy-outline" size={20} color={theme.textMain} />
-                  <Text style={[styles.menuText, { color: theme.textMain }]}>Copier</Text>
+                  <Text style={[styles.menuText, { color: theme.textMain }]}>{tr('Copier')}</Text>
                 </TouchableOpacity>
               )}
               {peutSupprimer(menuMessage) && (
                 <TouchableOpacity style={styles.menuItem} onPress={() => supprimerMessage(menuMessage)}>
                   <Ionicons name="trash-outline" size={20} color="#ef4444" />
-                  <Text style={[styles.menuText, { color: '#ef4444' }]}>Supprimer pour tout le monde</Text>
+                  <Text style={[styles.menuText, { color: '#ef4444' }]}>{tr('Supprimer pour tout le monde')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -705,13 +706,13 @@ export default function ChatScreen({ navigation, route }) {
           <View style={[styles.replyBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
             <View style={[styles.replyBarQuote, { borderLeftColor: theme.primary }]}>
               <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '800' }}>
-                Réponse à {isMyMessage(replyTo) ? 'vous-même' : replyTo.sender?.first_name || replyTo.sender?.username || partnerName}
+                {tr('Réponse à')} {isMyMessage(replyTo) ? tr('vous-même') : replyTo.sender?.first_name || replyTo.sender?.username || partnerName}
               </Text>
               <Text style={{ color: theme.textMuted, fontSize: 12 }} numberOfLines={1}>
-                {replyTo.contenu || (replyTo.audio_url ? 'Message vocal' : replyTo.image_url ? 'Photo' : '')}
+                {replyTo.contenu || (replyTo.audio_url ? tr('Message vocal') : replyTo.image_url ? tr('Photo') : '')}
               </Text>
             </View>
-            <TouchableOpacity onPress={() => setReplyTo(null)} accessibilityLabel="Annuler la réponse" style={{ padding: 6 }}>
+            <TouchableOpacity onPress={() => setReplyTo(null)} accessibilityLabel={tr('Annuler la réponse')} style={{ padding: 6 }}>
               <Ionicons name="close" size={20} color={theme.textSub} />
             </TouchableOpacity>
           </View>
@@ -722,14 +723,14 @@ export default function ChatScreen({ navigation, route }) {
           <View style={[styles.lockBar, { marginBottom: insets.bottom + 8 }]}>
             <Ionicons name="lock-closed" size={14} color="#f59e0b" />
             <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600' }}>
-              Le chat sera disponible après confirmation de la réservation
+              {tr('Le chat sera disponible après confirmation de la réservation')}
             </Text>
           </View>
         ) : chatClosed ? (
           <View style={[styles.lockBar, { marginBottom: insets.bottom + 8, borderColor: theme.border, backgroundColor: theme.surface }]}>
             <Ionicons name="lock-closed" size={14} color={theme.textSub} />
             <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '600' }}>
-              Le chat est fermé pour les réservations terminées ou annulées
+              {tr('Le chat est fermé pour les réservations terminées ou annulées')}
             </Text>
           </View>
         ) : (
@@ -737,9 +738,9 @@ export default function ChatScreen({ navigation, route }) {
             {!isRecording && (
               <View style={styles.mediaRow}>
                 {[
-                  { icon: 'camera-outline', label: 'Caméra', onPress: () => openCamera('photo') },
-                  { icon: 'videocam-outline', label: 'Vidéo', onPress: () => openCamera('video') },
-                  { icon: 'image-outline', label: 'Galerie', onPress: openGallery },
+                  { icon: 'camera-outline', label: tr('Caméra'), onPress: () => openCamera('photo') },
+                  { icon: 'videocam-outline', label: tr('Vidéo'), onPress: () => openCamera('video') },
+                  { icon: 'image-outline', label: tr('Galerie'), onPress: openGallery },
                 ].map((b) => (
                   <TouchableOpacity
                     key={b.label}
@@ -748,7 +749,7 @@ export default function ChatScreen({ navigation, route }) {
                     disabled={sending}
                   >
                     <Ionicons name={b.icon} size={15} color={theme.textMuted} />
-                    <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>{b.label}</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>{tr(b.label)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -761,7 +762,7 @@ export default function ChatScreen({ navigation, route }) {
                 </TouchableOpacity>
                 <View style={styles.recRedDot} />
                 <Text style={[styles.recTimeText, { color: theme.textMain }]}>
-                  Enregistrement vocal... {formatSeconds(recordingSeconds)}
+                  {tr('Enregistrement vocal...')} {formatSeconds(recordingSeconds)}
                 </Text>
                 <TouchableOpacity onPress={() => stopRecording(true)} style={[styles.recSendBtn, { backgroundColor: '#10b981' }]}>
                   <Ionicons name="send" size={16} color="#ffffff" />
@@ -771,7 +772,7 @@ export default function ChatScreen({ navigation, route }) {
               <View style={styles.inputBar}>
                 <TextInput
                   style={[styles.chatInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-                  placeholder="Écrivez un message..."
+                  placeholder={tr('Écrivez un message...')}
                   placeholderTextColor={theme.textSub}
                   value={inputText}
                   onChangeText={setInputText}
@@ -800,13 +801,13 @@ export default function ChatScreen({ navigation, route }) {
   /* ── Liste des conversations ────────────────────────────────────────── */
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="Messages & Chat" showBack={false} navigation={navigation} onRefresh={fetchReservations} />
+      <Header title={tr('Messages & Chat')} showBack={false} navigation={navigation} onRefresh={fetchReservations} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}>
         <View style={styles.inboxHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>Messages</Text>
+          <Text style={[styles.sectionTitle, { color: theme.textMain }]}>{tr('Messages')}</Text>
           <View style={[styles.inboxCountBadge, { backgroundColor: theme.surface }]}>
             <Text style={[styles.inboxCountText, { color: theme.primary }]}>
-              {reservations.length} réservation(s) active(s)
+              {reservations.length} {tr('réservation(s) active(s)')}
             </Text>
           </View>
         </View>
@@ -816,13 +817,13 @@ export default function ChatScreen({ navigation, route }) {
         ) : reservations.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="chatbubbles-outline" size={48} color={theme.textSub} />
-            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucune conversation</Text>
+            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>{tr('Aucune conversation')}</Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>
-              Vos échanges avec les prestataires apparaîtront ici après réservation.
+              {tr('Vos échanges avec les prestataires apparaîtront ici après réservation.')}
             </Text>
             {!isPrestataire && (
               <TouchableOpacity style={[styles.startBtn, { backgroundColor: theme.primary, marginTop: 16 }]} onPress={() => navigation.navigate('Services')}>
-                <Text style={{ color: '#ffffff', fontWeight: '800' }}>Trouver un artisan</Text>
+                <Text style={{ color: '#ffffff', fontWeight: '800' }}>{tr('Trouver un artisan')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -853,15 +854,15 @@ export default function ChatScreen({ navigation, route }) {
                     </View>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 3 }}>
                       <Text style={[styles.chatService, { color: theme.textMuted }]} numberOfLines={1}>
-                        {r.service?.nom || 'Réservation'}
+                        {r.service?.nom || tr('Réservation')}
                       </Text>
                       <View style={[styles.statusPill, { backgroundColor: `${cfg.color}18` }]}>
                         <Ionicons name={cfg.icon} size={11} color={cfg.color} />
-                        <Text style={{ color: cfg.color, fontSize: 10, fontWeight: '700' }}>{cfg.label}</Text>
+                        <Text style={{ color: cfg.color, fontSize: 10, fontWeight: '700' }}>{tr(cfg.label)}</Text>
                       </View>
                     </View>
                     {!allowed && (
-                      <Text style={{ color: '#f59e0b', fontSize: 11, marginTop: 3 }}>Chat disponible après confirmation</Text>
+                      <Text style={{ color: '#f59e0b', fontSize: 11, marginTop: 3 }}>{tr('Chat disponible après confirmation')}</Text>
                     )}
                   </View>
                 </TouchableOpacity>

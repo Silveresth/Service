@@ -19,6 +19,7 @@ import { navigate } from '../navigation/navigationRef';
 import ChatbotAvatar from './ChatbotAvatar';
 import RichText from './RichText';
 import { CategoryIcon } from '../utils/categories';
+import { tr } from '../i18n';
 
 const QUICK_ACTIONS = [
   { metier: 'Plomberie', label: 'Plombier', query: 'J’ai besoin d’un plombier pour une fuite' },
@@ -141,10 +142,10 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <ChatbotAvatar size={42} enLigne />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.headerTitle, { color: theme.textMain }]}>Assistant Service Market</Text>
-              <Text style={{ color: '#16a34a', fontSize: 11, fontWeight: '700' }}>En ligne · répond en quelques secondes</Text>
+              <Text style={[styles.headerTitle, { color: theme.textMain }]}>{tr('Assistant Service Market')}</Text>
+              <Text style={{ color: '#16a34a', fontSize: 11, fontWeight: '700' }}>{tr('En ligne · répond en quelques secondes')}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Fermer l’assistant">
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel={tr('Fermer l’assistant')}>
               <Ionicons name="close" size={24} color={theme.textSub} />
             </TouchableOpacity>
           </View>
@@ -167,7 +168,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                 ) : (
                   <Ionicons name={item.icone} size={15} color={theme.primary} />
                 )}
-                <Text style={[styles.quickText, { color: theme.textMain }]}>{item.label}</Text>
+                <Text style={[styles.quickText, { color: theme.textMain }]}>{tr(item.label)}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -227,7 +228,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                 </View>
                 <View style={[styles.bubble, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
                   <ActivityIndicator size="small" color={theme.primary} />
-                  <Text style={{ color: theme.textSub, fontSize: 12 }}>L’assistant écrit…</Text>
+                  <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('L’assistant écrit…')}</Text>
                 </View>
               </View>
             )}
@@ -240,7 +241,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                 styles.textInput,
                 { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
               ]}
-              placeholder="Posez votre question…"
+              placeholder={tr('Posez votre question…')}
               placeholderTextColor={theme.textSub}
               value={message}
               onChangeText={setMessage}
@@ -252,7 +253,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
               style={[styles.sendButton, { backgroundColor: theme.primary }]}
               onPress={() => handleSend()}
               disabled={loading || !message.trim()}
-              accessibilityLabel="Envoyer"
+              accessibilityLabel={tr('Envoyer')}
             >
               <Ionicons name="send" size={18} color="#ffffff" />
             </TouchableOpacity>

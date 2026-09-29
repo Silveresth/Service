@@ -17,6 +17,7 @@ import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { isCash } from '../../utils/reservation';
 
+import { tr } from '../../i18n';
 const CRITERIA = [
   'Ponctualité irréprochable',
   'Travail propre et soigné',
@@ -56,20 +57,20 @@ export default function EvaluerScreen({ navigation, route }) {
   if (user?.type_compte === 'prestataire') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <Header title="Évaluation" showBack={true} navigation={navigation} />
+        <Header title={tr('Évaluation')} showBack={true} navigation={navigation} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <View style={[styles.guardIconBox, { backgroundColor: 'rgba(239,68,68,0.12)' }]}>
             <Ionicons name="shield-outline" size={40} color="#ef4444" />
           </View>
-          <Text style={[styles.guardTitle, { color: theme.textMain }]}>Action non autorisée</Text>
+          <Text style={[styles.guardTitle, { color: theme.textMain }]}>{tr('Action non autorisée')}</Text>
           <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 13, marginTop: 6, lineHeight: 18 }}>
-            En tant que prestataire de services, vous ne pouvez pas déposer d'évaluation sur vos propres interventions. Seul le client bénéficiaire peut attribuer une note.
+            {tr('En tant que prestataire de services, vous ne pouvez pas déposer d\'évaluation sur vos propres interventions. Seul le client bénéficiaire peut attribuer une note.')}
           </Text>
           <TouchableOpacity
             style={[styles.returnBtn, { backgroundColor: theme.primary, marginTop: 20 }]}
             onPress={() => navigation.goBack()}
           >
-            <Text style={{ color: '#ffffff', fontWeight: '800' }}>Retour</Text>
+            <Text style={{ color: '#ffffff', fontWeight: '800' }}>{tr('Retour')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -84,7 +85,7 @@ export default function EvaluerScreen({ navigation, route }) {
 
   const handleSubmit = async () => {
     if (!reservationId) {
-      showToast('Aucune réservation sélectionnée.', 'error');
+      showToast(tr('Aucune réservation sélectionnée.'), 'error');
       return;
     }
 
@@ -108,14 +109,14 @@ export default function EvaluerScreen({ navigation, route }) {
       const points = res.data?.points_gagnes;
       showToast(
         points != null
-          ? `Merci ! Votre avis ${note}/5 a été publié. +${points} points fidélité `
-          : `Merci ! Votre avis ${note}/5 a été publié.`,
+          ? tr('Merci ! Votre avis {0}/5 a été publié. +{1} points fidélité', [note, points])
+          : tr('Merci ! Votre avis {0}/5 a été publié.', [note]),
         'success'
       );
       navigation.goBack();
     } catch (err) {
       console.warn('[Evaluer] Error:', err);
-      showToast(err.response?.data?.error || "Erreur lors de l'envoi de votre évaluation.", 'error');
+      showToast(err.response?.data?.error || tr('Erreur lors de l\'envoi de votre évaluation.'), 'error');
     } finally {
       setLoading(false);
     }
@@ -124,7 +125,7 @@ export default function EvaluerScreen({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Donner votre avis"
+        title={tr('Donner votre avis')}
         showBack={true}
         navigation={navigation}
       />
@@ -133,7 +134,7 @@ export default function EvaluerScreen({ navigation, route }) {
         {/* Rating card */}
         <View style={[styles.ratingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.ratingCardTitle, { color: theme.textMain }]}>
-            Quelle note attribuez-vous à cette prestation ?
+            {tr('Quelle note attribuez-vous à cette prestation ?')}
           </Text>
 
           <View style={styles.starsRow}>
@@ -149,17 +150,17 @@ export default function EvaluerScreen({ navigation, route }) {
           </View>
 
           <Text style={[styles.noteLabel, { color: theme.primary }]}>
-            {note === 5 && 'Prestation Exceptionnelle'}
-            {note === 4 && 'Très bien'}
-            {note === 3 && 'Satisfaisant'}
-            {note === 2 && 'Décevant'}
-            {note === 1 && 'Insatisfaisant'}
+            {note === 5 && tr('Prestation Exceptionnelle')}
+            {note === 4 && tr('Très bien')}
+            {note === 3 && tr('Satisfaisant')}
+            {note === 2 && tr('Décevant')}
+            {note === 1 && tr('Insatisfaisant')}
           </Text>
         </View>
 
         {/* Quality Badges */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
-          <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>Points forts constatés</Text>
+          <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>{tr('Points forts constatés')}</Text>
           <View style={styles.tagsContainer}>
             {CRITERIA.map((crit) => {
               const isSelected = selectedTags.includes(crit);
@@ -190,13 +191,13 @@ export default function EvaluerScreen({ navigation, route }) {
 
         {/* Detailed Comment */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
-          <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>Votre commentaire client</Text>
+          <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>{tr('Votre commentaire client')}</Text>
           <TextInput
             style={[
               styles.commentInput,
               { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
             ]}
-            placeholder="Partagez votre expérience avec la communauté..."
+            placeholder={tr('Partagez votre expérience avec la communauté...')}
             placeholderTextColor={theme.textSub}
             multiline
             numberOfLines={5}
@@ -207,10 +208,9 @@ export default function EvaluerScreen({ navigation, route }) {
 
         {especes && (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
-            <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>Montant payé en espèces</Text>
+            <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>{tr('Montant payé en espèces')}</Text>
             <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 10, lineHeight: 17 }}>
-              Confirmez le montant que vous avez réellement remis à l’artisan. Cette information reste confidentielle
-              et garantit la protection de votre prestation par Service Market.
+              {tr('Confirmez le montant que vous avez réellement remis à l’artisan. Cette information reste confidentielle et garantit la protection de votre prestation par Service Market.')}
             </Text>
             <View style={[styles.montantRow, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>
               <TextInput
@@ -218,11 +218,11 @@ export default function EvaluerScreen({ navigation, route }) {
                 keyboardType="number-pad"
                 value={montantPaye}
                 onChangeText={(v) => setMontantPaye(v.replace(/[^\d]/g, ''))}
-                placeholder="Ex : 15000"
+                placeholder={tr('Ex : 15000')}
                 placeholderTextColor={theme.textSub}
-                accessibilityLabel="Montant payé en espèces, en francs CFA"
+                accessibilityLabel={tr('Montant payé en espèces, en francs CFA')}
               />
-              <Text style={{ color: theme.textSub, fontWeight: '700' }}>FCFA</Text>
+              <Text style={{ color: theme.textSub, fontWeight: '700' }}>{tr('FCFA')}</Text>
             </View>
           </View>
         )}
@@ -239,7 +239,7 @@ export default function EvaluerScreen({ navigation, route }) {
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name="send" size={16} color="#ffffff" />
-              <Text style={styles.submitBtnText}>Publier mon évaluation</Text>
+              <Text style={styles.submitBtnText}>{tr('Publier mon évaluation')}</Text>
             </View>
           )}
         </TouchableOpacity>

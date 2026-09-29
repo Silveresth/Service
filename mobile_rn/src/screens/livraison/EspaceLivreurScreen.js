@@ -8,6 +8,7 @@ import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 function Inscription({ onInscrit }) {
   const { theme } = useTheme();
@@ -18,11 +19,11 @@ function Inscription({ onInscrit }) {
   const [envoi, setEnvoi] = useState(false);
 
   const envoyer = async () => {
-    if (immatriculation.trim().length < 3) return showToast('Indiquez la plaque d’immatriculation.', 'warning');
+    if (immatriculation.trim().length < 3) return showToast(tr('Indiquez la plaque d’immatriculation.'), 'warning');
     setEnvoi(true);
     try {
       await api.post('/commerce/livreurs/moi/', { vehicule, immatriculation: immatriculation.trim().toUpperCase(), zone });
-      showToast('Inscription envoyée : un administrateur va la vérifier.', 'success');
+      showToast(tr('Inscription envoyée : un administrateur va la vérifier.'), 'success');
       onInscrit();
     } catch (err) {
       showToast(erreurApi(err), 'error');
@@ -35,14 +36,14 @@ function Inscription({ onInscrit }) {
     <>
       <Carte>
         <Text style={{ color: theme.textMuted, fontSize: 13 }}>
-          Gagnez de l’argent en récupérant des pièces et des matériaux chez les fournisseurs pour les artisans et les clients. Chaque inscription est vérifiée.
+          {tr('Gagnez de l’argent en récupérant des pièces et des matériaux chez les fournisseurs pour les artisans et les clients. Chaque inscription est vérifiée.')}
         </Text>
       </Carte>
-      <Titre>Votre véhicule</Titre>
+      <Titre>{tr('Votre véhicule')}</Titre>
       <Puces options={VEHICULES} valeur={vehicule} onChange={setVehicule} />
-      <Champ label="Immatriculation" value={immatriculation} onChangeText={setImmatriculation} autoCapitalize="characters" placeholder="TG-1234-AB" />
-      <Champ label="Quartiers où vous travaillez" value={zone} onChangeText={setZone} placeholder="Bè, Tokoin, Adidogomé…" />
-      <Bouton titre="Devenir livreur" icone="bicycle" onPress={envoyer} chargement={envoi} />
+      <Champ label={tr('Immatriculation')} value={immatriculation} onChangeText={setImmatriculation} autoCapitalize="characters" placeholder={tr('TG-1234-AB')} />
+      <Champ label={tr('Quartiers où vous travaillez')} value={zone} onChangeText={setZone} placeholder={tr('Bè, Tokoin, Adidogomé…')} />
+      <Bouton titre={tr('Devenir livreur')} icone="bicycle" onPress={envoyer} chargement={envoi} />
     </>
   );
 }
@@ -56,20 +57,20 @@ function CarteCourse({ c, onAction, disponible }) {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ color: theme.primary, fontWeight: '900', fontSize: 17 }}>{fcfa(c.prix)}</Text>
         {disponible ? (
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>{c.distance_livreur_km != null ? `à ${c.distance_livreur_km} km de vous` : ''}</Text>
+          <Text style={{ color: theme.textSub, fontSize: 12 }}>{c.distance_livreur_km != null ? tr('à {0} km de vous', [c.distance_livreur_km]) : ''}</Text>
         ) : (
-          <Statut texte={texte} couleur={couleur} />
+          <Statut texte={tr(texte)} couleur={couleur} />
         )}
       </View>
       <Text style={{ color: theme.textMain, fontWeight: '700' }}>{c.description}</Text>
-      <Ligne icone="storefront-outline">Récupérer : {c.adresse_depart}</Ligne>
-      <Ligne icone="home-outline">Livrer : {c.adresse_arrivee} ({c.distance_km} km)</Ligne>
+      <Ligne icone="storefront-outline">{tr('Récupérer :')} {c.adresse_depart}</Ligne>
+      <Ligne icone="home-outline">{tr('Livrer :')} {c.adresse_arrivee} ({c.distance_km} {tr('km)')}</Ligne>
       {c.telephone_destinataire ? (
-        <Bouton titre="Appeler le destinataire" icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.telephone_destinataire}`)} />
+        <Bouton titre={tr('Appeler le destinataire')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.telephone_destinataire}`)} />
       ) : null}
       {!disponible && ['acceptee', 'recuperee'].includes(c.statut) && (
         <Bouton
-          titre="Itinéraire"
+          titre={tr('Itinéraire')}
           icone="navigate"
           variante="clair"
           style={{ paddingVertical: 10 }}
@@ -79,12 +80,12 @@ function CarteCourse({ c, onAction, disponible }) {
           }}
         />
       )}
-      {disponible && <Bouton titre="Accepter la course" icone="checkmark" onPress={() => onAction(c, 'accepter')} />}
-      {c.statut === 'acceptee' && !disponible && <Bouton titre="J’ai récupéré l’objet" onPress={() => onAction(c, 'recuperer')} />}
+      {disponible && <Bouton titre={tr('Accepter la course')} icone="checkmark" onPress={() => onAction(c, 'accepter')} />}
+      {c.statut === 'acceptee' && !disponible && <Bouton titre={tr('J’ai récupéré l’objet')} onPress={() => onAction(c, 'recuperer')} />}
       {c.statut === 'recuperee' && (
         <View style={{ gap: 8 }}>
-          <Champ label="Code donné par le destinataire" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={4} />
-          <Bouton titre="Confirmer la livraison" onPress={() => onAction(c, 'livrer', { code })} />
+          <Champ label={tr('Code donné par le destinataire')} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={4} />
+          <Bouton titre={tr('Confirmer la livraison')} onPress={() => onAction(c, 'livrer', { code })} />
         </View>
       )}
     </Carte>
@@ -142,7 +143,7 @@ export default function EspaceLivreurScreen({ navigation }) {
   const action = async (c, nom, donnees = {}) => {
     try {
       await api.post(`/commerce/courses/${c.id}/${nom}/`, donnees);
-      if (nom === 'livrer') showToast('Livraison confirmée. Merci !', 'success');
+      if (nom === 'livrer') showToast(tr('Livraison confirmée. Merci !'), 'success');
       charger();
     } catch (err) {
       showToast(erreurApi(err), 'error');
@@ -152,39 +153,39 @@ export default function EspaceLivreurScreen({ navigation }) {
 
   if (livreur === undefined) {
     return (
-      <Ecran navigation={navigation} titre="Espace livreur">
+      <Ecran navigation={navigation} titre={tr('Espace livreur')}>
         <Chargement />
       </Ecran>
     );
   }
 
   return (
-    <Ecran navigation={navigation} titre="Espace livreur" onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
+    <Ecran navigation={navigation} titre={tr('Espace livreur')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
       {!livreur ? (
         <Inscription onInscrit={charger} />
       ) : livreur.statut !== 'valide' ? (
         <Vide
           icone={livreur.statut === 'suspendu' ? 'ban-outline' : 'hourglass-outline'}
-          texte={livreur.statut === 'suspendu' ? 'Votre compte livreur est suspendu. Contactez le support.' : 'Inscription en cours de vérification. Vous serez prévenu dès qu’elle sera validée.'}
+          texte={livreur.statut === 'suspendu' ? tr('Votre compte livreur est suspendu. Contactez le support.') : tr('Inscription en cours de vérification. Vous serez prévenu dès qu’elle sera validée.')}
         />
       ) : (
         <>
           <Carte style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.textMain, fontWeight: '800' }}>{livreur.disponible ? 'Disponible' : 'Indisponible'}</Text>
-              <Text style={{ color: theme.textSub, fontSize: 12 }}>{livreur.disponible ? 'Vous voyez les courses à moins de 15 km.' : 'Activez pour recevoir des courses.'}</Text>
+              <Text style={{ color: theme.textMain, fontWeight: '800' }}>{livreur.disponible ? tr('Disponible') : tr('Indisponible')}</Text>
+              <Text style={{ color: theme.textSub, fontSize: 12 }}>{livreur.disponible ? tr('Vous voyez les courses à moins de 15 km.') : tr('Activez pour recevoir des courses.')}</Text>
             </View>
             <Switch value={livreur.disponible} onValueChange={basculer} trackColor={{ true: theme.primary }} />
           </Carte>
 
-          {miennes.length > 0 && <Titre>Mes courses en cours</Titre>}
+          {miennes.length > 0 && <Titre>{tr('Mes courses en cours')}</Titre>}
           {miennes.map((c) => <CarteCourse key={c.id} c={c} onAction={action} />)}
 
           {livreur.disponible && (
             <>
-              <Titre sous="Payées par le destinataire à la livraison">Courses proches</Titre>
+              <Titre sous={tr('Payées par le destinataire à la livraison')}>{tr('Courses proches')}</Titre>
               {!disponibles.length ? (
-                <Vide icone="bicycle-outline" texte="Aucune course autour de vous pour le moment. Tirez vers le bas pour actualiser." />
+                <Vide icone="bicycle-outline" texte={tr('Aucune course autour de vous pour le moment. Tirez vers le bas pour actualiser.')} />
               ) : (
                 disponibles.map((c) => <CarteCourse key={c.id} c={c} onAction={action} disponible />)
               )}

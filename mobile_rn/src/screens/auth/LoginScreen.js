@@ -17,7 +17,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { signInWithGoogle } from '../../services/googleAuth';
-import { useLangue } from '../../i18n';
+import { useLangue, tr } from '../../i18n';
+import BoutonLecturePage from '../../components/BoutonLecturePage';
 import { capaciteBiometrique, compteBiometrique, connexionBiometrique } from '../../services/biometrie';
 import api from '../../api/axios';
 
@@ -46,13 +47,13 @@ export default function LoginScreen({ navigation, route }) {
 
   useEffect(() => {
     if (route.params?.registered) {
-      setSuccessMsg('Inscription réussie ! Vous pouvez maintenant vous connecter.');
+      setSuccessMsg(tr('Inscription réussie ! Vous pouvez maintenant vous connecter.'));
     }
   }, [route.params]);
 
   const handleSubmit = async () => {
     if (!identifier.trim() || !password) {
-      setError('Veuillez renseigner votre identifiant et mot de passe.');
+      setError(tr('Veuillez renseigner votre identifiant et mot de passe.'));
       return;
     }
 
@@ -147,7 +148,7 @@ export default function LoginScreen({ navigation, route }) {
           navigation.replace('MainTabs', { screen: 'HomeTab' });
         }
       } else {
-        setError('Authentification Google temporairement indisponible.');
+        setError(tr('Authentification Google temporairement indisponible.'));
       }
     } catch (e) {
       const detail =
@@ -170,7 +171,7 @@ export default function LoginScreen({ navigation, route }) {
       }
       await handleGoogleAuthWithToken(result.idToken);
     } catch (e) {
-      setError(e.message || 'Impossible de lancer la connexion Google.');
+      setError(e.message || tr('Impossible de lancer la connexion Google.'));
       setGoogleLoading(false);
     }
   };
@@ -183,7 +184,7 @@ export default function LoginScreen({ navigation, route }) {
   // Étape 1 : envoi d'un code (WhatsApp / SMS si numéro vérifié, sinon email)
   const handleForgotPassword = async () => {
     if (!forgotEmail.trim()) {
-      setForgotError('Entrez votre email, votre numéro ou votre nom d’utilisateur.');
+      setForgotError(tr('Entrez votre email, votre numéro ou votre nom d’utilisateur.'));
       return;
     }
     setForgotError('');
@@ -194,7 +195,7 @@ export default function LoginScreen({ navigation, route }) {
       setForgotPassword('');
       setForgotSent(true);
     } catch (err) {
-      setForgotError(err.response?.data?.error || 'Erreur. Veuillez réessayer.');
+      setForgotError(err.response?.data?.error || tr('Erreur. Veuillez réessayer.'));
     } finally {
       setForgotLoading(false);
     }
@@ -203,11 +204,11 @@ export default function LoginScreen({ navigation, route }) {
   // Étape 2 : code + nouveau mot de passe
   const handleResetConfirm = async () => {
     if (!/^\d{6}$/.test(forgotCode.trim())) {
-      setForgotError('Saisissez le code à 6 chiffres reçu.');
+      setForgotError(tr('Saisissez le code à 6 chiffres reçu.'));
       return;
     }
     if (forgotPassword.length < 8 || /^\d+$/.test(forgotPassword)) {
-      setForgotError('Mot de passe : 8 caractères minimum, pas uniquement des chiffres.');
+      setForgotError(tr('Mot de passe : 8 caractères minimum, pas uniquement des chiffres.'));
       return;
     }
     setForgotError('');
@@ -223,9 +224,9 @@ export default function LoginScreen({ navigation, route }) {
       setIdentifier(forgotEmail.trim());
       setPassword('');
       setError('');
-      setSuccessMsg('Mot de passe modifié. Connectez-vous avec le nouveau mot de passe.');
+      setSuccessMsg(tr('Mot de passe modifié. Connectez-vous avec le nouveau mot de passe.'));
     } catch (err) {
-      setForgotError(err.response?.data?.error || 'Code invalide ou expiré.');
+      setForgotError(err.response?.data?.error || tr('Code invalide ou expiré.'));
     } finally {
       setForgotLoading(false);
     }
@@ -236,6 +237,8 @@ export default function LoginScreen({ navigation, route }) {
       style={{ flex: 1, backgroundColor: theme.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      {/* Lire la page à voix haute */}
+      <BoutonLecturePage style={{ position: 'absolute', top: insets.top + 10, right: 16, zIndex: 10 }} />
       <ScrollView
         contentContainerStyle={[
           styles.scrollContainer,
@@ -251,9 +254,9 @@ export default function LoginScreen({ navigation, route }) {
           <View style={[styles.brandIconBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="briefcase" size={32} color={theme.primary} />
           </View>
-          <Text style={[styles.title, { color: theme.textMain }]}>Service Market</Text>
+          <Text style={[styles.title, { color: theme.textMain }]}>{tr('Service Market')}</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            Connectez-vous pour gérer vos services et interventions
+            {tr('Connectez-vous pour gérer vos services et interventions')}
           </Text>
         </View>
 
@@ -261,7 +264,7 @@ export default function LoginScreen({ navigation, route }) {
         {!!successMsg && (
           <View style={[styles.alertBox, { backgroundColor: 'rgba(16, 185, 129, 0.12)', borderColor: '#10b981' }]}>
             <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-            <Text style={[styles.alertText, { color: '#10b981' }]}>{successMsg}</Text>
+            <Text style={[styles.alertText, { color: '#10b981' }]}>{tr(successMsg)}</Text>
           </View>
         )}
 
@@ -269,7 +272,7 @@ export default function LoginScreen({ navigation, route }) {
         {!!error && (
           <View style={[styles.alertBox, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: '#ef4444' }]}>
             <Ionicons name="alert-circle" size={18} color="#ef4444" />
-            <Text style={[styles.alertText, { color: '#ef4444' }]}>{error}</Text>
+            <Text style={[styles.alertText, { color: '#ef4444' }]}>{tr(error)}</Text>
           </View>
         )}
 
@@ -278,7 +281,7 @@ export default function LoginScreen({ navigation, route }) {
           {/* Identifiant Input */}
           <View style={styles.inputGroup}>
             <Text style={[styles.inputLabel, { color: theme.textMain }]}>
-              Identifiant / Téléphone / Email
+              {tr('Identifiant / Téléphone / Email')}
             </Text>
             <View
               style={[
@@ -304,7 +307,7 @@ export default function LoginScreen({ navigation, route }) {
           {/* Mot de passe Input */}
           <View style={[styles.inputGroup, { marginTop: 14 }]}>
             <View style={styles.labelRow}>
-              <Text style={[styles.inputLabel, { color: theme.textMain }]}>Mot de passe</Text>
+              <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Mot de passe')}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setForgotSent(false);
@@ -369,7 +372,7 @@ export default function LoginScreen({ navigation, route }) {
               disabled={bioLoading}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`Se connecter avec l'${bioCapacite.libelle}`}
+              accessibilityLabel={tr('Se connecter avec l\'{0}', [tr(bioCapacite.libelle)])}
             >
               {bioLoading ? (
                 <ActivityIndicator color={theme.primary} />
@@ -378,9 +381,9 @@ export default function LoginScreen({ navigation, route }) {
                   <Ionicons name={bioCapacite.icone} size={24} color={theme.primary} />
                   <View>
                     <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 14 }}>
-                      Continuer en tant que {bioCompte.nom}
+                      {tr('Continuer en tant que')} {tr(bioCompte.nom)}
                     </Text>
-                    <Text style={{ color: theme.textSub, fontSize: 12 }}>Avec votre {bioCapacite.libelle}</Text>
+                    <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Avec votre')} {tr(bioCapacite.libelle)}</Text>
                   </View>
                 </>
               )}
@@ -390,7 +393,7 @@ export default function LoginScreen({ navigation, route }) {
           {/* Séparateur */}
           <View style={styles.dividerRow}>
             <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-            <Text style={[styles.dividerText, { color: theme.textSub }]}>OU</Text>
+            <Text style={[styles.dividerText, { color: theme.textSub }]}>{tr('OU')}</Text>
             <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
           </View>
 
@@ -417,15 +420,15 @@ export default function LoginScreen({ navigation, route }) {
         {/* Footer Link Inscription & Skip */}
         <View style={styles.footerSection}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: theme.textMuted, fontSize: 13 }}>Vous n'avez pas de compte ? </Text>
+            <Text style={{ color: theme.textMuted, fontSize: 13 }}>{tr('Vous n\'avez pas de compte ?')} </Text>
             <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-              <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 13 }}>S'inscrire</Text>
+              <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 13 }}>{tr('S\'inscrire')}</Text>
             </TouchableOpacity>
           </View>
 
           <TouchableOpacity onPress={handleSkip} style={{ marginTop: 14 }}>
             <Text style={{ color: theme.textSub, fontSize: 12, textAlign: 'center' }}>
-              Continuer sans compte (Mode Découverte) →
+              {tr('Continuer sans compte (Mode Découverte) →')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -436,7 +439,7 @@ export default function LoginScreen({ navigation, route }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Mot de passe oublié</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Mot de passe oublié')}</Text>
               <TouchableOpacity onPress={() => setShowForgot(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
@@ -447,8 +450,7 @@ export default function LoginScreen({ navigation, route }) {
                 <View style={{ alignItems: 'center', marginBottom: 12 }}>
                   <Ionicons name="logo-whatsapp" size={40} color="#25D366" />
                   <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 13, marginTop: 8 }}>
-                    Si un compte correspond, un code à 6 chiffres vient d’être envoyé par WhatsApp (ou SMS / email si
-                    votre numéro n’est pas encore vérifié).
+                    {tr('Si un compte correspond, un code à 6 chiffres vient d’être envoyé par WhatsApp (ou SMS / email si votre numéro n’est pas encore vérifié).')}
                   </Text>
                 </View>
                 <TextInput
@@ -464,14 +466,14 @@ export default function LoginScreen({ navigation, route }) {
                   autoComplete="sms-otp"
                   value={forgotCode}
                   onChangeText={setForgotCode}
-                  accessibilityLabel="Code à 6 chiffres"
+                  accessibilityLabel={tr('Code à 6 chiffres')}
                 />
                 <TextInput
                   style={[
                     styles.modalInput,
                     { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain, marginTop: 10 },
                   ]}
-                  placeholder="Nouveau mot de passe (8 caractères min.)"
+                  placeholder={tr('Nouveau mot de passe (8 caractères min.)')}
                   placeholderTextColor={theme.textSub}
                   secureTextEntry
                   autoCapitalize="none"
@@ -481,7 +483,7 @@ export default function LoginScreen({ navigation, route }) {
                   onChangeText={setForgotPassword}
                 />
                 {!!forgotError && (
-                  <Text style={{ color: '#ef4444', fontSize: 12, marginTop: 6 }}>{forgotError}</Text>
+                  <Text style={{ color: '#ef4444', fontSize: 12, marginTop: 6 }}>{tr(forgotError)}</Text>
                 )}
                 <TouchableOpacity
                   style={[styles.submitBtn, { backgroundColor: theme.primary, marginTop: 16 }]}
@@ -491,25 +493,24 @@ export default function LoginScreen({ navigation, route }) {
                   {forgotLoading ? (
                     <ActivityIndicator color="#ffffff" />
                   ) : (
-                    <Text style={styles.submitBtnText}>Changer mon mot de passe</Text>
+                    <Text style={styles.submitBtnText}>{tr('Changer mon mot de passe')}</Text>
                   )}
                 </TouchableOpacity>
                 <TouchableOpacity onPress={handleForgotPassword} disabled={forgotLoading} style={{ alignItems: 'center', marginTop: 12 }}>
-                  <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>Renvoyer un code</Text>
+                  <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>{tr('Renvoyer un code')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <View>
                 <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
-                  Entrez votre email, votre numéro de téléphone ou votre nom d’utilisateur. Vous recevrez un code de
-                  réinitialisation sur WhatsApp.
+                  {tr('Entrez votre email, votre numéro de téléphone ou votre nom d’utilisateur. Vous recevrez un code de réinitialisation sur WhatsApp.')}
                 </Text>
                 <TextInput
                   style={[
                     styles.modalInput,
                     { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                   ]}
-                  placeholder="Email, téléphone ou nom d’utilisateur"
+                  placeholder={tr('Email, téléphone ou nom d’utilisateur')}
                   placeholderTextColor={theme.textSub}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -517,7 +518,7 @@ export default function LoginScreen({ navigation, route }) {
                   onChangeText={setForgotEmail}
                 />
                 {!!forgotError && (
-                  <Text style={{ color: '#ef4444', fontSize: 12, marginTop: 6 }}>{forgotError}</Text>
+                  <Text style={{ color: '#ef4444', fontSize: 12, marginTop: 6 }}>{tr(forgotError)}</Text>
                 )}
                 <TouchableOpacity
                   style={[styles.submitBtn, { backgroundColor: theme.primary, marginTop: 16 }]}
@@ -527,7 +528,7 @@ export default function LoginScreen({ navigation, route }) {
                   {forgotLoading ? (
                     <ActivityIndicator color="#ffffff" />
                   ) : (
-                    <Text style={styles.submitBtnText}>Recevoir le code</Text>
+                    <Text style={styles.submitBtnText}>{tr('Recevoir le code')}</Text>
                   )}
                 </TouchableOpacity>
               </View>

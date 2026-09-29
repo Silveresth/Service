@@ -10,7 +10,7 @@ import { Bouton, Champ, Puces, erreurApi } from './ui';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
-import { useLangue } from '../i18n';
+import { useLangue, tr } from '../i18n';
 import { getCurrentPosition } from '../utils/geo';
 import { mettreEnAttente, erreurReseau } from '../services/fileAttente';
 import api from '../api/axios';
@@ -75,13 +75,13 @@ export default function ReservationRapide({ service, onClose, navigation }) {
     try {
       const res = await api.post('/reservations/reserver/', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       onClose();
-      showToast('Demande envoyée. L’artisan va vous écrire.', 'success');
+      showToast(tr('Demande envoyée. L’artisan va vous écrire.'), 'success');
       navigation.navigate('Chat', { reservationId: res.data?.id });
     } catch (err) {
       if (erreurReseau(err)) {
         await mettreEnAttente({ type: 'reservation', url: '/reservations/reserver/', donnees, fichiers, libelle: service.nom });
         onClose();
-        showToast('Pas de réseau : la demande partira dès le retour de la connexion.', 'info');
+        showToast(tr('Pas de réseau : la demande partira dès le retour de la connexion.'), 'info');
         return;
       }
       showToast(erreurApi(err), 'error');
@@ -102,16 +102,16 @@ export default function ReservationRapide({ service, onClose, navigation }) {
             <View style={{ flex: 1 }}>
               <Text style={[s.titre, { color: theme.textMain }]}>{t('rapide.titre')}</Text>
               <Text style={{ color: theme.textSub, fontSize: 13 }} numberOfLines={1}>
-                {service.nom}{artisan ? ` · ${artisan}` : ''}
+                {tr(service.nom)}{artisan ? ` · ${artisan}` : ''}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={[s.fermer, { backgroundColor: theme.surface }]} accessibilityLabel="Fermer">
+            <TouchableOpacity onPress={onClose} style={[s.fermer, { backgroundColor: theme.surface }]} accessibilityLabel={tr('Fermer')}>
               <Ionicons name="close" size={20} color={theme.textMain} />
             </TouchableOpacity>
           </View>
 
           <ScrollView contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
-            <Champ label={t('rapide.adresse')} value={adresse} onChangeText={setAdresse} placeholder="Quartier, repère…" />
+            <Champ label={t('rapide.adresse')} value={adresse} onChangeText={setAdresse} placeholder={tr('Quartier, repère…')} />
 
             <View style={[s.quand, { backgroundColor: theme.surface }]}>
               <Ionicons name="flash" size={18} color={theme.primary} />
@@ -127,7 +127,7 @@ export default function ReservationRapide({ service, onClose, navigation }) {
             </View>
 
             <NoteVocale uri={note} onChange={setNote} />
-            <Champ value={texte} onChangeText={setTexte} placeholder="Ou écrivez en quelques mots (facultatif)" multiline />
+            <Champ value={texte} onChangeText={setTexte} placeholder={tr('Ou écrivez en quelques mots (facultatif)')} multiline />
 
             <Text style={{ color: theme.textSub, fontSize: 12, textAlign: 'center' }}>{t('rapide.explication')}</Text>
             <Bouton titre={t('rapide.envoyer')} icone="send" onPress={envoyer} chargement={envoi} />

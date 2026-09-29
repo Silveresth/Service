@@ -9,6 +9,7 @@ import { getCurrentPosition, formatDistance } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 export default function MateriauxScreen({ navigation }) {
   const { theme } = useTheme();
@@ -46,14 +47,14 @@ export default function MateriauxScreen({ navigation }) {
   }, [charger]);
 
   return (
-    <Ecran navigation={navigation} titre="Matériaux">
+    <Ecran navigation={navigation} titre={tr('Matériaux')}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Bouton titre="Mes commandes" icone="receipt-outline" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => navigation.navigate('Commandes')} />
-        <Bouton titre="Ma boutique" icone="storefront-outline" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => navigation.navigate('MaBoutique')} />
+        <Bouton titre={tr('Mes commandes')} icone="receipt-outline" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => navigation.navigate('Commandes')} />
+        <Bouton titre={tr('Ma boutique')} icone="storefront-outline" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => navigation.navigate('MaBoutique')} />
       </View>
-      <Champ value={recherche} onChangeText={setRecherche} placeholder="Ciment, tuyau PVC, fer de 10…" returnKeyType="search" />
+      <Champ value={recherche} onChangeText={setRecherche} placeholder={tr('Ciment, tuyau PVC, fer de 10…')} returnKeyType="search" />
       <Puces
-        options={[{ valeur: 'produits', label: 'Produits', icone: 'pricetag' }, { valeur: 'boutiques', label: 'Quincailleries', icone: 'storefront' }]}
+        options={[{ valeur: 'produits', label: tr('Produits'), icone: 'pricetag' }, { valeur: 'boutiques', label: tr('Quincailleries'), icone: 'storefront' }]}
         valeur={vue}
         onChange={setVue}
       />
@@ -61,14 +62,14 @@ export default function MateriauxScreen({ navigation }) {
       {vue === 'produits' && (
         <>
           <Puces
-            options={[{ valeur: null, label: 'Tout' }, ...CATEGORIES_PRODUIT]}
+            options={[{ valeur: null, label: tr('Tout') }, ...CATEGORIES_PRODUIT]}
             valeur={categorie}
             onChange={setCategorie}
           />
           {produits === null ? (
             <Chargement />
           ) : !produits.length ? (
-            <Vide icone="hammer-outline" texte="Aucun produit trouvé. Les quincailleries de votre ville arrivent bientôt." />
+            <Vide icone="hammer-outline" texte={tr('Aucun produit trouvé. Les quincailleries de votre ville arrivent bientôt.')} />
           ) : (
             produits.map((p) => (
               <Carte key={p.id} onPress={() => navigation.navigate('Boutique', { id: p.boutique, produit: p.id })} style={{ flexDirection: 'row', gap: 12 }}>
@@ -80,9 +81,9 @@ export default function MateriauxScreen({ navigation }) {
                   </View>
                 )}
                 <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={{ color: theme.textMain, fontWeight: '800' }} numberOfLines={2}>{p.nom}</Text>
+                  <Text style={{ color: theme.textMain, fontWeight: '800' }} numberOfLines={2}>{tr(p.nom)}</Text>
                   <Text style={{ color: theme.primary, fontWeight: '900' }}>
-                    {fcfa(p.prix)} <Text style={{ color: theme.textSub, fontWeight: '600', fontSize: 12 }}>/ {p.unite_label}</Text>
+                    {fcfa(p.prix)} <Text style={{ color: theme.textSub, fontWeight: '600', fontSize: 12 }}>/ {tr(p.unite_label)}</Text>
                   </Text>
                   <Ligne icone="storefront-outline">
                     {p.boutique_nom}{p.distance_km != null ? ` · ${formatDistance(p.distance_km)}` : ''}
@@ -96,7 +97,7 @@ export default function MateriauxScreen({ navigation }) {
 
       {vue === 'boutiques' &&
         (!boutiques.length ? (
-          <Vide icone="storefront-outline" texte="Aucune quincaillerie inscrite près de vous pour le moment." />
+          <Vide icone="storefront-outline" texte={tr('Aucune quincaillerie inscrite près de vous pour le moment.')} />
         ) : (
           boutiques.map((b) => (
             <Carte key={b.id} onPress={() => navigation.navigate('Boutique', { id: b.id })}>
@@ -109,12 +110,12 @@ export default function MateriauxScreen({ navigation }) {
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.textMain, fontWeight: '800' }}>{b.nom}</Text>
+                  <Text style={{ color: theme.textMain, fontWeight: '800' }}>{tr(b.nom)}</Text>
                   <Text style={{ color: theme.textSub, fontSize: 12 }}>
-                    {b.nb_produits || 0} produit(s){b.distance_km != null ? ` · ${formatDistance(b.distance_km)}` : ''}
+                    {b.nb_produits || 0} {tr('produit(s)')}{b.distance_km != null ? ` · ${formatDistance(b.distance_km)}` : ''}
                   </Text>
                 </View>
-                {b.livraison_possible && <Ionicons name="bicycle" size={20} color={theme.primary} accessibilityLabel="Livraison possible" />}
+                {b.livraison_possible && <Ionicons name="bicycle" size={20} color={theme.primary} accessibilityLabel={tr('Livraison possible')} />}
               </View>
               <Ligne icone="location-outline">{b.adresse}{b.ville ? `, ${b.ville}` : ''}</Ligne>
             </Carte>

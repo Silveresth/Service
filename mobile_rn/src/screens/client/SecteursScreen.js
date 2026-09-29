@@ -13,6 +13,7 @@ import Header from '../../components/Header';
 import SkeletonList from '../../components/Skeleton';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 const SECTOR_COLORS = [
   '#10b981', '#0284c7', '#a855f7', '#f59e0b',
@@ -46,7 +47,7 @@ export default function SecteursScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Secteurs d'activité"
+        title={tr('Secteurs d\'activité')}
         showBack={true}
         navigation={navigation}
         onRefresh={loadData}
@@ -60,10 +61,10 @@ export default function SecteursScreen({ navigation }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.bannerTitle, { color: theme.textMain }]}>
-              {loading ? '...' : categories.length} secteurs disponibles
+              {loading ? '...' : categories.length} {tr('secteurs disponibles')}
             </Text>
             <Text style={[styles.bannerSub, { color: theme.textMuted }]}>
-              Trouvez rapidement un artisan par domaine de compétence au Togo
+              {tr('Trouvez rapidement un artisan par domaine de compétence au Togo')}
             </Text>
           </View>
         </View>
@@ -78,7 +79,7 @@ export default function SecteursScreen({ navigation }) {
           <Ionicons name="search" size={18} color={theme.textSub} style={{ marginRight: 8 }} />
           <TextInput
             style={[styles.searchInput, { color: theme.textMain }]}
-            placeholder="Rechercher un secteur (plomberie, électricité...)"
+            placeholder={tr('Rechercher un secteur (plomberie, électricité...)')}
             placeholderTextColor={theme.textSub}
             value={query}
             onChangeText={setQuery}
@@ -117,9 +118,9 @@ export default function SecteursScreen({ navigation }) {
                   </View>
 
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectorName, { color: theme.textMain }]}>{cat.nom}</Text>
+                    <Text style={[styles.sectorName, { color: theme.textMain }]}>{tr(cat.nom)}</Text>
                     <Text style={[styles.sectorDesc, { color: theme.textMuted }]} numberOfLines={2}>
-                      {cat.description || 'Prestations spécialisées avec artisans certifiés.'}
+                      {cat.description || tr('Prestations spécialisées avec artisans certifiés.')}
                     </Text>
                   </View>
 

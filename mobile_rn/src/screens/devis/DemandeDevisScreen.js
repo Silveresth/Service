@@ -13,6 +13,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 const MAX_PHOTOS = 3;
 
@@ -41,7 +42,7 @@ export default function DemandeDevisScreen({ navigation }) {
   const ajouterPhoto = async (camera) => {
     const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      showToast(camera ? 'Autorisez l’appareil photo.' : 'Autorisez l’accès aux photos.', 'warning');
+      showToast(camera ? tr('Autorisez l’appareil photo.') : tr('Autorisez l’accès aux photos.'), 'warning');
       return;
     }
     const options = { mediaTypes: ['images'], quality: 0.6, allowsMultipleSelection: !camera, selectionLimit: MAX_PHOTOS - photos.length };
@@ -54,9 +55,9 @@ export default function DemandeDevisScreen({ navigation }) {
       navigation.navigate('Login');
       return;
     }
-    if (!categorie) return showToast('Choisissez le type de travaux.', 'warning');
-    if (!photos.length) return showToast('Ajoutez au moins une photo du problème.', 'warning');
-    if (!position) return showToast('Activez la localisation pour trouver les artisans proches.', 'warning');
+    if (!categorie) return showToast(tr('Choisissez le type de travaux.'), 'warning');
+    if (!photos.length) return showToast(tr('Ajoutez au moins une photo du problème.'), 'warning');
+    if (!position) return showToast(tr('Activez la localisation pour trouver les artisans proches.'), 'warning');
     const fd = new FormData();
     fd.append('categorie', String(categorie));
     fd.append('description', description.trim());
@@ -68,7 +69,7 @@ export default function DemandeDevisScreen({ navigation }) {
     setEnvoi(true);
     try {
       await api.post('/devis/', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      showToast('Demande envoyée : les artisans proches vont proposer leur prix.', 'success');
+      showToast(tr('Demande envoyée : les artisans proches vont proposer leur prix.'), 'success');
       navigation.replace('MesDevis');
     } catch (err) {
       showToast(erreurApi(err), 'error');
@@ -78,15 +79,15 @@ export default function DemandeDevisScreen({ navigation }) {
   };
 
   return (
-    <Ecran navigation={navigation} titre="Devis en photos" bas={<Bouton titre="Recevoir des devis" icone="send" onPress={envoyer} chargement={envoi} />}>
+    <Ecran navigation={navigation} titre={tr('Devis en photos')} bas={<Bouton titre={tr('Recevoir des devis')} icone="send" onPress={envoyer} chargement={envoi} />}>
       <Carte style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Ionicons name="pricetags" size={26} color={theme.primary} />
         <Text style={{ color: theme.textMuted, flex: 1, fontSize: 13 }}>
-          Montrez le problème en photo. Les artisans proches vous envoient leur prix pendant 3 jours : vous choisissez le meilleur.
+          {tr('Montrez le problème en photo. Les artisans proches vous envoient leur prix pendant 3 jours : vous choisissez le meilleur.')}
         </Text>
       </Carte>
 
-      <Titre>1. Le type de travaux</Titre>
+      <Titre>{tr('1. Le type de travaux')}</Titre>
       <Puces
         options={categories.map((c) => ({ valeur: c.id, label: c.nom }))}
         valeur={categorie}
@@ -95,16 +96,16 @@ export default function DemandeDevisScreen({ navigation }) {
       {categorie ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <CategoryIcon nom={categories.find((c) => c.id === categorie)?.nom} size={16} color={theme.primary} />
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>Les artisans de ce métier à moins de 30 km seront prévenus.</Text>
+          <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Les artisans de ce métier à moins de 30 km seront prévenus.')}</Text>
         </View>
       ) : null}
 
-      <Titre sous={`${photos.length}/${MAX_PHOTOS}`}>2. Les photos du problème</Titre>
+      <Titre sous={`${photos.length}/${MAX_PHOTOS}`}>{tr('2. Les photos du problème')}</Titre>
       <View style={s.photos}>
         {photos.map((uri) => (
           <View key={uri}>
             <Image source={{ uri }} style={s.photo} />
-            <TouchableOpacity style={s.retirer} onPress={() => setPhotos((p) => p.filter((x) => x !== uri))} accessibilityLabel="Retirer la photo">
+            <TouchableOpacity style={s.retirer} onPress={() => setPhotos((p) => p.filter((x) => x !== uri))} accessibilityLabel={tr('Retirer la photo')}>
               <Ionicons name="close" size={14} color="#fff" />
             </TouchableOpacity>
           </View>
@@ -113,20 +114,20 @@ export default function DemandeDevisScreen({ navigation }) {
           <>
             <TouchableOpacity style={[s.photo, s.ajout, { borderColor: theme.border }]} onPress={() => ajouterPhoto(true)}>
               <Ionicons name="camera" size={26} color={theme.primary} />
-              <Text style={{ color: theme.textSub, fontSize: 11 }}>Prendre</Text>
+              <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Prendre')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[s.photo, s.ajout, { borderColor: theme.border }]} onPress={() => ajouterPhoto(false)}>
               <Ionicons name="images" size={26} color={theme.primary} />
-              <Text style={{ color: theme.textSub, fontSize: 11 }}>Galerie</Text>
+              <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Galerie')}</Text>
             </TouchableOpacity>
           </>
         )}
       </View>
 
-      <Titre>3. Expliquez (facultatif)</Titre>
+      <Titre>{tr('3. Expliquez (facultatif)')}</Titre>
       <NoteVocale uri={note} onChange={setNote} />
-      <Champ value={description} onChangeText={setDescription} placeholder="Ex. : fuite sous l’évier depuis hier" multiline />
-      <Champ label="Lieu" value={lieu} onChangeText={setLieu} placeholder="Quartier, repère…" />
+      <Champ value={description} onChangeText={setDescription} placeholder={tr('Ex. : fuite sous l’évier depuis hier')} multiline />
+      <Champ label={tr('Lieu')} value={lieu} onChangeText={setLieu} placeholder={tr('Quartier, repère…')} />
     </Ecran>
   );
 }

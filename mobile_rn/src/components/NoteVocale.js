@@ -13,6 +13,7 @@ import {
 } from 'expo-audio';
 import { useTheme } from '../context/ThemeContext';
 import { useNotification } from '../context/NotificationContext';
+import { tr } from '../i18n';
 
 const DUREE_MAX = 120; // secondes
 
@@ -36,7 +37,7 @@ export default function NoteVocale({ uri, onChange }) {
       setDuree(secondes);
       onChange(recorder.uri);
     } else {
-      showToast('Note trop courte : maintenez l’enregistrement au moins 1 seconde.', 'warning');
+      showToast(tr('Note trop courte : maintenez l’enregistrement au moins 1 seconde.'), 'warning');
     }
   };
 
@@ -53,14 +54,14 @@ export default function NoteVocale({ uri, onChange }) {
       }
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) {
-        showToast("Autorisez l'accès au microphone dans les paramètres.", 'warning');
+        showToast(tr('Autorisez l\'accès au microphone dans les paramètres.'), 'warning');
         return;
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch (e) {
-      showToast("Impossible d'enregistrer la note vocale.", 'error');
+      showToast(tr('Impossible d\'enregistrer la note vocale.'), 'error');
     }
   };
 
@@ -76,11 +77,11 @@ export default function NoteVocale({ uri, onChange }) {
   if (uri && !etat.isRecording) {
     return (
       <View style={[s.boite, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <TouchableOpacity onPress={ecouter} style={[s.rond, { backgroundColor: theme.primary }]} accessibilityLabel="Écouter la note vocale">
+        <TouchableOpacity onPress={ecouter} style={[s.rond, { backgroundColor: theme.primary }]} accessibilityLabel={tr('Écouter la note vocale')}>
           <Ionicons name={lecture.playing ? 'pause' : 'play'} size={20} color="#fff" />
         </TouchableOpacity>
-        <Text style={{ flex: 1, color: theme.textMain, fontWeight: '700' }}>Note vocale · {duree || 1} s</Text>
-        <TouchableOpacity onPress={() => onChange(null)} accessibilityLabel="Supprimer la note vocale" hitSlop={10}>
+        <Text style={{ flex: 1, color: theme.textMain, fontWeight: '700' }}>{tr('Note vocale ·')} {duree || 1} {tr('s')}</Text>
+        <TouchableOpacity onPress={() => onChange(null)} accessibilityLabel={tr('Supprimer la note vocale')} hitSlop={10}>
           <Ionicons name="trash-outline" size={20} color="#ef4444" />
         </TouchableOpacity>
       </View>
@@ -98,10 +99,10 @@ export default function NoteVocale({ uri, onChange }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: theme.textMain, fontWeight: '800' }}>
-          {etat.isRecording ? `Enregistrement… ${secondes} s (touchez pour arrêter)` : 'Expliquer par la voix'}
+          {etat.isRecording ? tr('Enregistrement… {0} s (touchez pour arrêter)', [secondes]) : tr('Expliquer par la voix')}
         </Text>
         {!etat.isRecording && (
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>Parlez dans votre langue, l’artisan écoutera.</Text>
+          <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Parlez dans votre langue, l’artisan écoutera.')}</Text>
         )}
       </View>
     </TouchableOpacity>

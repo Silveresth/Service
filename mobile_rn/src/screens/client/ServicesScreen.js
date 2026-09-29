@@ -20,6 +20,7 @@ import NearbyCard from '../../components/NearbyCard';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
 import ReservationRapide from '../../components/ReservationRapide';
 
+import { tr } from '../../i18n';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function ServicesScreen({ navigation, route }) {
@@ -118,7 +119,7 @@ export default function ServicesScreen({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title={route.params?.prestataireNom ? `Services · ${route.params.prestataireNom}` : 'Services'}
+        title={route.params?.prestataireNom ? tr('Services · {0}', [route.params.prestataireNom]) : tr('Services')}
         showBack={true}
         navigation={navigation}
         onRefresh={loadData}
@@ -136,7 +137,7 @@ export default function ServicesScreen({ navigation, route }) {
             <Ionicons name="search" size={18} color={theme.textSub} style={{ marginRight: 8 }} />
             <TextInput
               style={[styles.searchInput, { color: theme.textMain }]}
-              placeholder="Rechercher un service, artisan..."
+              placeholder={tr('Rechercher un service, artisan...')}
               placeholderTextColor={theme.textSub}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -155,7 +156,7 @@ export default function ServicesScreen({ navigation, route }) {
               onPress={() => setViewMode('proximite')}
               accessibilityRole="button"
               accessibilityState={{ selected: viewMode === 'proximite' }}
-              accessibilityLabel="Afficher les services à proximité"
+              accessibilityLabel={tr('Afficher les services à proximité')}
             >
               <Ionicons name="navigate" size={16} color={viewMode === 'proximite' ? '#ffffff' : theme.textSub} />
             </TouchableOpacity>
@@ -164,7 +165,7 @@ export default function ServicesScreen({ navigation, route }) {
               onPress={() => setViewMode('grid')}
               accessibilityRole="button"
               accessibilityState={{ selected: viewMode === 'grid' }}
-              accessibilityLabel="Afficher sous forme de cartes"
+              accessibilityLabel={tr('Afficher sous forme de cartes')}
             >
               <Ionicons name="grid" size={16} color={viewMode === 'grid' ? '#ffffff' : theme.textSub} />
             </TouchableOpacity>
@@ -196,7 +197,7 @@ export default function ServicesScreen({ navigation, route }) {
                 activeCategory === 'all' && { color: '#ffffff', fontWeight: '800' },
               ]}
             >
-              Tous
+              {tr('Tous')}
             </Text>
           </TouchableOpacity>
 
@@ -222,7 +223,7 @@ export default function ServicesScreen({ navigation, route }) {
                     isSelected && { color: '#ffffff', fontWeight: '800' },
                   ]}
                 >
-                  {c.nom}
+                  {tr(c.nom)}
                 </Text>
               </TouchableOpacity>
             );
@@ -233,8 +234,8 @@ export default function ServicesScreen({ navigation, route }) {
         <View style={styles.countRow}>
           <Text style={[styles.countText, { color: theme.textMain }]}>
             {loading
-              ? 'Chargement…'
-              : `${filteredServices.length} prestation${filteredServices.length > 1 ? 's' : ''}`}
+              ? tr('Chargement…')
+              : tr('{0} prestation{1}', [filteredServices.length, filteredServices.length > 1 ? 's' : ''])}
           </Text>
 
           {(searchQuery || activeCategory !== 'all') && (
@@ -246,7 +247,7 @@ export default function ServicesScreen({ navigation, route }) {
               }}
             >
               <Ionicons name="close-circle" size={14} color="#ef4444" />
-              <Text style={styles.clearBtnText}>Effacer filtres</Text>
+              <Text style={styles.clearBtnText}>{tr('Effacer filtres')}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -257,15 +258,15 @@ export default function ServicesScreen({ navigation, route }) {
             <Text style={{ color: theme.textSub, fontSize: 12, flex: 1 }} numberOfLines={1}>
               {userLocation
                 ? userLocation.ville
-                  ? `Triés par distance · autour de vous à ${userLocation.ville}`
-                  : 'Triés par distance depuis votre position'
-                : 'Activez la localisation pour trier par distance'}
+                  ? tr('Triés par distance · autour de vous à {0}', [userLocation.ville])
+                  : tr('Triés par distance depuis votre position')
+                : tr('Activez la localisation pour trier par distance')}
             </Text>
             {!userLocation && (
               <TouchableOpacity
                 onPress={() => getCurrentPosition({ withAddress: true }).then((pos) => pos && setUserLocation(pos))}
               >
-                <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '800' }}>Activer</Text>
+                <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '800' }}>{tr('Activer')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -280,9 +281,9 @@ export default function ServicesScreen({ navigation, route }) {
         {!loading && filteredServices.length === 0 && (
           <View style={styles.emptyContainer}>
             <Ionicons name="search-outline" size={44} color={theme.textSub} style={{ marginBottom: 10 }} />
-            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>Aucun résultat</Text>
+            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>{tr('Aucun résultat')}</Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
-              Essayez avec un autre mot-clé ou catégorie
+              {tr('Essayez avec un autre mot-clé ou catégorie')}
             </Text>
           </View>
         )}
@@ -316,18 +317,18 @@ export default function ServicesScreen({ navigation, route }) {
                     )}
                     {plan === 'prestige' && (
                       <View style={[styles.badge, { backgroundColor: '#f59e0b' }]}>
-                        <Text style={styles.badgeText}>PRESTIGE</Text>
+                        <Text style={styles.badgeText}>{tr('PRESTIGE')}</Text>
                       </View>
                     )}
                     {plan === 'pro' && (
                       <View style={[styles.badge, { backgroundColor: '#10b981' }]}>
-                        <Text style={styles.badgeText}>PRO</Text>
+                        <Text style={styles.badgeText}>{tr('PRO')}</Text>
                       </View>
                     )}
                   </View>
 
                   <Text style={[styles.gridTitle, { color: theme.textMain }]} numberOfLines={1}>
-                    {svc.nom || svc.titre}
+                    {svc.nom || tr(svc.titre)}
                   </Text>
 
                   <Text style={[styles.gridProvider, { color: theme.textMuted }]} numberOfLines={1}>
@@ -336,11 +337,11 @@ export default function ServicesScreen({ navigation, route }) {
 
                   <View style={styles.gridFooter}>
                     <Text style={[styles.gridPrice, { color: theme.primary }]}>
-                      {typeof svc.prix === 'number' ? `${Number(svc.prix).toLocaleString('fr-FR')} F` : (svc.prix || 'Devis')}
+                      {typeof svc.prix === 'number' ? tr('{0} F', [Number(svc.prix).toLocaleString('fr-FR')]) : (svc.prix || tr('Devis'))}
                     </Text>
                     <View style={styles.gridRating}>
                       <Ionicons name="star" size={11} color="#f59e0b" />
-                      <Text style={styles.gridRatingText}>{rating || 'Nouveau'}</Text>
+                      <Text style={styles.gridRatingText}>{rating || tr('Nouveau')}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>

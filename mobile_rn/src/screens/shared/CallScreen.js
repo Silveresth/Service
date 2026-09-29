@@ -7,6 +7,7 @@ import { AudioModule } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../../api/axios';
 
+import { tr } from '../../i18n';
 const DELAI_SANS_REPONSE_MS = 45000;
 
 // URL WebSocket de signalisation (même hôte que l'API)
@@ -133,7 +134,7 @@ export default function CallScreen({ navigation, route }) {
       if (!refuse) {
         const perm = await AudioModule.requestRecordingPermissionsAsync();
         if (!perm.granted) {
-          setErreur("Autorisez l'accès au micro pour passer l'appel.");
+          setErreur(tr('Autorisez l\'accès au micro pour passer l\'appel.'));
           setEtat('error');
           return;
         }
@@ -152,7 +153,7 @@ export default function CallScreen({ navigation, route }) {
         refuse,
       });
     } catch (e) {
-      setErreur(e.response?.data?.error || "Impossible de lancer l'appel.");
+      setErreur(e.response?.data?.error || tr('Impossible de lancer l\'appel.'));
       setEtat('error');
     }
   };
@@ -176,7 +177,7 @@ export default function CallScreen({ navigation, route }) {
     if (etat !== 'ringing' && etat !== 'incoming') return undefined;
     const t = setTimeout(() => {
       webRef.current?.injectJavaScript('window.hangup && window.hangup(); true;');
-      setErreur('Pas de réponse.');
+      setErreur(tr('Pas de réponse.'));
       setEtat('ended');
     }, DELAI_SANS_REPONSE_MS);
     return () => clearTimeout(t);
@@ -248,7 +249,7 @@ export default function CallScreen({ navigation, route }) {
     <View style={[styles.container, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 40 }]}>
       <View style={styles.badge}>
         <Ionicons name="lock-closed" size={12} color="#10b981" />
-        <Text style={styles.badgeText}>APPEL INTERNE CHIFFRÉ</Text>
+        <Text style={styles.badgeText}>{tr('APPEL INTERNE CHIFFRÉ')}</Text>
       </View>
 
       <View style={{ alignItems: 'center' }}>
@@ -256,11 +257,11 @@ export default function CallScreen({ navigation, route }) {
           <Ionicons name="person" size={54} color="#ffffff" />
         </View>
         <Text style={styles.nom} numberOfLines={1}>
-          {nom}
+          {tr(nom)}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
           {['preparing', 'connecting', 'ringing', 'reconnecting'].includes(etat) && <ActivityIndicator size="small" color="#94a3b8" />}
-          <Text style={[styles.etat, etat === 'error' && { color: '#f87171' }]}>{libelle}</Text>
+          <Text style={[styles.etat, etat === 'error' && { color: '#f87171' }]}>{tr(libelle)}</Text>
         </View>
       </View>
 
@@ -269,21 +270,21 @@ export default function CallScreen({ navigation, route }) {
           <TouchableOpacity
             style={[styles.roundBtn, { backgroundColor: '#ef4444' }]}
             onPress={() => demarrer({ refuse: true })}
-            accessibilityLabel="Refuser l'appel"
+            accessibilityLabel={tr('Refuser l\'appel')}
           >
             <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.roundBtn, { backgroundColor: '#10b981' }]}
             onPress={() => demarrer()}
-            accessibilityLabel="Répondre"
+            accessibilityLabel={tr('Répondre')}
           >
             <Ionicons name="call" size={30} color="#fff" />
           </TouchableOpacity>
         </View>
       ) : etat === 'ended' || etat === 'error' ? (
         <View style={styles.controls}>
-          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#334155' }]} onPress={fermer} accessibilityLabel="Fermer">
+          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#334155' }]} onPress={fermer} accessibilityLabel={tr('Fermer')}>
             <Ionicons name="close" size={30} color="#fff" />
           </TouchableOpacity>
         </View>
@@ -292,11 +293,11 @@ export default function CallScreen({ navigation, route }) {
           <TouchableOpacity
             style={[styles.smallBtn, muted && { backgroundColor: '#f8fafc' }]}
             onPress={basculerMicro}
-            accessibilityLabel={muted ? 'Réactiver le micro' : 'Couper le micro'}
+            accessibilityLabel={muted ? tr('Réactiver le micro') : tr('Couper le micro')}
           >
             <Ionicons name={muted ? 'mic-off' : 'mic'} size={24} color={muted ? '#0f172a' : '#fff'} />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#ef4444' }]} onPress={raccrocher} accessibilityLabel="Raccrocher">
+          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#ef4444' }]} onPress={raccrocher} accessibilityLabel={tr('Raccrocher')}>
             <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
           </TouchableOpacity>
         </View>

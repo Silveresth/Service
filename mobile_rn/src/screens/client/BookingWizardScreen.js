@@ -29,6 +29,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 
+import { tr } from '../../i18n';
 
 const PROBLEMS_BY_CATEGORY = {
   plomberie: ['Fuite d\'eau', 'Robinet cassé', 'WC bouché', 'Chauffe-eau HS', 'Canalisation bouchée', 'Tuyau éclaté', 'Pression d\'eau faible'],
@@ -122,11 +123,11 @@ export default function BookingWizardScreen({ navigation, route }) {
     try {
       const pos = await getCurrentPosition();
       if (!pos) {
-        showToast('Localisation indisponible. Déplacez le marqueur sur la carte.', 'warning');
+        showToast(tr('Localisation indisponible. Déplacez le marqueur sur la carte.'), 'warning');
         return;
       }
       await handleMapSelect(pos);
-      showToast('Position GPS détectée avec succès !', 'success');
+      showToast(tr('Position GPS détectée avec succès !'), 'success');
     } finally {
       setGpsLoading(false);
     }
@@ -136,7 +137,7 @@ export default function BookingWizardScreen({ navigation, route }) {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        showToast('Permission d’accès aux photos requise.', 'warning');
+        showToast(tr('Permission d’accès aux photos requise.'), 'warning');
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -147,10 +148,10 @@ export default function BookingWizardScreen({ navigation, route }) {
 
       if (!res.canceled && res.assets) {
         setPhotos((prev) => [...prev, ...res.assets].slice(0, 5));
-        showToast(`${res.assets.length} photo(s) ajoutée(s)`, 'success');
+        showToast(tr('{0} photo(s) ajoutée(s)', [res.assets.length]), 'success');
       }
     } catch (e) {
-      showToast('Erreur lors de la sélection des photos.', 'error');
+      showToast(tr('Erreur lors de la sélection des photos.'), 'error');
     }
   };
 
@@ -158,7 +159,7 @@ export default function BookingWizardScreen({ navigation, route }) {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        showToast('Permission caméra requise.', 'warning');
+        showToast(tr('Permission caméra requise.'), 'warning');
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
@@ -167,10 +168,10 @@ export default function BookingWizardScreen({ navigation, route }) {
 
       if (!res.canceled && res.assets && res.assets[0]) {
         setPhotos((prev) => [...prev, res.assets[0]].slice(0, 5));
-        showToast('Photo capturée avec succès', 'success');
+        showToast(tr('Photo capturée avec succès'), 'success');
       }
     } catch (e) {
-      showToast('Erreur lors de la capture photo.', 'error');
+      showToast(tr('Erreur lors de la capture photo.'), 'error');
     }
   };
 
@@ -184,17 +185,17 @@ export default function BookingWizardScreen({ navigation, route }) {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        showToast(fromCamera ? 'Permission caméra requise.' : 'Permission d’accès aux vidéos requise.', 'warning');
+        showToast(fromCamera ? tr('Permission caméra requise.') : tr('Permission d’accès aux vidéos requise.'), 'warning');
         return;
       }
       const opts = { mediaTypes: ['videos'], videoMaxDuration: 30, quality: 0.7 };
       const res = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
       if (!res.canceled && res.assets?.[0]) {
         setVideo(res.assets[0]);
-        showToast('Vidéo ajoutée', 'success');
+        showToast(tr('Vidéo ajoutée'), 'success');
       }
     } catch (e) {
-      showToast('Erreur lors de la sélection de la vidéo.', 'error');
+      showToast(tr('Erreur lors de la sélection de la vidéo.'), 'error');
     }
   };
 
@@ -208,15 +209,15 @@ export default function BookingWizardScreen({ navigation, route }) {
         if (recorder.uri && secs >= 1) {
           setVoiceUri(recorder.uri);
           setVoiceDuration(secs);
-          showToast(`Note vocale enregistrée (${secs}s)`, 'success');
+          showToast(tr('Note vocale enregistrée ({0}s)', [secs]), 'success');
         } else {
-          showToast('Enregistrement trop court.', 'warning');
+          showToast(tr('Enregistrement trop court.'), 'warning');
         }
         return;
       }
       const perm = await AudioModule.requestRecordingPermissionsAsync();
       if (!perm.granted) {
-        showToast("Autorisez l'accès au microphone dans les paramètres de l'application.", 'warning');
+        showToast(tr('Autorisez l\'accès au microphone dans les paramètres de l\'application.'), 'warning');
         return;
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
@@ -225,30 +226,30 @@ export default function BookingWizardScreen({ navigation, route }) {
       setVoiceUri(null);
       setVoiceDuration(0);
     } catch (e) {
-      showToast("Le microphone n'est pas disponible.", 'error');
+      showToast(tr('Le microphone n\'est pas disponible.'), 'error');
     }
   };
 
   const handleNext = () => {
     setErrorMsg('');
     if (step === 1 && typeDemande === 'planifiee' && (!dateIntervention || !heureIntervention)) {
-      setErrorMsg("Spécifiez la date et l'heure.");
+      setErrorMsg(tr('Spécifiez la date et l\'heure.'));
       return;
     }
     if (step === 1 && typeDemande === 'planifiee' && Number.isNaN(new Date(`${dateIntervention}T${heureIntervention}:00`).getTime())) {
-      setErrorMsg('Date ou heure invalide (format AAAA-MM-JJ et HH:MM).');
+      setErrorMsg(tr('Date ou heure invalide (format AAAA-MM-JJ et HH:MM).'));
       return;
     }
     if (step === 2 && !description.trim() && selectedProblems.length === 0) {
-      setErrorMsg('Veuillez sélectionner ou décrire le problème rencontré.');
+      setErrorMsg(tr('Veuillez sélectionner ou décrire le problème rencontré.'));
       return;
     }
     if (step === 3 && !seDeplacer && !lieu.trim()) {
-      setErrorMsg("Veuillez indiquer l'adresse d'intervention.");
+      setErrorMsg(tr('Veuillez indiquer l\'adresse d\'intervention.'));
       return;
     }
     if (step === 4 && isRecording) {
-      setErrorMsg("Arrêtez d'abord l'enregistrement vocal.");
+      setErrorMsg(tr('Arrêtez d\'abord l\'enregistrement vocal.'));
       return;
     }
     if (step < 5) {
@@ -260,7 +261,7 @@ export default function BookingWizardScreen({ navigation, route }) {
 
   const handleSubmitBooking = async () => {
     if (!user) {
-      showToast('Veuillez vous connecter pour confirmer la réservation', 'info');
+      showToast(tr('Veuillez vous connecter pour confirmer la réservation'), 'info');
       navigation.navigate('Login');
       return;
     }
@@ -270,7 +271,7 @@ export default function BookingWizardScreen({ navigation, route }) {
 
     const targetServiceId = service?.id || serviceId;
     if (!targetServiceId) {
-      setErrorMsg('Service introuvable. Revenez à la fiche du service.');
+      setErrorMsg(tr('Service introuvable. Revenez à la fiche du service.'));
       setSubmitting(false);
       return;
     }
@@ -308,8 +309,8 @@ export default function BookingWizardScreen({ navigation, route }) {
       await api.post('/reservations/reserver/', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 
       await showAlert(
-        'Votre demande a été enregistrée. Le prestataire va la consulter et vous confirmer dans les plus brefs délais.',
-        'Demande envoyée ! '
+        tr('Votre demande a été enregistrée. Le prestataire va la consulter et vous confirmer dans les plus brefs délais.'),
+        tr('Demande envoyée !')
       );
       navigation.navigate('Reservations');
     } catch (err) {
@@ -322,7 +323,7 @@ export default function BookingWizardScreen({ navigation, route }) {
       const low = String(msg).toLowerCase();
       const isLimit = ['limit', 'quota', 'abonne', 'pack'].some((k) => low.includes(k));
       if ((err.response?.status === 403 || err.response?.status === 400) && isLimit) {
-        await showAlert(`${msg}\n\nPassez à la Formule Plus pour des réservations illimitées.`, 'Limite atteinte ');
+        await showAlert(tr('{0}\n\nPassez à la Formule Plus pour des réservations illimitées.', [msg]), tr('Limite atteinte'));
         navigation.navigate('AbonnementClient');
         return;
       }
@@ -336,7 +337,7 @@ export default function BookingWizardScreen({ navigation, route }) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={{ color: theme.textMuted, marginTop: 12 }}>Chargement du service…</Text>
+        <Text style={{ color: theme.textMuted, marginTop: 12 }}>{tr('Chargement du service…')}</Text>
       </View>
     );
   }
@@ -346,7 +347,7 @@ export default function BookingWizardScreen({ navigation, route }) {
       style={{ flex: 1, backgroundColor: theme.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Header title="Réserver une prestation" showBack={true} navigation={navigation} />
+      <Header title={tr('Réserver une prestation')} showBack={true} navigation={navigation} />
 
       <ScrollView
         contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + 100 }]}
@@ -356,19 +357,19 @@ export default function BookingWizardScreen({ navigation, route }) {
         <View style={styles.stepHeader}>
           <View>
             <Text style={[styles.stepTitle, { color: theme.textMain }]}>
-              {step === 1 && '1. Type & Date d’intervention'}
-              {step === 2 && '2. Détails du problème'}
-              {step === 3 && '3. Localisation & Adresse'}
-              {step === 4 && '4. Photos & Médias du problème'}
-              {step === 5 && '5. Mode de paiement & Validation'}
+              {step === 1 && tr('1. Type & Date d’intervention')}
+              {step === 2 && tr('2. Détails du problème')}
+              {step === 3 && tr('3. Localisation & Adresse')}
+              {step === 4 && tr('4. Photos & Médias du problème')}
+              {step === 5 && tr('5. Mode de paiement & Validation')}
             </Text>
             <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2 }}>
-              {service?.nom || service?.titre || 'Service sélectionné'}
+              {service?.nom || service?.titre || tr('Service sélectionné')}
             </Text>
           </View>
 
           <View style={[styles.stepPill, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.stepBadge, { color: theme.primary }]}>Étape {step} / 5</Text>
+            <Text style={[styles.stepBadge, { color: theme.primary }]}>{tr('Étape')} {step} / 5</Text>
           </View>
         </View>
 
@@ -393,7 +394,7 @@ export default function BookingWizardScreen({ navigation, route }) {
           <View style={[styles.errorBox, { backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}>
             <Ionicons name="alert-circle" size={18} color="#ef4444" />
             <Text style={{ color: '#ef4444', fontSize: 13, fontWeight: '600', flex: 1 }}>
-              {errorMsg}
+              {tr(errorMsg)}
             </Text>
           </View>
         )}
@@ -404,7 +405,7 @@ export default function BookingWizardScreen({ navigation, route }) {
         {step === 1 && (
           <View style={{ gap: 14 }}>
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Type d'intervention</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Type d\'intervention')}</Text>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
                 <TouchableOpacity
                   style={[
@@ -428,10 +429,10 @@ export default function BookingWizardScreen({ navigation, route }) {
                       { color: typeDemande === 'urgente' ? theme.primary : theme.textMain },
                     ]}
                   >
-                    Dépannage Urgent
+                    {tr('Dépannage Urgent')}
                   </Text>
                   <Text style={[styles.typeChoiceSub, { color: theme.textSub }]}>
-                    Artisan disponible immédiatement
+                    {tr('Artisan disponible immédiatement')}
                   </Text>
                 </TouchableOpacity>
 
@@ -457,10 +458,10 @@ export default function BookingWizardScreen({ navigation, route }) {
                       { color: typeDemande === 'planifiee' ? theme.primary : theme.textMain },
                     ]}
                   >
-                    Sur Rendez-vous
+                    {tr('Sur Rendez-vous')}
                   </Text>
                   <Text style={[styles.typeChoiceSub, { color: theme.textSub }]}>
-                    Planifiez la date & l'heure
+                    {tr('Planifiez la date & l\'heure')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -469,10 +470,10 @@ export default function BookingWizardScreen({ navigation, route }) {
             {/* Date & Heure (uniquement pour une demande planifiée) */}
             {typeDemande === 'planifiee' && (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Date et Heure souhaitées</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Date et Heure souhaitées')}</Text>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
                 <View style={{ flex: 1.5 }}>
-                  <Text style={[styles.inputLabel, { color: theme.textSub }]}>Date (AAAA-MM-JJ)</Text>
+                  <Text style={[styles.inputLabel, { color: theme.textSub }]}>{tr('Date (AAAA-MM-JJ)')}</Text>
                   <TextInput
                     style={[
                       styles.inputBox,
@@ -486,7 +487,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.inputLabel, { color: theme.textSub }]}>Heure</Text>
+                  <Text style={[styles.inputLabel, { color: theme.textSub }]}>{tr('Heure')}</Text>
                   <TextInput
                     style={[
                       styles.inputBox,
@@ -511,7 +512,7 @@ export default function BookingWizardScreen({ navigation, route }) {
           <View style={{ gap: 14 }}>
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>
-                Sélectionnez le(s) problème(s) rencontré(s) :
+                {tr('Sélectionnez le(s) problème(s) rencontré(s) :')}
               </Text>
               <View style={styles.problemsGrid}>
                 {problemOptions.map((prob) => {
@@ -546,13 +547,13 @@ export default function BookingWizardScreen({ navigation, route }) {
             </View>
 
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Description détaillée</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Description détaillée')}</Text>
               <TextInput
                 style={[
                   styles.textArea,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Décrivez précisément ce qui ne va pas (symptômes, pièces, marque)..."
+                placeholder={tr('Décrivez précisément ce qui ne va pas (symptômes, pièces, marque)...')}
                 placeholderTextColor={theme.textSub}
                 multiline
                 numberOfLines={4}
@@ -569,7 +570,7 @@ export default function BookingWizardScreen({ navigation, route }) {
         {step === 3 && (
           <View style={{ gap: 14 }}>
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Lieu de la prestation</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Lieu de la prestation')}</Text>
 
               {!seDeplacer ? (
                 <>
@@ -582,7 +583,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                   >
                     <Ionicons name="navigate" size={18} color={theme.primary} />
                     <Text style={[styles.gpsAutoText, { color: theme.primary }]}>
-                      {gpsLoading ? 'Localisation en cours...' : 'Utiliser ma position GPS actuelle'}
+                      {gpsLoading ? tr('Localisation en cours...') : tr('Utiliser ma position GPS actuelle')}
                     </Text>
                   </TouchableOpacity>
 
@@ -596,18 +597,18 @@ export default function BookingWizardScreen({ navigation, route }) {
                     style={{ marginTop: 12 }}
                   />
                   <Text style={{ color: theme.textSub, fontSize: 11, textAlign: 'center', marginTop: 6 }}>
-                    Touchez la carte ou déplacez le marqueur pour préciser le lieu d'intervention
+                    {tr('Touchez la carte ou déplacez le marqueur pour préciser le lieu d\'intervention')}
                   </Text>
 
                   <Text style={[styles.inputLabel, { color: theme.textSub, marginTop: 14 }]}>
-                    Adresse / Quartier *
+                    {tr('Adresse / Quartier *')}
                   </Text>
                   <TextInput
                     style={[
                       styles.inputBox,
                       { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                     ]}
-                    placeholder="Ex: Tokoin Ramco, en face de la pharmacie"
+                    placeholder={tr('Ex: Tokoin Ramco, en face de la pharmacie')}
                     placeholderTextColor={theme.textSub}
                     value={lieu}
                     onChangeText={setLieu}
@@ -617,20 +618,20 @@ export default function BookingWizardScreen({ navigation, route }) {
                 <View style={[styles.errorBox, { backgroundColor: 'rgba(16,185,129,0.1)', marginTop: 12, marginBottom: 0 }]}>
                   <Ionicons name="information-circle" size={18} color="#10b981" />
                   <Text style={{ color: '#10b981', fontSize: 12, fontWeight: '600', flex: 1 }}>
-                    Le prestataire vous communiquera son adresse après confirmation.
+                    {tr('Le prestataire vous communiquera son adresse après confirmation.')}
                   </Text>
                 </View>
               )}
 
               <Text style={[styles.inputLabel, { color: theme.textSub, marginTop: 12 }]}>
-                Précisions de repérage (Porte, étage, point de repère)
+                {tr('Précisions de repérage (Porte, étage, point de repère)')}
               </Text>
               <TextInput
                 style={[
                   styles.inputBox,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Ex: Maison blanche à portail noir"
+                placeholder={tr('Ex: Maison blanche à portail noir')}
                 placeholderTextColor={theme.textSub}
                 value={precisionsLieu}
                 onChangeText={setPrecisionsLieu}
@@ -648,7 +649,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                   color={seDeplacer ? theme.primary : theme.textSub}
                 />
                 <Text style={{ color: theme.textMain, fontSize: 13, flex: 1 }}>
-                  Je me déplace directement à l'atelier de l'artisan
+                  {tr('Je me déplace directement à l\'atelier de l\'artisan')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -662,10 +663,10 @@ export default function BookingWizardScreen({ navigation, route }) {
           <View style={{ gap: 14 }}>
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>
-                Photos et Justificatifs du problème
+                {tr('Photos et Justificatifs du problème')}
               </Text>
               <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2, marginBottom: 14 }}>
-                Ajoutez des photos de l'équipement ou de la panne pour aider l'artisan à préparer le bon matériel.
+                {tr('Ajoutez des photos de l\'équipement ou de la panne pour aider l\'artisan à préparer le bon matériel.')}
               </Text>
 
               {/* Action Buttons for Media */}
@@ -676,7 +677,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                   activeOpacity={0.8}
                 >
                   <Ionicons name="camera" size={20} color={theme.primary} />
-                  <Text style={[styles.mediaActionText, { color: theme.textMain }]}>Prendre photo</Text>
+                  <Text style={[styles.mediaActionText, { color: theme.textMain }]}>{tr('Prendre photo')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -685,7 +686,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                   activeOpacity={0.8}
                 >
                   <Ionicons name="images" size={20} color={theme.primary} />
-                  <Text style={[styles.mediaActionText, { color: theme.textMain }]}>Galerie photos</Text>
+                  <Text style={[styles.mediaActionText, { color: theme.textMain }]}>{tr('Galerie photos')}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -693,7 +694,7 @@ export default function BookingWizardScreen({ navigation, route }) {
               {photos.length > 0 && (
                 <View style={{ marginTop: 16 }}>
                   <Text style={[styles.inputLabel, { color: photos.length >= 5 ? '#ef4444' : theme.textSub, marginBottom: 8 }]}>
-                    {photos.length}/5 photos sélectionnées :
+                    {photos.length}{tr('/5 photos sélectionnées :')}
                   </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
                     {photos.map((p, idx) => (
@@ -714,16 +715,16 @@ export default function BookingWizardScreen({ navigation, route }) {
 
             {/* Vidéo */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Vidéo du problème</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Vidéo du problème')}</Text>
               <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2, marginBottom: 12 }}>
-                Une vidéo de 30s max pour mieux expliquer le problème.
+                {tr('Une vidéo de 30s max pour mieux expliquer le problème.')}
               </Text>
               {video ? (
                 <View style={[styles.voiceRecordBtn, { backgroundColor: 'rgba(16,185,129,0.08)', borderColor: 'rgba(16,185,129,0.3)' }]}>
                   <Ionicons name="film" size={22} color="#10b981" />
                   <Text style={[styles.voiceRecordText, { color: theme.textMain }]} numberOfLines={1}>
-                    {video.fileName || 'Vidéo sélectionnée'}
-                    {video.duration ? ` (${Math.round(video.duration / 1000)}s)` : ''}
+                    {video.fileName || tr('Vidéo sélectionnée')}
+                    {video.duration ? tr('({0}s)', [Math.round(video.duration / 1000)]) : ''}
                   </Text>
                   <TouchableOpacity onPress={() => setVideo(null)}>
                     <Ionicons name="close-circle" size={22} color="#ef4444" />
@@ -737,7 +738,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                     activeOpacity={0.8}
                   >
                     <Ionicons name="videocam" size={20} color="#3b82f6" />
-                    <Text style={[styles.mediaActionText, { color: theme.textMain }]}>Filmer</Text>
+                    <Text style={[styles.mediaActionText, { color: theme.textMain }]}>{tr('Filmer')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.mediaActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
@@ -745,7 +746,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                     activeOpacity={0.8}
                   >
                     <Ionicons name="film" size={20} color="#3b82f6" />
-                    <Text style={[styles.mediaActionText, { color: theme.textMain }]}>Galerie vidéos</Text>
+                    <Text style={[styles.mediaActionText, { color: theme.textMain }]}>{tr('Galerie vidéos')}</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -753,9 +754,9 @@ export default function BookingWizardScreen({ navigation, route }) {
 
             {/* Note Vocale Option */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Note vocale explicative</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Note vocale explicative')}</Text>
               <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2, marginBottom: 12 }}>
-                Vous pouvez expliquer le problème à voix haute en quelques secondes.
+                {tr('Vous pouvez expliquer le problème à voix haute en quelques secondes.')}
               </Text>
 
               <TouchableOpacity
@@ -781,10 +782,10 @@ export default function BookingWizardScreen({ navigation, route }) {
                   ]}
                 >
                   {isRecording
-                    ? `Enregistrement... ${Math.floor((recorderState.durationMillis || 0) / 1000)}s (Appuyer pour arrêter)`
+                    ? tr('Enregistrement... {0}s (Appuyer pour arrêter)', [Math.floor((recorderState.durationMillis || 0) / 1000)])
                     : voiceUri
-                    ? `Note vocale enregistrée (${voiceDuration}s) - Réenregistrer`
-                    : 'Enregistrer une note vocale'}
+                    ? tr('Note vocale enregistrée ({0}s) - Réenregistrer', [voiceDuration])
+                    : tr('Enregistrer une note vocale')}
                 </Text>
               </TouchableOpacity>
               {!!voiceUri && !isRecording && (
@@ -796,7 +797,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                   }}
                 >
                   <Ionicons name="trash-outline" size={14} color="#ef4444" />
-                  <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '700' }}>Supprimer la note</Text>
+                  <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '700' }}>{tr('Supprimer la note')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -810,57 +811,57 @@ export default function BookingWizardScreen({ navigation, route }) {
           <View style={{ gap: 14 }}>
             {/* Summary Box */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Récapitulatif de votre demande</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Récapitulatif de votre demande')}</Text>
 
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
-                <Text style={{ color: theme.textSub, fontSize: 13 }}>Prestation</Text>
+                <Text style={{ color: theme.textSub, fontSize: 13 }}>{tr('Prestation')}</Text>
                 <Text style={[styles.summaryVal, { color: theme.textMain }]}>
-                  {service?.nom || service?.titre || 'Dépannage'}
+                  {service?.nom || service?.titre || tr('Dépannage')}
                 </Text>
               </View>
 
 
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
-                <Text style={{ color: theme.textSub, fontSize: 13 }}>Type</Text>
+                <Text style={{ color: theme.textSub, fontSize: 13 }}>{tr('Type')}</Text>
                 <Text style={[styles.summaryVal, { color: theme.textMain }]}>
-                  {typeDemande === 'urgente' ? 'Urgente' : `Planifiée — ${dateIntervention} à ${heureIntervention}`}
+                  {typeDemande === 'urgente' ? tr('Urgente') : tr('Planifiée — {0} à {1}', [dateIntervention, heureIntervention])}
                 </Text>
               </View>
 
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
-                <Text style={{ color: theme.textSub, fontSize: 13 }}>Problèmes</Text>
+                <Text style={{ color: theme.textSub, fontSize: 13 }}>{tr('Problèmes')}</Text>
                 <Text style={[styles.summaryVal, { color: theme.textMain }]} numberOfLines={2}>
-                  {selectedProblems.length > 0 ? selectedProblems.join(', ') : 'Description libre'}
+                  {selectedProblems.length > 0 ? selectedProblems.join(', ') : tr('Description libre')}
                 </Text>
               </View>
 
               <View style={[styles.summaryRow, { borderBottomColor: theme.border }]}>
-                <Text style={{ color: theme.textSub, fontSize: 13 }}>Lieu</Text>
+                <Text style={{ color: theme.textSub, fontSize: 13 }}>{tr('Lieu')}</Text>
                 <Text style={[styles.summaryVal, { color: theme.textMain }]} numberOfLines={2}>
-                  {seDeplacer ? 'Déplacement chez le prestataire' : lieu}
+                  {seDeplacer ? tr('Déplacement chez le prestataire') : lieu}
                 </Text>
               </View>
 
               <View style={styles.summaryRow}>
-                <Text style={{ color: theme.textSub, fontSize: 13 }}>Fichiers joints</Text>
+                <Text style={{ color: theme.textSub, fontSize: 13 }}>{tr('Fichiers joints')}</Text>
                 <Text style={[styles.summaryVal, { color: theme.primary }]}>
-                  {photos.length} photo(s){video ? ', 1 vidéo' : ''}{voiceUri ? ', note vocale' : ''}
+                  {photos.length} {tr('photo(s)')}{video ? tr(', 1 vidéo') : ''}{voiceUri ? tr(', note vocale') : ''}
                 </Text>
               </View>
             </View>
 
             {/* Mode de Paiement */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Moyen de paiement</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Moyen de paiement')}</Text>
               <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2, marginBottom: 12 }}>
-                Paiement protégé : l’artisan est payé une fois le travail terminé
+                {tr('Paiement protégé : l’artisan est payé une fois le travail terminé')}
               </Text>
 
               <View style={{ gap: 10 }}>
                 {[
-                  { id: 'TMoney', label: 'T-Money (Mixte / Mobile)', icon: 'phone-portrait' },
-                  { id: 'Flooz', label: 'Moov Flooz', icon: 'phone-portrait' },
-                  { id: 'Cash', label: 'Espèces (paiement en main propre)', icon: 'cash' },
+                  { id: 'TMoney', label: tr('T-Money (Mixte / Mobile)'), icon: 'phone-portrait' },
+                  { id: 'Flooz', label: tr('Moov Flooz'), icon: 'phone-portrait' },
+                  { id: 'Cash', label: tr('Espèces (paiement en main propre)'), icon: 'cash' },
                 ].map((m) => {
                   const isSelected = moyenPaiement === m.id;
                   return (
@@ -885,7 +886,7 @@ export default function BookingWizardScreen({ navigation, route }) {
                           { color: theme.textMain, fontWeight: isSelected ? '800' : '600' },
                         ]}
                       >
-                        {m.label}
+                        {tr(m.label)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -904,7 +905,7 @@ export default function BookingWizardScreen({ navigation, route }) {
               activeOpacity={0.8}
             >
               <Ionicons name="arrow-back" size={18} color={theme.textMain} />
-              <Text style={[styles.prevBtnText, { color: theme.textMain }]}>Retour</Text>
+              <Text style={[styles.prevBtnText, { color: theme.textMain }]}>{tr('Retour')}</Text>
             </TouchableOpacity>
           )}
 
@@ -919,7 +920,7 @@ export default function BookingWizardScreen({ navigation, route }) {
             ) : (
               <>
                 <Text style={styles.nextBtnText}>
-                  {step === 5 ? 'Confirmer la réservation' : 'Continuer'}
+                  {step === 5 ? tr('Confirmer la réservation') : tr('Continuer')}
                 </Text>
                 {step < 5 && <Ionicons name="arrow-forward" size={18} color="#ffffff" />}
               </>

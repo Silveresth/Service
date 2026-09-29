@@ -20,6 +20,7 @@ import { getCurrentPosition, formatDistance } from '../../utils/geo';
 import api from '../../api/axios';
 import RangeSlider from '../../components/RangeSlider';
 import { CategoryIcon } from '../../utils/categories';
+import { tr } from '../../i18n';
 
 export default function SmartMatchScreen({ navigation }) {
   const { theme } = useTheme();
@@ -78,7 +79,7 @@ export default function SmartMatchScreen({ navigation }) {
 
   const handleLaunchGuidedMatch = async () => {
     if (!selectedCat && !nlpQuery.trim()) {
-      showToast('Veuillez sélectionner une catégorie ou décrire votre besoin', 'warning');
+      showToast(tr('Veuillez sélectionner une catégorie ou décrire votre besoin'), 'warning');
       return;
     }
 
@@ -92,7 +93,7 @@ export default function SmartMatchScreen({ navigation }) {
     const pos = await getCurrentPosition();
     if (!pos) {
       setLoading(false);
-      showToast('Activez la localisation pour trouver les artisans les plus proches.', 'warning');
+      showToast(tr('Activez la localisation pour trouver les artisans les plus proches.'), 'warning');
       return;
     }
 
@@ -137,7 +138,7 @@ export default function SmartMatchScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Trouver un Artisan"
+        title={tr('Trouver un Artisan')}
         showBack={true}
         navigation={navigation}
       />
@@ -164,7 +165,7 @@ export default function SmartMatchScreen({ navigation }) {
                 { color: activeTab === 'express' ? theme.textMain : theme.textSub },
               ]}
             >
-              Trouver vite
+              {tr('Trouver vite')}
             </Text>
           </TouchableOpacity>
 
@@ -187,7 +188,7 @@ export default function SmartMatchScreen({ navigation }) {
                 { color: activeTab === 'guided' ? theme.textMain : theme.textSub },
               ]}
             >
-              Recherche Guidée
+              {tr('Recherche Guidée')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -205,16 +206,16 @@ export default function SmartMatchScreen({ navigation }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.heroTitle, { color: theme.textMain }]}>
-                      Affectation automatique ultra-rapide
+                      {tr('Affectation automatique ultra-rapide')}
                     </Text>
                     <Text style={[styles.heroSub, { color: theme.textSub }]}>
-                      Choisissez la spécialité : une demande urgente est envoyée à l'artisan le plus proche. Sans réponse sous 30 s, elle passe automatiquement au suivant.
+                      {tr('Choisissez la spécialité : une demande urgente est envoyée à l\'artisan le plus proche. Sans réponse sous 30 s, elle passe automatiquement au suivant.')}
                     </Text>
                   </View>
                 </View>
 
                 <Text style={[styles.sectionHeading, { color: theme.textMain, marginTop: 18 }]}>
-                  Choisissez le métier :
+                  {tr('Choisissez le métier :')}
                 </Text>
 
                 <View style={{ gap: 10, marginTop: 10 }}>
@@ -231,7 +232,7 @@ export default function SmartMatchScreen({ navigation }) {
                       <View style={[styles.catRowIcon, { backgroundColor: theme.surface }]}>
                         <CategoryIcon nom={c.nom} size={20} color={theme.primary} />
                       </View>
-                      <Text style={[styles.catRowName, { color: theme.textMain }]}>{c.nom}</Text>
+                      <Text style={[styles.catRowName, { color: theme.textMain }]}>{tr(c.nom)}</Text>
                       <View style={[styles.catRowArrow, { backgroundColor: theme.surface }]}>
                         <Ionicons name="arrow-forward" size={16} color={theme.primary} />
                       </View>
@@ -265,23 +266,23 @@ export default function SmartMatchScreen({ navigation }) {
                   )}
                 </View>
                 <Text style={[styles.radarTitle, { color: theme.textMain, marginTop: 24 }]}>
-                  {express.step === 'waiting' ? 'En attente de confirmation…' : express.loadingText}
+                  {express.step === 'waiting' ? tr('En attente de confirmation…') : express.loadingText}
                 </Text>
                 <Text style={[styles.radarSubText, { color: theme.textSub }]}>
                   {express.step === 'waiting' && express.currentMatch
                     ? `${express.currentMatch.prestataire} · ${express.currentMatch.nom} · ${formatDistance(express.currentMatch.distance)}`
-                    : `Métier : ${express.category?.nom || ''}`}
+                    : tr('Métier : {0}', [express.category?.nom || ''])}
                 </Text>
                 {express.step === 'waiting' && (
                   <>
                     <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 6 }}>
-                      Artisan {express.currentIdx + 1} / {express.matches.length}
+                      {tr('Artisan')} {express.currentIdx + 1} / {express.matches.length}
                     </Text>
                     <TouchableOpacity
                       style={[styles.btnOutline, { borderColor: theme.border, marginTop: 16, paddingHorizontal: 20 }]}
                       onPress={express.reset}
                     >
-                      <Text style={{ color: theme.textMuted, fontWeight: '700' }}>Annuler la demande</Text>
+                      <Text style={{ color: theme.textMuted, fontWeight: '700' }}>{tr('Annuler la demande')}</Text>
                     </TouchableOpacity>
                   </>
                 )}
@@ -293,7 +294,7 @@ export default function SmartMatchScreen({ navigation }) {
                 <View style={styles.successIconBox}>
                   <Ionicons name="checkmark-circle" size={54} color="#10b981" />
                 </View>
-                <Text style={[styles.resultTitle, { color: theme.textMain }]}>Artisan confirmé !</Text>
+                <Text style={[styles.resultTitle, { color: theme.textMain }]}>{tr('Artisan confirmé !')}</Text>
                 <View style={[styles.matchedProviderBox, { backgroundColor: theme.surface }]}>
                   <Text style={[styles.matchedName, { color: theme.textMain }]}>{express.currentMatch?.prestataire}</Text>
                   <Text style={{ color: theme.textSub, fontSize: 13, marginTop: 2 }}>
@@ -308,7 +309,7 @@ export default function SmartMatchScreen({ navigation }) {
                       navigation.navigate('Reservations');
                     }}
                   >
-                    <Text style={{ color: theme.textMuted, fontWeight: '700' }}>Mes réservations</Text>
+                    <Text style={{ color: theme.textMuted, fontWeight: '700' }}>{tr('Mes réservations')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.btnPrimary, { backgroundColor: theme.primary, flex: 1.5 }]}
@@ -318,7 +319,7 @@ export default function SmartMatchScreen({ navigation }) {
                       navigation.navigate('Chat', { reservationId: id });
                     }}
                   >
-                    <Text style={{ color: '#ffffff', fontWeight: '800' }}>Contacter l'artisan</Text>
+                    <Text style={{ color: '#ffffff', fontWeight: '800' }}>{tr('Contacter l\'artisan')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -327,13 +328,13 @@ export default function SmartMatchScreen({ navigation }) {
             {express.step === 'failure' && (
               <View style={[styles.resultCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Ionicons name="sad-outline" size={50} color="#ef4444" />
-                <Text style={[styles.resultTitle, { color: theme.textMain }]}>Aucun artisan disponible</Text>
-                <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 6 }}>{express.error}</Text>
+                <Text style={[styles.resultTitle, { color: theme.textMain }]}>{tr('Aucun artisan disponible')}</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', marginTop: 6 }}>{tr(express.error)}</Text>
                 <TouchableOpacity
                   style={[styles.btnPrimary, { backgroundColor: theme.primary, marginTop: 20, alignSelf: 'stretch' }]}
                   onPress={express.reset}
                 >
-                  <Text style={{ color: '#ffffff', fontWeight: '800' }}>Réessayer</Text>
+                  <Text style={{ color: '#ffffff', fontWeight: '800' }}>{tr('Réessayer')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -348,14 +349,14 @@ export default function SmartMatchScreen({ navigation }) {
             {/* NLP Free text query */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.cardTitle, { color: theme.textMain }]}>
-                Décrivez votre besoin en quelques mots
+                {tr('Décrivez votre besoin en quelques mots')}
               </Text>
               <TextInput
                 style={[
                   styles.nlpInput,
                   { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
                 ]}
-                placeholder="Ex: Réparation chauffe-eau électrique à Agoè, besoin aujourd'hui..."
+                placeholder={tr('Ex: Réparation chauffe-eau électrique à Agoè, besoin aujourd\'hui...')}
                 placeholderTextColor={theme.textSub}
                 multiline
                 numberOfLines={3}
@@ -366,7 +367,7 @@ export default function SmartMatchScreen({ navigation }) {
 
             {/* Category selector */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Ou sélectionnez une catégorie</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Ou sélectionnez une catégorie')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {categories.map((c) => {
@@ -388,7 +389,7 @@ export default function SmartMatchScreen({ navigation }) {
                             isSelected && { color: '#ffffff', fontWeight: '800' },
                           ]}
                         >
-                          {c.nom}
+                          {tr(c.nom)}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -399,7 +400,7 @@ export default function SmartMatchScreen({ navigation }) {
 
             {/* Distance Range */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
-              <Text style={[styles.cardTitle, { color: theme.textMain }]}>Rayon maximal de recherche</Text>
+              <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Rayon maximal de recherche')}</Text>
               <RangeSlider value={distanceMax} onChange={setDistanceMax} min={1} max={100} unit="km" />
               <View style={styles.distanceRow}>
                 {[5, 10, 25, 50].map((d) => (
@@ -413,7 +414,7 @@ export default function SmartMatchScreen({ navigation }) {
                     onPress={() => setDistanceMax(d)}
                   >
                     <Text style={[styles.distanceText, { color: distanceMax === d ? theme.primary : theme.textSub }]}>
-                      {d} km
+                      {d} {tr('km')}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -428,9 +429,9 @@ export default function SmartMatchScreen({ navigation }) {
             >
               <Ionicons name={mieuxNote ? 'checkbox' : 'square-outline'} size={20} color={mieuxNote ? theme.primary : theme.textSub} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.cardTitle, { color: theme.textMain }]}>Privilégier les mieux notés</Text>
+                <Text style={[styles.cardTitle, { color: theme.textMain }]}>{tr('Privilégier les mieux notés')}</Text>
                 <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 2 }}>
-                  La note compte davantage que la distance dans le classement.
+                  {tr('La note compte davantage que la distance dans le classement.')}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -448,7 +449,7 @@ export default function SmartMatchScreen({ navigation }) {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Ionicons name="sparkles" size={18} color="#ffffff" />
                   <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '800' }}>
-                    Trouver les artisans correspondants
+                    {tr('Trouver les artisans correspondants')}
                   </Text>
                 </View>
               )}
@@ -458,12 +459,12 @@ export default function SmartMatchScreen({ navigation }) {
             {matches && (
               <View style={{ marginTop: 24 }}>
                 <Text style={[styles.resultsHeader, { color: theme.textMain }]}>
-                  {matches.length} Artisan{matches.length > 1 ? 's' : ''} trouvé{matches.length > 1 ? 's' : ''}
+                  {matches.length} {tr('Artisan')}{matches.length > 1 ? tr('s') : ''} {tr('trouvé')}{matches.length > 1 ? tr('s') : ''}
                 </Text>
 
                 {!!nlpFilters && (
                   <Text style={{ color: theme.textSub, fontSize: 12, marginTop: 4 }}>
-                    Compris :{' '}
+                    {tr('Compris :')}{' '}
                     {[
                       nlpFilters.categories?.length ? nlpFilters.categories.join(', ') : null,
                       nlpFilters.budget_max ? `budget ≤ ${Number(nlpFilters.budget_max).toLocaleString('fr-FR')} F` : null,
@@ -472,14 +473,14 @@ export default function SmartMatchScreen({ navigation }) {
                       nlpFilters.disponibilite ? 'disponibles maintenant' : null,
                     ]
                       .filter(Boolean)
-                      .join(' · ') || 'recherche générale'}
+                      .join(' · ') || tr('recherche générale')}
                   </Text>
                 )}
 
                 {horsRayon && matches.length > 0 && (
                   <View style={[styles.card, { backgroundColor: 'rgba(245,158,11,0.1)', borderColor: 'rgba(245,158,11,0.3)', marginTop: 10 }]}>
                     <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '700' }}>
-                      Aucun artisan dans le rayon choisi : voici les plus proches disponibles.
+                      {tr('Aucun artisan dans le rayon choisi : voici les plus proches disponibles.')}
                     </Text>
                   </View>
                 )}
@@ -499,10 +500,10 @@ export default function SmartMatchScreen({ navigation }) {
                   >
                     <Ionicons name="search-outline" size={40} color={theme.textSub} />
                     <Text style={[styles.cardTitle, { color: theme.textMain, marginTop: 10 }]}>
-                      Aucun artisan correspondant
+                      {tr('Aucun artisan correspondant')}
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
-                      {matchMessage || 'Élargissez le rayon ou choisissez une autre catégorie.'}
+                      {matchMessage || tr('Élargissez le rayon ou choisissez une autre catégorie.')}
                     </Text>
                   </View>
                 ) : (
@@ -520,7 +521,7 @@ export default function SmartMatchScreen({ navigation }) {
                           <View style={styles.matchCardTop}>
                             <View style={{ flex: 1 }}>
                               <Text style={[styles.matchServiceTitle, { color: theme.textMain }]} numberOfLines={1}>
-                                {item.nom || item.titre || item.specialite || 'Service sur-mesure'}
+                                {item.nom || item.titre || item.specialite || tr('Service sur-mesure')}
                               </Text>
                               <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 2 }}>
                                 {providerName}
@@ -535,13 +536,13 @@ export default function SmartMatchScreen({ navigation }) {
 
                           <View style={[styles.matchCardFooter, { borderTopColor: theme.border }]}>
                             <Text style={[styles.priceText, { color: theme.primary }]}>
-                              {typeof item.prix === 'number' ? `${item.prix.toLocaleString('fr-FR')} FCFA` : (item.prix || 'Sur devis')}
+                              {typeof item.prix === 'number' ? tr('{0} FCFA', [item.prix.toLocaleString('fr-FR')]) : (item.prix || tr('Sur devis'))}
                             </Text>
                             <TouchableOpacity
                               style={[styles.bookBtn, { backgroundColor: theme.primary }]}
                               onPress={() => navigation.navigate('BookingWizard', { serviceId: item.service_id })}
                             >
-                              <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12 }}>Réserver</Text>
+                              <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12 }}>{tr('Réserver')}</Text>
                             </TouchableOpacity>
                           </View>
                         </View>

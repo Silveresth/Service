@@ -12,7 +12,7 @@ import RootNavigator from './src/navigation/RootNavigator';
 import Onboarding from './src/components/Onboarding';
 import ChatbotModal from './src/components/ChatbotModal';
 import ChatbotAvatar from './src/components/ChatbotAvatar';
-import { LangueProvider } from './src/i18n';
+import { LangueProvider, useLangue, tr } from './src/i18n';
 import { VisiteProvider, useCibleVisite } from './src/components/Visite';
 import { surveillerConnexion } from './src/services/fileAttente';
 
@@ -86,7 +86,7 @@ function DraggableChatbotButton({ onPress, theme }) {
         }}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel="Ouvrir l’assistant Service Market"
+        accessibilityLabel={tr('Ouvrir l’assistant Service Market')}
       >
         <ChatbotAvatar size={58} enLigne />
       </TouchableOpacity>
@@ -96,6 +96,7 @@ function DraggableChatbotButton({ onPress, theme }) {
 
 function AppContent() {
   const { theme } = useTheme();
+  const { langue } = useLangue();
   const { authChecked, user } = useAuth();
 
   const [onboardingChecked, setOnboardingChecked] = useState(false);
@@ -134,7 +135,8 @@ function AppContent() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    // key={langue} : changer de langue redessine tous les écrans dans la nouvelle langue
+    <View key={langue} style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={theme.statusBarStyle || 'light'} />
       <RootNavigator />
 

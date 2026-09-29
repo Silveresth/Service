@@ -17,6 +17,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 const PLAN_COST = { pro: 5000, prestige: 15000 };
 
@@ -79,14 +80,14 @@ export default function AbonnementScreen({ navigation }) {
       await refreshProfile();
       showToast(
         plan === 'gratuit'
-          ? 'Repassé sur la formule Gratuite.'
+          ? tr('Repassé sur la formule Gratuite.')
           : isReactivationGratuite(plan)
-          ? `Abonnement ${plan.toUpperCase()} réactivé sans frais !`
-          : `Abonnement ${plan.toUpperCase()} activé avec succès !`,
+          ? tr('Abonnement {0} réactivé sans frais !', [plan.toUpperCase()])
+          : tr('Abonnement {0} activé avec succès !', [plan.toUpperCase()]),
         'success'
       );
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur de communication avec le serveur.', 'error');
+      showToast(err.response?.data?.error || tr('Erreur de communication avec le serveur.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -94,13 +95,13 @@ export default function AbonnementScreen({ navigation }) {
 
   const handleSubscribe = async () => {
     if (selectedPlan === currentPlan) {
-      showToast('Cette formule est déjà active.', 'info');
+      showToast(tr('Cette formule est déjà active.'), 'info');
       return;
     }
     if (selectedPlan === 'gratuit') {
       const ok = await showConfirm(
-        'Repasser en Gratuit ? Vous pourrez réactiver sans frais votre formule payante tant qu’elle reste valide.',
-        'Formule Gratuite'
+        tr('Repasser en Gratuit ? Vous pourrez réactiver sans frais votre formule payante tant qu’elle reste valide.'),
+        tr('Formule Gratuite')
       );
       if (ok) activateViaSolde('gratuit');
       return;
@@ -111,8 +112,8 @@ export default function AbonnementScreen({ navigation }) {
     }
     if (solde >= PLAN_COST[selectedPlan]) {
       const ok = await showConfirm(
-        `Payer ${PLAN_COST[selectedPlan].toLocaleString('fr-FR')} FCFA avec votre solde (${solde.toLocaleString('fr-FR')} FCFA) ?`,
-        `Activer ${selectedPlan.toUpperCase()}`
+        tr('Payer {0} FCFA avec votre solde ({1} FCFA) ?', [PLAN_COST[selectedPlan].toLocaleString('fr-FR'), solde.toLocaleString('fr-FR')]),
+        tr('Activer {0}', [selectedPlan.toUpperCase()])
       );
       if (ok) activateViaSolde(selectedPlan);
       return;
@@ -122,7 +123,7 @@ export default function AbonnementScreen({ navigation }) {
 
   const handleConfirmPayment = async () => {
     if (!telephone.trim()) {
-      showToast('Entrez votre numéro de téléphone.', 'warning');
+      showToast(tr('Entrez votre numéro de téléphone.'), 'warning');
       return;
     }
     setSubmitting(true);
@@ -135,12 +136,12 @@ export default function AbonnementScreen({ navigation }) {
       setShowPayModal(false);
       if (res.data?.already_paid || res.data?.type_abonnement) {
         await refreshProfile();
-        showToast(res.data.message || `Abonnement ${selectedPlan.toUpperCase()} activé !`, 'success');
+        showToast(res.data.message || tr('Abonnement {0} activé !', [selectedPlan.toUpperCase()]), 'success');
       } else {
-        showToast('Paiement Mobile Money initié. Validez la demande sur votre téléphone.', 'success');
+        showToast(tr('Paiement Mobile Money initié. Validez la demande sur votre téléphone.'), 'success');
       }
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur de paiement.', 'error');
+      showToast(err.response?.data?.error || tr('Erreur de paiement.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -149,11 +150,11 @@ export default function AbonnementScreen({ navigation }) {
   const handleRecharge = async () => {
     const montant = parseInt(rechargeMontant, 10);
     if (!montant || montant <= 0) {
-      showToast('Entrez un montant valide.', 'warning');
+      showToast(tr('Entrez un montant valide.'), 'warning');
       return;
     }
     if (!rechargePhone.trim()) {
-      showToast('Entrez votre numéro.', 'warning');
+      showToast(tr('Entrez votre numéro.'), 'warning');
       return;
     }
     setSubmitting(true);
@@ -166,12 +167,12 @@ export default function AbonnementScreen({ navigation }) {
       setShowRecharge(false);
       if (res.data?.simulation) {
         await refreshProfile();
-        showToast(`Votre compte a été rechargé de ${montant.toLocaleString('fr-FR')} FCFA !`, 'success');
+        showToast(tr('Votre compte a été rechargé de {0} FCFA !', [montant.toLocaleString('fr-FR')]), 'success');
       } else {
-        showToast('Recharge initiée. Veuillez valider le paiement.', 'success');
+        showToast(tr('Recharge initiée. Veuillez valider le paiement.'), 'success');
       }
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur.', 'error');
+      showToast(err.response?.data?.error || tr('Erreur.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -190,7 +191,7 @@ export default function AbonnementScreen({ navigation }) {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <Header title="Abonnement Prestataire" showBack navigation={navigation} />
+        <Header title={tr('Abonnement Prestataire')} showBack navigation={navigation} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={theme.primary} />
         </View>
@@ -201,7 +202,7 @@ export default function AbonnementScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header
-        title="Abonnement Prestataire"
+        title={tr('Abonnement Prestataire')}
         showBack={true}
         navigation={navigation}
       />
@@ -211,17 +212,17 @@ export default function AbonnementScreen({ navigation }) {
         <View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border, marginBottom: 16 }]}>
           <View style={styles.planHeader}>
             <View>
-              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>PLAN ACTUEL</Text>
-              <Text style={[styles.planTitle, { color: theme.textMain }]}>{currentLabel}</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>{tr('PLAN ACTUEL')}</Text>
+              <Text style={[styles.planTitle, { color: theme.textMain }]}>{tr(currentLabel)}</Text>
               {!!profile?.date_expiration_abonnement && (
                 <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
-                  Expire le {new Date(profile.date_expiration_abonnement).toLocaleDateString('fr-FR')}
+                  {tr('Expire le')} {new Date(profile.date_expiration_abonnement).toLocaleDateString('fr-FR')}
                 </Text>
               )}
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>SOLDE</Text>
-              <Text style={[styles.planPrice, { color: '#10b981' }]}>{solde.toLocaleString('fr-FR')} FCFA</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>{tr('SOLDE')}</Text>
+              <Text style={[styles.planPrice, { color: '#10b981' }]}>{solde.toLocaleString('fr-FR')} {tr('FCFA')}</Text>
             </View>
           </View>
           <TouchableOpacity
@@ -231,7 +232,7 @@ export default function AbonnementScreen({ navigation }) {
               setShowRecharge(true);
             }}
           >
-            <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 14 }}>Recharger mon solde</Text>
+            <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 14 }}>{tr('Recharger mon solde')}</Text>
           </TouchableOpacity>
         </View>
         {/* Banner */}
@@ -244,9 +245,9 @@ export default function AbonnementScreen({ navigation }) {
           <View style={styles.bannerIconBox}>
             <Ionicons name="sparkles" size={24} color="#ffffff" />
           </View>
-          <Text style={styles.bannerTitle}>Boostez vos clients & chantiers</Text>
+          <Text style={styles.bannerTitle}>{tr('Boostez vos clients & chantiers')}</Text>
           <Text style={styles.bannerSub}>
-            Apparaissez en priorité lors des recherches de services et devis à Lomé et dans tout le Togo.
+            {tr('Apparaissez en priorité lors des recherches de services et devis à Lomé et dans tout le Togo.')}
           </Text>
         </LinearGradient>
 
@@ -263,21 +264,21 @@ export default function AbonnementScreen({ navigation }) {
           <View style={styles.planHeader}>
             <View>
               <Text style={[styles.planTitle, { color: theme.textMain }]}>
-                Formule Standard {currentPlan === 'gratuit' ? '(actif)' : ''}
+                {tr('Formule Standard')} {currentPlan === 'gratuit' ? tr('(actif)') : ''}
               </Text>
-              <Text style={{ color: theme.textMuted, fontSize: 13 }}>Idéal pour démarrer</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 13 }}>{tr('Idéal pour démarrer')}</Text>
             </View>
-            <Text style={[styles.planPrice, { color: theme.textMain }]}>0 FCFA</Text>
+            <Text style={[styles.planPrice, { color: theme.textMain }]}>{tr('0 FCFA')}</Text>
           </View>
 
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMuted }]}>Jusqu'à 3 réservations reçues par jour</Text>
+              <Text style={[styles.perkText, { color: theme.textMuted }]}>{tr('Jusqu\'à 3 réservations reçues par jour')}</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMuted }]}>Commission plateforme de 10 %</Text>
+              <Text style={[styles.perkText, { color: theme.textMuted }]}>{tr('Commission plateforme de 10 %')}</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -293,37 +294,37 @@ export default function AbonnementScreen({ navigation }) {
           activeOpacity={0.8}
         >
           <View style={[styles.badgeTag, { backgroundColor: '#10b981' }]}>
-            <Text style={styles.badgeTagText}>POPULAIRE</Text>
+            <Text style={styles.badgeTagText}>{tr('POPULAIRE')}</Text>
           </View>
 
           <View style={styles.planHeader}>
             <View>
               <Text style={[styles.planTitle, { color: theme.textMain }]}>
-                Formule PRO {currentPlan === 'pro' ? '(actif)' : ''}
+                {tr('Formule PRO')} {currentPlan === 'pro' ? tr('(actif)') : ''}
               </Text>
               <Text style={{ color: theme.textMuted, fontSize: 13 }}>
-                {isReactivationGratuite('pro') && currentPlan !== 'pro' ? 'Déjà payé — réactivation gratuite' : 'Multipliez vos interventions'}
+                {isReactivationGratuite('pro') && currentPlan !== 'pro' ? tr('Déjà payé — réactivation gratuite') : tr('Multipliez vos interventions')}
               </Text>
             </View>
-            <Text style={[styles.planPrice, { color: '#10b981' }]}>5 000 F / mois</Text>
+            <Text style={[styles.planPrice, { color: '#10b981' }]}>{tr('5 000 F / mois')}</Text>
           </View>
 
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Jusqu'à 10 réservations reçues par jour</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('Jusqu\'à 10 réservations reçues par jour')}</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Commission réduite à 3 %</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('Commission réduite à 3 %')}</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Badge vert PRO sur le profil</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('Badge vert PRO sur le profil')}</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#10b981" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Classement prioritaire dans les recherches</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('Classement prioritaire dans les recherches')}</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -339,37 +340,37 @@ export default function AbonnementScreen({ navigation }) {
           activeOpacity={0.8}
         >
           <View style={[styles.badgeTag, { backgroundColor: '#f59e0b' }]}>
-            <Text style={styles.badgeTagText}>ÉLITE</Text>
+            <Text style={styles.badgeTagText}>{tr('ÉLITE')}</Text>
           </View>
 
           <View style={styles.planHeader}>
             <View>
               <Text style={[styles.planTitle, { color: theme.textMain }]}>
-                Formule PRESTIGE {currentPlan === 'prestige' ? '(actif)' : ''}
+                {tr('Formule PRESTIGE')} {currentPlan === 'prestige' ? tr('(actif)') : ''}
               </Text>
               <Text style={{ color: theme.textMuted, fontSize: 13 }}>
-                {isReactivationGratuite('prestige') && currentPlan !== 'prestige' ? 'Déjà payé — réactivation gratuite' : 'Visibilité maximale garantie'}
+                {isReactivationGratuite('prestige') && currentPlan !== 'prestige' ? tr('Déjà payé — réactivation gratuite') : tr('Visibilité maximale garantie')}
               </Text>
             </View>
-            <Text style={[styles.planPrice, { color: '#f59e0b' }]}>15 000 F / mois</Text>
+            <Text style={[styles.planPrice, { color: '#f59e0b' }]}>{tr('15 000 F / mois')}</Text>
           </View>
 
           <View style={styles.perksList}>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Réservations illimitées</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('Réservations illimitées')}</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>0 % de commission</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('0 % de commission')}</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Badge doré PRESTIGE certifié</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('Badge doré PRESTIGE certifié')}</Text>
             </View>
             <View style={styles.perkRow}>
               <Ionicons name="checkmark-circle" size={16} color="#f59e0b" />
-              <Text style={[styles.perkText, { color: theme.textMain }]}>Toujours proposé en premier dans « Trouver vite »</Text>
+              <Text style={[styles.perkText, { color: theme.textMain }]}>{tr('Toujours proposé en premier dans « Trouver vite »')}</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -404,7 +405,7 @@ export default function AbonnementScreen({ navigation }) {
           !isReactivationGratuite(selectedPlan) &&
           solde >= PLAN_COST[selectedPlan] && (
             <TouchableOpacity style={{ alignItems: 'center', marginTop: 14 }} onPress={() => setShowPayModal(true)}>
-              <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>Payer plutôt par Mobile Money</Text>
+              <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>{tr('Payer plutôt par Mobile Money')}</Text>
             </TouchableOpacity>
           )}
       </ScrollView>
@@ -414,17 +415,17 @@ export default function AbonnementScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Paiement Abonnement</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Paiement Abonnement')}</Text>
               <TouchableOpacity onPress={() => setShowPayModal(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
 
             <Text style={{ color: theme.textMuted, fontSize: 13, marginBottom: 14 }}>
-              Formule sélectionnée : <Text style={{ color: theme.primary, fontWeight: '800' }}>{selectedPlan.toUpperCase()} ({selectedPlan === 'prestige' ? '15 000' : '5 000'} FCFA/mois)</Text>
+              {tr('Formule sélectionnée :')} <Text style={{ color: theme.primary, fontWeight: '800' }}>{selectedPlan.toUpperCase()} ({selectedPlan === 'prestige' ? '15 000' : '5 000'} {tr('FCFA/mois)')}</Text>
             </Text>
 
-            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Réseau Mobile Money *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Réseau Mobile Money *')}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, marginBottom: 14 }}>
               <TouchableOpacity
                 style={[
@@ -435,7 +436,7 @@ export default function AbonnementScreen({ navigation }) {
                 onPress={() => setNetwork('TMONEY')}
               >
                 <Text style={{ fontWeight: '800', color: network === 'TMONEY' ? theme.primary : theme.textMain }}>
-                  T-Money
+                  {tr('T-Money')}
                 </Text>
               </TouchableOpacity>
 
@@ -448,18 +449,18 @@ export default function AbonnementScreen({ navigation }) {
                 onPress={() => setNetwork('FLOOZ')}
               >
                 <Text style={{ fontWeight: '800', color: network === 'FLOOZ' ? '#10b981' : theme.textMain }}>
-                  Moov Flooz
+                  {tr('Moov Flooz')}
                 </Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Numéro de téléphone payeur *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Numéro de téléphone payeur *')}</Text>
             <TextInput
               style={[
                 styles.modalInput,
                 { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain },
               ]}
-              placeholder="Ex: 90 00 00 00"
+              placeholder={tr('Ex: 90 00 00 00')}
               placeholderTextColor={theme.textSub}
               keyboardType="phone-pad"
               value={telephone}
@@ -475,7 +476,7 @@ export default function AbonnementScreen({ navigation }) {
                 <ActivityIndicator color="#ffffff" />
               ) : (
                 <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>
-                  Payer {selectedPlan === 'prestige' ? '15 000' : '5 000'} FCFA
+                  {tr('Payer')} {selectedPlan === 'prestige' ? '15 000' : '5 000'} {tr('FCFA')}
                 </Text>
               )}
             </TouchableOpacity>
@@ -488,27 +489,27 @@ export default function AbonnementScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: theme.textMain }]}>Recharger mon solde</Text>
+              <Text style={[styles.modalTitle, { color: theme.textMain }]}>{tr('Recharger mon solde')}</Text>
               <TouchableOpacity onPress={() => setShowRecharge(false)}>
                 <Ionicons name="close" size={22} color={theme.textSub} />
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Montant (FCFA) *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Montant (FCFA) *')}</Text>
             <TextInput
               style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-              placeholder="Ex: 5000"
+              placeholder={tr('Ex: 5000')}
               placeholderTextColor={theme.textSub}
               keyboardType="numeric"
               value={rechargeMontant}
               onChangeText={setRechargeMontant}
             />
 
-            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Réseau Mobile Money *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Réseau Mobile Money *')}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, marginBottom: 14 }}>
               {[
-                { id: 'FLOOZ', label: 'Moov Flooz' },
-                { id: 'TMONEY', label: 'T-Money' },
+                { id: 'FLOOZ', label: tr('Moov Flooz') },
+                { id: 'TMONEY', label: tr('T-Money') },
               ].map((n) => (
                 <TouchableOpacity
                   key={n.id}
@@ -519,15 +520,15 @@ export default function AbonnementScreen({ navigation }) {
                   ]}
                   onPress={() => setRechargeNetwork(n.id)}
                 >
-                  <Text style={{ fontWeight: '800', color: rechargeNetwork === n.id ? theme.primary : theme.textMain }}>{n.label}</Text>
+                  <Text style={{ fontWeight: '800', color: rechargeNetwork === n.id ? theme.primary : theme.textMain }}>{tr(n.label)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <Text style={[styles.inputLabel, { color: theme.textMain }]}>Numéro de téléphone *</Text>
+            <Text style={[styles.inputLabel, { color: theme.textMain }]}>{tr('Numéro de téléphone *')}</Text>
             <TextInput
               style={[styles.modalInput, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }]}
-              placeholder="Ex: 90 00 00 00"
+              placeholder={tr('Ex: 90 00 00 00')}
               placeholderTextColor={theme.textSub}
               keyboardType="phone-pad"
               value={rechargePhone}
@@ -538,7 +539,7 @@ export default function AbonnementScreen({ navigation }) {
               {submitting ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
-                <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>Recharger</Text>
+                <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 15 }}>{tr('Recharger')}</Text>
               )}
             </TouchableOpacity>
           </View>

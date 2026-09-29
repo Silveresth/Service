@@ -7,6 +7,7 @@ import { STATUTS_COURSE } from '../materiaux/constantes';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { tr } from '../../i18n';
 
 export default function MesCoursesScreen({ navigation }) {
   const { theme } = useTheme();
@@ -29,7 +30,7 @@ export default function MesCoursesScreen({ navigation }) {
   useFocusEffect(useCallback(() => void charger(), [charger]));
 
   const annuler = async (c) => {
-    if (!(await showConfirm('Annuler cette course ?', 'Annuler'))) return;
+    if (!(await showConfirm(tr('Annuler cette course ?'), tr('Annuler')))) return;
     try {
       await api.post(`/commerce/courses/${c.id}/annuler/`);
       charger();
@@ -39,12 +40,12 @@ export default function MesCoursesScreen({ navigation }) {
   };
 
   return (
-    <Ecran navigation={navigation} titre="Mes courses" onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
-      <Bouton titre="Nouvelle course" icone="bicycle" variante="clair" onPress={() => navigation.navigate('NouvelleCourse')} />
+    <Ecran navigation={navigation} titre={tr('Mes courses')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
+      <Bouton titre={tr('Nouvelle course')} icone="bicycle" variante="clair" onPress={() => navigation.navigate('NouvelleCourse')} />
       {courses === null ? (
         <Chargement />
       ) : !courses.length ? (
-        <Vide icone="bicycle-outline" texte="Aucune course. Un zémidjan inscrit peut récupérer une pièce chez un fournisseur pour vous." />
+        <Vide icone="bicycle-outline" texte={tr('Aucune course. Un zémidjan inscrit peut récupérer une pièce chez un fournisseur pour vous.')} />
       ) : (
         courses.map((c) => {
           const [texte, couleur] = STATUTS_COURSE[c.statut] || STATUTS_COURSE.en_attente;
@@ -52,26 +53,26 @@ export default function MesCoursesScreen({ navigation }) {
             <Carte key={c.id}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ color: theme.textMain, fontWeight: '800', flex: 1 }} numberOfLines={2}>{c.description}</Text>
-                <Statut texte={texte} couleur={couleur} />
+                <Statut texte={tr(texte)} couleur={couleur} />
               </View>
               <Ligne icone="storefront-outline">{c.adresse_depart}</Ligne>
               <Ligne icone="home-outline">{c.adresse_arrivee}</Ligne>
-              <Ligne icone="cash-outline">{fcfa(c.prix)} · {c.distance_km} km</Ligne>
+              <Ligne icone="cash-outline">{fcfa(c.prix)} · {c.distance_km} {tr('km')}</Ligne>
               {c.livreur && (
                 <>
-                  <Ligne icone="bicycle">{c.livreur.nom} · {c.livreur.vehicule} {c.livreur.immatriculation}</Ligne>
+                  <Ligne icone="bicycle">{tr(c.livreur.nom)} · {c.livreur.vehicule} {c.livreur.immatriculation}</Ligne>
                   {c.livreur.telephone ? (
-                    <Bouton titre="Appeler le livreur" icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.livreur.telephone}`)} />
+                    <Bouton titre={tr('Appeler le livreur')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.livreur.telephone}`)} />
                   ) : null}
                 </>
               )}
               {c.code_livraison && ['acceptee', 'recuperee'].includes(c.statut) && (
                 <View style={{ backgroundColor: theme.primaryGlow, borderRadius: 12, padding: 12, alignItems: 'center' }}>
-                  <Text style={{ color: theme.textMuted, fontSize: 12 }}>Code à donner au livreur à l’arrivée</Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 12 }}>{tr('Code à donner au livreur à l’arrivée')}</Text>
                   <Text style={{ color: theme.primary, fontSize: 28, fontWeight: '900', letterSpacing: 8 }}>{c.code_livraison}</Text>
                 </View>
               )}
-              {c.statut === 'en_attente' && <Bouton titre="Annuler" variante="danger" style={{ paddingVertical: 10 }} onPress={() => annuler(c)} />}
+              {c.statut === 'en_attente' && <Bouton titre={tr('Annuler')} variante="danger" style={{ paddingVertical: 10 }} onPress={() => annuler(c)} />}
             </Carte>
           );
         })
