@@ -1,14 +1,27 @@
 /* Lecture à voix haute des textes de l'application.
    - Français / anglais : synthèse vocale du téléphone (expo-speech).
-   - Éwé / kabiyè : enregistrements pré-générés (voix MMS-TTS de Meta), car les
-     téléphones n'ont pas de voix dans ces langues. Sans enregistrement pour une
-     clé, le texte français est lu. */
+   - Éwé / kabiyè : enregistrements de la voix MMS-TTS (Meta), car les téléphones
+     n'ont pas de voix dans ces langues :
+       · textes du guide et de l'accueil : embarqués dans l'application ;
+       · textes des écrans : servis par le serveur, gardés sur le téléphone après la
+         première écoute (voir scripts/generer_voix_textes.py).
+     Ce qui n'a pas d'enregistrement (noms, montants, adresses) est lu par la voix
+     du téléphone. */
 import * as Speech from 'expo-speech';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { Directory, File, Paths } from 'expo-file-system';
 import VOIX_ENREGISTREES from '../i18n/voix';
+import DISPONIBLES from '../i18n/voix/disponibles.json';
 import fr from '../i18n/fr';
+import ee from '../i18n/ee';
+import kbp from '../i18n/kbp';
+import textesEe from '../i18n/textes/ee';
+import textesKbp from '../i18n/textes/kbp';
+import api from '../api/axios';
 
 const LANGUE_SYNTHESE = { fr: 'fr-FR', en: 'en-US' };
+const CLES = { ee, kbp }; // dictionnaires à clés (guide, accueil…)
+const TEXTES = { ee: textesEe, kbp: textesKbp }; // dictionnaires « texte français → traduction »
 let lecteur = null;
 let abonnement = null;
 let jeton = 0; // invalide une lecture en cours quand une nouvelle commence
@@ -30,23 +43,101 @@ export function arreterLecture() {
   }
 }
 
-function jouerFichiers(sources, monJeton, fin) {
-  if (monJeton !== jeton) return;
-  if (!sources.length) {
-    fin?.();
-    return;
+/** Empreinte d'un texte français (FNV-1a 32 bits, identique à scripts/generer_voix_textes.py). */
+export function empreinte(texte) {
+  let h = 0x811c9dc5;
+  for (const caractere of texte) {
+    h ^= caractere.codePointAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
   }
-  const [source, ...suite] = sources;
-  lecteur = createAudioPlayer(source);
-  abonnement = lecteur.addListener('playbackStatusUpdate', (etat) => {
-    if (etat.didJustFinish && monJeton === jeton) {
-      abonnement?.remove();
-      lecteur?.remove();
-      lecteur = null;
-      jouerFichiers(suite, monJeton, fin);
-    }
+  return h.toString(16).padStart(8, '0');
+}
+
+// Index inverses « texte affiché → clé / texte français », construits à la première lecture
+const inverses = {};
+function inverse(langue) {
+  if (!inverses[langue]) {
+    const parCle = new Map(Object.entries(CLES[langue] || {}).map(([cle, t]) => [t.trim(), cle]));
+    const parTexte = new Map(Object.entries(TEXTES[langue] || {}).map(([f, t]) => [t.trim(), f]));
+    inverses[langue] = { parCle, parTexte, disponibles: new Set(DISPONIBLES[langue] || []) };
+  }
+  return inverses[langue];
+}
+
+const racineVoix = () => {
+  const base = (api.defaults.baseURL || 'https://apk-back.onrender.com/api/').replace(/\/api\/?$/, '');
+  return `${base}/static/voix`;
+};
+
+/** Enregistrement serveur gardé en cache sur le téléphone (téléchargé une seule fois). */
+async function fichierCache(langue, nom) {
+  const dossier = new Directory(Paths.cache, 'voix', langue);
+  if (!dossier.exists) dossier.create({ intermediates: true, idempotent: true });
+  const fichier = new File(dossier, `${nom}.mp3`);
+  if (fichier.exists && fichier.size > 0) return fichier.uri;
+  const telecharge = await File.downloadFileAsync(`${racineVoix()}/${langue}/${nom}.mp3`, fichier, { idempotent: true });
+  return telecharge.uri;
+}
+
+/**
+ * Transforme les morceaux de texte affichés en éléments à jouer :
+ * { source } (enregistrement) ou { texte } (voix du téléphone).
+ */
+function planifier(morceaux, langue) {
+  const { parCle, parTexte, disponibles } = inverse(langue);
+  const embarques = VOIX_ENREGISTREES[langue] || {};
+  return morceaux.map((m) => {
+    const t = m.trim();
+    const cle = parCle.get(t);
+    if (cle && embarques[cle]) return { source: embarques[cle] };
+    const francais = parTexte.get(t);
+    if (francais && disponibles.has(empreinte(francais))) return { distant: empreinte(francais), repli: francais };
+    return { texte: francais || t };
   });
-  lecteur.play();
+}
+
+/** Joue une suite d'éléments ; le suivant est téléchargé pendant la lecture du courant. */
+function jouerSuite(elements, langue, monJeton, fin) {
+  const prets = new Map(); // index → promesse de l'URI locale
+  const preparer = (i) => {
+    const el = elements[i];
+    if (el?.distant && !prets.has(i)) prets.set(i, fichierCache(langue, el.distant).catch(() => null));
+  };
+
+  const suivant = async (i) => {
+    if (monJeton !== jeton) return;
+    if (i >= elements.length) {
+      finEnCours = null;
+      fin?.();
+      return;
+    }
+    preparer(i);
+    preparer(i + 1);
+    preparer(i + 2);
+    const el = elements[i];
+    let source = el.source;
+    if (el.distant) {
+      const uri = await prets.get(i);
+      if (monJeton !== jeton) return;
+      source = uri ? { uri } : null;
+    }
+    if (!source) {
+      // Pas d'enregistrement (ou hors connexion) : voix du téléphone
+      Speech.speak(el.texte || el.repli, { language: 'fr-FR', rate: 0.95, onDone: () => suivant(i + 1), onError: () => suivant(i + 1) });
+      return;
+    }
+    lecteur = createAudioPlayer(source);
+    abonnement = lecteur.addListener('playbackStatusUpdate', (etat) => {
+      if (etat.didJustFinish && monJeton === jeton) {
+        abonnement?.remove();
+        lecteur?.remove();
+        lecteur = null;
+        suivant(i + 1);
+      }
+    });
+    lecteur.play();
+  };
+  suivant(0);
 }
 
 /**
@@ -63,7 +154,7 @@ export async function lireCles(cles, langue, t, fin) {
   await setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
   const enregistrees = VOIX_ENREGISTREES[langue];
   if (enregistrees && cles.every((c) => enregistrees[c])) {
-    jouerFichiers(cles.map((c) => enregistrees[c]), monJeton, fin);
+    jouerSuite(cles.map((c) => ({ source: enregistrees[c] })), langue, monJeton, fin);
     return;
   }
   const synthese = LANGUE_SYNTHESE[langue];
@@ -72,23 +163,28 @@ export async function lireCles(cles, langue, t, fin) {
 }
 
 /**
- * Lit toute une page, bloc par bloc (une phrase par bloc de texte affiché).
- * Anglais : voix anglaise ; autres langues : voix française (les téléphones n'ont
- * pas de voix éwé ou kabiyè, les blocs sont alors fournis en français).
+ * Lit toute une page. `blocs` : liste de blocs de texte affichés, chaque bloc étant
+ * une liste de morceaux (un morceau = un texte traduit ou une valeur).
+ * Éwé / kabiyè : même voix que le guide ; français / anglais : voix du téléphone.
  */
-export function lirePage(blocs, langue, fin) {
+export async function lirePage(blocs, langue, fin) {
   arreterLecture();
   const monJeton = jeton;
   finEnCours = fin;
-  setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-  const voix = langue === 'en' ? 'en-US' : 'fr-FR';
+  await setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+  if (monJeton !== jeton) return;
+  if (CLES[langue]) {
+    jouerSuite(planifier(blocs.flat(), langue), langue, monJeton, fin);
+    return;
+  }
+  const voix = LANGUE_SYNTHESE[langue] || 'fr-FR';
   const terminer = () => {
     if (monJeton !== jeton) return;
     finEnCours = null;
     fin?.();
   };
   blocs.forEach((bloc, i) => {
-    Speech.speak(bloc, { language: voix, rate: 0.95, onDone: i === blocs.length - 1 ? terminer : undefined, onError: terminer });
+    Speech.speak(bloc.join(' '), { language: voix, rate: 0.95, onDone: i === blocs.length - 1 ? terminer : undefined, onError: terminer });
   });
 }
 

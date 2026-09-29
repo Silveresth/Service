@@ -13,7 +13,7 @@ import Onboarding from './src/components/Onboarding';
 import ChatbotModal from './src/components/ChatbotModal';
 import ChatbotAvatar from './src/components/ChatbotAvatar';
 import { LangueProvider, useLangue, tr } from './src/i18n';
-import { VisiteProvider, useCibleVisite } from './src/components/Visite';
+import { VisiteProvider, useCibleVisite, useVisite, SurimpressionVisite } from './src/components/Visite';
 import { surveillerConnexion } from './src/services/fileAttente';
 
 // Garde le splash natif affiché pendant le chargement initial (session, onboarding)
@@ -97,6 +97,7 @@ function DraggableChatbotButton({ onPress, theme }) {
 function AppContent() {
   const { theme } = useTheme();
   const { langue } = useLangue();
+  const visite = useVisite();
   const { authChecked, user } = useAuth();
 
   const [onboardingChecked, setOnboardingChecked] = useState(false);
@@ -136,7 +137,14 @@ function AppContent() {
 
   return (
     // key={langue} : changer de langue redessine tous les écrans dans la nouvelle langue
-    <View key={langue} style={{ flex: 1, backgroundColor: theme.bg }}>
+    // La racine sert aussi de repère au guide de découverte (mesures et surimpression)
+    <View
+      key={langue}
+      ref={visite.racineRef}
+      collapsable={false}
+      onLayout={(e) => visite.setHauteur(e.nativeEvent.layout.height)}
+      style={{ flex: 1, backgroundColor: theme.bg }}
+    >
       <StatusBar style={theme.statusBarStyle || 'light'} />
       <RootNavigator />
 
@@ -151,6 +159,9 @@ function AppContent() {
         visible={showChatbot}
         onClose={() => setShowChatbot(false)}
       />
+
+      {/* Guide de découverte : au-dessus de tout, dans le même repère que les éléments présentés */}
+      <SurimpressionVisite />
     </View>
   );
 }

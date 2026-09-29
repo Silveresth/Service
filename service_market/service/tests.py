@@ -411,12 +411,6 @@ class SecuritePaiementTests(APITestCase):
         r = self.client.get(f'/api/reservations/{self.resa.id}/messages/?apres={m1.id}')
         self.assertEqual([m['contenu'] for m in r.data], ['2'])
 
-    def test_points_fidelite_non_gonflables_par_services(self):
-        from service.views_split.misc import points_fidelite_prestataire
-        for i in range(12):
-            Service.objects.create(prestataire=self.prest, nom=f'X{i}', categorie=self.categorie, description='d')
-        self.assertLess(points_fidelite_prestataire(self.prest), 50)
-
     # ── Codes WhatsApp : mot de passe oublié ─────────────────────────────
     def test_mot_de_passe_oublie_par_code(self):
         from django.core import mail

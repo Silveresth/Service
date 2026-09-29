@@ -2,15 +2,14 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import InteractiveMap from '../../components/InteractiveMap';
-import { Ecran, Carte, Titre, Bouton, Champ, Puces, Ligne, fcfa, erreurApi } from '../../components/ui';
-import { getCurrentPosition, reverseGeocode } from '../../utils/geo';
+import ChoixLieu from '../../components/ChoixLieu';
+import { Ecran, Carte, Bouton, Champ, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
-
-const LOME = { lat: 6.1319, lng: 1.2228 };
 
 export default function NouvelleCourseScreen({ navigation }) {
   const { theme } = useTheme();
@@ -18,23 +17,22 @@ export default function NouvelleCourseScreen({ navigation }) {
   const { showToast } = useNotification();
   const [description, setDescription] = useState('');
   const [points, setPoints] = useState({ depart: null, arrivee: null }); // { lat, lng, adresse }
-  const [actif, setActif] = useState('depart');
   const [estimation, setEstimation] = useState(null);
   const [envoi, setEnvoi] = useState(false);
-  const [centre, setCentre] = useState(LOME);
+  const [centre, setCentre] = useState(null); // position de l'utilisateur, pour privilégier les lieux proches
 
   // Par défaut, la livraison se fait là où je suis
   useEffect(() => {
-    getCurrentPosition({ withAddress: true }).then((pos) => {
+    getCurrentPosition({ withAddress: true, precise: true }).then((pos) => {
       if (!pos) return;
       setCentre({ lat: pos.lat, lng: pos.lng });
-      setPoints((p) => ({ ...p, arrivee: p.arrivee || { lat: pos.lat, lng: pos.lng, adresse: pos.adresse || 'Ma position' } }));
+      setPoints((p) => ({ ...p, arrivee: p.arrivee || { lat: pos.lat, lng: pos.lng, adresse: pos.adresse || tr('Ma position'), gps: true, precision: pos.precision } }));
     });
   }, []);
 
   useEffect(() => {
     const { depart, arrivee } = points;
-    if (!depart || !arrivee) return setEstimation(null);
+    if (!depart?.lat || !arrivee?.lat) return setEstimation(null);
     api
       .post('/commerce/courses/estimer/', {
         latitude_depart: depart.lat, longitude_depart: depart.lng,
@@ -42,21 +40,15 @@ export default function NouvelleCourseScreen({ navigation }) {
       })
       .then((r) => setEstimation(r.data))
       .catch(() => setEstimation(null));
-  }, [points.depart, points.arrivee]);
+  }, [points.depart?.lat, points.depart?.lng, points.arrivee?.lat, points.arrivee?.lng]);
 
-  const placer = async (lat, lng) => {
-    const lieu = await reverseGeocode(lat, lng);
-    setPoints((p) => ({ ...p, [actif]: { lat, lng, adresse: p[actif]?.adresse && p[actif]?.manuelle ? p[actif].adresse : lieu?.adresse || '' } }));
-    if (actif === 'depart' && !points.arrivee) setActif('arrivee');
-  };
-
-  const majAdresse = (cle) => (texte) => setPoints((p) => ({ ...p, [cle]: { ...(p[cle] || {}), adresse: texte, manuelle: true } }));
+  const majPoint = (cle) => (lieu) => setPoints((p) => ({ ...p, [cle]: lieu }));
 
   const envoyer = async () => {
     if (!user) return navigation.navigate('Login');
     if (description.trim().length < 3) return showToast(tr('Dites ce qu’il faut récupérer.'), 'warning');
     const { depart, arrivee } = points;
-    if (!depart?.lat || !arrivee?.lat) return showToast(tr('Placez les deux points sur la carte.'), 'warning');
+    if (!depart?.lat || !arrivee?.lat) return showToast(tr('Choisissez les deux adresses (position ou lieu de la liste).'), 'warning');
     setEnvoi(true);
     try {
       await api.post('/commerce/courses/', {
@@ -85,17 +77,25 @@ export default function NouvelleCourseScreen({ navigation }) {
     >
       <Champ label={tr('Que faut-il récupérer ?')} value={description} onChangeText={setDescription} placeholder={tr('Ex. : robinet commandé chez Quinca Bè, au nom de Kossi')} multiline />
 
-      <Titre sous={tr('Choisissez le point puis touchez la carte')}>{tr('Les deux adresses')}</Titre>
-      <Puces
-        options={[{ valeur: 'depart', label: tr('Où récupérer'), icone: 'storefront' }, { valeur: 'arrivee', label: tr('Où livrer'), icone: 'home' }]}
-        valeur={actif}
-        onChange={setActif}
-      />
-      <View style={{ height: 240, borderRadius: 14, overflow: 'hidden' }}>
-        <InteractiveMap center={points[actif]?.lat ? points[actif] : centre} zoom={14} selectable onLocationSelect={(l) => placer(l.lat, l.lng)} markers={marqueurs} />
-      </View>
-      <Champ label={tr('Adresse de récupération')} value={points.depart?.adresse || ''} onChangeText={majAdresse('depart')} placeholder={tr('Nom du fournisseur, quartier')} />
-      <Champ label={tr('Adresse de livraison')} value={points.arrivee?.adresse || ''} onChangeText={majAdresse('arrivee')} placeholder={tr('Quartier, repère')} />
+      <Carte>
+        <ChoixLieu
+          label={tr('Où récupérer ?')}
+          valeur={points.depart}
+          onChange={majPoint('depart')}
+          proche={centre}
+          placeholder={tr('Nom du fournisseur, quartier, repère…')}
+        />
+      </Carte>
+      <Carte>
+        <ChoixLieu label={tr('Où livrer ?')} valeur={points.arrivee} onChange={majPoint('arrivee')} proche={centre} />
+      </Carte>
+
+      {/* Aperçu du trajet (lecture seule) */}
+      {marqueurs.length === 2 && (
+        <View style={{ height: 180, borderRadius: 14, overflow: 'hidden' }} pointerEvents="none">
+          <InteractiveMap center={points.depart} zoom={12} markers={marqueurs} />
+        </View>
+      )}
 
       {estimation && (
         <Carte>

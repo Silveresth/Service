@@ -42,172 +42,35 @@ from .helpers import (
     ChatbotRateThrottle
 )
 
-def points_fidelite_prestataire(prest):
-    """Points = 15 par client DISTINCT ayant eu une prestation terminée
-    + 5 par service (plafonné à 4 services), pour éviter de gonfler les points
-    en créant des services ou de fausses prestations."""
-    clients_distincts = (Reservation.objects.filter(service__prestataire=prest, statut='terminee')
-                         .values('client').distinct().count())
-    services_count = min(Service.objects.filter(prestataire=prest).count(), 4)
-    return clients_distincts * 15 + services_count * 5
+def _client_connecte(request):
+    """Profil client de l'utilisateur, uniquement en mode client (la fidélité est réservée aux clients)."""
+    if getattr(request.user, 'type_compte', '') != 'client':
+        return None
+    return Client.objects.filter(user=request.user).first()
 
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def mes_points_fidelite(request):
-    """Retourne les points et le niveau de fidélité du client ou du prestataire connecté (calculé dynamiquement)."""
-    is_prestataire = hasattr(request.user, 'prestataire_profile')
-
-    if is_prestataire:
-        try:
-            prest = request.user.prestataire_profile
-        except Exception:
-            return Response({'error': 'Profil prestataire introuvable'}, status=404)
-
-        # Calcul dynamique basé uniquement sur les réservations terminées et les services créés
-        points = points_fidelite_prestataire(prest)
-
-        if points < 50:
-            niveau = 'bronze'
-        elif points < 100:
-            niveau = 'or'
-        else:
-            niveau = 'platine'
-
-        NIVEAUX = {
-            'bronze':  {'label': 'Bronze',  'min': 0,  'next': 50,  'color': '#92400e', 'icon': 'bi-award-fill'},
-            'or':      {'label': 'Or',      'min': 50, 'next': 100, 'color': '#d97706', 'icon': 'bi-trophy-fill'},
-            'platine': {'label': 'Platine', 'min': 100,'next': None,'color': '#6366f1', 'icon': 'bi-gem'},
-        }
-        niveau_info = NIVEAUX.get(niveau, NIVEAUX['bronze'])
-
-        # Code promo : disponible à partir de 50 points (niveau Or+), à usage unique
-        SEUIL_CODE_PROMO = 50
-        code_promo_disponible = (points >= SEUIL_CODE_PROMO) and not prest.code_promo_utilise
-        code_promo_utilise = prest.code_promo_utilise
-
-        # Générer un code promo déterministe (non secret, juste un identifiant lisible)
-        import hashlib
-        code_promo = None
-        if code_promo_disponible or code_promo_utilise:
-            raw = f"PROMO-{prest.id}-{prest.user.username}"
-            code_promo = "FIDELITE-" + hashlib.md5(raw.encode()).hexdigest()[:8].upper()
-
-        return Response({
-            'points': points,
-            'niveau': niveau,
-            'niveau_label': niveau_info['label'],
-            'niveau_color': niveau_info['color'],
-            'niveau_icon': niveau_info['icon'],
-            'next_level_points': niveau_info['next'],
-            'progress_pct': min(100, round((points / (niveau_info['next'] or points or 1)) * 100)) if niveau_info['next'] else 100,
-            'historique': [],
-            'code_promo': code_promo,
-            'code_promo_disponible': code_promo_disponible,
-            'code_promo_utilise': code_promo_utilise,
-            'seuil_code_promo': SEUIL_CODE_PROMO,
-        })
-    else:
-        # Client points calculation
-        try:
-            client = request.user.client_profile
-        except Exception:
-            return Response({'error': 'Profil client introuvable'}, status=404)
-
-        points = Reservation.objects.filter(client=client, statut='terminee').count()
-
-        # Client levels: Bronze < 5, Or < 10, Platine >= 10
-        if points < 5:
-            niveau = 'bronze'
-        elif points < 10:
-            niveau = 'or'
-        else:
-            niveau = 'platine'
-
-        NIVEAUX = {
-            'bronze':  {'label': 'Bronze',  'min': 0,  'next': 5,  'color': '#92400e', 'icon': 'bi-award-fill'},
-            'or':      {'label': 'Or',      'min': 5,  'next': 10, 'color': '#d97706', 'icon': 'bi-trophy-fill'},
-            'platine': {'label': 'Platine', 'min': 10, 'next': None, 'color': '#6366f1', 'icon': 'bi-gem'},
-        }
-        niveau_info = NIVEAUX.get(niveau, NIVEAUX['bronze'])
-
-        return Response({
-            'points': points,
-            'niveau': niveau,
-            'niveau_label': niveau_info['label'],
-            'niveau_color': niveau_info['color'],
-            'niveau_icon': niveau_info['icon'],
-            'next_level_points': niveau_info['next'],
-            'progress_pct': min(100, round((points / (niveau_info['next'] or points or 1)) * 100)) if niveau_info['next'] else 100,
-            'historique': [],
-            'code_promo': None,
-            'code_promo_disponible': False,
-            'code_promo_utilise': False,
-            'seuil_code_promo': None,
-        })
+    """Points, niveau et récompenses du client connecté (programme réservé aux clients)."""
+    from ..fidelite import resume
+    client = _client_connecte(request)
+    if not client:
+        return Response({'disponible': False, 'error': 'Le programme de fidélité est réservé aux clients.'}, status=403)
+    return Response({'disponible': True, **resume(client)})
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def appliquer_code_promo(request):
-    """Applique un code promo de fidélité sur une réservation. Usage unique."""
-    try:
-        prest = request.user.prestataire_profile
-    except Exception:
-        return Response({'error': 'Réservé aux prestataires'}, status=403)
-
-    if prest.code_promo_utilise:
-        return Response({'error': 'Votre code promo a déjà été utilisé.'}, status=400)
-
-    reservation_id = request.data.get('reservation_id')
-    code = request.data.get('code', '').strip().upper()
-
-    # Vérifier le code
-    import hashlib
-    raw = f"PROMO-{prest.id}-{prest.user.username}"
-    expected_code = "FIDELITE-" + hashlib.md5(raw.encode()).hexdigest()[:8].upper()
-
-    if code != expected_code:
-        return Response({'error': 'Code promo invalide.'}, status=400)
-
-    # Vérifier les points
-    points = points_fidelite_prestataire(prest)
-    if points < 50:
-        return Response({'error': 'Vous n\'avez pas encore assez de points pour ce code promo (min. 50 points).'}, status=403)
-
-    reservation = None
-    if reservation_id:
-        try:
-            # Uniquement une réservation encore en cours (fonds pas encore libérés)
-            reservation = Reservation.objects.get(
-                id=reservation_id, service__prestataire=prest,
-                statut__in=['en_attente_paiement', 'confirmee', 'en_cours'])
-        except (Reservation.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Réservation introuvable ou déjà terminée.'}, status=404)
-
-    from django.db import transaction
-    with transaction.atomic():
-        # Consommation atomique : deux requêtes simultanées ne peuvent pas utiliser le code deux fois
-        if not Prestataire.objects.filter(pk=prest.pk, code_promo_utilise=False).update(code_promo_utilise=True):
-            return Response({'error': 'Votre code promo a déjà été utilisé.'}, status=400)
-        if reservation:
-            reservation.code_promo_applique = True
-            reservation.save(update_fields=['code_promo_applique'])
-
-    # Notifier le prestataire
-    create_notification(
-        prest.user,
-        "Votre code promo fidélité a été appliqué ! Vous bénéficiez d'une réduction de 10% de frais de commission sur cette réservation.",
-        'system'
-    )
-
-    return Response({'ok': True, 'message': 'Code promo appliqué avec succès. Réduction de 10% sur les frais de commission.'})
+    """Ancien code promo prestataire : le programme de fidélité est désormais réservé aux clients."""
+    return Response({'error': 'Le programme de fidélité est réservé aux clients.'}, status=403)
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def ajouter_points(request):
-    """Mock/No-op pour ajouter des points (calculés dynamiquement désormais)."""
+    """Les points ne s'ajoutent pas à la main : ils viennent de l'activité réelle du client."""
     return Response({'ok': True, 'message': 'Les points de fidélité sont désormais gérés de manière dynamique.'})
 
 

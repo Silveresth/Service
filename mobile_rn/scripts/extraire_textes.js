@@ -78,6 +78,16 @@ for (const f of [...listerPy(path.join(SERVEUR, 'service')), ...listerPy(path.jo
   }
 }
 
+// Rappels automatiques et programme de fidélité : textes envoyés par le serveur
+for (const fichier of ['relances.py', 'fidelite.py']) {
+  const src = fs.readFileSync(path.join(SERVEUR, 'service', fichier), 'utf8').replace(/"""[\s\S]*?"""/g, '');
+  for (const m of src.matchAll(/(['"])((?:\\.|(?!\1).){4,})\1/g)) {
+    // Phrases, et pour la fidélité aussi les noms de niveaux (« Argent », « Platine »…)
+    const phrase = /\s/.test(m[2]) || fichier === 'fidelite.py';
+    if (phrase && /^[A-ZÀ-Ý-]/.test(m[2]) && !/^[A-Z_]+$/.test(m[2])) ajouter(m[2].replace(/\\(['"])/g, '$1'));
+  }
+}
+
 // Catégories de métiers (base de données)
 const seed = fs.readFileSync(path.join(SERVEUR, 'service', 'management', 'commands', 'seed_categories.py'), 'utf8');
 for (const m of seed.matchAll(/"nom":\s*"([^"]+)"/g)) ajouter(m[1]);

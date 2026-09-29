@@ -11,16 +11,35 @@ import BoutonEcouter from './BoutonEcouter';
  * l'écran est assombri, l'élément présenté est mis en évidence et une carte
  * l'explique (« Étape 3 sur 10 »).
  *
- * Utilisation :
+ * Mise en place (App.js) :
+ *   <View ref={visite.racineRef} collapsable={false} style={{ flex: 1 }}>  … l'application …  <SurimpressionVisite /></View>
+ * Chaque élément présenté est mesuré PAR RAPPORT À CETTE RACINE (measureLayout) et la
+ * surimpression est dessinée dans cette même racine : même repère, aucun décalage
+ * (barre d'état, fenêtres Android…).
+ *
+ * Utilisation dans un écran :
  *   const ref = useCibleVisite('proximite');   <View ref={ref} collapsable={false}>…</View>
  *   visite.demarrer('client', ETAPES_CLIENT);   // une étape = { cible, titre, texte } (clés de traduction)
  */
 const VisiteContext = createContext(null);
 const MARGE = 6;
 
+/** Position {x, y, w, h} d'un élément par rapport à la racine de l'application. */
+function mesurer(noeud, racine, rappel) {
+  const repli = () =>
+    noeud.measureInWindow((x, y, w, h) => racine.measureInWindow((rx, ry) => rappel({ x: x - rx, y: y - ry, w, h })));
+  try {
+    noeud.measureLayout(racine, (x, y, w, h) => rappel({ x, y, w, h }), repli);
+  } catch (e) {
+    repli();
+  }
+}
+
 export function VisiteProvider({ children }) {
   const cibles = useRef(new Map());
   const defileurs = useRef(new Map()); // cible → fonction(delta) qui fait défiler l'écran
+  const racineRef = useRef(null);
+  const [hauteur, setHauteur] = useState(0); // hauteur de la racine
   const [etapes, setEtapes] = useState(null);
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState(null);
@@ -47,75 +66,85 @@ export function VisiteProvider({ children }) {
     roleRef.current = role;
     setDemande(null);
     setIndex(0);
+    setRect(null);
     setEtapes(liste);
   }, []);
 
   const dejaVue = useCallback(async (role) => (await AsyncStorage.getItem(`sm_visite_${role}`)) === '1', []);
 
-  const valeur = useMemo(
-    () => ({ enregistrer, demarrer, dejaVue, demande, relancer: setDemande, active: !!etapes }),
-    [enregistrer, demarrer, dejaVue, demande, etapes]
-  );
+  const suivant = useCallback(() => {
+    if (etapes && index + 1 < etapes.length) setIndex(index + 1);
+    else terminer();
+  }, [etapes, index, terminer]);
 
   // Mesure de l'élément de l'étape courante (défilement préalable s'il est hors écran)
-  const { height: hauteurEcran } = useWindowDimensions();
   useEffect(() => {
-    if (!etapes) return undefined;
+    if (!etapes || !hauteur) return undefined;
     let annule = false;
     const etape = etapes[index];
-    const mesurer = (essai = 0) => {
+    const essayer = (essai = 0) => {
       const noeud = cibles.current.get(etape.cible);
-      if (!noeud?.measureInWindow) {
+      const racine = racineRef.current;
+      if (!noeud?.measureLayout || !racine) {
         // Élément absent de l'écran actuel : étape suivante
-        if (!annule) setIndex((i) => (i + 1 < etapes.length ? i + 1 : i));
-        if (index + 1 >= etapes.length) terminer();
+        if (!annule) suivant();
         return;
       }
-      noeud.measureInWindow((x, y, w, h) => {
+      mesurer(noeud, racine, (r) => {
         if (annule) return;
         const defiler = defileurs.current.get(etape.cible);
-        const horsEcran = y < 90 || y + h > hauteurEcran - 260;
+        const horsEcran = r.y < 90 || r.y + r.h > hauteur - 260;
         if (horsEcran && defiler && essai < 2) {
-          setRect((r) => (r ? { ...r, enMouvement: true } : r));
-          defiler(y - hauteurEcran * 0.3);
-          setTimeout(() => mesurer(essai + 1), 380);
+          setRect((ancien) => (ancien ? { ...ancien, enMouvement: true } : ancien));
+          defiler(r.y - hauteur * 0.3);
+          setTimeout(() => essayer(essai + 1), 400);
           return;
         }
-        setRect({ x, y, w, h });
+        setRect(r);
       });
     };
-    const t = setTimeout(() => mesurer(0), 120);
+    const minuteur = setTimeout(() => essayer(0), 150);
     return () => {
       annule = true;
-      clearTimeout(t);
+      clearTimeout(minuteur);
     };
-  }, [etapes, index, hauteurEcran, terminer]);
+  }, [etapes, index, hauteur, suivant]);
 
+  const valeur = useMemo(
+    () => ({
+      enregistrer, demarrer, dejaVue, demande, relancer: setDemande, active: !!etapes,
+      // Pour la surimpression
+      racineRef, hauteur, setHauteur, etapes, index, rect, suivant, terminer,
+    }),
+    [enregistrer, demarrer, dejaVue, demande, etapes, hauteur, index, rect, suivant, terminer]
+  );
+
+  return <VisiteContext.Provider value={valeur}>{children}</VisiteContext.Provider>;
+}
+
+/** À placer en dernier enfant de la racine de l'application (voir App.js). */
+export function SurimpressionVisite() {
+  const { etapes, index, rect, suivant, terminer, hauteur } = useVisite();
+  if (!etapes) return null;
   return (
-    <VisiteContext.Provider value={valeur}>
-      {children}
-      {!!etapes && (
-        <Surimpression
-          etape={etapes[index]}
-          numero={index + 1}
-          total={etapes.length}
-          rect={rect}
-          onSuivant={() => (index + 1 < etapes.length ? setIndex(index + 1) : terminer())}
-          onPasser={terminer}
-        />
-      )}
-    </VisiteContext.Provider>
+    <Surimpression
+      etape={etapes[index]}
+      numero={index + 1}
+      total={etapes.length}
+      rect={rect}
+      H={hauteur}
+      onSuivant={suivant}
+      onPasser={terminer}
+    />
   );
 }
 
-function Surimpression({ etape, numero, total, rect, onSuivant, onPasser }) {
+function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
   const { theme } = useTheme();
   const { t } = useLangue();
   const { width: L } = useWindowDimensions();
-  const racine = useRef(null);
-  const [origine, setOrigine] = useState(null); // position de la surimpression dans la fenêtre
-  const [H, setH] = useState(0);
   const apparition = useRef(new Animated.Value(1)).current;
+  const dernierePosition = useRef(null);
 
   // Retour Android = passer le guide
   useEffect(() => {
@@ -133,30 +162,22 @@ function Surimpression({ etape, numero, total, rect, onSuivant, onPasser }) {
     Animated.timing(apparition, { toValue: 1, duration: 200, useNativeDriver: true }).start();
   }, [rect, apparition]);
 
-  const mesurerRacine = (e) => {
-    setH(e.nativeEvent.layout.height);
-    racine.current?.measureInWindow((x, y) => setOrigine({ x, y }));
-  };
-
-  const o = origine || { x: 0, y: 0 };
-  const trou = rect && origine && !rect.enMouvement
-    ? { x: Math.max(rect.x - o.x - MARGE, 0), y: Math.max(rect.y - o.y - MARGE, 0), w: rect.w + MARGE * 2, h: rect.h + MARGE * 2 }
+  const trou = rect && !rect.enMouvement
+    ? { x: Math.max(rect.x - MARGE, 0), y: Math.max(rect.y - MARGE, 0), w: rect.w + MARGE * 2, h: rect.h + MARGE * 2 }
     : null;
   const voile = 'rgba(8, 15, 35, 0.72)';
-  // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus
-  const carteEnBas = !trou || trou.y + trou.h / 2 < H / 2;
-  // Pendant le défilement vers l'élément suivant, la carte reste là où elle était
-  const dernierePosition = useRef(null);
+  // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus.
+  // Pendant le défilement vers l'élément suivant, elle reste là où elle était.
   if (trou) {
-    dernierePosition.current = carteEnBas
-      ? { top: Math.min(trou.y + trou.h + 14, H - 240) }
+    dernierePosition.current = trou.y + trou.h / 2 < H / 2
+      ? { top: Math.min(trou.y + trou.h + 14, H - 250) }
       : { bottom: Math.max(H - trou.y + 14, 20) };
   }
-  const positionCarte = dernierePosition.current || { top: H * 0.35 };
+  const positionCarte = dernierePosition.current || { top: H * 0.3 };
   const dernier = numero === total;
 
   return (
-    <View ref={racine} onLayout={mesurerRacine} style={styles.racine} collapsable={false}>
+    <View style={styles.racine} pointerEvents="box-none">
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         {trou ? (
           <>

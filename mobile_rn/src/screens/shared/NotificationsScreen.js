@@ -144,7 +144,7 @@ export default function NotificationsScreen({ navigation }) {
 
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.notifMessage, { color: theme.textMain }]}>
-                      {n.message || n.titre || tr('Nouvelle notification')}
+                      {tr(n.message || n.titre) || tr('Nouvelle notification')}
                     </Text>
                     <Text style={{ color: theme.textSub, fontSize: 11, marginTop: 4 }}>
                       {n.date_creation
