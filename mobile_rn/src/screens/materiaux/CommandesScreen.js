@@ -1,6 +1,6 @@
 /* Commandes de matériaux : « Mes achats » (client) et « Reçues » (boutique). */
 import React, { useCallback, useState } from 'react';
-import { View, Text, Linking } from 'react-native';
+import { View, Text, Linking, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { CodeRemise, SaisieCode, TYPES_CODE } from '../../components/CodeRemise';
@@ -9,6 +9,7 @@ import { STATUTS_COMMANDE, STATUTS_COURSE } from './constantes';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
 
 function CarteCommande({ c, role, onAction, onItineraire }) {
@@ -20,19 +21,19 @@ function CarteCommande({ c, role, onAction, onItineraire }) {
 
   return (
     <Carte>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.textMain, fontWeight: '800' }}>{role === 'boutique' ? c.client_nom : tr(b.nom)}</Text>
-          <Text style={{ color: theme.textSub, fontSize: 11 }}>{c.reference}</Text>
+      <View style={s.ligneEntre}>
+        <View style={s.flex}>
+          <Text style={[s.titre, { color: theme.textMain }]}>{role === 'boutique' ? c.client_nom : tr(b.nom)}</Text>
+          <Text style={[s.mini, { color: theme.textSub }]}>{c.reference}</Text>
         </View>
         <Statut texte={tr(texte)} couleur={couleur} />
       </View>
       {c.lignes.map((l) => (
-        <Text key={l.id} style={{ color: theme.textMuted, fontSize: 13 }}>
+        <Text key={l.id} style={[s.normal, { color: theme.textMuted }]}>
           {l.quantite} {tr('×')} {l.nom_produit} — {fcfa(l.sous_total)}
         </Text>
       ))}
-      <Text style={{ color: theme.textMain, fontWeight: '900' }}>
+      <Text style={[s.total, { color: theme.textMain }]}>
         {tr('Total')} {fcfa(c.total)}{c.frais_livraison ? tr('(dont livraison {0})', [fcfa(c.frais_livraison)]) : ''}
       </Text>
       <Ligne icone={c.mode === 'livraison' ? 'bicycle' : 'walk-outline'}>
@@ -42,24 +43,24 @@ function CarteCommande({ c, role, onAction, onItineraire }) {
 
       {/* Client en retrait : se rendre à la boutique */}
       {role === 'client' && c.mode === 'retrait' && ['confirmee', 'prete'].includes(c.statut) && (
-        <View style={{ gap: 8 }}>
+        <View style={s.pile8}>
           <Ligne icone="location-outline">{b.adresse}</Ligne>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={s.rangee}>
             {boutiqueLocalisee && (
-              <Bouton titre={tr('Itinéraire')} icone="navigate" style={{ flex: 1, paddingVertical: 10 }} onPress={() => onItineraire(b)} />
+              <Bouton titre={tr('Itinéraire')} icone="navigate" style={s.boutonMoitie} onPress={() => onItineraire(b)} />
             )}
             {b.telephone ? (
-              <Bouton titre={tr('Appeler')} icone="call" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${b.telephone}`)} />
+              <Bouton titre={tr('Appeler')} icone="call" variante="clair" style={s.boutonMoitie} onPress={() => Linking.openURL(`tel:${b.telephone}`)} />
             ) : null}
           </View>
         </View>
       )}
       {role === 'boutique' && c.client_telephone ? (
-        <Bouton titre={tr('Appeler le client')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.client_telephone}`)} />
+        <Bouton titre={tr('Appeler le client')} icone="call" variante="clair" style={s.boutonCompact} onPress={() => Linking.openURL(`tel:${c.client_telephone}`)} />
       ) : null}
 
       {course && (
-        <View style={{ gap: 4 }}>
+        <View style={s.pile4}>
           <Statut texte={tr((STATUTS_COURSE[course.statut] || [])[0] || course.statut)} couleur={(STATUTS_COURSE[course.statut] || [])[1]} />
           {course.livreur ? (
             <Ligne icone="bicycle">{tr(course.livreur.nom)} · {course.livreur.vehicule} {course.livreur.immatriculation}</Ligne>
@@ -75,14 +76,14 @@ function CarteCommande({ c, role, onAction, onItineraire }) {
         <CodeRemise libelle={tr('Code à donner au livreur à l’arrivée')} code={course.code_livraison} type={TYPES_CODE.LIVRAISON} reference={course.reference} />
       )}
       {role === 'client' && c.statut === 'en_attente' && (
-        <Bouton titre={tr('Annuler la commande')} variante="danger" style={{ paddingVertical: 10 }} onPress={() => onAction(c, 'annuler')} />
+        <Bouton titre={tr('Annuler la commande')} variante="danger" style={s.boutonCompact} onPress={() => onAction(c, 'annuler')} />
       )}
 
       {/* Boutique : étapes */}
       {role === 'boutique' && c.statut === 'en_attente' && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Bouton titre={tr('Refuser')} variante="danger" style={{ flex: 1, paddingVertical: 10 }} onPress={() => onAction(c, 'refuser')} />
-          <Bouton titre={tr('Accepter')} style={{ flex: 1, paddingVertical: 10 }} onPress={() => onAction(c, 'confirmer')} />
+        <View style={s.rangee}>
+          <Bouton titre={tr('Refuser')} variante="danger" style={s.boutonMoitie} onPress={() => onAction(c, 'refuser')} />
+          <Bouton titre={tr('Accepter')} style={s.boutonMoitie} onPress={() => onAction(c, 'confirmer')} />
         </View>
       )}
       {role === 'boutique' && c.statut === 'confirmee' && (
@@ -134,7 +135,7 @@ export default function CommandesScreen({ navigation }) {
     } finally {
       setRafraichir(false);
     }
-  }, [role]);
+  }, [role, showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
 
@@ -179,3 +180,17 @@ export default function CommandesScreen({ navigation }) {
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rangee: { flexDirection: 'row', gap: ESPACE.s },
+  pile4: { gap: ESPACE.xs },
+  pile8: { gap: ESPACE.s },
+  titre: { fontWeight: '800' },
+  total: { fontWeight: '900' },
+  mini: { fontSize: TEXTE.petit },
+  normal: { fontSize: TEXTE.normal },
+  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
+  boutonCompact: { paddingVertical: ESPACE.s + 2 },
+});

@@ -69,7 +69,7 @@ export default function DevisArtisanScreen({ navigation }) {
     } finally {
       setRafraichir(false);
     }
-  }, []);
+  }, [showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
 

@@ -271,7 +271,7 @@ export default function EspaceLivreurScreen({ navigation }) {
     } finally {
       setRafraichir(false);
     }
-  }, []);
+  }, [showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
 

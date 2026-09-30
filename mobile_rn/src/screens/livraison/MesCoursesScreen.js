@@ -26,7 +26,7 @@ export default function MesCoursesScreen({ navigation }) {
     } finally {
       setRafraichir(false);
     }
-  }, []);
+  }, [showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
 
