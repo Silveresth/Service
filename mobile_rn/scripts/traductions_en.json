@@ -1654,5 +1654,11 @@
  "Sur devis — à confirmer": "On quote — to be confirmed",
  "Aujourd'hui": "Today",
  "Hier": "Yesterday",
- "Erreur lors de l'envoi. Vérifiez votre connexion.": "Sending failed. Check your connection."
+ "Erreur lors de l'envoi. Vérifiez votre connexion.": "Sending failed. Check your connection.",
+ "Artisan Expert": "Expert artisan",
+ "budget": "budget",
+ "Connexion impossible. Vérifiez votre réseau.": "Cannot connect. Check your network.",
+ "disponibles maintenant": "available now",
+ "La recherche n’a pas pu aboutir. Réessayez dans un instant.": "The search could not be completed. Try again in a moment.",
+ "mieux notés": "best rated"
 }
