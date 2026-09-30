@@ -17,6 +17,7 @@ import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { isCash } from '../../utils/reservation';
 
+import { ESPACE, ETAT, TEXTE, teinte } from '../../theme/mesures';
 import { tr } from '../../i18n';
 const CRITERIA = [
   'Ponctualité irréprochable',
@@ -56,21 +57,21 @@ export default function EvaluerScreen({ navigation, route }) {
   // Security guard: Prestataire cannot evaluate his own service
   if (user?.type_compte === 'prestataire') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <View style={[styles.ecran, { backgroundColor: theme.bg }]}>
         <Header title={tr('Évaluation')} showBack={true} navigation={navigation} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <View style={[styles.guardIconBox, { backgroundColor: 'rgba(239,68,68,0.12)' }]}>
+        <View style={styles.garde}>
+          <View style={styles.guardIconBox}>
             <Ionicons name="shield-outline" size={40} color="#ef4444" />
           </View>
           <Text style={[styles.guardTitle, { color: theme.textMain }]}>{tr('Action non autorisée')}</Text>
-          <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 13, marginTop: 6, lineHeight: 18 }}>
+          <Text style={[styles.gardeTexte, { color: theme.textMuted }]}>
             {tr('En tant que prestataire de services, vous ne pouvez pas déposer d\'évaluation sur vos propres interventions. Seul le client bénéficiaire peut attribuer une note.')}
           </Text>
           <TouchableOpacity
-            style={[styles.returnBtn, { backgroundColor: theme.primary, marginTop: 20 }]}
+            style={[styles.returnBtn, { backgroundColor: theme.primary }]}
             onPress={() => navigation.goBack()}
           >
-            <Text style={{ color: '#ffffff', fontWeight: '800' }}>{tr('Retour')}</Text>
+            <Text style={styles.blancGras}>{tr('Retour')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -123,14 +124,14 @@ export default function EvaluerScreen({ navigation, route }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={[styles.ecran, { backgroundColor: theme.bg }]}>
       <Header
         title={tr('Donner votre avis')}
         showBack={true}
         navigation={navigation}
       />
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}>
+      <ScrollView contentContainerStyle={[styles.contenu, { paddingBottom: insets.bottom + 90 }]}>
         {/* Rating card */}
         <View style={[styles.ratingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.ratingCardTitle, { color: theme.textMain }]}>
@@ -159,7 +160,7 @@ export default function EvaluerScreen({ navigation, route }) {
         </View>
 
         {/* Quality Badges */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>{tr('Points forts constatés')}</Text>
           <View style={styles.tagsContainer}>
             {CRITERIA.map((crit) => {
@@ -169,19 +170,14 @@ export default function EvaluerScreen({ navigation, route }) {
                   key={crit}
                   style={[
                     styles.tagChip,
-                    { backgroundColor: theme.surface, borderColor: theme.border },
-                    isSelected && { backgroundColor: theme.primary, borderColor: theme.primary },
+                    isSelected ? { backgroundColor: theme.primary, borderColor: theme.primary } : { backgroundColor: theme.surface, borderColor: theme.border },
                   ]}
                   onPress={() => toggleTag(crit)}
                 >
                   <Text
-                    style={[
-                      styles.tagText,
-                      { color: theme.textMain },
-                      isSelected && { color: '#ffffff', fontWeight: '700' },
-                    ]}
+                    style={[styles.tagText, isSelected ? styles.tagTextChoisi : { color: theme.textMain }]}
                   >
-                    {crit}
+                    {tr(crit)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -190,7 +186,7 @@ export default function EvaluerScreen({ navigation, route }) {
         </View>
 
         {/* Detailed Comment */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>{tr('Votre commentaire client')}</Text>
           <TextInput
             style={[
@@ -207,14 +203,14 @@ export default function EvaluerScreen({ navigation, route }) {
         </View>
 
         {especes && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, marginTop: 14 }]}>
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.cardSectionTitle, { color: theme.textMain }]}>{tr('Montant payé en espèces')}</Text>
-            <Text style={{ color: theme.textMuted, fontSize: 12, marginBottom: 10, lineHeight: 17 }}>
+            <Text style={[styles.explication, { color: theme.textMuted }]}>
               {tr('Confirmez le montant que vous avez réellement remis à l’artisan. Cette information reste confidentielle et garantit la protection de votre prestation par Service Market.')}
             </Text>
             <View style={[styles.montantRow, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>
               <TextInput
-                style={{ flex: 1, color: theme.textMain, fontSize: 16, fontWeight: '700', height: 46 }}
+                style={[styles.montant, { color: theme.textMain }]}
                 keyboardType="number-pad"
                 value={montantPaye}
                 onChangeText={(v) => setMontantPaye(v.replace(/[^\d]/g, ''))}
@@ -222,7 +218,7 @@ export default function EvaluerScreen({ navigation, route }) {
                 placeholderTextColor={theme.textSub}
                 accessibilityLabel={tr('Montant payé en espèces, en francs CFA')}
               />
-              <Text style={{ color: theme.textSub, fontWeight: '700' }}>{tr('FCFA')}</Text>
+              <Text style={[styles.devise, { color: theme.textSub }]}>{tr('FCFA')}</Text>
             </View>
           </View>
         )}
@@ -237,7 +233,7 @@ export default function EvaluerScreen({ navigation, route }) {
           {loading ? (
             <ActivityIndicator color="#ffffff" />
           ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={styles.ligneBouton}>
               <Ionicons name="send" size={16} color="#ffffff" />
               <Text style={styles.submitBtnText}>{tr('Publier mon évaluation')}</Text>
             </View>
@@ -249,7 +245,18 @@ export default function EvaluerScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  ecran: { flex: 1 },
+  garde: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  gardeTexte: { textAlign: 'center', fontSize: TEXTE.normal, marginTop: 6, lineHeight: 18 },
+  blancGras: { color: '#ffffff', fontWeight: '800' },
+  contenu: { padding: ESPACE.l },
+  tagTextChoisi: { color: '#ffffff', fontWeight: '700' },
+  explication: { fontSize: TEXTE.secondaire, marginBottom: ESPACE.s + 2, lineHeight: 17 },
+  montant: { flex: 1, fontSize: 16, fontWeight: '700', height: 46 },
+  devise: { fontWeight: '700' },
+  ligneBouton: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.s },
   guardIconBox: {
+    backgroundColor: teinte(ETAT.danger, 0.12),
     width: 72,
     height: 72,
     borderRadius: 36,
@@ -262,6 +269,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   returnBtn: {
+    marginTop: ESPACE.xl,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 12,
@@ -287,6 +295,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   card: {
+    marginTop: 14,
     borderRadius: 18,
     borderWidth: 1,
     padding: 16,

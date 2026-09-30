@@ -1,12 +1,13 @@
 /* Mes demandes de devis (client) : les offres reçues, de la moins chère à la plus chère. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { ESPACE, RAYON, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
 
 const STATUTS = {
@@ -33,7 +34,7 @@ export default function MesDevisScreen({ navigation }) {
     } finally {
       setRafraichir(false);
     }
-  }, []);
+  }, [showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
 
@@ -74,38 +75,39 @@ export default function MesDevisScreen({ navigation }) {
           const [texte, couleur] = STATUTS[d.statut] || STATUTS.fermee;
           return (
             <Carte key={d.id}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 15 }}>{tr(d.categorie_nom)}</Text>
+              <View style={s.ligneEntre}>
+                <Text style={[s.categorie, { color: theme.textMain }]}>{tr(d.categorie_nom)}</Text>
                 <Statut texte={tr(texte)} couleur={couleur} />
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.photos}>
                 {d.photos.map((uri) => (
-                  <Image key={uri} source={{ uri }} style={{ width: 64, height: 64, borderRadius: 10 }} />
+                  <Image key={uri} source={{ uri }} style={s.photo} />
                 ))}
               </ScrollView>
-              {d.description ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{d.description}</Text> : null}
+              {d.description ? <Text style={[s.normal, { color: theme.textMuted }]}>{d.description}</Text> : null}
 
               {d.offres.length === 0 && d.statut === 'ouverte' && (
                 <Ligne icone="time-outline">{tr('Les artisans proches ont été prévenus. Les prix arrivent ici.')}</Ligne>
               )}
               {d.offres.map((o) => (
-                <View key={o.id} style={{ borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 10, gap: 4 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ color: theme.textMain, fontWeight: '700', flex: 1 }}>{tr(o.prestataire.nom)}</Text>
-                    <Text style={{ color: theme.primary, fontWeight: '900' }}>{fcfa(o.montant)}</Text>
+                <View key={o.id} style={[s.offre, { borderTopColor: theme.border }]}>
+                  <View style={s.offreEntete}>
+                    <Text style={[s.artisan, { color: theme.textMain }]}>{tr(o.prestataire.nom)}</Text>
+                    <Text style={[s.montant, { color: theme.primary }]}>{fcfa(o.montant)}</Text>
                   </View>
-                  <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr(o.prestataire.specialite)}{o.delai ? ` · ${o.delai}` : ''}</Text>
-                  {o.message ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{o.message}</Text> : null}
-                  {d.statut === 'ouverte' && (
-                    <Bouton titre={tr('Choisir')} onPress={() => accepter(d, o)} chargement={choix === o.id} style={{ paddingVertical: 10, marginTop: 4 }} />
-                  )}
+                  <Text style={[s.petit, { color: theme.textSub }]}>
+                    {tr(o.prestataire.specialite)}
+                    {o.delai ? ` · ${o.delai}` : ''}
+                  </Text>
+                  {o.message ? <Text style={[s.normal, { color: theme.textMuted }]}>{o.message}</Text> : null}
+                  {d.statut === 'ouverte' && <Bouton titre={tr('Choisir')} onPress={() => accepter(d, o)} chargement={choix === o.id} style={s.choisir} />}
                   {o.statut === 'acceptee' && <Statut texte={tr('Choisi')} couleur="vert" />}
                 </View>
               ))}
               {d.statut === 'attribuee' && d.reservation && (
                 <Bouton titre={tr('Ouvrir la discussion')} icone="chatbubbles" variante="clair" onPress={() => navigation.navigate('Chat', { reservationId: d.reservation })} />
               )}
-              {d.statut === 'ouverte' && <Bouton titre={tr('Annuler la demande')} variante="danger" onPress={() => annuler(d)} style={{ paddingVertical: 10 }} />}
+              {d.statut === 'ouverte' && <Bouton titre={tr('Annuler la demande')} variante="danger" onPress={() => annuler(d)} style={s.boutonCompact} />}
             </Carte>
           );
         })
@@ -113,3 +115,18 @@ export default function MesDevisScreen({ navigation }) {
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  categorie: { fontWeight: '800', fontSize: TEXTE.corps },
+  photos: { gap: ESPACE.s },
+  photo: { width: 64, height: 64, borderRadius: RAYON.moyen },
+  normal: { fontSize: TEXTE.normal },
+  petit: { fontSize: TEXTE.secondaire },
+  offre: { borderTopWidth: 1, paddingTop: ESPACE.s + 2, gap: ESPACE.xs },
+  offreEntete: { flexDirection: 'row', justifyContent: 'space-between' },
+  artisan: { fontWeight: '700', flex: 1 },
+  montant: { fontWeight: '900' },
+  choisir: { paddingVertical: ESPACE.s + 2, marginTop: ESPACE.xs },
+  boutonCompact: { paddingVertical: ESPACE.s + 2 },
+});

@@ -1,34 +1,14 @@
 /* Fenêtres de paiement : abonnement par Mobile Money et recharge du solde.
    Montées à l'ouverture : chaque saisie repart du numéro du compte. */
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import Fenetre from '../../../components/Fenetre';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
-import { ESPACE, ETAT, RAYON, TEXTE, teinte } from '../../../theme/mesures';
-import { PLAN_COST, RESEAUX } from './constantes';
+import { ESPACE, ETAT, RAYON, TEXTE } from '../../../theme/mesures';
+import { PLAN_COST } from './constantes';
+import ChoixReseau from '../../../components/ChoixReseau';
 import { tr } from '../../../i18n';
-
-function ChoixReseau({ valeur, onChoisir, ordre }) {
-  const { theme } = useTheme();
-  const reseaux = ordre.map((id) => RESEAUX.find((r) => r.id === id));
-  return (
-    <View style={s.reseaux}>
-      {reseaux.map((r) => {
-        const choisi = valeur === r.id;
-        return (
-          <TouchableOpacity
-            key={r.id}
-            style={[s.reseau, choisi ? { borderColor: theme.primary, backgroundColor: teinte(ETAT.bleu, 0.1) } : { borderColor: theme.border, backgroundColor: theme.surface }]}
-            onPress={() => onChoisir(r.id)}
-          >
-            <Text style={[s.reseauTexte, { color: choisi ? theme.primary : theme.textMain }]}>{tr(r.label)}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
 
 function Champ({ libelle, ...props }) {
   const { theme } = useTheme();
@@ -102,10 +82,7 @@ export function FenetreRecharge({ envoi, onFermer, onRecharger }) {
 const s = StyleSheet.create({
   gras: { fontWeight: '800' },
   resume: { fontSize: TEXTE.normal, marginBottom: 14 },
-  libelle: { fontSize: TEXTE.normal, fontWeight: '700', marginBottom: 6 },
-  reseaux: { flexDirection: 'row', gap: ESPACE.s + 2, marginTop: 6, marginBottom: 14 },
-  reseau: { flex: 1, paddingVertical: ESPACE.m, borderRadius: RAYON.champ, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  reseauTexte: { fontWeight: '800' },
+  libelle: { fontSize: TEXTE.normal, fontWeight: '700', marginBottom: 6 },
   champ: { borderWidth: 1.5, borderRadius: RAYON.champ, paddingHorizontal: 14, height: 46, fontSize: 14, marginBottom: ESPACE.l },
   valider: { paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: ESPACE.xs },
   validerTexte: { color: '#ffffff', fontWeight: '800', fontSize: TEXTE.corps },
