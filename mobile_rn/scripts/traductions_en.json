@@ -1639,5 +1639,17 @@
  "— niveau maximum atteint": "— maximum level reached",
  "— prochain niveau à {0}": "— next level at {0}",
  "● Masqué": "● Hidden",
- "● Visible": "● Visible"
+ "● Visible": "● Visible",
+ "Confirmer que l'intervention est terminée ? La commission de la plateforme sera déduite de votre solde.": "Confirm the job is finished? The platform commission will be deducted from your balance.",
+ "Confirmer que l'intervention est terminée ? Les fonds seront libérés au prestataire.": "Confirm the job is finished? The money will be released to the artisan.",
+ "Confirmer que la prestation a eu lieu ? Les fonds seront libérés au prestataire.": "Confirm the service took place? The money will be released to the artisan.",
+ "Espèces (en main propre)": "Cash (paid in person)",
+ "Impossible d'annuler cette réservation.": "Unable to cancel this booking.",
+ "Impossible de marquer comme terminée.": "Unable to mark as finished.",
+ "Impossible de refuser cette réservation.": "Unable to decline this booking.",
+ "La réservation a été refusée.": "The booking was declined.",
+ "Mobile Money": "Mobile Money",
+ "Non spécifié": "Not specified",
+ "Prestation marquée comme terminée. Merci pour votre confiance !": "Service marked as finished. Thank you for your trust!",
+ "Sur devis — à confirmer": "On quote — to be confirmed"
 }
