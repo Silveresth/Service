@@ -25,19 +25,22 @@ export default function NotificationsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchNotifications = useCallback(async (isPull = false) => {
-    if (isPull) setRefreshing(true);
-    try {
-      const res = await api.get('/notifications/');
-      const list = Array.isArray(res.data) ? res.data : res.data?.results || [];
-      setNotifs(list);
-    } catch (err) {
-      console.warn('[Notifications] Fetch error:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const fetchNotifications = useCallback(
+    () =>
+      api
+        .get('/notifications/')
+        .then((res) => setNotifs(Array.isArray(res.data) ? res.data : res.data?.results || []))
+        .catch((err) => console.warn('[Notifications] Fetch error:', err))
+        .finally(() => {
+          setLoading(false);
+          setRefreshing(false);
+        }),
+    []
+  );
+  const rafraichir = () => {
+    setRefreshing(true);
+    fetchNotifications();
+  };
 
   useEffect(() => {
     fetchNotifications();
@@ -85,7 +88,7 @@ export default function NotificationsScreen({ navigation }) {
         title={tr('Notifications')}
         showBack={true}
         navigation={navigation}
-        onRefresh={() => fetchNotifications(true)}
+        onRefresh={rafraichir}
       />
 
       <ScrollView
@@ -93,7 +96,7 @@ export default function NotificationsScreen({ navigation }) {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => fetchNotifications(true)}
+            onRefresh={rafraichir}
             tintColor={theme.primary}
           />
         }

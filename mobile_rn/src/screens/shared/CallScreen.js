@@ -158,17 +158,14 @@ export default function CallScreen({ navigation, route }) {
     }
   };
 
+  // demarrer est asynchrone de bout en bout (micro, puis serveur) : lancé hors du rendu en cours
   useEffect(() => {
-    if (incoming && autoAnswer) {
-      // « Répondre » depuis la notification : on décroche directement
-      demarrer();
-      return undefined;
-    }
-    if (incoming) {
+    if (incoming && !autoAnswer) {
       Vibration.vibrate([0, 800, 600], true); // sonnerie
       return () => Vibration.cancel();
     }
-    demarrer();
+    // Appel sortant, ou « Répondre » depuis la notification : on décroche directement
+    Promise.resolve().then(() => demarrer());
     return undefined;
   }, []);
 

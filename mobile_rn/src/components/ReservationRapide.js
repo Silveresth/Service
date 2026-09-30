@@ -23,6 +23,12 @@ const PAIEMENTS = [
 ];
 
 export default function ReservationRapide({ service, onClose, navigation }) {
+  // Chaque service ouvre un formulaire neuf (note vocale et texte vides)
+  if (!service) return null;
+  return <FormulaireRapide key={service.id} service={service} onClose={onClose} navigation={navigation} />;
+}
+
+function FormulaireRapide({ service, onClose, navigation }) {
   const { theme } = useTheme();
   const { user } = useAuth();
   const { showToast } = useNotification();
@@ -36,17 +42,12 @@ export default function ReservationRapide({ service, onClose, navigation }) {
   const [envoi, setEnvoi] = useState(false);
 
   useEffect(() => {
-    if (!service) return;
-    setNote(null);
-    setTexte('');
     getCurrentPosition({ withAddress: true, precise: true }).then((pos) => {
       if (!pos) return;
       setPosition({ ...pos, gps: true });
       setAdresse((a) => a || pos.adresse || '');
     });
-  }, [service?.id]);
-
-  if (!service) return null;
+  }, []);
 
   const allerDatePrecise = () => {
     onClose();

@@ -45,11 +45,9 @@ export default function LoginScreen({ navigation, route }) {
   const [forgotCode, setForgotCode] = useState('');
   const [forgotPassword, setForgotPassword] = useState('');
 
-  useEffect(() => {
-    if (route.params?.registered) {
-      setSuccessMsg(tr('Inscription réussie ! Vous pouvez maintenant vous connecter.'));
-    }
-  }, [route.params]);
+  // Retour de l'inscription : message de réussite, sauf si un autre message l'a remplacé
+  const messageSucces =
+    successMsg || (route.params?.registered ? tr('Inscription réussie ! Vous pouvez maintenant vous connecter.') : '');
 
   const handleSubmit = async () => {
     if (!identifier.trim() || !password) {
@@ -261,10 +259,10 @@ export default function LoginScreen({ navigation, route }) {
         </View>
 
         {/* Success Alert */}
-        {!!successMsg && (
+        {!!messageSucces && (
           <View style={[styles.alertBox, { backgroundColor: 'rgba(16, 185, 129, 0.12)', borderColor: '#10b981' }]}>
             <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-            <Text style={[styles.alertText, { color: '#10b981' }]}>{tr(successMsg)}</Text>
+            <Text style={[styles.alertText, { color: '#10b981' }]}>{tr(messageSucces)}</Text>
           </View>
         )}
 

@@ -70,6 +70,12 @@ const buildHtml = (dest, nom, adresse) => `
  * Avec reservationId, le bouton d'appel lance l'appel interne à l'application.
  */
 export default function GPSNavigationModal({ destination, onClose }) {
+  // Une nouvelle destination (ou la fermeture) repart d'un état neuf : suivi GPS arrêté, itinéraire effacé
+  const cle = destination ? `${destination.latitude},${destination.longitude},${destination.nom || ''}` : 'fermee';
+  return <NavigationGPS key={cle} destination={destination} onClose={onClose} />;
+}
+
+function NavigationGPS({ destination, onClose }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const webRef = useRef(null);
@@ -90,14 +96,6 @@ export default function GPSNavigationModal({ destination, onClose }) {
   };
 
   useEffect(() => stopWatch, []);
-
-  useEffect(() => {
-    // Réinitialiser quand la destination change / à la fermeture
-    stopWatch();
-    setNavStarted(false);
-    setRouteSummary(null);
-    setError('');
-  }, [destination]);
 
   const onPosition = async (pos) => {
     const user = { lat: pos.coords.latitude, lng: pos.coords.longitude };

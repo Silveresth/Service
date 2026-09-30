@@ -143,8 +143,7 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
   const { theme } = useTheme();
   const { t } = useLangue();
   const { width: L } = useWindowDimensions();
-  const apparition = useRef(new Animated.Value(1)).current;
-  const dernierePosition = useRef(null);
+  const [apparition] = useState(() => new Animated.Value(1)); // valeur animée stable
 
   // Retour Android = passer le guide
   useEffect(() => {
@@ -167,13 +166,13 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
     : null;
   const voile = 'rgba(8, 15, 35, 0.72)';
   // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus.
-  // Pendant le défilement vers l'élément suivant, elle reste là où elle était.
-  if (trou) {
-    dernierePosition.current = trou.y + trou.h / 2 < H / 2
-      ? { top: Math.min(trou.y + trou.h + 14, H - 250) }
-      : { bottom: Math.max(H - trou.y + 14, 20) };
+  // Pendant le défilement vers l'élément suivant, rect garde l'ancienne position : la carte reste là où elle était.
+  let positionCarte = { top: H * 0.3 };
+  if (rect) {
+    const y = Math.max(rect.y - MARGE, 0);
+    const h = rect.h + MARGE * 2;
+    positionCarte = y + h / 2 < H / 2 ? { top: Math.min(y + h + 14, H - 250) } : { bottom: Math.max(H - y + 14, 20) };
   }
-  const positionCarte = dernierePosition.current || { top: H * 0.3 };
   const dernier = numero === total;
 
   return (
@@ -248,7 +247,9 @@ export function useVisite() {
 export function useCibleVisite(id, defiler) {
   const { enregistrer } = useVisite();
   const defilerRef = useRef(defiler);
-  defilerRef.current = defiler;
+  useEffect(() => {
+    defilerRef.current = defiler; // dernière fonction de défilement, lue au moment du guide
+  });
   return useCallback(
     (noeud) => enregistrer(id, noeud, defilerRef.current ? (d) => defilerRef.current?.(d) : null),
     [enregistrer, id]

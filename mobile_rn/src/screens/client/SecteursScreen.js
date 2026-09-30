@@ -27,16 +27,19 @@ export default function SecteursScreen({ navigation }) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const loadData = () => {
-    setLoading(true);
+  const lireCategories = () =>
     api.get('/categories/')
       .then((res) => setCategories(Array.isArray(res.data) ? res.data : []))
       .catch((err) => console.warn('[Secteurs] Fetch error:', err))
       .finally(() => setLoading(false));
+
+  const loadData = () => {
+    setLoading(true);
+    lireCategories();
   };
 
   useEffect(() => {
-    loadData();
+    lireCategories(); // loading vaut déjà true au premier affichage
   }, []);
 
   const filtered = categories.filter((c) =>

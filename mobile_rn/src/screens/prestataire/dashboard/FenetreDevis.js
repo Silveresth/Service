@@ -1,5 +1,5 @@
 /* Fixer le prix final d'une réservation (les remarques partent dans la discussion). */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import Fenetre from '../../../components/Fenetre';
 import { useTheme } from '../../../context/ThemeContext';
@@ -9,18 +9,13 @@ import { getClientName } from '../../../utils/reservation';
 import commun from './styles';
 import { tr } from '../../../i18n';
 
+/** Monté à neuf pour chaque réservation (key côté tableau de bord) : le formulaire part du montant actuel. */
 export default function FenetreDevis({ reservation, onFermer, onEnvoyer }) {
   const { theme } = useTheme();
   const { showToast } = useNotification();
-  const [prix, setPrix] = useState('');
+  const [prix, setPrix] = useState(() => (Number(reservation?.montant) > 0 ? String(reservation.montant) : ''));
   const [remarques, setRemarques] = useState('');
   const [envoi, setEnvoi] = useState(false);
-
-  useEffect(() => {
-    if (!reservation) return;
-    setPrix(Number(reservation.montant) > 0 ? String(reservation.montant) : '');
-    setRemarques('');
-  }, [reservation?.id]);
 
   const envoyer = async () => {
     const montant = Number(String(prix).replace(/\s/g, ''));

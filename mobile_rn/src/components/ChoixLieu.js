@@ -13,7 +13,8 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
   const [texte, setTexte] = useState(valeur?.adresse || '');
   const [suggestions, setSuggestions] = useState([]);
   const [recherche, setRecherche] = useState(false);
-  const [localisation, setLocalisation] = useState(false);
+  // Localisation automatique à l'ouverture : l'indicateur est actif dès le départ
+  const [localisation, setLocalisation] = useState(autoGps && !valeur);
   const [erreur, setErreur] = useState('');
   const saisieManuelle = useRef(false);
 
@@ -22,9 +23,14 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
     if (!saisieManuelle.current) setTexte(valeur?.adresse || '');
   }, [valeur?.adresse]);
 
-  const maPosition = async () => {
+  const maPosition = () => {
     setLocalisation(true);
     setErreur('');
+    return localiser();
+  };
+
+  // Partie asynchrone : l'état n'est modifié qu'après la réponse du GPS
+  const localiser = async () => {
     const pos = await getCurrentPosition({ withAddress: true, precise: true });
     setLocalisation(false);
     if (!pos) {
@@ -37,7 +43,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
   };
 
   useEffect(() => {
-    if (autoGps && !valeur) maPosition();
+    if (autoGps && !valeur) localiser();
   }, []);
 
   // Suggestions 600 ms après la dernière frappe (limite d'usage du service de cartes)

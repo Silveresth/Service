@@ -49,9 +49,9 @@ export default function ServiceDetailScreen({ navigation, route }) {
   const [reportJustification, setReportJustification] = useState('');
   const [reportLoading, setReportLoading] = useState(false);
 
+  // (loading vaut true au départ ; pour un autre service, voir enChargement plus bas)
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
     Promise.all([
       api.get(`/services/${id}/`),
       api.get(`/evaluations/?service=${id}`).catch(() => ({ data: [] })),
@@ -131,7 +131,9 @@ export default function ServiceDetailScreen({ navigation, route }) {
     }
   };
 
-  if (loading) {
+  // Chargement : premier affichage, ou service affiché différent de celui demandé
+  const enChargement = loading || (!!service && String(service.id) !== String(id));
+  if (enChargement) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <Header title={tr('Service')} showBack navigation={navigation} />

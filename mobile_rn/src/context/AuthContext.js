@@ -15,14 +15,17 @@ export function AuthProvider({ children }) {
   const [authChecked, setAuthChecked] = useState(false);
   const socketRef = useRef(null);
   const pingIntervalRef = useRef(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  // Badge de la cloche : nombre réel de notifications non lues, rattaché au compte
+  // (après une déconnexion ou un changement de compte, il vaut 0 de lui-même)
+  const [nonLus, setNonLus] = useState({ compte: null, n: 0 });
+  const unreadCount = user?.id && nonLus.compte === user.id ? nonLus.n : 0;
 
-  // Badge de la cloche : nombre réel de notifications non lues
-  const refreshUnread = async () => {
-    try {
-      const res = await api.get('/notifications/non_lues/');
-      setUnreadCount(Number(res.data?.count) || 0);
-    } catch (e) {}
+  const refreshUnread = () => {
+    const compte = user?.id;
+    return api
+      .get('/notifications/non_lues/')
+      .then((res) => setNonLus({ compte, n: Number(res.data?.count) || 0 }))
+      .catch(() => {});
   };
 
   // Récupérer le profil utilisateur depuis le backend
@@ -103,7 +106,9 @@ export function AuthProvider({ children }) {
         socket.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
-            if (data?.type === 'notification') setUnreadCount((n) => n + 1);
+            if (data?.type === 'notification') {
+              setNonLus((p) => ({ compte: user?.id, n: (p.compte === user?.id ? p.n : 0) + 1 }));
+            }
             emit('ws_message', data);
           } catch (err) {}
         };
@@ -126,8 +131,6 @@ export function AuthProvider({ children }) {
       // Jeton FCM enregistré pour ce compte (notifications push Firebase)
       registerForPushNotifications();
       refreshUnread();
-    } else {
-      setUnreadCount(0);
     }
 
     return () => {

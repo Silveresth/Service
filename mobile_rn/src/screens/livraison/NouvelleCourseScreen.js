@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import InteractiveMap from '../../components/InteractiveMap';
 import ChoixLieu from '../../components/ChoixLieu';
-import DetailPrixCourse from '../../components/DetailPrixCourse';
+import DetailPrixCourse, { useEstimationCourse } from '../../components/DetailPrixCourse';
 import { Ecran, Carte, Bouton, Champ, fcfa, erreurApi } from '../../components/ui';
 import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
@@ -18,7 +18,6 @@ export default function NouvelleCourseScreen({ navigation }) {
   const { showToast } = useNotification();
   const [description, setDescription] = useState('');
   const [points, setPoints] = useState({ depart: null, arrivee: null }); // { lat, lng, adresse }
-  const [estimation, setEstimation] = useState(null);
   const [envoi, setEnvoi] = useState(false);
   const [centre, setCentre] = useState(null); // position de l'utilisateur, pour privilégier les lieux proches
 
@@ -31,17 +30,8 @@ export default function NouvelleCourseScreen({ navigation }) {
     });
   }, []);
 
-  useEffect(() => {
-    const { depart, arrivee } = points;
-    if (!depart?.lat || !arrivee?.lat) return setEstimation(null);
-    api
-      .post('/commerce/courses/estimer/', {
-        latitude_depart: depart.lat, longitude_depart: depart.lng,
-        latitude_arrivee: arrivee.lat, longitude_arrivee: arrivee.lng,
-      })
-      .then((r) => setEstimation(r.data))
-      .catch(() => setEstimation(null));
-  }, [points.depart?.lat, points.depart?.lng, points.arrivee?.lat, points.arrivee?.lng]);
+  // Prix estimé par le serveur pour le trajet choisi (null tant qu'un point manque)
+  const estimation = useEstimationCourse(points.depart, points.arrivee);
 
   const majPoint = (cle) => (lieu) => setPoints((p) => ({ ...p, [cle]: lieu }));
 

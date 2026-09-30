@@ -30,16 +30,18 @@ export default function NoteVocale({ uri, onChange }) {
   const [duree, setDuree] = useState(0);
   const secondes = Math.floor((etat.durationMillis || 0) / 1000);
 
-  const arreter = async () => {
-    await recorder.stop();
-    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
-    if (recorder.uri && secondes >= 1) {
-      setDuree(secondes);
-      onChange(recorder.uri);
-    } else {
-      showToast(tr('Note trop courte : maintenez l’enregistrement au moins 1 seconde.'), 'warning');
-    }
-  };
+  const arreter = () =>
+    recorder
+      .stop()
+      .then(() => setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }))
+      .then(() => {
+        if (recorder.uri && secondes >= 1) {
+          setDuree(secondes);
+          onChange(recorder.uri);
+        } else {
+          showToast(tr('Note trop courte : maintenez l’enregistrement au moins 1 seconde.'), 'warning');
+        }
+      });
 
   // Arrêt automatique à la durée maximale
   useEffect(() => {

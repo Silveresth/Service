@@ -31,30 +31,40 @@ export default function useTableauDeBord() {
     if (s.statut_verification) setVerification(s.statut_verification);
   }, []);
 
-  const charger = useCallback(
-    async ({ pull = false, silencieux = false } = {}) => {
-      if (!user) return;
-      if (pull) setRafraichissement(true);
-      try {
-        const [statsRes, resRes, retraitRes] = await Promise.all([
-          api.get('/prestataires/stats/').catch(() => null),
-          api.get('/reservations/?role=prestataire').catch(() => null),
-          silencieux ? Promise.resolve(null) : api.get('/retraits/').catch(() => null),
-        ]);
-        if (statsRes?.data) appliquerStats(statsRes.data);
-        if (resRes) setReservations(extractList(resRes.data));
-        if (retraitRes) setHistoriqueRetraits(extractList(retraitRes.data));
-      } finally {
-        setChargement(false);
-        setRafraichissement(false);
-      }
+  // Lecture réseau : l'état n'est modifié qu'à la réponse (silencieux : sans l'historique des retraits)
+  const lire = useCallback(
+    ({ silencieux = false } = {}) => {
+      if (!user) return Promise.resolve();
+      return Promise.all([
+        api.get('/prestataires/stats/').catch(() => null),
+        api.get('/reservations/?role=prestataire').catch(() => null),
+        silencieux ? Promise.resolve(null) : api.get('/retraits/').catch(() => null),
+      ])
+        .then(([statsRes, resRes, retraitRes]) => {
+          if (statsRes?.data) appliquerStats(statsRes.data);
+          if (resRes) setReservations(extractList(resRes.data));
+          if (retraitRes) setHistoriqueRetraits(extractList(retraitRes.data));
+        })
+        .finally(() => {
+          setChargement(false);
+          setRafraichissement(false);
+        });
     },
     [user, appliquerStats]
   );
 
+  /** pull : rafraîchissement demandé (geste ou bouton), avec son indicateur. */
+  const charger = useCallback(
+    ({ pull = false, silencieux = false } = {}) => {
+      if (pull) setRafraichissement(true);
+      return lire({ silencieux });
+    },
+    [lire]
+  );
+
   useEffect(() => {
-    charger();
-  }, [charger]);
+    lire();
+  }, [lire]);
 
   // Filet de sécurité (le temps réel passe par le WebSocket) : toutes les 60 s, app au premier plan
   useEffect(() => {
