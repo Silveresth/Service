@@ -481,6 +481,7 @@ export default {
  "Erreur lors de l'envoi de votre évaluation.": "Pɩtɩla ŋlabɩ kɩwɛɛkɩm alɩwaatʋ ndʋ ŋtiyi-i tɔm yɔ.",
  "Erreur lors de l'envoi du fichier.": "Pɩtɩla pɩlaba alɩwaatʋ ndʋ pɛcɛlɩɣ-ɩ tɔmpiye nɖɩ.",
  "Erreur lors de l'envoi.": "Pɩtɩla pɩlaba alɩwaatʋ ndʋ palɩzɩ-ɩ yɔ.",
+ "Erreur lors de l'envoi. Vérifiez votre connexion.": "Pɩtaapɩzɩɣ se palɩzɩ-mɩ nɛ posusi tɔm.",
  "Erreur lors de l'inscription. Vérifiez votre connexion et réessayez.": "Pɩtɩla, ŋtɛm ña-taa wobu nɛ ŋna se ñɔ-yɔɔ cɛba.",
  "Erreur lors de la capture photo.": "Pɩtɩla pɩlaba alɩwaatʋ ndʋ palʋlaa yɔ.",
  "Erreur lors de la déclaration du litige.": "Pɩtɩkɛ tɔm ndʋ tɩ-yɔɔ pɔyɔɔdɩ yɔ.",
