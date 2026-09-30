@@ -11,7 +11,8 @@ import { ESPACE, ETAT, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
 import useAbonnement from './abonnement/useAbonnement';
 import { FORMULES } from './abonnement/constantes';
-import { PlanActuel, Banniere, CarteFormule } from './abonnement/Blocs';
+import { PlanActuel, Banniere } from './abonnement/Blocs';
+import CarteFormule from '../../components/CarteFormule';
 import { FenetrePaiementAbonnement, FenetreRecharge } from './abonnement/FenetresPaiement';
 
 export default function AbonnementScreen({ navigation }) {
@@ -42,9 +43,10 @@ export default function AbonnementScreen({ navigation }) {
           <CarteFormule
             key={f.id}
             formule={f}
+            style={s.formule}
             choisie={a.choisi === f.id}
             active={a.actuel === f.id}
-            dejaPayee={a.reactivationGratuite(f.id)}
+            sousTitre={a.reactivationGratuite(f.id) && a.actuel !== f.id ? tr('Déjà payé — réactivation gratuite') : null}
             onChoisir={() => a.setChoisi(f.id)}
           />
         ))}
@@ -82,6 +84,7 @@ const s = StyleSheet.create({
   ecran: { flex: 1 },
   centre: { alignItems: 'center', justifyContent: 'center' },
   contenu: { padding: ESPACE.l },
+  formule: { marginBottom: 14 },
   action: { borderRadius: ESPACE.xl, overflow: 'hidden', marginTop: ESPACE.s + 2 },
   actionFond: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: ESPACE.l - 1, gap: ESPACE.s },
   actionTexte: { color: '#ffffff', fontSize: 16, fontWeight: '800' },

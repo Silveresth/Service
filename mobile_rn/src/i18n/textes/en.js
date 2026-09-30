@@ -1549,6 +1549,7 @@ export default {
  "fr-FR": "fr-FR",
  "garde d'enfant": "childcare",
  "image(s) sélectionnée(s)": "image(s) selected",
+ "jusqu'au {0}": "until {0}",
  "km": "km",
  "km ·": "km ·",
  "km)": "km)",

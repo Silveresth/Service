@@ -1485,6 +1485,7 @@ export default {
  "espaces verts": "tɛtʊ ndʊ tɩ-taa",
  "garde d'enfant": "piya yɔɔ cɔnʋʋ",
  "image(s) sélectionnée(s)": "image (s) lɩzaa",
+ "jusqu'au {0}": "nɛ pɩtalɩ {0}",
  "lavage auto": "lɔɔɖɩyɛ lɩm",
  "mieux notés": "Kɩ-tɔm kɩlɩ ɖeu",
  "mètre": "metre",

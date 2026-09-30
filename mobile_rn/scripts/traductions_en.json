@@ -1675,5 +1675,6 @@
  "Erreur lors de l'inscription. Veuillez réessayer.": "Registration failed. Please try again.",
  "Impossible de s'inscrire avec Google.": "Unable to sign up with Google.",
  "Minimum 8 caractères": "At least 8 characters",
- "Valeur déjà utilisée.": "Already in use."
+ "Valeur déjà utilisée.": "Already in use.",
+ "jusqu'au {0}": "until {0}"
 }

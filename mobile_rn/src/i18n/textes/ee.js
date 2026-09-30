@@ -1497,6 +1497,7 @@ export default {
  "espaces verts": "teƒe siwo me nu gbagbewo le",
  "garde d'enfant": "ɖevi suewo kpɔkpɔ",
  "image(s) sélectionnée(s)": "image(s) si wotia",
+ "jusqu'au {0}": "va se ɖe {0}",
  "lavage auto": "Ʋukula",
  "mieux notés": "dzesideƒe nyuitɔ kekeake",
  "mètre": "mita",
