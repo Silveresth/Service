@@ -484,6 +484,7 @@ export default {
  "Erreur lors de l'envoi de votre évaluation.": "Vodada aɖe dze le wò numedzodzroa ɖom ɖa me.",
  "Erreur lors de l'envoi du fichier.": "Vodada aɖe dzɔ le nyatakaka si wodɔ ɖa me.",
  "Erreur lors de l'envoi.": "Vodada aɖe dzɔ le edzɔname me.",
+ "Erreur lors de l'envoi. Vérifiez votre connexion.": "Womeɖo nyatakakawo o.",
  "Erreur lors de l'inscription. Vérifiez votre connexion et réessayez.": "Ŋlɔ wò mɔ̃a dzi kpɔ eye nàdze agbagba ake.",
  "Erreur lors de la capture photo.": "Vodada aɖe dzɔ le foto xɔm.",
  "Erreur lors de la déclaration du litige.": "Vodada le nyaʋiʋli la gbɔgblɔ me.",

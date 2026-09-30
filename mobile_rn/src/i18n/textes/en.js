@@ -498,6 +498,7 @@ export default {
  "Erreur lors de l'envoi de votre évaluation.": "Error while sending your review.",
  "Erreur lors de l'envoi du fichier.": "Error while sending the file.",
  "Erreur lors de l'envoi.": "Error while sending.",
+ "Erreur lors de l'envoi. Vérifiez votre connexion.": "Sending failed. Check your connection.",
  "Erreur lors de l'inscription. Vérifiez votre connexion et réessayez.": "Sign-up error. Check your connection and try again.",
  "Erreur lors de la capture photo.": "Error while taking the photo.",
  "Erreur lors de la déclaration du litige.": "Error while reporting the dispute.",
