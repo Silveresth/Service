@@ -15,6 +15,7 @@ import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
+import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
 
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
@@ -32,8 +33,8 @@ function PhotoPiece({ libelle, uri, onChange }) {
     if (!res.canceled) onChange(res.assets[0].uri);
   };
   return (
-    <View style={{ flex: 1, gap: 6 }}>
-      <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>{tr(libelle)}</Text>
+    <View style={s.photoPiece}>
+      <Text style={[s.libellePiece, { color: theme.textMuted }]}>{tr(libelle)}</Text>
       {uri ? (
         <TouchableOpacity onPress={() => prendre(true)}>
           <Image source={{ uri }} style={s.piece} contentFit="cover" />
@@ -41,11 +42,11 @@ function PhotoPiece({ libelle, uri, onChange }) {
       ) : (
         <TouchableOpacity onPress={() => prendre(true)} style={[s.piece, s.vide, { borderColor: theme.border }]}>
           <Ionicons name="card-outline" size={28} color={theme.primary} />
-          <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Photographier')}</Text>
+          <Text style={[s.mini, { color: theme.textSub }]}>{tr('Photographier')}</Text>
         </TouchableOpacity>
       )}
       <TouchableOpacity onPress={() => prendre(false)}>
-        <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{tr('Choisir dans la galerie')}</Text>
+        <Text style={[s.lienGalerie, { color: theme.primary }]}>{tr('Choisir dans la galerie')}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -68,14 +69,14 @@ function DossierLivreur({ photos, setPhoto }) {
       <Titre sous={tr('Obligatoire : un administrateur vérifie votre dossier avant votre première course.')}>
         {tr('Votre dossier de vérification')}
       </Titre>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      <View style={s.grillePhotos}>
         {PHOTOS_DOSSIER.map((d) => (
-          <View key={d.champ} style={{ width: '47%' }}>
+          <View key={d.champ} style={s.casePhoto}>
             <PhotoPiece libelle={tr(d.libelle)} uri={photos[d.champ]} onChange={(u) => setPhoto(d.champ, u)} />
           </View>
         ))}
       </View>
-      <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Documents bien lisibles, sans reflet. La plaque doit être lisible en entier.')}</Text>
+      <Text style={[s.petit, { color: theme.textSub }]}>{tr('Documents bien lisibles, sans reflet. La plaque doit être lisible en entier.')}</Text>
       <SelfieVerification uri={photos.selfie} onChange={(u) => setPhoto('selfie', u)} />
     </>
   );
@@ -120,7 +121,7 @@ function Inscription({ onInscrit }) {
   return (
     <>
       <Carte>
-        <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+        <Text style={[s.normal, { color: theme.textMuted }]}>
           {tr('Gagnez de l’argent en récupérant des pièces et des matériaux chez les fournisseurs pour les artisans et les clients. Chaque inscription est vérifiée.')}
         </Text>
       </Carte>
@@ -174,18 +175,18 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
 
   return (
     <Carte>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={s.ligneEntre}>
         <View>
-          <Text style={{ color: theme.primary, fontWeight: '900', fontSize: 17 }}>{fcfa(c.prix)}</Text>
-          <Text style={{ color: theme.textSub, fontSize: 11 }}>{c.reference}</Text>
+          <Text style={[s.prix, { color: theme.primary }]}>{fcfa(c.prix)}</Text>
+          <Text style={[s.mini, { color: theme.textSub }]}>{c.reference}</Text>
         </View>
         {disponible ? (
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>{c.distance_livreur_km != null ? tr('à {0} km de vous', [c.distance_livreur_km]) : ''}</Text>
+          <Text style={[s.petit, { color: theme.textSub }]}>{c.distance_livreur_km != null ? tr('à {0} km de vous', [c.distance_livreur_km]) : ''}</Text>
         ) : (
           <Statut texte={tr(texte)} couleur={couleur} />
         )}
       </View>
-      <Text style={{ color: theme.textMain, fontWeight: '700' }}>{c.description}</Text>
+      <Text style={[s.gras, { color: theme.textMain }]}>{c.description}</Text>
       <Ligne icone="storefront-outline">
         {tr('Récupérer :')} {estCommande && c.depart?.nom ? `${c.depart.nom} — ` : ''}{c.adresse_depart}
       </Ligne>
@@ -193,11 +194,11 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
 
       {/* Se rendre au point de récupération, puis au destinataire */}
       {!disponible && ['acceptee', 'recuperee'].includes(c.statut) && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={s.rangee}>
           <Bouton
             titre={versDepart ? tr('Aller récupérer') : tr('Aller livrer')}
             icone="navigate"
-            style={{ flex: 1, paddingVertical: 10 }}
+            style={s.boutonMoitie}
             onPress={() =>
               onItineraire(
                 versDepart
@@ -207,10 +208,10 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
             }
           />
           {versDepart && c.depart?.telephone ? (
-            <Bouton titre={tr('Boutique')} icone="call" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.depart.telephone}`)} />
+            <Bouton titre={tr('Boutique')} icone="call" variante="clair" style={s.boutonMoitie} onPress={() => Linking.openURL(`tel:${c.depart.telephone}`)} />
           ) : null}
           {!versDepart && c.telephone_destinataire ? (
-            <Bouton titre={tr('Destinataire')} icone="call" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.telephone_destinataire}`)} />
+            <Bouton titre={tr('Destinataire')} icone="call" variante="clair" style={s.boutonMoitie} onPress={() => Linking.openURL(`tel:${c.telephone_destinataire}`)} />
           ) : null}
         </View>
       )}
@@ -317,10 +318,10 @@ export default function EspaceLivreurScreen({ navigation }) {
   } else {
     contenu = (
       <>
-        <Carte style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: theme.textMain, fontWeight: '800' }}>{livreur.disponible ? tr('Disponible') : tr('Indisponible')}</Text>
-            <Text style={{ color: theme.textSub, fontSize: 12 }}>{livreur.disponible ? tr('Vous voyez les courses à moins de 15 km.') : tr('Activez pour recevoir des courses.')}</Text>
+        <Carte style={s.ligne}>
+          <View style={s.flex}>
+            <Text style={[s.titreDispo, { color: theme.textMain }]}>{livreur.disponible ? tr('Disponible') : tr('Indisponible')}</Text>
+            <Text style={[s.petit, { color: theme.textSub }]}>{livreur.disponible ? tr('Vous voyez les courses à moins de 15 km.') : tr('Activez pour recevoir des courses.')}</Text>
           </View>
           <Switch value={livreur.disponible} onValueChange={basculer} trackColor={{ true: theme.primary }} />
         </Carte>
@@ -351,6 +352,22 @@ export default function EspaceLivreurScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
+  flex: { flex: 1 },
+  ligne: { flexDirection: 'row', alignItems: 'center' },
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rangee: { flexDirection: 'row', gap: ESPACE.s },
+  mini: { fontSize: TEXTE.petit },
+  petit: { fontSize: TEXTE.secondaire },
+  normal: { fontSize: TEXTE.normal },
+  gras: { fontWeight: '700' },
+  photoPiece: { flex: 1, gap: 6 },
+  libellePiece: { fontSize: TEXTE.secondaire, fontWeight: '700' },
+  lienGalerie: { fontSize: TEXTE.secondaire, fontWeight: '700', textAlign: 'center' },
+  grillePhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACE.m },
+  casePhoto: { width: '47%' },
+  prix: { fontWeight: '900', fontSize: TEXTE.titre },
+  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
+  titreDispo: { fontWeight: '800' },
   piece: { width: '100%', aspectRatio: 1.58, borderRadius: 12 },
   vide: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
 });

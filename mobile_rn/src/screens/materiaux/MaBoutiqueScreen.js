@@ -1,17 +1,17 @@
 /* Ma quincaillerie : créer la boutique, publier et mettre à jour ses prix. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, Switch, TouchableOpacity, Modal, ScrollView } from 'react-native';
+import { View, Text, Switch, ScrollView, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Ligne, fcfa, erreurApi } from '../../components/ui';
+import Fenetre from '../../components/Fenetre';
 import { CATEGORIES_PRODUIT, UNITES } from './constantes';
 import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
+import { ESPACE, RAYON, TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 
@@ -35,8 +35,8 @@ async function choisirPhoto() {
 function LigneInterrupteur({ libelle, valeur, onChange }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Text style={{ color: theme.textMain, fontWeight: '700', flex: 1 }}>{tr(libelle)}</Text>
+    <View style={s.ligneEntre}>
+      <Text style={[s.interrupteur, { color: theme.textMain }]}>{tr(libelle)}</Text>
       <Switch value={valeur} onValueChange={onChange} trackColor={{ true: theme.primary }} />
     </View>
   );
@@ -84,7 +84,7 @@ function FormulaireBoutique({ boutique, onEnregistre }) {
   };
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={s.pile}>
       <Champ label={tr('Nom de la boutique')} value={champs.nom} onChangeText={maj('nom')} placeholder={tr('Quincaillerie de Bè')} />
       <Champ label={tr('Téléphone de la boutique')} value={champs.telephone} onChangeText={maj('telephone')} keyboardType="phone-pad" />
       <Champ label={tr('Adresse')} value={champs.adresse} onChangeText={maj('adresse')} placeholder={tr('Rue, quartier, repère')} />
@@ -99,9 +99,7 @@ function FormulaireBoutique({ boutique, onEnregistre }) {
 }
 
 function FenetreProduit({ produit, onFermer, onEnregistre }) {
-  const { theme } = useTheme();
   const { showToast } = useNotification();
-  const insets = useSafeAreaInsets();
   const [champs, setChamps] = useState({
     nom: produit?.nom || '',
     categorie: produit?.categorie || 'quincaillerie',
@@ -142,35 +140,43 @@ function FenetreProduit({ produit, onFermer, onEnregistre }) {
   };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onFermer}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
-        <View style={{ backgroundColor: theme.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: insets.bottom + 16, maxHeight: '92%' }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Text style={{ color: theme.textMain, fontSize: 18, fontWeight: '800' }}>{produit ? tr('Modifier le produit') : tr('Nouveau produit')}</Text>
-            <TouchableOpacity onPress={onFermer} accessibilityLabel={tr('Fermer')}>
-              <Ionicons name="close" size={24} color={theme.textMain} />
-            </TouchableOpacity>
+    <Fenetre visible titre={produit ? tr('Modifier le produit') : tr('Nouveau produit')} onFermer={onFermer}>
+      <ScrollView contentContainerStyle={s.pile} keyboardShouldPersistTaps="handled">
+        <Champ label={tr('Nom')} value={champs.nom} onChangeText={maj('nom')} placeholder={tr('Ciment CIMTOGO 50 kg')} />
+        <Puces options={CATEGORIES_PRODUIT} valeur={champs.categorie} onChange={maj('categorie')} />
+        <View style={s.rangee}>
+          <View style={s.flex}>
+            <Champ label={tr('Prix (FCFA)')} value={champs.prix} onChangeText={maj('prix')} keyboardType="number-pad" />
           </View>
-          <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
-            <Champ label={tr('Nom')} value={champs.nom} onChangeText={maj('nom')} placeholder={tr('Ciment CIMTOGO 50 kg')} />
-            <Puces options={CATEGORIES_PRODUIT} valeur={champs.categorie} onChange={maj('categorie')} />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Champ label={tr('Prix (FCFA)')} value={champs.prix} onChangeText={maj('prix')} keyboardType="number-pad" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Champ label={tr('Stock (vide = non suivi)')} value={champs.stock} onChangeText={maj('stock')} keyboardType="number-pad" />
-              </View>
-            </View>
-            <Puces options={UNITES} valeur={champs.unite} onChange={maj('unite')} />
-            <LigneInterrupteur libelle={tr('Disponible à la vente')} valeur={champs.est_disponible} onChange={maj('est_disponible')} />
-            <Bouton titre={photo ? tr('Photo choisie') : tr('Photo (facultatif)')} icone="image" variante="clair" onPress={async () => setPhoto((await choisirPhoto()) || photo)} />
-            <Bouton titre={tr('Enregistrer')} onPress={enregistrer} chargement={envoi} />
-            {produit && <Bouton titre={tr('Supprimer ce produit')} variante="danger" onPress={supprimer} />}
-          </ScrollView>
+          <View style={s.flex}>
+            <Champ label={tr('Stock (vide = non suivi)')} value={champs.stock} onChangeText={maj('stock')} keyboardType="number-pad" />
+          </View>
         </View>
+        <Puces options={UNITES} valeur={champs.unite} onChange={maj('unite')} />
+        <LigneInterrupteur libelle={tr('Disponible à la vente')} valeur={champs.est_disponible} onChange={maj('est_disponible')} />
+        <Bouton titre={photo ? tr('Photo choisie') : tr('Photo (facultatif)')} icone="image" variante="clair" onPress={async () => setPhoto((await choisirPhoto()) || photo)} />
+        <Bouton titre={tr('Enregistrer')} onPress={enregistrer} chargement={envoi} />
+        {produit && <Bouton titre={tr('Supprimer ce produit')} variante="danger" onPress={supprimer} />}
+      </ScrollView>
+    </Fenetre>
+  );
+}
+
+function CarteProduit({ produit: p, onPress }) {
+  const { theme } = useTheme();
+  return (
+    <Carte onPress={onPress} style={[s.produit, !p.est_disponible && s.indisponible]}>
+      <View style={s.flex}>
+        <Text style={[s.produitNom, { color: theme.textMain }]}>{tr(p.nom)}</Text>
+        <Text style={[s.petit, { color: theme.textSub }]}>
+          {tr(p.categorie_label)}
+          {p.stock != null ? tr('· {0} en stock', [p.stock]) : ''}
+          {p.est_disponible ? '' : tr('· indisponible')}
+        </Text>
       </View>
-    </Modal>
+      <Text style={[s.prix, { color: theme.primary }]}>{fcfa(p.prix)}</Text>
+      <Text style={[s.petit, { color: theme.textSub }]}>/ {tr(p.unite_label)}</Text>
+    </Carte>
   );
 }
 
@@ -189,7 +195,7 @@ export default function MaBoutiqueScreen({ navigation }) {
         const p = await api.get('/commerce/produits/', { params: { boutique: r.data.boutique.id, tous: 1 } });
         setProduits(p.data);
       }
-    } catch (e) {
+    } catch {
       setBoutique(null);
     }
   }, []);
@@ -209,12 +215,18 @@ export default function MaBoutiqueScreen({ navigation }) {
       <Ecran navigation={navigation} titre={boutique ? tr('Modifier ma boutique') : tr('Ouvrir ma quincaillerie')}>
         {!boutique && (
           <Carte>
-            <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+            <Text style={[s.normal, { color: theme.textMuted }]}>
               {tr('Publiez vos prix : les artisans et les clients proches commandent directement, en retrait ou en livraison.')}
             </Text>
           </Carte>
         )}
-        <FormulaireBoutique boutique={boutique} onEnregistre={() => { setEdition(false); charger(); }} />
+        <FormulaireBoutique
+          boutique={boutique}
+          onEnregistre={() => {
+            setEdition(false);
+            charger();
+          }}
+        />
       </Ecran>
     );
   }
@@ -222,40 +234,53 @@ export default function MaBoutiqueScreen({ navigation }) {
   return (
     <Ecran navigation={navigation} titre={tr('Ma boutique')} bas={<Bouton titre={tr('Ajouter un produit')} icone="add" onPress={() => setFenetre({ produit: null })} />}>
       <Carte>
-        {boutique.photo_url ? <Image source={{ uri: boutique.photo_url }} style={{ width: '100%', height: 120, borderRadius: 12 }} /> : null}
-        <Text style={{ color: theme.textMain, fontWeight: '900', fontSize: 17 }}>{tr(boutique.nom)}</Text>
+        {boutique.photo_url ? <Image source={{ uri: boutique.photo_url }} style={s.photo} /> : null}
+        <Text style={[s.nomBoutique, { color: theme.textMain }]}>{tr(boutique.nom)}</Text>
         <Ligne icone="location-outline">{boutique.adresse}</Ligne>
         {boutique.statut !== 'active' && <Ligne icone="alert-circle-outline">{tr('Boutique suspendue : contactez le support.')}</Ligne>}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Bouton titre={tr('Modifier')} icone="create-outline" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => setEdition(true)} />
-          <Bouton titre={tr('Commandes')} icone="receipt-outline" variante="clair" style={{ flex: 1, paddingVertical: 10 }} onPress={() => navigation.navigate('Commandes')} />
+        <View style={s.rangee8}>
+          <Bouton titre={tr('Modifier')} icone="create-outline" variante="clair" style={s.boutonMoitie} onPress={() => setEdition(true)} />
+          <Bouton titre={tr('Commandes')} icone="receipt-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('Commandes')} />
         </View>
       </Carte>
 
-      <Titre sous={tr('Touchez un produit pour changer son prix ou son stock')}>{tr('Mes produits (')}{produits.length})</Titre>
+      <Titre sous={tr('Touchez un produit pour changer son prix ou son stock')}>
+        {tr('Mes produits (')}
+        {produits.length})
+      </Titre>
       {!produits.length ? (
         <Vide icone="cube-outline" texte={tr('Ajoutez vos premiers produits avec leur prix.')} />
       ) : (
-        produits.map((p) => (
-          <Carte key={p.id} onPress={() => setFenetre({ produit: p })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: p.est_disponible ? 1 : 0.55 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.textMain, fontWeight: '800' }}>{tr(p.nom)}</Text>
-              <Text style={{ color: theme.textSub, fontSize: 12 }}>
-                {tr(p.categorie_label)}{p.stock != null ? tr('· {0} en stock', [p.stock]) : ''}{p.est_disponible ? '' : tr('· indisponible')}
-              </Text>
-            </View>
-            <Text style={{ color: theme.primary, fontWeight: '900' }}>{fcfa(p.prix)}</Text>
-            <Text style={{ color: theme.textSub, fontSize: 12 }}>/ {tr(p.unite_label)}</Text>
-          </Carte>
-        ))
+        produits.map((p) => <CarteProduit key={p.id} produit={p} onPress={() => setFenetre({ produit: p })} />)
       )}
       {fenetre && (
         <FenetreProduit
           produit={fenetre.produit}
           onFermer={() => setFenetre(null)}
-          onEnregistre={() => { setFenetre(null); charger(); }}
+          onEnregistre={() => {
+            setFenetre(null);
+            charger();
+          }}
         />
       )}
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  pile: { gap: ESPACE.m },
+  rangee: { flexDirection: 'row', gap: ESPACE.s + 2 },
+  rangee8: { flexDirection: 'row', gap: ESPACE.s },
+  ligneEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  interrupteur: { fontWeight: '700', flex: 1 },
+  normal: { fontSize: TEXTE.normal },
+  petit: { fontSize: TEXTE.secondaire },
+  photo: { width: '100%', height: 120, borderRadius: RAYON.champ },
+  nomBoutique: { fontWeight: '900', fontSize: TEXTE.titre },
+  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
+  produit: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.m },
+  indisponible: { opacity: 0.55 },
+  produitNom: { fontWeight: '800' },
+  prix: { fontWeight: '900' },
+});
