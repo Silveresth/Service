@@ -5,10 +5,11 @@ import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
-import { ESPACE, RAYON, TEXTE } from '../theme/mesures';
+import { ESPACE, RAYON, TEXTE, teinte } from '../theme/mesures';
 import { tr } from '../i18n';
 
-export default function Fenetre({ visible, titre, onFermer, position = 'bas', children }) {
+/** couleur : accent facultatif (titre et bordure), par ex. rouge pour un litige. */
+export default function Fenetre({ visible, titre, sousTitre, couleur, onFermer, position = 'bas', children }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const enBas = position === 'bas';
@@ -18,12 +19,15 @@ export default function Fenetre({ visible, titre, onFermer, position = 'bas', ch
         <View
           style={[
             enBas ? s.feuille : s.carte,
-            { backgroundColor: theme.card, borderColor: theme.border },
+            { backgroundColor: theme.card, borderColor: couleur ? teinte(couleur, 0.3) : theme.border },
             enBas && { paddingBottom: insets.bottom + ESPACE.l },
           ]}
         >
           <View style={s.entete}>
-            <Text style={[s.titre, { color: theme.textMain }]}>{tr(titre)}</Text>
+            <View style={s.titres}>
+              <Text style={[s.titre, { color: couleur || theme.textMain }]}>{tr(titre)}</Text>
+              {!!sousTitre && <Text style={[s.sousTitre, { color: theme.textSub }]}>{sousTitre}</Text>}
+            </View>
             <TouchableOpacity onPress={onFermer} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('Fermer')}>
               <Ionicons name="close" size={22} color={theme.textSub} />
             </TouchableOpacity>
@@ -42,5 +46,7 @@ const s = StyleSheet.create({
   feuille: { borderTopLeftRadius: RAYON.fenetre, borderTopRightRadius: RAYON.fenetre, borderWidth: 1, padding: ESPACE.xl, maxHeight: '88%' },
   carte: { borderRadius: 22, borderWidth: 1, padding: ESPACE.xl },
   entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: ESPACE.s + 2 },
-  titre: { fontSize: TEXTE.titre, fontWeight: '800', flex: 1 },
+  titres: { flex: 1 },
+  titre: { fontSize: TEXTE.titre, fontWeight: '800' },
+  sousTitre: { fontSize: TEXTE.secondaire },
 });
