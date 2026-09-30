@@ -41,37 +41,42 @@ export default function ServicesScreen({ navigation, route }) {
     getCurrentPosition({ withAddress: true }).then((pos) => pos && setUserLocation(pos));
   }, []);
 
-  useEffect(() => {
-    if (route.params?.categoryId) {
-      setActiveCategory(route.params.categoryId);
-    }
-  }, [route.params?.categoryId]);
+  // Nouvelle catégorie demandée par la navigation : elle devient le filtre actif
+  // (ajustement pendant l'affichage, uniquement quand le paramètre change)
+  const categorieDemandee = route.params?.categoryId;
+  const [derniereDemande, setDerniereDemande] = useState(categorieDemandee);
+  if (categorieDemandee !== derniereDemande) {
+    setDerniereDemande(categorieDemandee);
+    if (categorieDemandee) setActiveCategory(categorieDemandee);
+  }
 
   const prestataireId = route.params?.prestataireId;
 
-  const loadData = async () => {
+  // Lecture seule (l'état n'est modifié qu'à la réponse) ; loadData y ajoute l'indicateur
+  const lireDonnees = () =>
+    Promise.all([
+      api.get('/categories/'),
+      // Filtre serveur sur un prestataire (depuis la liste des ateliers)
+      api.get('/services/', { params: prestataireId ? { prestataire: prestataireId } : {} }),
+      api.get('/ateliers/', { params: prestataireId ? { prestataire: prestataireId } : {} }).catch(() => ({ data: [] })),
+    ])
+      .then(([cRes, sRes, aRes]) => {
+        const aList = aRes.data?.results || aRes.data || [];
+        setAteliers(Array.isArray(aList) ? aList : []);
+        setCategories(Array.isArray(cRes.data) ? cRes.data : []);
+        const sList = sRes.data?.results || sRes.data || [];
+        setServices(Array.isArray(sList) ? sList : []);
+      })
+      .catch((err) => console.warn('[ServicesScreen] Error fetching services:', err))
+      .finally(() => setLoading(false));
+
+  const loadData = () => {
     setLoading(true);
-    try {
-      const [cRes, sRes, aRes] = await Promise.all([
-        api.get('/categories/'),
-        // Filtre serveur sur un prestataire (depuis la liste des ateliers)
-        api.get('/services/', { params: prestataireId ? { prestataire: prestataireId } : {} }),
-        api.get('/ateliers/', { params: prestataireId ? { prestataire: prestataireId } : {} }).catch(() => ({ data: [] })),
-      ]);
-      const aList = aRes.data?.results || aRes.data || [];
-      setAteliers(Array.isArray(aList) ? aList : []);
-      setCategories(Array.isArray(cRes.data) ? cRes.data : []);
-      const sList = sRes.data?.results || sRes.data || [];
-      setServices(Array.isArray(sList) ? sList : []);
-    } catch (err) {
-      console.warn('[ServicesScreen] Error fetching services:', err);
-    } finally {
-      setLoading(false);
-    }
+    return lireDonnees();
   };
 
   useEffect(() => {
-    loadData();
+    lireDonnees();
   }, [prestataireId]);
 
   const filteredServices = useMemo(() => {

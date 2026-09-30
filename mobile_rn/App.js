@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, Animated, PanResponder, Dimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -24,11 +24,12 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 function DraggableChatbotButton({ onPress, theme }) {
   const refVisite = useCibleVisite('assistant');
-  const pan = useRef(new Animated.ValueXY({ x: SCREEN_WIDTH - 74, y: SCREEN_HEIGHT - 170 })).current;
-  const isDragging = useRef(false);
-
-  const panResponder = useRef(
-    PanResponder.create({
+  // Position animée et geste de déplacement : créés une seule fois (valeurs stables)
+  const [pan] = useState(() => new Animated.ValueXY({ x: SCREEN_WIDTH - 74, y: SCREEN_HEIGHT - 170 }));
+  // Le geste retient lui-même s'il y a eu glissement (un appui sans glisser ouvre l'assistant)
+  const [geste] = useState(() => {
+    const isDragging = { current: false };
+    const panResponder = PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, gestureState) => {
         return Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4;
@@ -62,8 +63,9 @@ function DraggableChatbotButton({ onPress, theme }) {
           friction: 6,
         }).start();
       },
-    })
-  ).current;
+    });
+    return { panHandlers: panResponder.panHandlers, aGlisse: () => isDragging.current };
+  });
 
   return (
     <Animated.View
@@ -75,12 +77,12 @@ function DraggableChatbotButton({ onPress, theme }) {
           transform: [{ translateX: pan.x }, { translateY: pan.y }],
         },
       ]}
-      {...panResponder.panHandlers}
+      {...geste.panHandlers}
     >
       <TouchableOpacity
         style={styles.floatingChatbotBtn}
         onPress={() => {
-          if (!isDragging.current) {
+          if (!geste.aGlisse()) {
             onPress();
           }
         }}
@@ -97,7 +99,7 @@ function DraggableChatbotButton({ onPress, theme }) {
 function AppContent() {
   const { theme } = useTheme();
   const { langue } = useLangue();
-  const visite = useVisite();
+  const { racineRef, setHauteur } = useVisite();
   const { authChecked, user } = useAuth();
 
   const [onboardingChecked, setOnboardingChecked] = useState(false);
@@ -142,9 +144,9 @@ function AppContent() {
     // vierges — aucune donnée du compte précédent ne peut rester affichée.
     <View
       key={`${langue}-${user?.id || 'visiteur'}-${user?.type_compte || ''}`}
-      ref={visite.racineRef}
+      ref={racineRef}
       collapsable={false}
-      onLayout={(e) => visite.setHauteur(e.nativeEvent.layout.height)}
+      onLayout={(e) => setHauteur(e.nativeEvent.layout.height)}
       style={{ flex: 1, backgroundColor: theme.bg }}
     >
       <StatusBar style={theme.statusBarStyle || 'light'} />

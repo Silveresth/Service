@@ -7,22 +7,22 @@ import { lireCles, arreterLecture } from '../services/voix';
 
 export default function BoutonEcouter({ cles, couleur = '#ffffff', fond = 'rgba(0,0,0,0.35)', compact = false }) {
   const { langue, t } = useLangue();
-  const [enLecture, setEnLecture] = useState(false);
+  // Texte en cours de lecture : si le texte ou la langue change, le bouton repasse de lui-même sur « Écouter »
+  const cle = `${langue}|${cles.join('|')}`;
+  const [lectureDe, setLectureDe] = useState(null);
+  const enLecture = lectureDe === cle;
 
   // Arrêt quand le texte change (page suivante) ou que le bouton disparaît
-  useEffect(() => {
-    setEnLecture(false);
-    return () => arreterLecture();
-  }, [cles.join('|'), langue]);
+  useEffect(() => () => arreterLecture(), [cle]);
 
   const basculer = () => {
     if (enLecture) {
       arreterLecture();
-      setEnLecture(false);
+      setLectureDe(null);
       return;
     }
-    setEnLecture(true);
-    lireCles(cles, langue, t, () => setEnLecture(false));
+    setLectureDe(cle);
+    lireCles(cles, langue, t, () => setLectureDe(null));
   };
 
   return (

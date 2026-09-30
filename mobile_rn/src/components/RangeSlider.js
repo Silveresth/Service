@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, PanResponder, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 
@@ -11,25 +11,22 @@ import { tr } from '../i18n';
 export default function RangeSlider({ value, onChange, min = 1, max = 100, step = 1, unit = '' }) {
   const { theme } = useTheme();
   const [largeur, setLargeur] = useState(0);
-  const largeurRef = useRef(0);
-  const valeurRef = useRef(value);
-  valeurRef.current = value;
-
   const borner = (v) => Math.min(max, Math.max(min, Math.round(v / step) * step));
+
+  // Gestes de la barre (système de réponse au toucher de la vue) : recréés à chaque
+  // affichage, ils utilisent toujours la largeur et les réglages à jour
   const depuisPosition = (x) => {
-    const w = largeurRef.current || 1;
+    const w = largeur || 1;
     return borner(min + (Math.min(Math.max(x, 0), w) / w) * (max - min));
   };
-
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => onChange(depuisPosition(e.nativeEvent.locationX)),
-      onPanResponderMove: (e) => onChange(depuisPosition(e.nativeEvent.locationX)),
-    })
-  ).current;
+  const deplacer = (e) => onChange(depuisPosition(e.nativeEvent.locationX));
+  const gestes = {
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: deplacer,
+    onResponderMove: deplacer,
+  };
 
   const ratio = (value - min) / (max - min || 1);
 
@@ -38,7 +35,7 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
       <View style={styles.entete}>
         <TouchableOpacity
           style={[styles.pas, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => onChange(borner(valeurRef.current - step))}
+          onPress={() => onChange(borner(value - step))}
           accessibilityLabel={tr('Diminuer')}
         >
           <Ionicons name="remove" size={18} color={theme.textMain} />
@@ -48,7 +45,7 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
         </Text>
         <TouchableOpacity
           style={[styles.pas, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => onChange(borner(valeurRef.current + step))}
+          onPress={() => onChange(borner(value + step))}
           accessibilityLabel={tr('Augmenter')}
         >
           <Ionicons name="add" size={18} color={theme.textMain} />
@@ -57,11 +54,8 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
 
       <View
         style={styles.zone}
-        onLayout={(e) => {
-          largeurRef.current = e.nativeEvent.layout.width;
-          setLargeur(e.nativeEvent.layout.width);
-        }}
-        {...pan.panHandlers}
+        onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
+        {...gestes}
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={tr('Rayon de recherche')}

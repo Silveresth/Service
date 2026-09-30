@@ -110,7 +110,7 @@ export default function DashboardScreen({ navigation }) {
         <ListeMissions reservations={tdb.reservations} chargement={tdb.chargement} actions={actions} />
       </ScrollView>
 
-      <FenetreDevis reservation={reservationDevis} onFermer={() => setReservationDevis(null)} onEnvoyer={tdb.envoyerDevis} />
+      <FenetreDevis key={reservationDevis?.id ?? 'aucune'} reservation={reservationDevis} onFermer={() => setReservationDevis(null)} onEnvoyer={tdb.envoyerDevis} />
       <FenetreRetrait visible={fenetre === 'retrait'} solde={solde} onFermer={fermer} onEffectue={() => tdb.charger()} />
       <FenetreHistoriqueRetraits visible={fenetre === 'historique'} retraits={tdb.historiqueRetraits} onFermer={fermer} />
       <FenetreVerification

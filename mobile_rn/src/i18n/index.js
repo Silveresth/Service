@@ -67,8 +67,8 @@ export function LangueProvider({ children }) {
   }, []);
 
   const valeur = useMemo(() => {
+    // (langueActive, lue par tr(), est déjà mise à jour par setLangue et par la lecture du réglage)
     const actuelle = LANGUES.find((l) => l.code === langue) || LANGUES[0];
-    langueActive = langue;
     const t = (cle, params) => remplir(actuelle.dictionnaire[cle] ?? fr[cle] ?? cle, params);
     return { langue, setLangue, t, automatique: !!actuelle.automatique };
   }, [langue, setLangue]);

@@ -48,44 +48,42 @@ export default function AtelierScreen({ navigation, route }) {
   const [longitude, setLongitude] = useState(1.232456);
   const [atelierId, setAtelierId] = useState(null);
 
+  // Chargement initial du profil et de l'atelier (loading vaut déjà true)
   useEffect(() => {
-    fetchData();
-  }, []);
+    (async () => {
+      try {
+        const [profilRes, ateliersRes] = await Promise.all([
+          api.get('/prestataire/profil/').catch(() => ({ data: {} })),
+          api.get('/ateliers/mes_ateliers/').catch(() => ({ data: [] })),
+        ]);
 
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const [profilRes, ateliersRes] = await Promise.all([
-        api.get('/prestataire/profil/').catch(() => ({ data: {} })),
-        api.get('/ateliers/mes_ateliers/').catch(() => ({ data: [] })),
-      ]);
+        const p = profilRes.data || {};
+        if (p.type_lieu) setTypeLieu(p.type_lieu);
+        if (p.nom_atelier) setNomAtelier(p.nom_atelier);
+        if (p.adresse) setAdresseAtelier(p.adresse);
+        if (p.ville) setVille(p.ville);
+        if (p.jours_travail && Array.isArray(p.jours_travail)) setSelectedJours(p.jours_travail);
+        if (p.moyen_transport) setMoyenTransport(p.moyen_transport);
+        if (p.annees_experience) setExperienceYears(String(p.annees_experience));
 
-      const p = profilRes.data || {};
-      if (p.type_lieu) setTypeLieu(p.type_lieu);
-      if (p.nom_atelier) setNomAtelier(p.nom_atelier);
-      if (p.adresse) setAdresseAtelier(p.adresse);
-      if (p.ville) setVille(p.ville);
-      if (p.jours_travail && Array.isArray(p.jours_travail)) setSelectedJours(p.jours_travail);
-      if (p.moyen_transport) setMoyenTransport(p.moyen_transport);
-      if (p.annees_experience) setExperienceYears(String(p.annees_experience));
-
-      const ateliersList = Array.isArray(ateliersRes.data) ? ateliersRes.data : [];
-      if (ateliersList.length > 0) {
-        const myAtelier = ateliersList[0];
-        setAtelierId(myAtelier.id);
-        if (myAtelier.nom) setNomAtelier(myAtelier.nom);
-        if (myAtelier.adresse) setAdresseAtelier(myAtelier.adresse);
-        if (myAtelier.telephone) setTelephone(myAtelier.telephone);
-        if (myAtelier.latitude) setLatitude(parseFloat(myAtelier.latitude));
-        if (myAtelier.longitude) setLongitude(parseFloat(myAtelier.longitude));
-        if (myAtelier.est_actif !== undefined) setEstActif(myAtelier.est_actif);
+        const ateliersList = Array.isArray(ateliersRes.data) ? ateliersRes.data : [];
+        if (ateliersList.length > 0) {
+          const myAtelier = ateliersList[0];
+          setAtelierId(myAtelier.id);
+          if (myAtelier.nom) setNomAtelier(myAtelier.nom);
+          if (myAtelier.adresse) setAdresseAtelier(myAtelier.adresse);
+          if (myAtelier.telephone) setTelephone(myAtelier.telephone);
+          if (myAtelier.latitude) setLatitude(parseFloat(myAtelier.latitude));
+          if (myAtelier.longitude) setLongitude(parseFloat(myAtelier.longitude));
+          if (myAtelier.est_actif !== undefined) setEstActif(myAtelier.est_actif);
+        }
+      } catch (err) {
+        console.warn('[Atelier] Load error:', err);
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.warn('[Atelier] Load error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    })();
+  }, []);
 
   // Ville et adresse réelles déduites de la position (OpenStreetMap), modifiables ensuite
   const appliquerPosition = async (lat, lng) => {

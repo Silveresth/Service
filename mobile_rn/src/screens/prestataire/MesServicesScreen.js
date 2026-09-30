@@ -35,19 +35,25 @@ export default function MesServicesScreen({ navigation }) {
   const [togglingId, setTogglingId] = useState(null);
 
   // Endpoint dédié : uniquement les services du prestataire connecté
-  const fetchMyServices = useCallback(async (isPull = false) => {
-    if (isPull) setRefreshing(true);
-    try {
-      const res = await api.get('/services/mes_services/');
-      setServices(Array.isArray(res.data) ? res.data : res.data?.results || []);
-    } catch (err) {
-      console.warn('[MesServices] Fetch error:', err?.message);
-      setServices([]);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [user?.id]);
+  const fetchMyServices = useCallback(
+    () =>
+      api
+        .get('/services/mes_services/')
+        .then((res) => setServices(Array.isArray(res.data) ? res.data : res.data?.results || []))
+        .catch((err) => {
+          console.warn('[MesServices] Fetch error:', err?.message);
+          setServices([]);
+        })
+        .finally(() => {
+          setLoading(false);
+          setRefreshing(false);
+        }),
+    [user?.id] // eslint-disable-line react-hooks/exhaustive-deps -- relire quand le compte change
+  );
+  const rafraichir = () => {
+    setRefreshing(true);
+    fetchMyServices();
+  };
 
   useEffect(() => {
     fetchMyServices();
@@ -101,7 +107,7 @@ export default function MesServicesScreen({ navigation }) {
         title={tr('Mes Prestations')}
         showBack={true}
         navigation={navigation}
-        onRefresh={() => fetchMyServices(true)}
+        onRefresh={rafraichir}
       />
 
       <ScrollView
@@ -109,7 +115,7 @@ export default function MesServicesScreen({ navigation }) {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => fetchMyServices(true)}
+            onRefresh={rafraichir}
             tintColor={theme.primary}
           />
         }

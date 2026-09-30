@@ -44,17 +44,18 @@ export default function AbonnementScreen({ navigation }) {
   const [rechargePhone, setRechargePhone] = useState(user?.telephone || '');
   const [rechargeNetwork, setRechargeNetwork] = useState('FLOOZ');
 
-  const refreshProfile = useCallback(async () => {
-    try {
-      const res = await api.get('/prestataires/stats/');
-      setProfile(res.data);
-      return res.data;
-    } catch (e) {
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const refreshProfile = useCallback(
+    () =>
+      api
+        .get('/prestataires/stats/')
+        .then((res) => {
+          setProfile(res.data);
+          return res.data;
+        })
+        .catch(() => null)
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     refreshProfile().then((p) => {

@@ -43,20 +43,21 @@ export default function AteliersScreen({ navigation }) {
 
   const isDriveSubscriber = user?.client_abonnement?.type_abonnement === 'drive';
 
-  const loadData = async () => {
+  // Lecture seule (l'état n'est modifié qu'à la réponse) ; loadData y ajoute l'indicateur
+  const lireAteliers = () =>
+    api
+      .get('/ateliers/')
+      .then((res) => setAteliers(Array.isArray(res.data) ? res.data : res.data?.results || []))
+      .catch(() => showToast(tr('Impossible de charger les ateliers.'), 'error'))
+      .finally(() => setLoading(false));
+
+  const loadData = () => {
     setLoading(true);
-    try {
-      const res = await api.get('/ateliers/');
-      setAteliers(Array.isArray(res.data) ? res.data : res.data?.results || []);
-    } catch (err) {
-      showToast(tr('Impossible de charger les ateliers.'), 'error');
-    } finally {
-      setLoading(false);
-    }
+    return lireAteliers();
   };
 
   useEffect(() => {
-    loadData();
+    lireAteliers(); // loading vaut déjà true au premier affichage
     getCurrentPosition().then((pos) => pos && setUserLocation(pos));
   }, []);
 
