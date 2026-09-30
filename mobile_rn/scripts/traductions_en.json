@@ -1660,5 +1660,12 @@
  "Connexion impossible. Vérifiez votre réseau.": "Cannot connect. Check your network.",
  "disponibles maintenant": "available now",
  "La recherche n’a pas pu aboutir. Réessayez dans un instant.": "The search could not be completed. Try again in a moment.",
- "mieux notés": "best rated"
+ "mieux notés": "best rated",
+ "Activer avec T-Money / Flooz": "Activate with T-Money / Flooz",
+ "Formule actuelle": "Current plan",
+ "Payer avec mon solde ({0} F)": "Pay with my balance ({0} F)",
+ "Prestige": "Prestige",
+ "Pro": "Pro",
+ "Réactiver sans frais": "Reactivate for free",
+ "Standard": "Standard"
 }
