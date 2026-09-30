@@ -1671,5 +1671,9 @@
  "{0} an(s) d'expérience": "{0} year(s) of experience",
  "{0} réservation(s)": "{0} booking(s)",
  "Identifiants invalides ou problème de connexion au serveur.": "Invalid credentials or cannot reach the server.",
- "Impossible de se connecter avec Google.": "Unable to sign in with Google."
+ "Impossible de se connecter avec Google.": "Unable to sign in with Google.",
+ "Erreur lors de l'inscription. Veuillez réessayer.": "Registration failed. Please try again.",
+ "Impossible de s'inscrire avec Google.": "Unable to sign up with Google.",
+ "Minimum 8 caractères": "At least 8 characters",
+ "Valeur déjà utilisée.": "Already in use."
 }
