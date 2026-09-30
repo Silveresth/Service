@@ -1669,5 +1669,7 @@
  "Réactiver sans frais": "Reactivate for free",
  "Standard": "Standard",
  "{0} an(s) d'expérience": "{0} year(s) of experience",
- "{0} réservation(s)": "{0} booking(s)"
+ "{0} réservation(s)": "{0} booking(s)",
+ "Identifiants invalides ou problème de connexion au serveur.": "Invalid credentials or cannot reach the server.",
+ "Impossible de se connecter avec Google.": "Unable to sign in with Google."
 }
