@@ -11,6 +11,8 @@ import { capaciteBiometrique, compteBiometrique, activerBiometrie, desactiverBio
 import { ESPACE, ETAT, TEXTE } from '../../../theme/mesures';
 import { apiError } from '../../../utils/reservation';
 import { ACTIVITES_CLIENT, ACTIVITES_PRESTATAIRE } from './constantes';
+import { ETAPES_CLIENT } from '../../client/home/constantes';
+import { ETAPES_PRESTATAIRE } from '../../prestataire/dashboard/constantes';
 import LigneMenu from './LigneMenu';
 import commun from './styles';
 
@@ -127,8 +129,9 @@ export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephon
         couleur={ETAT.bleu}
         titre={t('guide.revoir')}
         onPress={() => {
-          visite.relancer(isPrestataire ? 'prestataire' : 'client');
+          // Retour à l'accueil, puis guide lancé tout de suite (il attend l'affichage des éléments)
           navigation.navigate('MainTabs', { screen: isPrestataire ? 'DashboardTab' : 'HomeTab' });
+          visite.demarrer(isPrestataire ? 'prestataire' : 'client', isPrestataire ? ETAPES_PRESTATAIRE : ETAPES_CLIENT);
         }}
       />
       {user && (
