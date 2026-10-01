@@ -81,9 +81,9 @@ export default function DemandeDevisScreen({ navigation }) {
 
   return (
     <Ecran navigation={navigation} titre={tr('Devis en photos')} bas={<Bouton titre={tr('Recevoir des devis')} icone="send" onPress={envoyer} chargement={envoi} />}>
-      <Carte style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Carte style={s.carteLigne}>
         <Ionicons name="pricetags" size={26} color={theme.primary} />
-        <Text style={{ color: theme.textMuted, flex: 1, fontSize: 13 }}>
+        <Text style={[s.texteFlex, { color: theme.textMuted }]}>
           {tr('Montrez le problème en photo. Les artisans proches vous envoient leur prix pendant 3 jours : vous choisissez le meilleur.')}
         </Text>
       </Carte>
@@ -95,9 +95,9 @@ export default function DemandeDevisScreen({ navigation }) {
         onChange={setCategorie}
       />
       {categorie ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={s.ligne}>
           <CategoryIcon nom={categories.find((c) => c.id === categorie)?.nom} size={16} color={theme.primary} />
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Les artisans de ce métier à moins de 30 km seront prévenus.')}</Text>
+          <Text style={[s.petit, { color: theme.textSub }]}>{tr('Les artisans de ce métier à moins de 30 km seront prévenus.')}</Text>
         </View>
       ) : null}
 
@@ -115,11 +115,11 @@ export default function DemandeDevisScreen({ navigation }) {
           <>
             <TouchableOpacity style={[s.photo, s.ajout, { borderColor: theme.border }]} onPress={() => ajouterPhoto(true)}>
               <Ionicons name="camera" size={26} color={theme.primary} />
-              <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Prendre')}</Text>
+              <Text style={[s.mini, { color: theme.textSub }]}>{tr('Prendre')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[s.photo, s.ajout, { borderColor: theme.border }]} onPress={() => ajouterPhoto(false)}>
               <Ionicons name="images" size={26} color={theme.primary} />
-              <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Galerie')}</Text>
+              <Text style={[s.mini, { color: theme.textSub }]}>{tr('Galerie')}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -141,6 +141,11 @@ export default function DemandeDevisScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
+  carteLigne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  texteFlex: { flex: 1, fontSize: 13 },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  petit: { fontSize: 12 },
+  mini: { fontSize: 11 },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   photo: { width: 96, height: 96, borderRadius: 12 },
   ajout: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },

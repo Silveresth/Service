@@ -91,7 +91,7 @@ export default function useExpressMatch() {
       }
       setMatches(list);
       proposeTo(list, 0);
-    } catch (err) {
+    } catch {
       setError(tr('Une erreur est survenue lors de la recherche.'));
       setStep('failure');
     }
@@ -139,7 +139,7 @@ export default function useExpressMatch() {
           bookingRef.current = null;
           cascade();
         }
-      } catch (e) {}
+      } catch {}
     }, 3000);
 
     return () => {

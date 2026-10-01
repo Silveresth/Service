@@ -17,7 +17,7 @@ let envoiEnCours = false;
 async function lire() {
   try {
     return JSON.parse((await AsyncStorage.getItem(CLE)) || '[]');
-  } catch (e) {
+  } catch {
     return [];
   }
 }

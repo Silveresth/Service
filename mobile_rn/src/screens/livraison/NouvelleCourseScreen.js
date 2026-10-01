@@ -1,6 +1,6 @@
 /* Course : un zémidjan inscrit récupère une pièce ou un matériel et l'apporte. */
 import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import InteractiveMap from '../../components/InteractiveMap';
 import ChoixLieu from '../../components/ChoixLieu';
 import DetailPrixCourse, { useEstimationCourse } from '../../components/DetailPrixCourse';
@@ -83,7 +83,7 @@ export default function NouvelleCourseScreen({ navigation }) {
 
       {/* Aperçu du trajet (lecture seule) */}
       {marqueurs.length === 2 && (
-        <View style={{ height: 180, borderRadius: 14, overflow: 'hidden' }} pointerEvents="none">
+        <View style={s.carte} pointerEvents="none">
           <InteractiveMap center={points.depart} zoom={12} markers={marqueurs} />
         </View>
       )}
@@ -91,9 +91,14 @@ export default function NouvelleCourseScreen({ navigation }) {
       {estimation && (
         <Carte>
           <DetailPrixCourse estimation={estimation} />
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Payé au livreur à la livraison. Donnez-lui le code affiché dans « Mes courses » à l’arrivée.')}</Text>
+          <Text style={[s.petit, { color: theme.textSub }]}>{tr('Payé au livreur à la livraison. Donnez-lui le code affiché dans « Mes courses » à l’arrivée.')}</Text>
         </Carte>
       )}
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  carte: { height: 180, borderRadius: 14, overflow: 'hidden' },
+  petit: { fontSize: 12 },
+});

@@ -38,7 +38,7 @@ export function arreterLecture() {
   if (lecteur) {
     try {
       lecteur.remove();
-    } catch (e) {}
+    } catch {}
     lecteur = null;
   }
 }

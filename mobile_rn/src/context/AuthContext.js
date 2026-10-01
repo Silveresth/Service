@@ -57,7 +57,7 @@ export function AuthProvider({ children }) {
         if (cached) {
           try {
             setUser(JSON.parse(cached));
-          } catch (e) {}
+          } catch {}
           setLoading(false);
           setAuthChecked(true);
           if (token) {
@@ -69,7 +69,7 @@ export function AuthProvider({ children }) {
           setLoading(false);
           setAuthChecked(true);
         }
-      } catch (e) {
+      } catch {
         setLoading(false);
         setAuthChecked(true);
       }
@@ -110,7 +110,7 @@ export function AuthProvider({ children }) {
               setNonLus((p) => ({ compte: user?.id, n: (p.compte === user?.id ? p.n : 0) + 1 }));
             }
             emit('ws_message', data);
-          } catch (err) {}
+          } catch {}
         };
 
         socket.onclose = () => {
@@ -120,7 +120,7 @@ export function AuthProvider({ children }) {
 
         // En cas d'erreur, l'app continue avec le rafraîchissement REST
         socket.onerror = () => {};
-      } catch (err) {}
+      } catch {}
     };
 
     if (user) {
@@ -141,7 +141,7 @@ export function AuthProvider({ children }) {
         socketRef.current.close();
       }
     };
-  }, [user?.id]);
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- connexion temps réel refaite seulement au changement de compte
 
   const login = async (data) => {
     setLoading(false);
@@ -176,7 +176,7 @@ export function AuthProvider({ children }) {
       if (socketRef.current) {
         socketRef.current.close();
       }
-    } catch (e) {}
+    } catch {}
     setUser(null);
     setLoading(false);
     setAuthChecked(true);

@@ -30,7 +30,7 @@ function mesurer(noeud, racine, rappel) {
     noeud.measureInWindow((x, y, w, h) => racine.measureInWindow((rx, ry) => rappel({ x: x - rx, y: y - ry, w, h })));
   try {
     noeud.measureLayout(racine, (x, y, w, h) => rappel({ x, y, w, h }), repli);
-  } catch (e) {
+  } catch {
     repli();
   }
 }

@@ -32,7 +32,7 @@ function ChoixDocument({ doc, valeur, onChange }) {
       if (!perm.granted) return showToast(tr('Permission requise.'), 'warning');
       const res = camera ? await ImagePicker.launchCameraAsync({ quality: 0.8 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
       if (!res.canceled && res.assets?.[0]) onChange(res.assets[0]);
-    } catch (e) {
+    } catch {
       showToast(tr('Erreur lors de la sélection.'), 'error');
     }
   };

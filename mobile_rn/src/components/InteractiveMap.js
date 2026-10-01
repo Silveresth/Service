@@ -146,22 +146,22 @@ export default function InteractiveMap({
       } else if (data.type === 'marker_click' && onMarkerSelect) {
         onMarkerSelect({ id: data.id });
       }
-    } catch (e) {}
+    } catch {}
   };
 
   return (
-    <View style={[{ height, width: '100%', borderRadius: 16, overflow: 'hidden' }, style]}>
+    <View style={[s.cadre, { height }, style]}>
       <WebView
         ref={webViewRef}
         originWhitelist={['*']}
         source={{ html: htmlContent }}
-        style={{ flex: 1, backgroundColor: '#0b1329' }}
+        style={s.carte}
         onMessage={handleMessage}
         javaScriptEnabled={true}
         domStorageEnabled={true}
         startInLoadingState={true}
         renderLoading={() => (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0b1329', alignItems: 'center', justifyContent: 'center' }]}>
+          <View style={[StyleSheet.absoluteFill, s.chargement]}>
             <ActivityIndicator size="small" color="#10b981" />
           </View>
         )}
@@ -169,3 +169,9 @@ export default function InteractiveMap({
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  cadre: { width: '100%', borderRadius: 16, overflow: 'hidden' },
+  carte: { flex: 1, backgroundColor: '#0b1329' },
+  chargement: { backgroundColor: '#0b1329', alignItems: 'center', justifyContent: 'center' },
+});

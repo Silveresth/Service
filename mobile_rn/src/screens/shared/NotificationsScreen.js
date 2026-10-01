@@ -49,7 +49,7 @@ export default function NotificationsScreen({ navigation }) {
   const markAllRead = async () => {
     try {
       await api.post('/notifications/lire_tout/');
-    } catch (e) {}
+    } catch {}
     setNotifs((prev) => prev.map((n) => ({ ...n, lue: true, is_read: true })));
     refreshUnread();
   };
@@ -57,7 +57,7 @@ export default function NotificationsScreen({ navigation }) {
   const handleNotifPress = async (notif) => {
     try {
       await api.patch(`/notifications/${notif.id}/`, { lue: true });
-    } catch (e) {}
+    } catch {}
     refreshUnread();
     setNotifs((prev) =>
       prev.map((n) => (n.id === notif.id ? { ...n, lue: true, is_read: true } : n))
@@ -76,7 +76,7 @@ export default function NotificationsScreen({ navigation }) {
   const deleteNotif = async (id) => {
     try {
       await api.delete(`/notifications/${id}/`);
-    } catch (e) {}
+    } catch {}
     setNotifs((prev) => prev.filter((n) => n.id !== id));
   };
 

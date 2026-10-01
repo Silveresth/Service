@@ -40,10 +40,10 @@ export default function SelfieVerification({ uri, onChange }) {
 
   return (
     <View style={[s.boite, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      <Text style={{ color: theme.textMain, fontWeight: '800' }}>{tr('Selfie de vérification')}</Text>
+      <Text style={[s.titre, { color: theme.textMain }]}>{tr('Selfie de vérification')}</Text>
       {!defi ? (
         <>
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>
+          <Text style={[s.petit, { color: theme.textSub }]}>
             {tr('Pour prouver que c’est bien vous, prenez un selfie en faisant le geste que l’application va vous demander.')}
           </Text>
           <Bouton titre={tr('Afficher le geste à faire')} icone="shuffle" variante="clair" onPress={obtenirDefi} chargement={chargement} />
@@ -52,13 +52,13 @@ export default function SelfieVerification({ uri, onChange }) {
         <>
           <View style={[s.defi, { backgroundColor: theme.primaryGlow }]}>
             <Ionicons name="hand-left" size={20} color={theme.primary} />
-            <Text style={{ color: theme.textMain, fontWeight: '700', flex: 1 }}>{defi}</Text>
+            <Text style={[s.defiTexte, { color: theme.textMain }]}>{defi}</Text>
           </View>
-          <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Valable 15 minutes. Visage bien éclairé, sans lunettes de soleil.')}</Text>
+          <Text style={[s.mini, { color: theme.textSub }]}>{tr('Valable 15 minutes. Visage bien éclairé, sans lunettes de soleil.')}</Text>
           {uri ? (
             <TouchableOpacity onPress={prendre}>
               <Image source={{ uri }} style={s.photo} contentFit="cover" />
-              <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{tr('Reprendre la photo')}</Text>
+              <Text style={[s.reprendre, { color: theme.primary }]}>{tr('Reprendre la photo')}</Text>
             </TouchableOpacity>
           ) : (
             <Bouton titre={tr('Prendre le selfie')} icone="camera" onPress={prendre} />
@@ -70,6 +70,11 @@ export default function SelfieVerification({ uri, onChange }) {
 }
 
 const s = StyleSheet.create({
+  titre: { fontWeight: '800' },
+  petit: { fontSize: 12 },
+  defiTexte: { fontWeight: '700', flex: 1 },
+  mini: { fontSize: 11 },
+  reprendre: { fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 4 },
   boite: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 },
   defi: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, padding: 10 },
   photo: { width: 140, height: 180, borderRadius: 12, alignSelf: 'center' },

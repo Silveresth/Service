@@ -82,7 +82,7 @@ export default function Header({
       {/* Right side */}
       <View style={styles.rightContainer}>
         {/* Lire la page à voix haute (toutes les pages) */}
-        <BoutonLecturePage style={{ marginRight: 8 }} />
+        <BoutonLecturePage style={styles.lecture} />
         {rightAction ? (
           rightAction
         ) : (
@@ -122,6 +122,7 @@ export default function Header({
 }
 
 const styles = StyleSheet.create({
+  lecture: { marginRight: 8 },
   container: {
     flexDirection: 'row',
     alignItems: 'center',

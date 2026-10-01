@@ -17,7 +17,7 @@ export default function ChatbotAvatar({ size = 40, enLigne = false }) {
         style={[styles.anneau, { width: size, height: size, borderRadius: size / 2, padding: anneau }]}
       >
         <View style={[styles.disque, { borderRadius: size / 2 }]}>
-          <Image source={LOGO} style={{ width: '100%', height: '100%' }} contentFit="contain" />
+          <Image source={LOGO} style={styles.plein} contentFit="contain" />
         </View>
       </LinearGradient>
       {enLigne && (
@@ -33,6 +33,7 @@ export default function ChatbotAvatar({ size = 40, enLigne = false }) {
 }
 
 const styles = StyleSheet.create({
+  plein: { width: '100%', height: '100%' },
   anneau: { alignItems: 'center', justifyContent: 'center' },
   disque: { flex: 1, alignSelf: 'stretch', backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pastille: { position: 'absolute', right: 0, bottom: 0, backgroundColor: '#22c55e', borderColor: '#ffffff' },

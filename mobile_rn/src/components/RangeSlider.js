@@ -78,10 +78,10 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
       </View>
 
       <View style={styles.bornes}>
-        <Text style={{ color: theme.textSub, fontSize: 11 }}>
+        <Text style={[styles.borne, { color: theme.textSub }]}>
           {min} {unit}
         </Text>
-        <Text style={{ color: theme.textSub, fontSize: 11 }}>
+        <Text style={[styles.borne, { color: theme.textSub }]}>
           {max} {unit}
         </Text>
       </View>
@@ -90,6 +90,7 @@ export default function RangeSlider({ value, onChange, min = 1, max = 100, step 
 }
 
 const styles = StyleSheet.create({
+  borne: { fontSize: 11 },
   entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
   pas: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   valeur: { fontSize: 20, fontWeight: '800' },

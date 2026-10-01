@@ -119,7 +119,7 @@ function AppContent() {
   }, []);
 
   // Envoi automatique, au retour du réseau, de ce qui a été fait hors connexion
-  useEffect(() => (user ? surveillerConnexion(user.id) : undefined), [user?.id]);
+  useEffect(() => (user ? surveillerConnexion(user.id) : undefined), [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- seul le changement de compte compte
 
   // Le splash natif (logo) reste affiché jusqu'à ce que l'app soit prête : un seul écran, sans flash
   useEffect(() => {

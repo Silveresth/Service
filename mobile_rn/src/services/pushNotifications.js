@@ -102,7 +102,7 @@ export async function unregisterPushNotifications() {
   try {
     const token = await AsyncStorage.getItem(TOKEN_KEY);
     if (token) await api.post('/fcm/unregister/', { token });
-  } catch (e) {
+  } catch {
   } finally {
     await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
   }

@@ -107,7 +107,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
           time: heure(),
         },
       ]);
-    } catch (e) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {

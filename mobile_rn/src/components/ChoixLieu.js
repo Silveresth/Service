@@ -44,7 +44,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
 
   useEffect(() => {
     if (autoGps && !valeur) localiser();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- localisation automatique, une fois à l'ouverture
 
   // Suggestions 600 ms après la dernière frappe (limite d'usage du service de cartes)
   useEffect(() => {
@@ -58,7 +58,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
       setRecherche(false);
     }, 600);
     return () => clearTimeout(minuteur);
-  }, [texte]);
+  }, [texte]); // eslint-disable-line react-hooks/exhaustive-deps -- recherche relancée par la saisie seulement
 
   const saisir = (t) => {
     saisieManuelle.current = true;

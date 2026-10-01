@@ -82,17 +82,7 @@ export function NotificationProvider({ children }) {
             key={toast.id}
             style={[
               styles.toast,
-              {
-                backgroundColor: theme.card,
-                borderColor:
-                  toast.type === 'error'
-                    ? '#ef4444'
-                    : toast.type === 'warning'
-                    ? '#f59e0b'
-                    : toast.type === 'info'
-                    ? '#0ea5e9'
-                    : '#10b981',
-              },
+              { backgroundColor: theme.card, borderColor: BORDURE_TOAST[toast.type] || BORDURE_TOAST.success },
             ]}
           >
             {getToastIcon(toast.type)}
@@ -128,15 +118,15 @@ export function NotificationProvider({ children }) {
                       style={[styles.btn, styles.btnConfirm, { backgroundColor: theme.primary }]}
                       onPress={popup.onConfirm}
                     >
-                      <Text style={[styles.btnText, { color: '#ffffff' }]}>{tr('Confirmer')}</Text>
+                      <Text style={[styles.btnText, styles.blanc]}>{tr('Confirmer')}</Text>
                     </TouchableOpacity>
                   </>
                 ) : (
                   <TouchableOpacity
-                    style={[styles.btn, styles.btnConfirm, { backgroundColor: theme.primary, width: '100%' }]}
+                    style={[styles.btn, styles.btnConfirm, styles.pleineLargeur, { backgroundColor: theme.primary }]}
                     onPress={popup.resolve}
                   >
-                    <Text style={[styles.btnText, { color: '#ffffff' }]}>{tr('OK')}</Text>
+                    <Text style={[styles.btnText, styles.blanc]}>{tr('OK')}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -149,6 +139,8 @@ export function NotificationProvider({ children }) {
 }
 
 const styles = StyleSheet.create({
+  blanc: { color: '#ffffff' },
+  pleineLargeur: { width: '100%' },
   toastContainer: {
     position: 'absolute',
     left: 16,
@@ -230,3 +222,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
+// Bordure du message selon son type
+const BORDURE_TOAST = { error: '#ef4444', warning: '#f59e0b', info: '#0ea5e9', success: '#10b981' };

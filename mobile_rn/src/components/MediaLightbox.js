@@ -47,11 +47,11 @@ export function AudioPlayerInline({ url, color = '#10b981', textColor = '#f8fafc
       <TouchableOpacity style={[styles.audioBtn, { backgroundColor: color }]} onPress={toggle}>
         <Ionicons name={status.playing ? 'pause' : 'play'} size={16} color="#ffffff" />
       </TouchableOpacity>
-      <View style={{ flex: 1 }}>
+      <View style={styles.flex}>
         <View style={[styles.audioTrack, { backgroundColor: `${textColor}33` }]}>
           <View style={[styles.audioFill, { width: `${progress * 100}%`, backgroundColor: color }]} />
         </View>
-        <Text style={{ color: textColor, fontSize: 11, marginTop: 4, fontWeight: '600' }}>
+        <Text style={[styles.duree, { color: textColor }]}>
           {tr(label)} • {fmt(status.currentTime)}{status.duration ? ` / ${fmt(status.duration)}` : ''}
         </Text>
       </View>
@@ -76,7 +76,7 @@ export default function MediaLightbox({ media, onClose }) {
         {media?.type === 'video' && <VideoContent url={media.url} />}
         {media?.type === 'audio' && (
           <View style={styles.audioCard}>
-            <Ionicons name="mic" size={42} color="#10b981" style={{ alignSelf: 'center', marginBottom: 14 }} />
+            <Ionicons name="mic" size={42} color="#10b981" style={styles.micro} />
             <AudioPlayerInline url={media.url} label={tr('Note vocale')} autoPlay />
           </View>
         )}
@@ -86,6 +86,9 @@ export default function MediaLightbox({ media, onClose }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  duree: { fontSize: 11, marginTop: 4, fontWeight: '600' },
+  micro: { alignSelf: 'center', marginBottom: 14 },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.95)',

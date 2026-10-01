@@ -36,7 +36,7 @@ export async function reverseGeocode(lat, lng) {
       adresse: data?.display_name || null,
       ville: a.city || a.town || a.village || a.municipality || a.county || a.state || null,
     };
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -69,7 +69,7 @@ export async function rechercherLieux(texte, pres) {
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((r) => ({ lat: Number(r.lat), lng: Number(r.lon), adresse: libelleCourt(r) }));
-  } catch (e) {
+  } catch {
     return [];
   }
 }
@@ -86,7 +86,7 @@ export async function getCurrentPosition({ withAddress = false, precise = false 
     const pos = { lat: loc.coords.latitude, lng: loc.coords.longitude, precision: loc.coords.accuracy };
     if (withAddress) Object.assign(pos, (await reverseGeocode(pos.lat, pos.lng)) || {});
     return pos;
-  } catch (e) {
+  } catch {
     return null;
   }
 }

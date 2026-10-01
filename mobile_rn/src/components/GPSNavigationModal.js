@@ -117,7 +117,7 @@ function NavigationGPS({ destination, onClose }) {
       } else {
         setError(tr('Erreur de calcul d\'itinéraire (OSRM).'));
       }
-    } catch (e) {
+    } catch {
       setError(tr('Impossible de joindre le serveur d\'itinéraire.'));
     }
     webRef.current?.injectJavaScript(
@@ -142,7 +142,7 @@ function NavigationGPS({ destination, onClose }) {
         { accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 10 },
         onPosition
       );
-    } catch (e) {
+    } catch {
       setNavStarted(false);
       setError(tr('Position indisponible. GPS activé ?'));
     }

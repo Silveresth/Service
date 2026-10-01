@@ -51,10 +51,10 @@ export function SkeletonCard({ lines = 2, avatar = false, media = false }) {
   const { theme } = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      {media && <SkeletonBlock height={120} radius={12} style={{ marginBottom: 12 }} />}
+      {media && <SkeletonBlock height={120} radius={12} style={styles.media} />}
       <View style={styles.row}>
         {avatar && <SkeletonBlock width={44} height={44} radius={22} />}
-        <View style={{ flex: 1, gap: 8 }}>
+        <View style={styles.lignes}>
           <SkeletonBlock width="65%" height={14} />
           {Array.from({ length: lines }).map((_, i) => (
             <SkeletonBlock key={i} width={i === lines - 1 ? '40%' : '90%'} height={10} />
@@ -75,7 +75,7 @@ export default function SkeletonList({ count = 4, ...cardProps }) {
     }
   }, []);
   return (
-    <View style={{ gap: 12 }} accessibilityRole="progressbar" accessibilityLabel={tr('Chargement en cours')}>
+    <View style={styles.liste} accessibilityRole="progressbar" accessibilityLabel={tr('Chargement en cours')}>
       {Array.from({ length: count }).map((_, i) => (
         <SkeletonCard key={i} {...cardProps} />
       ))}
@@ -84,6 +84,9 @@ export default function SkeletonList({ count = 4, ...cardProps }) {
 }
 
 const styles = StyleSheet.create({
+  media: { marginBottom: 12 },
+  lignes: { flex: 1, gap: 8 },
+  liste: { gap: 12 },
   card: { borderRadius: 16, borderWidth: 1, padding: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

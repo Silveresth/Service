@@ -31,7 +31,7 @@ export default function PanierScreen({ navigation, route }) {
       setPosition({ ...pos, gps: true });
       setAdresse((a) => a || pos.adresse || '');
     });
-  }, [mode]);
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps -- position demandée au passage en livraison
 
   // Frais calculés par le serveur (même barème que la commande)
   const estimation = useEstimationCourse(

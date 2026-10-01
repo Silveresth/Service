@@ -46,7 +46,7 @@ export default function NoteVocale({ uri, onChange }) {
   // Arrêt automatique à la durée maximale
   useEffect(() => {
     if (etat.isRecording && secondes >= DUREE_MAX) arreter();
-  }, [secondes, etat.isRecording]);
+  }, [secondes, etat.isRecording]); // eslint-disable-line react-hooks/exhaustive-deps -- vérifié à chaque seconde d'enregistrement
 
   const basculer = async () => {
     try {
@@ -62,7 +62,7 @@ export default function NoteVocale({ uri, onChange }) {
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
-    } catch (e) {
+    } catch {
       showToast(tr('Impossible d\'enregistrer la note vocale.'), 'error');
     }
   };

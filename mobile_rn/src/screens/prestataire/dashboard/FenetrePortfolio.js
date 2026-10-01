@@ -31,7 +31,7 @@ export default function FenetrePortfolio({ visible, onFermer, realisations, setR
         ? await ImagePicker.launchCameraAsync({ quality: 0.8 })
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.8 });
       if (!res.canceled && res.assets) setFichiers((p) => [...p, ...res.assets]);
-    } catch (e) {
+    } catch {
       showToast(tr('Erreur lors de la sélection.'), 'error');
     }
   };

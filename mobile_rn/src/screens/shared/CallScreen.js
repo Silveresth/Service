@@ -167,7 +167,7 @@ export default function CallScreen({ navigation, route }) {
     // Appel sortant, ou « Répondre » depuis la notification : on décroche directement
     Promise.resolve().then(() => demarrer());
     return undefined;
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- une fois, à l'ouverture de l'écran d'appel
 
   // Pas de réponse au bout de 45 s
   useEffect(() => {
@@ -192,7 +192,7 @@ export default function CallScreen({ navigation, route }) {
     if (etat !== 'ended') return undefined;
     const t = setTimeout(fermer, 1800);
     return () => clearTimeout(t);
-  }, [etat]);
+  }, [etat]); // eslint-disable-line react-hooks/exhaustive-deps -- déclenché par la fin de l'appel
 
   const onMessage = (event) => {
     let m;

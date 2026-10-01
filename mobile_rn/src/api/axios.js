@@ -13,7 +13,7 @@ export const getBaseUrl = () => {
 // Helper for offline cache key
 const getCacheKey = (config) => `sm_cache_${config.method}_${config.url}_${JSON.stringify(config.params || {})}`;
 
-const api = axios.create({
+const api = axios.create({ // eslint-disable-line import/no-named-as-default-member -- usage standard d'axios
   baseURL: getBaseUrl(),
   timeout: 90000, // 90s pour le cold start de Render
   headers: {
@@ -92,7 +92,7 @@ api.interceptors.response.use(
       try {
         await AsyncStorage.removeItem('token');
         await AsyncStorage.removeItem('sm_cached_user');
-      } catch (e) {}
+      } catch {}
     }
 
     return Promise.reject(error);

@@ -15,7 +15,7 @@ function Ligne({ texte, style, lienStyle, onLien }) {
     if (m.index > dernier) morceaux.push(texte.slice(dernier, m.index));
     if (m[1]) {
       morceaux.push(
-        <Text key={morceaux.length} style={{ fontWeight: '800' }}>
+        <Text key={morceaux.length} style={styles.gras}>
           {m[1]}
         </Text>
       );
@@ -62,15 +62,15 @@ export default function RichText({ texte, style, lienStyle, onLien, couleurPuce 
   return (
     <View>
       {blocs.map((b) => {
-        if (b.type === 'espace') return <View key={b.key} style={{ height: 6 }} />;
+        if (b.type === 'espace') return <View key={b.key} style={styles.espace} />;
         if (b.type === 'titre') {
-          return <Ligne key={b.key} texte={tr(b.texte)} style={[style, { fontWeight: '800' }]} lienStyle={lienStyle} onLien={onLien} />;
+          return <Ligne key={b.key} texte={tr(b.texte)} style={[style, styles.gras]} lienStyle={lienStyle} onLien={onLien} />;
         }
         if (b.type === 'puce' || b.type === 'numero') {
           return (
             <View key={b.key} style={styles.item}>
               <Text style={[style, styles.marque, { color: couleurPuce }]}>{b.type === 'puce' ? '•' : `${b.n}.`}</Text>
-              <View style={{ flex: 1 }}>
+              <View style={styles.flex}>
                 <Ligne texte={tr(b.texte)} style={style} lienStyle={lienStyle} onLien={onLien} />
               </View>
             </View>
@@ -83,6 +83,9 @@ export default function RichText({ texte, style, lienStyle, onLien, couleurPuce 
 }
 
 const styles = StyleSheet.create({
+  gras: { fontWeight: '800' },
+  espace: { height: 6 },
+  flex: { flex: 1 },
   item: { flexDirection: 'row', gap: 6, marginTop: 2 },
   marque: { fontWeight: '800', minWidth: 14 },
 });
