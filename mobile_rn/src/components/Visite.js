@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Animated, BackHandler } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Animated, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -13,9 +13,9 @@ import BoutonEcouter from './BoutonEcouter';
  *
  * Mise en place (App.js) :
  *   <View ref={visite.racineRef} collapsable={false} style={{ flex: 1 }}>  … l'application …  <SurimpressionVisite /></View>
- * Chaque élément présenté est mesuré PAR RAPPORT À CETTE RACINE (measureLayout) et la
- * surimpression est dessinée dans cette même racine : même repère, aucun décalage
- * (barre d'état, fenêtres Android…).
+ * La surimpression est une fenêtre transparente plein écran (au-dessus de tout, barres
+ * système comprises) ; chaque élément présenté est mesuré dans ce même repère (measureInWindow).
+ * Un élément introuvable n'interrompt pas le guide : la carte s'affiche alors au centre.
  *
  * Utilisation dans un écran :
  *   const ref = useCibleVisite('proximite');   <View ref={ref} collapsable={false}>…</View>
@@ -24,29 +24,19 @@ import BoutonEcouter from './BoutonEcouter';
 const VisiteContext = createContext(null);
 const MARGE = 6;
 
-/**
- * Position {x, y, w, h} d'un élément par rapport à la racine de l'application.
- * Si measureLayout ne répond pas (ni succès ni échec), la mesure en fenêtre prend le relais.
- */
-function mesurer(noeud, racine, rappel) {
+/** Position {x, y, w, h} d'un élément dans la fenêtre (null si la mesure ne répond pas). */
+function mesurer(noeud, rappel) {
   let fait = false;
   const une = (r) => {
     if (fait) return;
     fait = true;
     rappel(r);
   };
-  const repli = () => {
-    try {
-      noeud.measureInWindow((x, y, w, h) => racine.measureInWindow((rx, ry) => une({ x: x - rx, y: y - ry, w, h })));
-    } catch {
-      une(null);
-    }
-  };
-  setTimeout(() => !fait && repli(), 350);
+  setTimeout(() => une(null), 500);
   try {
-    noeud.measureLayout(racine, (x, y, w, h) => une({ x, y, w, h }), repli);
+    noeud.measureInWindow((x, y, w, h) => une(Number.isFinite(x) && Number.isFinite(y) ? { x, y, w, h } : null));
   } catch {
-    repli();
+    une(null);
   }
 }
 
@@ -61,7 +51,6 @@ export function VisiteProvider({ children }) {
   const [etapes, setEtapes] = useState(null);
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState(null);
-  const [demande, setDemande] = useState(null); // rôle dont la visite est demandée depuis le Profil
   const roleRef = useRef(null);
 
   const enregistrer = useCallback((id, noeud, defiler) => {
@@ -85,7 +74,6 @@ export function VisiteProvider({ children }) {
 
   const demarrer = useCallback((role, liste) => {
     roleRef.current = role;
-    setDemande(null);
     setIndex(0);
     setRect(null);
     setEtapes(liste);
@@ -103,23 +91,24 @@ export function VisiteProvider({ children }) {
     if (!etapes || !hauteur) return undefined;
     let annule = false;
     const etape = etapes[index];
+    // Le premier élément peut attendre l'affichage de l'écran (navigation, chargement)
+    const essaisMax = index === 0 ? 16 : 8;
+    // Introuvable : la carte reste affichée au centre (l'utilisateur continue avec « Suivant »)
+    const abandonner = () => !annule && setRect(null);
     // recherche : tentatives pour trouver l'élément (écran ou liste encore en cours d'affichage)
     const essayer = (essai = 0, recherche = 0) => {
       if (annule) return;
       const noeud = cibles.current.get(etape.cible);
-      const racine = racineRef.current;
-      if (!noeud?.measureLayout || !racine) {
-        // Élément pas (encore) affiché : nouvel essai pendant ~2 s, puis étape suivante
-        if (recherche < 8) setTimeout(() => essayer(essai, recherche + 1), 250);
-        else suivant();
+      if (!noeud?.measureInWindow) {
+        if (recherche < essaisMax) setTimeout(() => essayer(essai, recherche + 1), 250);
+        else abandonner();
         return;
       }
-      mesurer(noeud, racine, (r) => {
+      mesurer(noeud, (r) => {
         if (annule) return;
         if (!r || r.w === 0 || r.h === 0) {
-          // Mesure impossible ou élément invisible : on réessaie un peu, puis étape suivante
-          if (recherche < 8) setTimeout(() => essayer(essai, recherche + 1), 250);
-          else suivant();
+          if (recherche < essaisMax) setTimeout(() => essayer(essai, recherche + 1), 250);
+          else abandonner();
           return;
         }
         const defiler = defileurs.current.get(etape.cible);
@@ -138,15 +127,15 @@ export function VisiteProvider({ children }) {
       annule = true;
       clearTimeout(minuteur);
     };
-  }, [etapes, index, hauteur, suivant]);
+  }, [etapes, index, hauteur]);
 
   const valeur = useMemo(
     () => ({
-      enregistrer, demarrer, dejaVue, demande, relancer: setDemande, active: !!etapes,
+      enregistrer, demarrer, dejaVue, active: !!etapes,
       // Pour la surimpression
       racineRef, hauteur, setHauteur, etapes, index, rect, suivant, terminer,
     }),
-    [enregistrer, demarrer, dejaVue, demande, etapes, hauteur, index, rect, suivant, terminer]
+    [enregistrer, demarrer, dejaVue, etapes, hauteur, index, rect, suivant, terminer]
   );
 
   return <VisiteContext.Provider value={valeur}>{children}</VisiteContext.Provider>;
@@ -154,18 +143,24 @@ export function VisiteProvider({ children }) {
 
 /** À placer en dernier enfant de la racine de l'application (voir App.js). */
 export function SurimpressionVisite() {
-  const { etapes, index, rect, suivant, terminer, hauteur } = useVisite();
+  const { etapes, index, rect, suivant, terminer } = useVisite();
+  const { height } = useWindowDimensions();
+  const [H, setH] = useState(0);
   if (!etapes) return null;
   return (
-    <Surimpression
-      etape={etapes[index]}
-      numero={index + 1}
-      total={etapes.length}
-      rect={rect}
-      H={hauteur}
-      onSuivant={suivant}
-      onPasser={terminer}
-    />
+    <Modal transparent visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={terminer}>
+      <View style={styles.plein} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
+        <Surimpression
+          etape={etapes[index]}
+          numero={index + 1}
+          total={etapes.length}
+          rect={rect}
+          H={H || height}
+          onSuivant={suivant}
+          onPasser={terminer}
+        />
+      </View>
+    </Modal>
   );
 }
 
@@ -174,15 +169,6 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
   const { t } = useLangue();
   const { width: L } = useWindowDimensions();
   const [apparition] = useState(() => new Animated.Value(1)); // valeur animée stable
-
-  // Retour Android = passer le guide
-  useEffect(() => {
-    const abonnement = BackHandler.addEventListener('hardwareBackPress', () => {
-      onPasser();
-      return true;
-    });
-    return () => abonnement.remove();
-  }, [onPasser]);
 
   // Légère animation seulement quand la nouvelle position est connue (pas de retour au centre)
   useEffect(() => {
@@ -296,6 +282,7 @@ export function useCibleVisite(id, defiler) {
 }
 
 const styles = StyleSheet.create({
+  plein: { flex: 1 },
   voileCouleur: { backgroundColor: 'rgba(8, 15, 35, 0.72)' },
   anneauCouleur: { borderColor: '#ffffff' },
   etape: { fontSize: 12, fontWeight: '700' },

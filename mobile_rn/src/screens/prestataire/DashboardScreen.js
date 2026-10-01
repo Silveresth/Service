@@ -37,20 +37,20 @@ export default function DashboardScreen({ navigation }) {
   const fermer = () => setFenetre(null);
 
   // Guide de découverte (première visite)
-  const { active: visiteActive, demande, dejaVue, demarrer } = useVisite();
+  const { active: visiteActive, dejaVue, demarrer } = useVisite();
   const refCloche = useCibleVisite('cloche');
   useEffect(() => {
     if (tdb.chargement || visiteActive) return undefined;
     let annule = false;
     (async () => {
-      if (demande === 'prestataire' || !(await dejaVue('prestataire'))) {
+      if (!(await dejaVue('prestataire'))) {
         setTimeout(() => !annule && demarrer('prestataire', ETAPES_PRESTATAIRE), 600);
       }
     })();
     return () => {
       annule = true;
     };
-  }, [tdb.chargement, visiteActive, demande, dejaVue, demarrer]);
+  }, [tdb.chargement, visiteActive, dejaVue, demarrer]);
 
   const intervenir = (r) => {
     if (!r.latitude || !r.longitude) {

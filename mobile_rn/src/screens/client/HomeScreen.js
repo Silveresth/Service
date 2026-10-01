@@ -39,13 +39,13 @@ export default function HomeScreen({ navigation }) {
   const refTrouver = useCibleVisite('trouver', defiler);
   const refModules = useCibleVisite('modules', defiler);
   const refCategories = useCibleVisite('categories', defiler);
-  const { active: visiteActive, demande, dejaVue, demarrer } = useVisite();
+  const { active: visiteActive, dejaVue, demarrer } = useVisite();
 
   useEffect(() => {
     if (a.chargement || visiteActive) return undefined;
     let annule = false;
     (async () => {
-      if (demande === 'client' || !(await dejaVue('client'))) {
+      if (!(await dejaVue('client'))) {
         if (annule) return;
         defileurRef.current?.scrollTo({ y: 0, animated: false });
         setTimeout(() => !annule && demarrer('client', ETAPES_CLIENT), 600);
@@ -54,7 +54,7 @@ export default function HomeScreen({ navigation }) {
     return () => {
       annule = true;
     };
-  }, [a.chargement, visiteActive, demande, dejaVue, demarrer]);
+  }, [a.chargement, visiteActive, dejaVue, demarrer]);
 
   const ouvrirTrouver = () => {
     express.reset();
