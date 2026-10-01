@@ -37,7 +37,7 @@ def image_valide(request, champ='photo'):
         raise ValidationError({'error': 'Photo invalide (image de 10 Mo maximum).'})
 
 
-# ── Boutiques (quincailleries) ───────────────────────────────────────────────
+# ── Boutiques ───────────────────────────────────────────────
 class BoutiqueViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = BoutiqueSerializer
     permission_classes = [permissions.AllowAny]
@@ -87,7 +87,7 @@ class ProduitViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
     def get_permissions(self):
-        if self.action in ('list', 'retrieve'):
+        if self.action in ('list', 'retrieve', 'categories'):
             return [permissions.AllowAny()]
         return [permissions.IsAuthenticated()]
 
@@ -107,7 +107,7 @@ class ProduitViewSet(viewsets.ModelViewSet):
         else:
             qs = qs.filter(est_disponible=True)
         if p.get('categorie'):
-            qs = qs.filter(categorie=p['categorie'])
+            qs = qs.filter(categorie__iexact=p['categorie'].strip())
         if p.get('q', '').strip():
             q = p['q'].strip()
             qs = qs.filter(Q(nom__icontains=q) | Q(description__icontains=q))
@@ -119,6 +119,30 @@ class ProduitViewSet(viewsets.ModelViewSet):
         if pos:
             produits = trier_par_distance(produits, pos, lambda o: o.boutique.latitude, lambda o: o.boutique.longitude)
         return Response(self.get_serializer(produits, many=True).data)
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def categories(self, request):
+        """Catégories réellement présentes parmi les produits en vente (les plus fournies d'abord).
+        ?boutique=<id> : celles d'une seule boutique ; ?miennes=1 : celles de ma boutique (tous produits)."""
+        qs = Produit.objects.filter(boutique__statut='active')
+        p = request.query_params
+        if p.get('miennes') == '1' and request.user.is_authenticated:
+            qs = Produit.objects.filter(boutique__proprietaire=request.user)
+        else:
+            qs = qs.filter(est_disponible=True)
+            if p.get('boutique', '').isdigit():
+                qs = qs.filter(boutique_id=int(p['boutique']))
+        # Regroupement sans tenir compte des majuscules (« téléphonie » = « Téléphonie »)
+        groupes = {}
+        for ligne in qs.values('categorie').annotate(nombre=Count('id')):
+            valeur = (ligne['categorie'] or 'autre').strip()
+            cle = valeur.lower()
+            if cle in groupes:
+                groupes[cle]['nombre'] += ligne['nombre']
+            else:
+                groupes[cle] = {'valeur': valeur, 'label': Produit.libelle(valeur), 'nombre': ligne['nombre']}
+        resultat = sorted(groupes.values(), key=lambda g: (g['valeur'] == 'autre', -g['nombre'], g['label'].lower()))
+        return Response(resultat[:40])
 
     def perform_create(self, serializer):
         boutique = Boutique.objects.filter(proprietaire=self.request.user, statut='active').first()
@@ -140,7 +164,9 @@ class CommandeViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = Commande.objects.select_related('boutique', 'client', 'course__livreur__compte').prefetch_related('lignes')
+        qs = (Commande.objects
+              .select_related('boutique', 'client', 'course__livreur__compte', 'course__demandeur')
+              .prefetch_related('lignes'))
         role = self.request.query_params.get('role')
         if role == 'boutique':
             return qs.filter(boutique__proprietaire=u)
@@ -382,7 +408,11 @@ class CourseViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = Course.objects.select_related('livreur__compte', 'demandeur', 'commande__client')
+        qs = Course.objects.select_related('livreur__compte', 'demandeur', 'commande__client', 'commande__boutique')
+        # ?statut=acceptee,recuperee : seulement ces étapes (liste courte pour l'espace livreur)
+        statuts = [s for s in self.request.query_params.get('statut', '').split(',') if s]
+        if statuts:
+            qs = qs.filter(statut__in=statuts)
         role = self.request.query_params.get('role')
         if role == 'livreur':
             return qs.filter(livreur__compte=u)
@@ -439,8 +469,13 @@ class CourseViewSet(viewsets.ModelViewSet):
         """Courses en attente proches du livreur (position envoyée ou dernière connue)."""
         livreur = self._livreur_valide()
         pos = position(request) or ((float(livreur.latitude), float(livreur.longitude)) if livreur.latitude is not None else None)
-        courses = list(Course.objects.filter(statut='en_attente').exclude(demandeur=request.user)
-                       .select_related('demandeur', 'commande')[:200])
+        qs = Course.objects.filter(statut='en_attente').exclude(demandeur=request.user)
+        if pos:
+            # Pré-filtre en base (carré autour du livreur) avant le calcul exact des distances
+            marge = RAYON_LIVREUR_KM / 111 + 0.01
+            qs = qs.filter(latitude_depart__range=(pos[0] - marge, pos[0] + marge),
+                           longitude_depart__range=(pos[1] - marge * 1.1, pos[1] + marge * 1.1))
+        courses = list(qs.select_related('demandeur', 'livreur__compte', 'commande__client', 'commande__boutique')[:200])
         if pos:
             courses = [c for c in trier_par_distance(courses, pos, lambda c: c.latitude_depart, lambda c: c.longitude_depart)
                        if c.distance is not None and c.distance <= RAYON_LIVREUR_KM]

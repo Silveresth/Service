@@ -1,16 +1,16 @@
-// Valeurs partagées par les écrans Matériaux et Courses (identiques au serveur : commerce/models.py)
-export const CATEGORIES_PRODUIT = [
-  { valeur: 'ciment', label: 'Ciment', icone: 'cube-outline' },
-  { valeur: 'fer', label: 'Fer', icone: 'barbell-outline' },
-  { valeur: 'plomberie', label: 'Plomberie', icone: 'water-outline' },
-  { valeur: 'electricite', label: 'Électricité', icone: 'flash-outline' },
-  { valeur: 'peinture', label: 'Peinture', icone: 'color-palette-outline' },
-  { valeur: 'bois', label: 'Bois', icone: 'leaf-outline' },
-  { valeur: 'carrelage', label: 'Carrelage', icone: 'grid-outline' },
-  { valeur: 'outillage', label: 'Outillage', icone: 'hammer-outline' },
-  { valeur: 'quincaillerie', label: 'Quincaillerie', icone: 'construct-outline' },
-  { valeur: 'autre', label: 'Autre', icone: 'ellipsis-horizontal' },
-];
+// Valeurs partagées par les écrans Boutique et Courses (alignées sur le serveur : commerce/models.py)
+
+// Les catégories (rayons) sont libres et viennent du serveur (/commerce/produits/categories/).
+// Icône des anciennes catégories ; les autres ont une icône générique.
+const ICONES_CATEGORIE = {
+  ciment: 'cube-outline', fer: 'barbell-outline', plomberie: 'water-outline', electricite: 'flash-outline',
+  peinture: 'color-palette-outline', bois: 'leaf-outline', carrelage: 'grid-outline', outillage: 'hammer-outline',
+  quincaillerie: 'construct-outline', autre: 'ellipsis-horizontal',
+};
+
+/** Catégories du serveur ({ valeur, label, nombre }) → options de puces. */
+export const optionsCategories = (liste) =>
+  (liste || []).map((c) => ({ valeur: c.valeur, label: c.label, icone: ICONES_CATEGORIE[c.valeur] || 'pricetag-outline' }));
 
 export const UNITES = [
   { valeur: 'piece', label: 'pièce' },

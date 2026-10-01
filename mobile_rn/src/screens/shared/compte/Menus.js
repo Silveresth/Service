@@ -1,4 +1,4 @@
-/* Menus de l'écran Compte : bascule client / artisan, activités (devis, matériaux,
+/* Menus de l'écran Compte : bascule client / artisan, activités (devis, boutique,
    courses), réglages et raccourcis. */
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Switch, StyleSheet } from 'react-native';
@@ -108,20 +108,13 @@ function LigneBiometrie({ user }) {
   );
 }
 
-/** ouvrir(nom) affiche une fenêtre : theme, langue, favoris, avis, transactions, legal. */
+/** ouvrir(nom) affiche une fenêtre : langue, favoris, avis, transactions, legal (le thème est dans l'en-tête). */
 export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephone }) {
-  const { theme, themeId, themes } = useTheme();
+  const { theme } = useTheme();
   const { t, langue } = useLangue();
   const visite = useVisite();
   return (
     <View style={[commun.carte, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <LigneMenu
-        icone="color-palette"
-        couleur={ETAT.violet}
-        titre={tr('Thème & Apparence')}
-        sous={`${tr('Actuel :')} ${themes[themeId]?.label || tr('Sombre')}`}
-        onPress={() => ouvrir('theme')}
-      />
       <LigneMenu
         icone="language"
         couleur={ETAT.succes}

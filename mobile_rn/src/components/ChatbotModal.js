@@ -8,7 +8,6 @@ import {
   Modal,
   ScrollView,
   KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,13 +18,15 @@ import { navigate } from '../navigation/navigationRef';
 import ChatbotAvatar from './ChatbotAvatar';
 import RichText from './RichText';
 import { CategoryIcon } from '../utils/categories';
-import { tr } from '../i18n';
+import { tr, langueCourante } from '../i18n';
 
 const QUICK_ACTIONS = [
   { metier: 'Plomberie', label: 'Plombier', query: 'J’ai besoin d’un plombier pour une fuite' },
   { metier: 'Électricité', label: 'Électricien', query: 'Je cherche un électricien à Lomé' },
   { metier: 'Menuiserie', label: 'Menuisier', query: 'Tarif moyen pour un menuisier ?' },
   { metier: 'Nettoyage', label: 'Ménage', query: 'Service de nettoyage complet' },
+  { icone: 'storefront-outline', label: 'Boutique', query: 'Où acheter ce dont j’ai besoin près de chez moi ?' },
+  { icone: 'bicycle-outline', label: 'Livraison', query: 'Comment faire livrer un colis ?' },
   { icone: 'calendar-outline', label: 'Réservation', query: 'Comment réserver un service ?' },
 ];
 
@@ -39,6 +40,7 @@ const ouvrirLien = (cible, fermer) => {
   if (service) navigate('ServiceDetail', { id: Number(service[1]) });
   else if (prestataire) navigate('Services', { prestataireId: Number(prestataire[1]) });
   else if (cible.includes('atelier')) navigate('Ateliers');
+  else if (cible.includes('boutique')) navigate('Materiaux');
   else if (cible.includes('inscription')) navigate('Register');
   else navigate('Services');
 };
@@ -51,8 +53,9 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content:
-        'Bonjour, je suis l’assistant de **Service Market**.\n\nJe peux vous aider à trouver un artisan, estimer un tarif ou vous expliquer comment réserver.',
+      content: tr(
+        'Bonjour, je suis l’assistant de **Service Market**.\n\nJe peux vous aider à trouver un artisan ou un produit en boutique, estimer un tarif, diagnostiquer une panne ou vous expliquer comment réserver.'
+      ),
       time: heure(),
     },
   ]);
@@ -78,26 +81,13 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     setLoading(true);
 
     try {
-      const res = await api.post('/chatbot/', { message: textToSend }).catch(() => null);
-      let reply = res?.data?.reply || res?.data?.message;
-
-      if (!reply) {
-        // Local intelligent heuristic responses
-        const q = textToSend.toLowerCase();
-        if (q.includes('plombier') || q.includes('fuite') || q.includes('eau')) {
-          reply =
-            'Pour un dépannage en plomberie à Lomé, le tarif moyen se situe entre 5 000 et 15 000 FCFA selon la complexité. Vous pouvez consulter nos plombiers certifiés dans l’onglet **Services** !';
-        } else if (q.includes('electricien') || q.includes('panne') || q.includes('courant')) {
-          reply =
-            'Nos électriciens interviennent rapidement à Tokoin, Agoè, Bè et partout à Lomé. Pour les urgences, touchez **J’ai besoin d’un artisan** sur l’accueil !';
-        } else if (q.includes('reserver') || q.includes('comment')) {
-          reply =
-            'Pour réserver : choisissez un service, cliquez sur **Réserver**, indiquez l’adresse et le créneau souhaité, puis validez avec T-Money, Flooz ou espèces.';
-        } else {
-          reply =
-            'Décrivez votre besoin (métier, quartier, urgence) et je vous oriente vers les bons artisans. Vous pouvez aussi utiliser la **recherche guidée** ou parcourir les **Services**.';
-        }
-      }
+      // L'assistant reçoit le fil de la conversation (sans le message d'accueil) et la langue de l'application
+      const historique = messages.slice(1).slice(-10).map(({ role, content }) => ({ role, content }));
+      const res = await api.post('/chatbot/', { message: textToSend, historique, langue: langueCourante() }).catch(() => null);
+      const reply =
+        res?.data?.reply ||
+        res?.data?.message ||
+        tr('Je n’arrive pas à joindre le serveur pour le moment. Vérifiez votre connexion puis réessayez. En attendant, vous pouvez parcourir les **Services** ou utiliser la **recherche guidée**.');
 
       setMessages((prev) => [
         ...prev,
@@ -112,7 +102,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
         ...prev,
         {
           role: 'assistant',
-          content: 'Désolé, je rencontre une petite difficulté réseau. Vous pouvez consulter nos services directement depuis l’accueil !',
+          content: tr('Désolé, je rencontre une petite difficulté réseau. Vous pouvez consulter nos services directement depuis l’accueil !'),
           time: heure(),
         },
       ]);
@@ -125,7 +115,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     <Modal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView
         style={styles.modalOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <View
           style={[
@@ -161,7 +151,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
               <TouchableOpacity
                 key={i}
                 style={[styles.quickChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                onPress={() => handleSend(item.query)}
+                onPress={() => handleSend(tr(item.query))}
               >
                 {item.metier ? (
                   <CategoryIcon nom={item.metier} size={15} color={theme.primary} />

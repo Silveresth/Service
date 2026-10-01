@@ -9,6 +9,7 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import RootNavigator from './src/navigation/RootNavigator';
+import EviterClavier from './src/components/EviterClavier';
 import Onboarding from './src/components/Onboarding';
 import ChatbotModal from './src/components/ChatbotModal';
 import ChatbotAvatar from './src/components/ChatbotAvatar';
@@ -150,7 +151,10 @@ function AppContent() {
       style={{ flex: 1, backgroundColor: theme.bg }}
     >
       <StatusBar style={theme.statusBarStyle || 'light'} />
-      <RootNavigator />
+      {/* Le clavier ne masque jamais un champ de saisie (Android bord à bord compris) */}
+      <EviterClavier>
+        <RootNavigator />
+      </EviterClavier>
 
       {/* Draggable AI Chatbot trigger personalized SM */}
       <DraggableChatbotButton

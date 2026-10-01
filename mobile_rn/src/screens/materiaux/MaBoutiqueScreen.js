@@ -1,12 +1,12 @@
-/* Ma quincaillerie : créer la boutique, publier et mettre à jour ses prix. */
-import React, { useCallback, useState } from 'react';
+/* Ma boutique : la créer, publier ses produits et mettre à jour ses prix. */
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Switch, ScrollView, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Ligne, fcfa, erreurApi } from '../../components/ui';
 import Fenetre from '../../components/Fenetre';
-import { CATEGORIES_PRODUIT, UNITES } from './constantes';
+import { UNITES } from './constantes';
 import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -85,7 +85,7 @@ function FormulaireBoutique({ boutique, onEnregistre }) {
 
   return (
     <View style={s.pile}>
-      <Champ label={tr('Nom de la boutique')} value={champs.nom} onChangeText={maj('nom')} placeholder={tr('Quincaillerie de Bè')} />
+      <Champ label={tr('Nom de la boutique')} value={champs.nom} onChangeText={maj('nom')} placeholder={tr('Boutique de Bè')} />
       <Champ label={tr('Téléphone de la boutique')} value={champs.telephone} onChangeText={maj('telephone')} keyboardType="phone-pad" />
       <Champ label={tr('Adresse')} value={champs.adresse} onChangeText={maj('adresse')} placeholder={tr('Rue, quartier, repère')} />
       <Champ label={tr('Ville')} value={champs.ville} onChangeText={maj('ville')} />
@@ -98,11 +98,47 @@ function FormulaireBoutique({ boutique, onEnregistre }) {
   );
 }
 
+/** Rayon du produit : texte libre, avec les rayons déjà utilisés (les miens d'abord) en suggestions. */
+function ChoixCategorie({ valeur, onChange }) {
+  const { theme } = useTheme();
+  const [suggestions, setSuggestions] = useState([]);
+  useEffect(() => {
+    Promise.all([
+      api.get('/commerce/produits/categories/', { params: { miennes: 1 } }).catch(() => ({ data: [] })),
+      api.get('/commerce/produits/categories/').catch(() => ({ data: [] })),
+    ]).then(([miennes, toutes]) => {
+      const vues = new Set();
+      const liste = [...miennes.data, ...toutes.data].filter((c) => {
+        const cle = c.label.toLowerCase();
+        if (vues.has(cle) || c.valeur === 'autre') return false;
+        vues.add(cle);
+        return true;
+      });
+      setSuggestions(liste.slice(0, 12));
+    });
+  }, []);
+  const proches = suggestions.filter((c) => !valeur.trim() || c.label.toLowerCase().includes(valeur.trim().toLowerCase()));
+  return (
+    <View style={s.pile8}>
+      <Champ label={tr('Catégorie (rayon)')} value={valeur} onChangeText={onChange} placeholder={tr('Ex : Téléphonie, Alimentation, Ciment…')} />
+      {proches.length > 0 && (
+        <View style={s.suggestions}>
+          {proches.map((c) => (
+            <Text key={c.label} onPress={() => onChange(c.label)} style={[s.suggestion, { color: theme.primary, borderColor: theme.border, backgroundColor: theme.surface }]}>
+              {tr(c.label)}
+            </Text>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 function FenetreProduit({ produit, onFermer, onEnregistre }) {
   const { showToast } = useNotification();
   const [champs, setChamps] = useState({
     nom: produit?.nom || '',
-    categorie: produit?.categorie || 'quincaillerie',
+    categorie: produit ? produit.categorie_label || produit.categorie : '',
     prix: produit?.prix ? String(produit.prix) : '',
     unite: produit?.unite || 'piece',
     stock: produit?.stock != null ? String(produit.stock) : '',
@@ -143,7 +179,7 @@ function FenetreProduit({ produit, onFermer, onEnregistre }) {
     <Fenetre visible titre={produit ? tr('Modifier le produit') : tr('Nouveau produit')} onFermer={onFermer}>
       <ScrollView contentContainerStyle={s.pile} keyboardShouldPersistTaps="handled">
         <Champ label={tr('Nom')} value={champs.nom} onChangeText={maj('nom')} placeholder={tr('Ciment CIMTOGO 50 kg')} />
-        <Puces options={CATEGORIES_PRODUIT} valeur={champs.categorie} onChange={maj('categorie')} />
+        <ChoixCategorie valeur={champs.categorie} onChange={maj('categorie')} />
         <View style={s.rangee}>
           <View style={s.flex}>
             <Champ label={tr('Prix (FCFA)')} value={champs.prix} onChangeText={maj('prix')} keyboardType="number-pad" />
@@ -212,7 +248,7 @@ export default function MaBoutiqueScreen({ navigation }) {
 
   if (!boutique || edition) {
     return (
-      <Ecran navigation={navigation} titre={boutique ? tr('Modifier ma boutique') : tr('Ouvrir ma quincaillerie')}>
+      <Ecran navigation={navigation} titre={boutique ? tr('Modifier ma boutique') : tr('Ouvrir ma boutique')}>
         {!boutique && (
           <Carte>
             <Text style={[s.normal, { color: theme.textMuted }]}>
@@ -270,6 +306,9 @@ export default function MaBoutiqueScreen({ navigation }) {
 const s = StyleSheet.create({
   flex: { flex: 1 },
   pile: { gap: ESPACE.m },
+  pile8: { gap: ESPACE.s },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACE.s },
+  suggestion: { fontSize: TEXTE.secondaire, fontWeight: '700', borderWidth: 1, borderRadius: RAYON.grand, paddingHorizontal: ESPACE.m, paddingVertical: 6, overflow: 'hidden' },
   rangee: { flexDirection: 'row', gap: ESPACE.s + 2 },
   rangee8: { flexDirection: 'row', gap: ESPACE.s },
   ligneEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

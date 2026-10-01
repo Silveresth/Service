@@ -44,6 +44,45 @@ class CommerceTests(APITestCase):
         self.assertEqual(r.data[0]['nom'], 'Ciment CIMTOGO 50 kg')
         self.assertIsNotNone(r.data[0]['distance_km'])
 
+    def test_categories_libres_et_regroupees(self):
+        self.client.force_authenticate(self.vendeur)
+        for nom, rayon in (('Chargeur USB', '  téléphonie '), ('Écouteurs', 'Téléphonie')):
+            r = self.client.post('/api/commerce/produits/', {'nom': nom, 'prix': 2000, 'categorie': rayon}, format='json')
+            self.assertEqual(r.status_code, 201, r.data)
+            self.assertEqual(r.data['categorie_label'], 'Téléphonie')
+        self.client.force_authenticate(None)
+        r = self.client.get('/api/commerce/produits/categories/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data[0], {'valeur': 'Téléphonie', 'label': 'Téléphonie', 'nombre': 2})
+        self.assertIn('ciment', [c['valeur'] for c in r.data])
+        r = self.client.get('/api/commerce/produits/', {'categorie': 'téléphonie'})
+        self.assertEqual(len(r.data), 2)
+
+    def test_assistant_recoit_la_conversation_et_les_resultats(self):
+        from unittest import mock
+        from service.views_split.misc import historique_conversation, resultats_pertinents
+        historique = historique_conversation([{'role': 'assistant', 'content': 'Bonjour'},
+                                              {'role': 'user', 'content': 'Je construis une maison'},
+                                              {'role': 'systeme', 'content': 'ignoré'}])
+        self.assertEqual(historique, [{'role': 'user', 'content': 'Je construis une maison'}])
+        self.assertIn('Ciment CIMTOGO', resultats_pertinents('Où trouver du ciment ?', historique))
+        # Sans modèle joignable : réponse de secours, jamais d'erreur
+        self.client.force_authenticate(self.client_u)
+        with mock.patch('service.views_split.misc.requests.post', side_effect=ConnectionError):
+            r = self.client.post('/api/chatbot/', {'message': 'Un plombier ?', 'historique': historique, 'langue': 'fr'},
+                                 format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data['reply'])
+        self.assertNotIn('difficulté technique', r.data['reply'])
+
+    def test_courses_filtrees_par_statut(self):
+        self.client.force_authenticate(self.client_u)
+        Course.objects.create(demandeur=self.client_u, type='course', description='Colis', statut='livree',
+                              latitude_depart=6.1, longitude_depart=1.2, latitude_arrivee=6.2, longitude_arrivee=1.3,
+                              distance_km=2, prix=prix_course(2))
+        self.assertEqual(len(self.client.get('/api/commerce/courses/', {'statut': 'livree'}).data), 1)
+        self.assertEqual(len(self.client.get('/api/commerce/courses/', {'statut': 'acceptee,recuperee'}).data), 0)
+
     def test_total_calcule_par_le_serveur(self):
         r = self.commander(total_produits=1)
         self.assertEqual(r.status_code, 201, r.data)

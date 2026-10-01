@@ -21,13 +21,19 @@ export default function NouvelleCourseScreen({ navigation }) {
   const [envoi, setEnvoi] = useState(false);
   const [centre, setCentre] = useState(null); // position de l'utilisateur, pour privilégier les lieux proches
 
-  // Par défaut, la livraison se fait là où je suis
+  // Par défaut, la livraison se fait là où je suis : position rapide d'abord, puis mesure GPS précise
   useEffect(() => {
-    getCurrentPosition({ withAddress: true, precise: true }).then((pos) => {
+    const placer = (pos) => {
       if (!pos) return;
       setCentre({ lat: pos.lat, lng: pos.lng });
-      setPoints((p) => ({ ...p, arrivee: p.arrivee || { lat: pos.lat, lng: pos.lng, adresse: pos.adresse || tr('Ma position'), gps: true, precision: pos.precision } }));
-    });
+      const ici = { lat: pos.lat, lng: pos.lng, adresse: pos.adresse || tr('Ma position'), gps: true, precision: pos.precision };
+      // Remplace seulement une position GPS automatique, jamais un lieu choisi par l'utilisateur
+      setPoints((p) => ({ ...p, arrivee: !p.arrivee || p.arrivee.gps ? ici : p.arrivee }));
+    };
+    getCurrentPosition({ withAddress: true })
+      .then(placer)
+      .then(() => getCurrentPosition({ withAddress: true, precise: true }))
+      .then(placer);
   }, []);
 
   // Prix estimé par le serveur pour le trajet choisi (null tant qu'un point manque)
@@ -58,7 +64,7 @@ export default function NouvelleCourseScreen({ navigation }) {
 
   const marqueurs = ['depart', 'arrivee']
     .filter((k) => points[k]?.lat)
-    .map((k) => ({ lat: points[k].lat, lng: points[k].lng, title: k === 'depart' ? tr('Récupérer ici') : tr('Livrer ici'), snippet: points[k].adresse }));
+    .map((k) => ({ lat: points[k].lat, lng: points[k].lng, icone: k, title: k === 'depart' ? tr('Récupérer ici') : tr('Livrer ici'), snippet: points[k].adresse }));
 
   return (
     <Ecran

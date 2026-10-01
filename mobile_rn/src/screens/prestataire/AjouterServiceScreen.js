@@ -1,7 +1,7 @@
 /* Création ou modification d'une prestation. Les blocs sont dans ajouterservice/
    (champs, photos et envoi dans useFormulaireService). */
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Header from '../../components/Header';
@@ -18,7 +18,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
   const f = useFormulaireService({ navigation, serviceId, service });
 
   return (
-    <KeyboardAvoidingView style={[s.ecran, { backgroundColor: theme.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[s.ecran, { backgroundColor: theme.bg }]}>
       <Header title={f.modification ? tr('Modifier la prestation') : tr('Nouvelle prestation')} showBack navigation={navigation} />
 
       <ScrollView contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}>
@@ -51,7 +51,7 @@ export default function AjouterServiceScreen({ navigation, route }) {
           </LinearGradient>
         </TouchableOpacity>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

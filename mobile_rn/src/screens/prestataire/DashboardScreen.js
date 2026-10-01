@@ -16,13 +16,11 @@ import useTableauDeBord from './dashboard/useTableauDeBord';
 import { ETAPES_PRESTATAIRE } from './dashboard/constantes';
 import EnTeteProfil from './dashboard/EnTeteProfil';
 import Portefeuille from './dashboard/Portefeuille';
-import BandeauVerification from './dashboard/BandeauVerification';
 import { Statistiques, AccesRapides } from './dashboard/Statistiques';
 import ListeMissions from './dashboard/ListeMissions';
 import FenetreDevis from './dashboard/FenetreDevis';
 import FenetreRetrait from './dashboard/FenetreRetrait';
 import FenetreHistoriqueRetraits from './dashboard/FenetreHistoriqueRetraits';
-import FenetreVerification from './dashboard/FenetreVerification';
 import FenetrePortfolio from './dashboard/FenetrePortfolio';
 
 export default function DashboardScreen({ navigation }) {
@@ -33,7 +31,7 @@ export default function DashboardScreen({ navigation }) {
 
   // Fenêtres ouvertes
   const [reservationDevis, setReservationDevis] = useState(null);
-  const [fenetre, setFenetre] = useState(null); // 'retrait' | 'historique' | 'verification' | 'portfolio'
+  const [fenetre, setFenetre] = useState(null); // 'retrait' | 'historique' | 'portfolio'
   const [media, setMedia] = useState(null);
   const [destinationGps, setDestinationGps] = useState(null);
   const fermer = () => setFenetre(null);
@@ -104,7 +102,6 @@ export default function DashboardScreen({ navigation }) {
           onRetrait={() => setFenetre('retrait')}
           onHistorique={() => setFenetre('historique')}
         />
-        <BandeauVerification statut={tdb.verification} onOuvrir={() => setFenetre('verification')} />
         <Statistiques stats={tdb.stats} nbReservations={tdb.reservations.total} />
         <AccesRapides navigation={navigation} onPortfolio={() => setFenetre('portfolio')} />
         <ListeMissions reservations={tdb.reservations} chargement={tdb.chargement} actions={actions} />
@@ -113,14 +110,6 @@ export default function DashboardScreen({ navigation }) {
       <FenetreDevis key={reservationDevis?.id ?? 'aucune'} reservation={reservationDevis} onFermer={() => setReservationDevis(null)} onEnvoyer={tdb.envoyerDevis} />
       <FenetreRetrait visible={fenetre === 'retrait'} solde={solde} onFermer={fermer} onEffectue={() => tdb.charger()} />
       <FenetreHistoriqueRetraits visible={fenetre === 'historique'} retraits={tdb.historiqueRetraits} onFermer={fermer} />
-      <FenetreVerification
-        visible={fenetre === 'verification'}
-        onFermer={fermer}
-        onSoumis={(statut) => {
-          tdb.setVerification(statut);
-          fermer();
-        }}
-      />
       <FenetrePortfolio
         visible={fenetre === 'portfolio'}
         onFermer={fermer}

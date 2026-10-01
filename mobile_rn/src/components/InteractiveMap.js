@@ -23,6 +23,7 @@ export default function InteractiveMap({
     lng: Number(m.lng),
     title: escapeHtml(m.title),
     snippet: escapeHtml(m.snippet),
+    icone: ['depart', 'arrivee'].includes(m.icone) ? m.icone : 'atelier',
   }));
   const webViewRef = useRef(null);
 
@@ -47,6 +48,15 @@ export default function InteractiveMap({
           .custom-popup .leaflet-popup-tip {
             background: #132040;
           }
+          .pin-atelier { background: none; border: none; }
+          .pin-atelier .goutte {
+            width: 36px; height: 36px; margin: 1px;
+            background: linear-gradient(135deg, #10b981, #047857);
+            border: 2.5px solid #ffffff; border-radius: 50% 50% 50% 4px;
+            transform: rotate(-45deg); box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+            display: flex; align-items: center; justify-content: center;
+          }
+          .pin-atelier .goutte svg { transform: rotate(45deg); }
         </style>
       </head>
       <body>
@@ -64,13 +74,26 @@ export default function InteractiveMap({
             maxZoom: 19
           }).addTo(map);
 
+          // Épingle d'atelier : goutte verte avec une icône de boutique / atelier (pointe sur le lieu exact)
           const defaultIcon = L.divIcon({
-            className: 'custom-pin',
-            html: '<div style="background:#10b981;width:28px;height:28px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:bold;"></div>',
-            iconSize: [28, 28],
-            iconAnchor: [14, 28],
-            popupAnchor: [0, -28]
+            className: 'pin-atelier',
+            html: '<div class="goutte"><svg viewBox="0 0 24 24" width="20" height="20" fill="white">' +
+              '<path d="M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z"/></svg></div>',
+            iconSize: [38, 46],
+            iconAnchor: [19, 44],
+            popupAnchor: [0, -42]
           });
+          // Course : récupération (colis) et livraison (drapeau)
+          const iconeCourse = (couleur, chemin) => L.divIcon({
+            className: 'pin-atelier',
+            html: '<div class="goutte" style="background:' + couleur + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="white"><path d="' + chemin + '"/></svg></div>',
+            iconSize: [38, 46], iconAnchor: [19, 44], popupAnchor: [0, -42]
+          });
+          const icones = {
+            atelier: defaultIcon,
+            depart: iconeCourse('#f59e0b', 'M20 6h-3V4l-2-2H9L7 4v2H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM9 4h6v2H9V4z'),
+            arrivee: iconeCourse('#2563eb', 'M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z')
+          };
 
           const userIcon = L.divIcon({
             className: 'user-pin',
@@ -91,7 +114,7 @@ export default function InteractiveMap({
           const markersData = ${JSON.stringify(safeMarkers).replace(/</g, '\\u003c')};
           markersData.forEach(m => {
             if (m.lat && m.lng) {
-              const marker = L.marker([m.lat, m.lng], { icon: defaultIcon }).addTo(map);
+              const marker = L.marker([m.lat, m.lng], { icon: icones[m.icone] || defaultIcon }).addTo(map);
               if (m.title || m.snippet) {
                 marker.bindPopup(
                   '<strong style="color:#10b981;font-size:13px;">' + (m.title || '') + '</strong>' +

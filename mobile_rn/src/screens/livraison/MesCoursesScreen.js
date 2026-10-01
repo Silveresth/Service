@@ -33,8 +33,9 @@ export default function MesCoursesScreen({ navigation }) {
   const annuler = async (c) => {
     if (!(await showConfirm(tr('Annuler cette course ?'), tr('Annuler')))) return;
     try {
-      await api.post(`/commerce/courses/${c.id}/annuler/`);
-      charger();
+      const r = await api.post(`/commerce/courses/${c.id}/annuler/`);
+      if (r.data?.id === c.id) setCourses((liste) => (liste || []).map((x) => (x.id === c.id ? r.data : x)));
+      else charger();
     } catch (err) {
       showToast(erreurApi(err), 'error');
     }

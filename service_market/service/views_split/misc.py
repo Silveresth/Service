@@ -91,6 +91,83 @@ def nettoyer_reponse(texte):
     texte = re.sub(r'\n{3,}', '\n\n', texte).strip()
     return texte[:3000]
 
+
+# Langues de l'application → langue des réponses de l'assistant
+LANGUES_ASSISTANT = {'fr': 'français', 'en': 'anglais', 'ee': 'éwé (avec des mots simples ; en cas de doute, ajoute la traduction française)',
+                     'kbp': 'kabiyè (avec des mots simples ; en cas de doute, ajoute la traduction française)'}
+
+
+def historique_conversation(brut, maximum=10):
+    """Derniers échanges envoyés par l'application : [{role: user|assistant, content}], bornés."""
+    if not isinstance(brut, list):
+        return []
+    propres = []
+    for m in brut[-maximum:]:
+        if not isinstance(m, dict) or m.get('role') not in ('user', 'assistant'):
+            continue
+        texte = str(m.get('content') or '').strip()[:1200]
+        if texte:
+            propres.append({'role': m['role'], 'content': texte})
+    # La conversation envoyée au modèle commence toujours par l'utilisateur
+    while propres and propres[0]['role'] != 'user':
+        propres.pop(0)
+    return propres
+
+
+def mots_cles(texte):
+    """Mots utiles d'une question (sans accents, 4 lettres et plus, sans mots vides)."""
+    import unicodedata
+    sans_accents = ''.join(c for c in unicodedata.normalize('NFD', texte.lower()) if unicodedata.category(c) != 'Mn')
+    vides = {'pour', 'avec', 'dans', 'chez', 'besoin', 'cherche', 'voudrais', 'veux', 'quel', 'quelle', 'combien',
+             'comment', 'est-ce', 'faire', 'mon', 'votre', 'notre', 'leur', 'bonjour', 'merci', 'svp', 'stp', 'plait'}
+    return [m for m in re.findall(r'[a-z0-9]+', sans_accents) if len(m) >= 4 and m not in vides][:8]
+
+
+def resultats_pertinents(question, historique):
+    """Services, prestataires et produits de boutique qui correspondent à la question (et au fil récent)."""
+    from commerce.models import Produit
+    derniere = next((m['content'] for m in reversed(historique) if m['role'] == 'user'), '')
+    mots = mots_cles(f'{question} {derniere}')
+    if not mots:
+        return ''
+    # Racine des mots (plombier / plomberie, peintre / peinture…)
+    racines = {m[:6] if len(m) > 6 else m for m in mots}
+    filtre_service, filtre_produit = Q(), Q()
+    for r in racines:
+        filtre_service |= (Q(nom__icontains=r) | Q(categorie__nom__icontains=r) | Q(description__icontains=r)
+                           | Q(prestataire__specialite__icontains=r))
+        filtre_produit |= Q(nom__icontains=r) | Q(categorie__icontains=r) | Q(description__icontains=r)
+    services = (Service.objects.filter(filtre_service, prestataire__user__is_active=True)
+                .select_related('prestataire__user', 'categorie')
+                .annotate(note=Avg('reservations__evaluation__note'))
+                .order_by(F('note').desc(nulls_last=True))[:8])
+    produits = (Produit.objects.filter(filtre_produit, est_disponible=True, boutique__statut='active')
+                .select_related('boutique').order_by('prix')[:6])
+    lignes = []
+    for s in services:
+        p = s.prestataire
+        note = f'{round(s.note, 1)}/5' if s.note is not None else 'nouveau'
+        lignes.append(f"- Service [{s.nom}](/services/{s.id}) : {int(s.prix)} FCFA, par [{p.user.get_full_name() or p.user.username}]"
+                      f"(/prestataire/{p.id}) ({p.specialite or 'prestataire'}), note {note}")
+    for pr in produits:
+        lignes.append(f"- Produit en boutique « {pr.nom} » : {int(pr.prix)} FCFA ({pr.get_unite_display()}), "
+                      f"boutique {pr.boutique.nom} à {pr.boutique.ville or 'Lomé'} (voir l'onglet [Boutique](/boutique))")
+    return '\n'.join(lignes)
+
+
+def contexte_utilisateur(user):
+    """Ce que l'assistant sait de la personne connectée (pour personnaliser sans la questionner)."""
+    nom = user.first_name or user.username
+    role = {'prestataire': 'prestataire (artisan qui propose ses services)', 'client': 'client'}.get(
+        getattr(user, 'type_compte', ''), getattr(user, 'type_compte', '') or 'utilisateur')
+    lignes = [f"Personne connectée : {nom}, compte {role}."]
+    resa = Reservation.objects.filter(client__user=user).select_related('service').order_by('-id').first() \
+        if getattr(user, 'type_compte', '') == 'client' else None
+    if resa:
+        lignes.append(f"Sa dernière réservation : {resa.service.nom} (statut : {resa.get_statut_display()}).")
+    return ' '.join(lignes)
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([ChatbotRateThrottle])
@@ -106,7 +183,8 @@ def chatbot_view(request):
         return Response({'error': 'Message requis'}, status=400)
     # Limite la taille (coût de l'API IA et abus)
     user_message = str(user_message)[:1000]
-
+    historique = historique_conversation(request.data.get('historique') if request.method == 'POST' else None)
+    langue = LANGUES_ASSISTANT.get(str(request.data.get('langue') or 'fr')[:5], 'français')
 
     # 1. Contexte de la plateforme transmis à l'assistant (mis en cache 5 min).
     try:
@@ -139,7 +217,11 @@ def chatbot_view(request):
         system_prompt = (
             "Tu es 'SM-Assistant', l'IA officielle de Service Market Togo. "
             "Ton but est d'aider les utilisateurs à trouver les meilleurs prestataires de services, de diagnostiquer leurs pannes, d'estimer les tarifs de travaux à Lomé, et de répondre à toutes leurs questions sur le fonctionnement de la plateforme.\n"
-            "Sois poli, professionnel et réponds en français de manière concise (120 mots maximum).\n"
+            f"Sois chaleureux, précis et utile. Réponds en {langue}, de manière concise (150 mots maximum).\n"
+            "Tiens compte de toute la conversation : ne repose pas une question déjà répondue, fais le lien avec les messages précédents.\n"
+            "Si la demande est vague (ex : « j'ai un problème »), pose UNE question courte et ciblée (quoi, où, quand l'urgence) avant de recommander.\n"
+            "Appuie-toi d'abord sur les RÉSULTATS PERTINENTS fournis : cite les services, prestataires et produits réels avec leurs liens et leurs prix. "
+            "N'invente jamais un prestataire, un service, un produit ou un prix de la plateforme ; si rien ne correspond, dis-le et propose la recherche guidée ou une demande de devis.\n"
             "Style : phrases courtes, listes à puces quand il y a plusieurs éléments, mots importants en **gras**. "
             "N'utilise JAMAIS d'émojis ni de pictogrammes. Ne dis pas que tu es une IA ou un modèle de langage.\n"
             "Si un utilisateur demande qui est le meilleur, regarde les notes moyennes.\n"
@@ -157,8 +239,22 @@ def chatbot_view(request):
             "- DEVENIR PRESTATAIRE : Créer un compte via l'Espace Pro, ajouter ses services et tarifs, et passer la vérification KYC.\n"
             "- KYC / VÉRIFICATION : Validation biométrique via Smile Identity (photo CNI/Passeport + selfie vidéo liveness check) pour éviter les arnaques.\n"
             "- PROGRAMME FIDÉLITÉ : Chaque commande rapporte des points de fidélité convertibles en remises.\n"
-            "- ABONNEMENTS PRO : Les artisans choisissent des formules (Standard, Pro, Prestige) pour augmenter leur visibilité, créer des ateliers sur la carte des ateliers, etc."
+            "- ABONNEMENTS PRO : Les artisans choisissent des formules (Standard, Pro, Prestige) pour augmenter leur visibilité, créer des ateliers sur la carte des ateliers, etc.\n"
+            "- DEMANDE DE DEVIS : Le client décrit son besoin (photos possibles), plusieurs artisans proposent un prix, il choisit la meilleure offre.\n"
+            "- BOUTIQUE : Onglet [Boutique](/boutique) : produits de toutes sortes vendus par des boutiques proches (matériel, outils, téléphonie, alimentation…). "
+            "Commande avec retrait en boutique (code de retrait) ou livraison par un livreur. Tout utilisateur peut ouvrir sa boutique depuis son profil (« Ma boutique »).\n"
+            "- LIVRAISON ET COURSES : Un client peut demander une course (récupérer ou livrer un objet) ; le prix dépend de la distance. "
+            "Les livreurs vérifiés acceptent les courses dans l'Espace livreur ; le destinataire donne un code de livraison à l'arrivée.\n"
+            "- CHAT : Client et prestataire discutent dans la messagerie de la réservation (texte, photos, notes vocales)."
         )
+        system_prompt += "\n\n" + contexte_utilisateur(request.user)
+        pertinents = resultats_pertinents(user_message, historique)
+        donnees = (f"RÉSULTATS PERTINENTS POUR CETTE QUESTION :\n{pertinents}\n\n" if pertinents else
+                   "RÉSULTATS PERTINENTS POUR CETTE QUESTION : aucun service ni produit ne correspond directement.\n\n")
+        donnees += f"APERÇU DE LA PLATEFORME :\n{context_data[:4000]}"
+        # Conversation complète transmise au modèle : consignes, données, échanges précédents, question
+        messages_llm = ([{"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{donnees}"}]
+                        + historique + [{"role": "user", "content": user_message}])
 
         bot_reply = None
 
@@ -186,10 +282,7 @@ def chatbot_view(request):
                     f"{ollama_base_url}/api/chat",
                     json={
                         "model": ollama_model,
-                        "messages": [
-                            {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
-                            {"role": "user", "content": user_message}
-                        ],
+                        "messages": messages_llm,
                         "stream": False,
                         "options": {
                             "temperature": 0.6
@@ -214,12 +307,9 @@ def chatbot_view(request):
             }
             payload = {
                 "model": "llama-3.3-70b-versatile",
-                "messages": [
-                    {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
-                    {"role": "user", "content": user_message}
-                ],
-                "temperature": 0.6,
-                "max_tokens": 1024
+                "messages": messages_llm,
+                "temperature": 0.5,
+                "max_tokens": 700
             }
             
             logger.info(f"Appel Groq pour message: {user_message[:50]}...")
@@ -242,12 +332,9 @@ def chatbot_view(request):
             }
             payload = {
                 "model": config('MISTRAL_MODEL', default='open-mistral-7b'),
-                "messages": [
-                    {"role": "system", "content": f"{system_prompt}\n\nDONNÉES DE LA PLATEFORME :\n{context_data[:5000]}"},
-                    {"role": "user", "content": user_message}
-                ],
-                "temperature": 0.6,
-                "max_tokens": 1024
+                "messages": messages_llm,
+                "temperature": 0.5,
+                "max_tokens": 700
             }
             
             logger.info(f"Appel Mistral pour message: {user_message[:50]}...")
@@ -402,7 +489,8 @@ def chatbot_view(request):
             from service.models import Categorie
             # Données pour le mode simulation (requêtes faites seulement si aucune IA n'a répondu)
             services = Service.objects.select_related('prestataire__user', 'categorie')[:500]
-            prestataires = Prestataire.objects.select_related('user').filter(user__is_active=True)[:300]
+            prestataires = (Prestataire.objects.select_related('user').filter(user__is_active=True)
+                            .annotate(avg_note=Avg('services__reservations__evaluation__note'))[:300])
             categories_list = Categorie.objects.all()
             matching_categories = []
             for c in categories_list:

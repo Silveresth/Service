@@ -147,8 +147,8 @@ export function Modules({ cible, navigation }) {
             <Ionicons name={m.icone} size={20} color={m.couleur} />
           </View>
           <View style={s.flex}>
-            <Text style={[s.moduleTitre, { color: theme.textMain }]} numberOfLines={1}>{t(m.titre)}</Text>
-            <Text style={[s.moduleSous, { color: theme.textSub }]} numberOfLines={2}>{t(m.sous)}</Text>
+            <Text style={[s.moduleTitre, { color: theme.textMain }]} numberOfLines={1}>{m.texte ? tr(m.titre) : t(m.titre)}</Text>
+            <Text style={[s.moduleSous, { color: theme.textSub }]} numberOfLines={2}>{m.texte ? tr(m.sous) : t(m.sous)}</Text>
           </View>
         </TouchableOpacity>
       ))}

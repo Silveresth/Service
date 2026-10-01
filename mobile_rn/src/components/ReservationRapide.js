@@ -15,6 +15,7 @@ import { getCurrentPosition } from '../utils/geo';
 import ChoixLieu from './ChoixLieu';
 import { mettreEnAttente, erreurReseau } from '../services/fileAttente';
 import api from '../api/axios';
+import EviterClavier from './EviterClavier';
 
 const PAIEMENTS = [
   { valeur: 'TMoney', label: 'T-Money', icone: 'phone-portrait-outline' },
@@ -98,6 +99,7 @@ function FormulaireRapide({ service, onClose, navigation }) {
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <EviterClavier>
       <View style={s.fond}>
         <View style={[s.feuille, { backgroundColor: theme.card, borderColor: theme.border, paddingBottom: insets.bottom + 16 }]}>
           <View style={s.entete}>
@@ -143,6 +145,7 @@ function FormulaireRapide({ service, onClose, navigation }) {
           </ScrollView>
         </View>
       </View>
+      </EviterClavier>
     </Modal>
   );
 }

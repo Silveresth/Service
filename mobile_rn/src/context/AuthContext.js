@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api from '../api/axios';
+import api, { oublierJeton } from '../api/axios';
 import { emit } from '../utils/events';
 import { registerForPushNotifications, unregisterPushNotifications } from '../services/pushNotifications';
 import { signOutGoogle } from '../services/googleAuth';
@@ -39,6 +39,7 @@ export function AuthProvider({ children }) {
       console.error('[AuthContext] Failed to fetch profile:', err);
       if (err.response && (err.response.status === 401 || err.response.status === 403)) {
         await AsyncStorage.removeItem('token');
+        oublierJeton();
         await AsyncStorage.removeItem('sm_cached_user');
         setUser(null);
       }
@@ -148,6 +149,7 @@ export function AuthProvider({ children }) {
     setAuthChecked(true);
     if (data.access) {
       await AsyncStorage.setItem('token', data.access);
+      oublierJeton();
       if (data.refresh) {
         await AsyncStorage.setItem('refresh_token', data.refresh);
       }
@@ -165,6 +167,7 @@ export function AuthProvider({ children }) {
     await signOutGoogle();
     try {
       await AsyncStorage.removeItem('token');
+      oublierJeton();
       await AsyncStorage.removeItem('refresh_token');
       await AsyncStorage.removeItem('sm_cached_user');
       await AsyncStorage.removeItem('sm_skipped_login');

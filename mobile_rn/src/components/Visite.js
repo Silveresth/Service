@@ -24,16 +24,34 @@ import BoutonEcouter from './BoutonEcouter';
 const VisiteContext = createContext(null);
 const MARGE = 6;
 
-/** Position {x, y, w, h} d'un élément par rapport à la racine de l'application. */
+/**
+ * Position {x, y, w, h} d'un élément par rapport à la racine de l'application.
+ * Si measureLayout ne répond pas (ni succès ni échec), la mesure en fenêtre prend le relais.
+ */
 function mesurer(noeud, racine, rappel) {
-  const repli = () =>
-    noeud.measureInWindow((x, y, w, h) => racine.measureInWindow((rx, ry) => rappel({ x: x - rx, y: y - ry, w, h })));
+  let fait = false;
+  const une = (r) => {
+    if (fait) return;
+    fait = true;
+    rappel(r);
+  };
+  const repli = () => {
+    try {
+      noeud.measureInWindow((x, y, w, h) => racine.measureInWindow((rx, ry) => une({ x: x - rx, y: y - ry, w, h })));
+    } catch {
+      une(null);
+    }
+  };
+  setTimeout(() => !fait && repli(), 350);
   try {
-    noeud.measureLayout(racine, (x, y, w, h) => rappel({ x, y, w, h }), repli);
+    noeud.measureLayout(racine, (x, y, w, h) => une({ x, y, w, h }), repli);
   } catch {
     repli();
   }
 }
+
+// Rôles dont la visite est terminée pendant cette session (évite toute relance avant l'écriture du stockage)
+const vuesSession = new Set();
 
 export function VisiteProvider({ children }) {
   const cibles = useRef(new Map());
@@ -57,7 +75,10 @@ export function VisiteProvider({ children }) {
   }, []);
 
   const terminer = useCallback(() => {
-    if (roleRef.current) AsyncStorage.setItem(`sm_visite_${roleRef.current}`, '1').catch(() => {});
+    if (roleRef.current) {
+      vuesSession.add(roleRef.current);
+      AsyncStorage.setItem(`sm_visite_${roleRef.current}`, '1').catch(() => {});
+    }
     setEtapes(null);
     setRect(null);
   }, []);
@@ -70,7 +91,7 @@ export function VisiteProvider({ children }) {
     setEtapes(liste);
   }, []);
 
-  const dejaVue = useCallback(async (role) => (await AsyncStorage.getItem(`sm_visite_${role}`)) === '1', []);
+  const dejaVue = useCallback(async (role) => vuesSession.has(role) || (await AsyncStorage.getItem(`sm_visite_${role}`)) === '1', []);
 
   const suivant = useCallback(() => {
     if (etapes && index + 1 < etapes.length) setIndex(index + 1);
@@ -82,22 +103,31 @@ export function VisiteProvider({ children }) {
     if (!etapes || !hauteur) return undefined;
     let annule = false;
     const etape = etapes[index];
-    const essayer = (essai = 0) => {
+    // recherche : tentatives pour trouver l'élément (écran ou liste encore en cours d'affichage)
+    const essayer = (essai = 0, recherche = 0) => {
+      if (annule) return;
       const noeud = cibles.current.get(etape.cible);
       const racine = racineRef.current;
       if (!noeud?.measureLayout || !racine) {
-        // Élément absent de l'écran actuel : étape suivante
-        if (!annule) suivant();
+        // Élément pas (encore) affiché : nouvel essai pendant ~2 s, puis étape suivante
+        if (recherche < 8) setTimeout(() => essayer(essai, recherche + 1), 250);
+        else suivant();
         return;
       }
       mesurer(noeud, racine, (r) => {
         if (annule) return;
+        if (!r || r.w === 0 || r.h === 0) {
+          // Mesure impossible ou élément invisible : on réessaie un peu, puis étape suivante
+          if (recherche < 8) setTimeout(() => essayer(essai, recherche + 1), 250);
+          else suivant();
+          return;
+        }
         const defiler = defileurs.current.get(etape.cible);
         const horsEcran = r.y < 90 || r.y + r.h > hauteur - 260;
         if (horsEcran && defiler && essai < 2) {
           setRect((ancien) => (ancien ? { ...ancien, enMouvement: true } : ancien));
           defiler(r.y - hauteur * 0.3);
-          setTimeout(() => essayer(essai + 1), 400);
+          setTimeout(() => essayer(essai + 1, recherche), 400);
           return;
         }
         setRect(r);

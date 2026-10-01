@@ -1,10 +1,10 @@
-/* Vente de matériaux : les prix publiés par les quincailleries, du plus proche au plus loin. */
-import React, { useCallback, useEffect, useState } from 'react';
+/* Boutique : les produits publiés par les boutiques proches, du plus proche au plus loin. */
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Ecran, Carte, Bouton, Champ, Puces, Vide, Chargement, Ligne, fcfa, erreurApi } from '../../components/ui';
-import { CATEGORIES_PRODUIT } from './constantes';
+import { optionsCategories } from './constantes';
 import { getCurrentPosition, formatDistance } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
@@ -74,43 +74,52 @@ export default function MateriauxScreen({ navigation }) {
   const [position, setPosition] = useState(null);
   const [produits, setProduits] = useState(null);
   const [boutiques, setBoutiques] = useState([]);
+  const [categories, setCategories] = useState([]);
 
+  // Position (en arrière-plan : les produits s'affichent sans l'attendre) et rayons réels
   useEffect(() => {
     getCurrentPosition().then(setPosition);
+    api.get('/commerce/produits/categories/').then((r) => setCategories(optionsCategories(r.data))).catch(() => {});
   }, []);
 
-  const charger = useCallback(async () => {
-    const params = position ? { lat: position.lat, lng: position.lng } : {};
-    try {
-      const [p, b] = await Promise.all([
-        api.get('/commerce/produits/', { params: { ...params, ...(categorie ? { categorie } : {}), ...(recherche.trim() ? { q: recherche.trim() } : {}) } }),
-        api.get('/commerce/boutiques/', { params }),
-      ]);
-      setProduits(p.data);
-      setBoutiques(b.data);
-    } catch (err) {
-      setProduits((x) => x || []);
-      showToast(erreurApi(err), 'error');
-    }
-  }, [position, categorie, recherche]); // eslint-disable-line react-hooks/exhaustive-deps -- showToast ne change pas
+  const lieu = position ? { lat: position.lat, lng: position.lng } : {};
 
-  // Recherche lancée 400 ms après la dernière frappe
+  // Boutiques : au départ, puis triées par distance quand la position est connue
   useEffect(() => {
-    const minuteur = setTimeout(charger, 400);
+    api.get('/commerce/boutiques/', { params: lieu }).then((r) => setBoutiques(r.data)).catch(() => {});
+  }, [position]); // eslint-disable-line react-hooks/exhaustive-deps -- lieu se déduit de position
+
+  // Produits : tout de suite au changement de rayon, 350 ms après la dernière frappe pour la recherche
+  const chargerProduits = useCallback(
+    () =>
+      api
+        .get('/commerce/produits/', { params: { ...lieu, ...(categorie ? { categorie } : {}), ...(recherche.trim() ? { q: recherche.trim() } : {}) } })
+        .then((r) => setProduits(r.data))
+        .catch((err) => {
+          setProduits((x) => x || []);
+          showToast(erreurApi(err), 'error');
+        }),
+    [position, categorie, recherche] // eslint-disable-line react-hooks/exhaustive-deps -- lieu se déduit de position
+  );
+  const derniereRecherche = useRef(recherche);
+  useEffect(() => {
+    const frappe = derniereRecherche.current !== recherche;
+    derniereRecherche.current = recherche;
+    const minuteur = setTimeout(chargerProduits, frappe ? 350 : 0);
     return () => clearTimeout(minuteur);
-  }, [charger]);
+  }, [chargerProduits, recherche]);
 
   return (
-    <Ecran navigation={navigation} titre={tr('Matériaux')}>
+    <Ecran navigation={navigation} titre={tr('Boutique')}>
       <View style={s.boutons}>
         <Bouton titre={tr('Mes commandes')} icone="receipt-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('Commandes')} />
         <Bouton titre={tr('Ma boutique')} icone="storefront-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('MaBoutique')} />
       </View>
-      <Champ value={recherche} onChangeText={setRecherche} placeholder={tr('Ciment, tuyau PVC, fer de 10…')} returnKeyType="search" />
+      <Champ value={recherche} onChangeText={setRecherche} placeholder={tr('Rechercher un produit…')} returnKeyType="search" />
       <Puces
         options={[
           { valeur: 'produits', label: tr('Produits'), icone: 'pricetag' },
-          { valeur: 'boutiques', label: tr('Quincailleries'), icone: 'storefront' },
+          { valeur: 'boutiques', label: tr('Boutiques'), icone: 'storefront' },
         ]}
         valeur={vue}
         onChange={setVue}
@@ -118,11 +127,11 @@ export default function MateriauxScreen({ navigation }) {
 
       {vue === 'produits' && (
         <>
-          <Puces options={[{ valeur: null, label: tr('Tout') }, ...CATEGORIES_PRODUIT]} valeur={categorie} onChange={setCategorie} />
+          {categories.length > 0 && <Puces options={[{ valeur: null, label: tr('Tout') }, ...categories]} valeur={categorie} onChange={setCategorie} />}
           {produits === null ? (
             <Chargement />
           ) : !produits.length ? (
-            <Vide icone="hammer-outline" texte={tr('Aucun produit trouvé. Les quincailleries de votre ville arrivent bientôt.')} />
+            <Vide icone="hammer-outline" texte={tr('Aucun produit trouvé. Les boutiques de votre ville arrivent bientôt.')} />
           ) : (
             produits.map((p) => (
               <CarteProduit key={p.id} produit={p} onPress={() => navigation.navigate('Boutique', { id: p.boutique, produit: p.id })} />
@@ -133,7 +142,7 @@ export default function MateriauxScreen({ navigation }) {
 
       {vue === 'boutiques' &&
         (!boutiques.length ? (
-          <Vide icone="storefront-outline" texte={tr('Aucune quincaillerie inscrite près de vous pour le moment.')} />
+          <Vide icone="storefront-outline" texte={tr('Aucune boutique inscrite près de vous pour le moment.')} />
         ) : (
           boutiques.map((b) => <CarteBoutique key={b.id} boutique={b} onPress={() => navigation.navigate('Boutique', { id: b.id })} />)
         ))}

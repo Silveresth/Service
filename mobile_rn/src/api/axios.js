@@ -21,10 +21,20 @@ const api = axios.create({ // eslint-disable-line import/no-named-as-default-mem
   },
 });
 
+// Jeton lu une seule fois dans le stockage puis gardé en mémoire (relu après connexion / déconnexion)
+let jeton; // undefined : pas encore lu
+export const oublierJeton = () => {
+  jeton = undefined;
+};
+const lireJeton = async () => {
+  if (jeton === undefined) jeton = await AsyncStorage.getItem('token');
+  return jeton;
+};
+
 // Intercepteur de requête : injecte le token JWT
 api.interceptors.request.use(async (config) => {
   try {
-    const token = await AsyncStorage.getItem('token');
+    const token = await lireJeton();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -38,13 +48,10 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   async (response) => {
     // Si la requête GET réussit, on met en cache pour le mode hors-ligne
+    // (écriture en arrière-plan : l'écran reçoit les données sans attendre le stockage)
     if (response.config && response.config.method === 'get') {
       try {
-        const cacheKey = getCacheKey(response.config);
-        await AsyncStorage.setItem(cacheKey, JSON.stringify({
-          data: response.data,
-          timestamp: Date.now()
-        }));
+        AsyncStorage.setItem(getCacheKey(response.config), JSON.stringify({ data: response.data, timestamp: Date.now() })).catch(() => {});
       } catch (e) {
         console.warn('[Offline Cache] Failed to write cache:', e);
       }
@@ -91,6 +98,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       try {
         await AsyncStorage.removeItem('token');
+        oublierJeton();
         await AsyncStorage.removeItem('sm_cached_user');
       } catch {}
     }
@@ -98,5 +106,15 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// Deux écrans (ou deux effets) qui demandent la même chose au même moment : une seule requête
+const enCours = new Map();
+const getSimple = api.get.bind(api);
+api.get = (url, config = {}) => {
+  if (config.signal || config.responseType) return getSimple(url, config);
+  const cle = `${url}?${JSON.stringify(config.params || {})}`;
+  if (!enCours.has(cle)) enCours.set(cle, getSimple(url, config).finally(() => enCours.delete(cle)));
+  return enCours.get(cle);
+};
 
 export default api;
