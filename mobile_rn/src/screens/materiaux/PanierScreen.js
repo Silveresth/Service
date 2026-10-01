@@ -1,6 +1,6 @@
 /* Validation de la commande : retrait en boutique ou livraison (prix calculé par le serveur). */
 import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { getCurrentPosition } from '../../utils/geo';
 import DetailPrixCourse, { useEstimationCourse } from '../../components/DetailPrixCourse';
@@ -65,11 +65,11 @@ export default function PanierScreen({ navigation, route }) {
   return (
     <Ecran navigation={navigation} titre={tr('Ma commande')} bas={<Bouton titre={tr('Envoyer la commande · {0}', [fcfa(total + frais)])} icone="send" onPress={commander} chargement={envoi} />}>
       <Carte>
-        <Text style={{ color: theme.textMain, fontWeight: '900' }}>{tr(boutique.nom)}</Text>
+        <Text style={[s.boutique, { color: theme.textMain }]}>{tr(boutique.nom)}</Text>
         {lignes.map((l) => (
-          <View key={l.produit} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textMuted, flex: 1 }}>{l.quantite} {tr('×')} {tr(l.nom)}</Text>
-            <Text style={{ color: theme.textMain, fontWeight: '700' }}>{fcfa(l.prix * l.quantite)}</Text>
+          <View key={l.produit} style={s.ligne}>
+            <Text style={[s.flex, { color: theme.textMuted }]}>{l.quantite} {tr('×')} {tr(l.nom)}</Text>
+            <Text style={[s.gras, { color: theme.textMain }]}>{fcfa(l.prix * l.quantite)}</Text>
           </View>
         ))}
       </Carte>
@@ -106,18 +106,26 @@ export default function PanierScreen({ navigation, route }) {
       <Champ label={tr('Précision pour la boutique (facultatif)')} value={note} onChangeText={setNote} multiline />
 
       <Carte>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={s.ligne}>
           <Text style={{ color: theme.textMuted }}>{tr('Produits')}</Text>
-          <Text style={{ color: theme.textMain, fontWeight: '700' }}>{fcfa(total)}</Text>
+          <Text style={[s.gras, { color: theme.textMain }]}>{fcfa(total)}</Text>
         </View>
         {mode === 'livraison' && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={s.ligne}>
             <Text style={{ color: theme.textMuted }}>{tr('Livraison (estimation)')}</Text>
-            <Text style={{ color: theme.textMain, fontWeight: '700' }}>{fcfa(frais)}</Text>
+            <Text style={[s.gras, { color: theme.textMain }]}>{fcfa(frais)}</Text>
           </View>
         )}
-        <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Paiement à la boutique ou au livreur (espèces ou Mobile Money).')}</Text>
+        <Text style={[s.petit, { color: theme.textSub }]}>{tr('Paiement à la boutique ou au livreur (espèces ou Mobile Money).')}</Text>
       </Carte>
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  boutique: { fontWeight: '900' },
+  ligne: { flexDirection: 'row', justifyContent: 'space-between' },
+  gras: { fontWeight: '700' },
+  petit: { fontSize: 12 },
+});

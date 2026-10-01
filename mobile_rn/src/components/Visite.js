@@ -164,7 +164,6 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
   const trou = rect && !rect.enMouvement
     ? { x: Math.max(rect.x - MARGE, 0), y: Math.max(rect.y - MARGE, 0), w: rect.w + MARGE * 2, h: rect.h + MARGE * 2 }
     : null;
-  const voile = 'rgba(8, 15, 35, 0.72)';
   // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus.
   // Pendant le défilement vers l'élément suivant, rect garde l'ancienne position : la carte reste là où elle était.
   let positionCarte = { top: H * 0.3 };
@@ -174,52 +173,62 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
     positionCarte = y + h / 2 < H / 2 ? { top: Math.min(y + h + 14, H - 250) } : { bottom: Math.max(H - y + 14, 20) };
   }
   const dernier = numero === total;
+  // Quatre bandes sombres autour de l'élément présenté, et son anneau (géométrie mesurée)
+  const bandes = trou
+    ? [
+        { top: 0, left: 0, right: 0, height: trou.y },
+        { top: trou.y + trou.h, left: 0, right: 0, bottom: 0 },
+        { top: trou.y, left: 0, width: trou.x, height: trou.h },
+        { top: trou.y, left: trou.x + trou.w, right: 0, height: trou.h },
+      ]
+    : [];
+  const anneau = trou ? { top: trou.y, left: trou.x, width: trou.w, height: trou.h } : null;
+  const largeurCarte = Math.min(L - 32, 420);
+  const placementCarte = { width: largeurCarte, left: (L - largeurCarte) / 2 };
+  const avancement = { width: `${(numero / total) * 100}%` };
 
   return (
     <View style={styles.racine} pointerEvents="box-none">
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         {trou ? (
           <>
-            <View style={[styles.voile, { backgroundColor: voile, top: 0, left: 0, right: 0, height: trou.y }]} />
-            <View style={[styles.voile, { backgroundColor: voile, top: trou.y + trou.h, left: 0, right: 0, bottom: 0 }]} />
-            <View style={[styles.voile, { backgroundColor: voile, top: trou.y, left: 0, width: trou.x, height: trou.h }]} />
-            <View style={[styles.voile, { backgroundColor: voile, top: trou.y, left: trou.x + trou.w, right: 0, height: trou.h }]} />
-            <View
-              pointerEvents="none"
-              style={[styles.anneau, { top: trou.y, left: trou.x, width: trou.w, height: trou.h, borderColor: '#ffffff' }]}
-            />
+            {bandes.map((bande, i) => (
+              <View key={i} style={[styles.voile, styles.voileCouleur, bande]} />
+            ))}
+            <View pointerEvents="none" style={[styles.anneau, styles.anneauCouleur, anneau]} />
           </>
         ) : (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: voile }]} />
+          <View style={[StyleSheet.absoluteFill, styles.voileCouleur]} />
         )}
 
         <Animated.View
           style={[
             styles.carte,
             positionCarte,
-            { width: Math.min(L - 32, 420), left: (L - Math.min(L - 32, 420)) / 2, backgroundColor: theme.card, borderColor: theme.border },
+            placementCarte,
+            { backgroundColor: theme.card, borderColor: theme.border },
             { opacity: apparition, transform: [{ translateY: apparition.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
           ]}
           accessibilityViewIsModal
         >
           <View style={styles.entete}>
-            <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '700' }}>
+            <Text style={[styles.etape, { color: theme.textSub }]}>
               {t('guide.etape', { n: numero, total })}
             </Text>
             <View style={[styles.progression, { backgroundColor: theme.border }]}>
-              <View style={{ width: `${(numero / total) * 100}%`, height: '100%', backgroundColor: theme.primary, borderRadius: 2 }} />
+              <View style={[styles.avancement, avancement, { backgroundColor: theme.primary }]} />
             </View>
           </View>
           <Text style={[styles.titre, { color: theme.textMain }]} accessibilityRole="header">
             {t(etape.titre)}
           </Text>
           <Text style={[styles.texte, { color: theme.textMuted }]}>{t(etape.texte)}</Text>
-          <View style={{ marginTop: 8 }}>
+          <View style={styles.ecouter}>
             <BoutonEcouter cles={[etape.titre, etape.texte]} couleur={theme.primary} fond={theme.surface} />
           </View>
           <View style={[styles.actions, { borderTopColor: theme.border }]}>
             <TouchableOpacity onPress={onPasser} style={styles.passer} accessibilityRole="button">
-              <Text style={{ color: theme.textSub, fontWeight: '700', fontSize: 15 }}>{t('commun.passer')}</Text>
+              <Text style={[styles.passerTexte, { color: theme.textSub }]}>{t('commun.passer')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={onSuivant}
@@ -257,6 +266,12 @@ export function useCibleVisite(id, defiler) {
 }
 
 const styles = StyleSheet.create({
+  voileCouleur: { backgroundColor: 'rgba(8, 15, 35, 0.72)' },
+  anneauCouleur: { borderColor: '#ffffff' },
+  etape: { fontSize: 12, fontWeight: '700' },
+  avancement: { height: '100%', borderRadius: 2 },
+  ecouter: { marginTop: 8 },
+  passerTexte: { fontWeight: '700', fontSize: 15 },
   racine: { ...StyleSheet.absoluteFillObject, zIndex: 100000, elevation: 100 },
   voile: { position: 'absolute' },
   anneau: { position: 'absolute', borderWidth: 2, borderRadius: 16 },

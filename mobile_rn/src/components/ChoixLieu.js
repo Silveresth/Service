@@ -74,7 +74,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
   };
 
   return (
-    <View style={{ gap: 8 }}>
+    <View style={s.pile}>
       {label ? <Text style={[s.label, { color: theme.textMuted }]}>{tr(label)}</Text> : null}
 
       <TouchableOpacity
@@ -83,7 +83,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
         accessibilityRole="button"
       >
         {localisation ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="locate" size={18} color={theme.primary} />}
-        <Text style={{ color: theme.primary, fontWeight: '800', flex: 1 }}>{tr('Utiliser ma position actuelle')}</Text>
+        <Text style={[s.maPosition, { color: theme.primary }]}>{tr('Utiliser ma position actuelle')}</Text>
       </TouchableOpacity>
 
       <View style={[s.champ, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>
@@ -93,7 +93,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
           onChangeText={saisir}
           placeholder={placeholder || tr('Ou tapez un quartier, une rue, un repère…')}
           placeholderTextColor={theme.textSub}
-          style={{ flex: 1, color: theme.textMain, fontSize: 15, paddingVertical: 10 }}
+          style={[s.saisie, { color: theme.textMain }]}
         />
         {recherche ? <ActivityIndicator size="small" color={theme.textSub} /> : null}
       </View>
@@ -104,33 +104,40 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
             <TouchableOpacity
               key={`${lieu.lat},${lieu.lng},${i}`}
               onPress={() => choisir(lieu)}
-              style={[s.suggestion, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}
+              style={[s.suggestion, i > 0 && [s.separee, { borderTopColor: theme.border }]]}
             >
               <Ionicons name="location-outline" size={16} color={theme.primary} />
-              <Text style={{ color: theme.textMain, flex: 1 }} numberOfLines={2}>{lieu.adresse}</Text>
+              <Text style={[s.flex, { color: theme.textMain }]} numberOfLines={2}>{lieu.adresse}</Text>
             </TouchableOpacity>
           ))}
         </View>
       )}
 
-      {erreur ? <Text style={{ color: '#ef4444', fontSize: 12 }}>{tr(erreur)}</Text> : null}
+      {erreur ? <Text style={s.erreur}>{tr(erreur)}</Text> : null}
       {valeur?.lat ? (
         <View style={s.etat}>
           <Ionicons name="checkmark-circle" size={15} color="#10b981" />
-          <Text style={{ color: theme.textSub, fontSize: 12, flex: 1 }}>
+          <Text style={[s.petit, s.flex, { color: theme.textSub }]}>
             {valeur.gps
               ? tr('Position réelle enregistrée{0}', [valeur.precision ? ` (± ${Math.round(valeur.precision)} m)` : ''])
               : tr('Lieu enregistré')}
           </Text>
         </View>
       ) : (
-        <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Choisissez votre position ou un lieu dans la liste.')}</Text>
+        <Text style={[s.petit, { color: theme.textSub }]}>{tr('Choisissez votre position ou un lieu dans la liste.')}</Text>
       )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  flex: { flex: 1 },
+  pile: { gap: 8 },
+  maPosition: { fontWeight: '800', flex: 1 },
+  saisie: { flex: 1, fontSize: 15, paddingVertical: 10 },
+  separee: { borderTopWidth: 1 },
+  erreur: { color: '#ef4444', fontSize: 12 },
+  petit: { fontSize: 12 },
   label: { fontSize: 12, fontWeight: '700' },
   gps: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12 },
   champ: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 },

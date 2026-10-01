@@ -1,7 +1,7 @@
 /* Détail du prix d'une course / livraison, calculé par le serveur (commerce/tarifs.py) :
    le client voit comment le prix est formé avant de commander. */
 import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { Ligne, fcfa } from './ui';
 import api from '../api/axios';
@@ -35,23 +35,32 @@ export default function DetailPrixCourse({ estimation }) {
   if (!estimation?.detail) return null;
   const d = estimation.detail;
   const ligne = (libelle, valeur, fort) => (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={{ color: fort ? theme.textMain : theme.textMuted, fontWeight: fort ? '800' : '400' }}>{tr(libelle)}</Text>
-      <Text style={{ color: fort ? theme.primary : theme.textMain, fontWeight: fort ? '900' : '700' }}>{valeur}</Text>
+    <View style={s.ligne}>
+      <Text style={fort ? [s.libelleFort, { color: theme.textMain }] : { color: theme.textMuted }}>{tr(libelle)}</Text>
+      <Text style={[fort ? s.valeurForte : s.valeur, { color: fort ? theme.primary : theme.textMain }]}>{valeur}</Text>
     </View>
   );
   return (
-    <View style={{ gap: 4 }}>
+    <View style={s.pile}>
       {ligne(tr('Prise en charge'), fcfa(d.prise_en_charge))}
       {ligne(tr('{0} km × {1}', [d.distance_route_km, fcfa(d.prix_par_km)]), fcfa(d.prix_distance))}
       {ligne(tr('Prix de la course'), fcfa(d.total), true)}
       {d.total === d.minimum && d.prise_en_charge + d.prix_distance < d.minimum ? (
-        <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Tarif minimum appliqué : {0}', [fcfa(d.minimum)])}</Text>
+        <Text style={[s.mini, { color: theme.textSub }]}>{tr('Tarif minimum appliqué : {0}', [fcfa(d.minimum)])}</Text>
       ) : null}
       {!estimation.possible && <Ligne icone="alert-circle-outline">{tr('Trajet trop long pour une course en zémidjan (40 km maximum).')}</Ligne>}
-      <Text style={{ color: theme.textSub, fontSize: 11 }}>
+      <Text style={[s.mini, { color: theme.textSub }]}>
         {tr('Distance par la route estimée. Arrondi aux 50 F supérieurs. Payé au livreur, rien de plus.')}
       </Text>
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  ligne: { flexDirection: 'row', justifyContent: 'space-between' },
+  libelleFort: { fontWeight: '800' },
+  valeur: { fontWeight: '700' },
+  valeurForte: { fontWeight: '900' },
+  pile: { gap: 4 },
+  mini: { fontSize: 11 },
+});

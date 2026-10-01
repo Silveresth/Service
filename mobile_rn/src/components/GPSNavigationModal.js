@@ -163,17 +163,17 @@ function NavigationGPS({ destination, onClose }) {
 
   return (
     <Modal visible={!!destination} animationType="slide" onRequestClose={handleClose}>
-      <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
+      <View style={[styles.flex, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
         {/* Header */}
         <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
-          <View style={[styles.headerIcon, { backgroundColor: 'rgba(2,132,199,0.15)' }]}>
+          <View style={[styles.headerIcon, styles.headerIconFond]}>
             <Ionicons name="compass" size={22} color="#0284c7" />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex}>
             <Text style={[styles.headerTitle, { color: theme.textMain }]} numberOfLines={1}>
               {destination?.nom}
             </Text>
-            <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+            <Text style={[styles.adresse, { color: theme.textMuted }]} numberOfLines={1}>
               {destination?.adresse}
             </Text>
           </View>
@@ -191,7 +191,7 @@ function NavigationGPS({ destination, onClose }) {
                 <Text style={[styles.statVal, { color: theme.textMain }]}>
                   {routeSummary?.distanceKm != null ? tr('{0} km', [routeSummary.distanceKm.toFixed(1)]) : '…'}
                 </Text>
-                <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Distance')}</Text>
+                <Text style={[styles.mini, { color: theme.textSub }]}>{tr('Distance')}</Text>
               </View>
             </View>
             <View style={styles.statItem}>
@@ -200,27 +200,27 @@ function NavigationGPS({ destination, onClose }) {
                 <Text style={[styles.statVal, { color: theme.textMain }]}>
                   {routeSummary?.durationMin != null ? tr('{0} min', [Math.round(routeSummary.durationMin)]) : '…'}
                 </Text>
-                <Text style={{ color: theme.textSub, fontSize: 11 }}>{tr('Durée estimée')}</Text>
+                <Text style={[styles.mini, { color: theme.textSub }]}>{tr('Durée estimée')}</Text>
               </View>
             </View>
           </View>
         )}
 
         {/* Carte */}
-        <View style={{ flex: 1 }}>
+        <View style={styles.flex}>
           {!!destination && (
             <WebView
               ref={webRef}
               originWhitelist={['*']}
               source={{ html: buildHtml(dest, destination?.nom, destination?.adresse) }}
-              style={{ flex: 1, backgroundColor: '#0b1329' }}
+              style={styles.carte}
               javaScriptEnabled
               domStorageEnabled
               startInLoadingState
               renderLoading={() => (
                 <View style={[StyleSheet.absoluteFill, styles.loading]}>
                   <ActivityIndicator color="#38bdf8" />
-                  <Text style={{ color: '#64748b', marginTop: 8, fontSize: 13 }}>{tr('Chargement de la carte…')}</Text>
+                  <Text style={styles.chargementTexte}>{tr('Chargement de la carte…')}</Text>
                 </View>
               )}
             />
@@ -232,18 +232,18 @@ function NavigationGPS({ destination, onClose }) {
           {!!error && (
             <View style={styles.errorBox}>
               <Ionicons name="alert-circle" size={16} color="#ef4444" />
-              <Text style={{ color: '#ef4444', fontSize: 12, flex: 1 }}>{tr(error)}</Text>
+              <Text style={styles.erreurTexte}>{tr(error)}</Text>
             </View>
           )}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={styles.boutons}>
             {!navStarted ? (
-              <TouchableOpacity style={[styles.mainBtn, { backgroundColor: '#0284c7' }]} onPress={startNavigation}>
+              <TouchableOpacity style={[styles.mainBtn, styles.bleu]} onPress={startNavigation}>
                 <Ionicons name="navigate" size={18} color="#ffffff" />
                 <Text style={styles.mainBtnText}>{tr('Démarrer la navigation')}</Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                style={[styles.mainBtn, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}
+                style={[styles.mainBtn, styles.bordure, { backgroundColor: theme.surface, borderColor: theme.border }]}
                 onPress={stopNavigation}
               >
                 <Ionicons name="stop-circle" size={18} color="#ef4444" />
@@ -252,7 +252,7 @@ function NavigationGPS({ destination, onClose }) {
             )}
             {(!!destination?.reservationId || !!destination?.telephone) && (
               <TouchableOpacity
-                style={[styles.callBtn, { borderColor: 'rgba(2,132,199,0.3)' }]}
+                style={[styles.callBtn, styles.appelBordure]}
                 accessibilityLabel={tr('Appeler')}
                 onPress={() => {
                   if (destination.reservationId) {
@@ -276,6 +276,17 @@ function NavigationGPS({ destination, onClose }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  headerIconFond: { backgroundColor: 'rgba(2,132,199,0.15)' },
+  adresse: { fontSize: 12, marginTop: 2 },
+  mini: { fontSize: 11 },
+  carte: { flex: 1, backgroundColor: '#0b1329' },
+  chargementTexte: { color: '#64748b', marginTop: 8, fontSize: 13 },
+  erreurTexte: { color: '#ef4444', fontSize: 12, flex: 1 },
+  boutons: { flexDirection: 'row', gap: 8 },
+  bleu: { backgroundColor: '#0284c7' },
+  bordure: { borderWidth: 1 },
+  appelBordure: { borderColor: 'rgba(2,132,199,0.3)' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

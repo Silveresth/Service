@@ -48,7 +48,7 @@ export default function SecteursScreen({ navigation }) {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={[styles.flex, { backgroundColor: theme.bg }]}>
       <Header
         title={tr('Secteurs d\'activité')}
         showBack={true}
@@ -56,13 +56,13 @@ export default function SecteursScreen({ navigation }) {
         onRefresh={loadData}
       />
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}>
+      <ScrollView contentContainerStyle={[styles.contenu, { paddingBottom: insets.bottom + 90 }]}>
         {/* Banner */}
         <View style={[styles.bannerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.bannerIconBox}>
             <Ionicons name="grid" size={26} color="#38bdf8" />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex}>
             <Text style={[styles.bannerTitle, { color: theme.textMain }]}>
               {loading ? '...' : categories.length} {tr('secteurs disponibles')}
             </Text>
@@ -76,10 +76,11 @@ export default function SecteursScreen({ navigation }) {
         <View
           style={[
             styles.searchBox,
-            { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, marginBottom: 16 },
+            styles.rechercheMarge,
+            { backgroundColor: theme.inputBg, borderColor: theme.inputBorder },
           ]}
         >
-          <Ionicons name="search" size={18} color={theme.textSub} style={{ marginRight: 8 }} />
+          <Ionicons name="search" size={18} color={theme.textSub} style={styles.loupe} />
           <TextInput
             style={[styles.searchInput, { color: theme.textMain }]}
             placeholder={tr('Rechercher un secteur (plomberie, électricité...)')}
@@ -97,7 +98,7 @@ export default function SecteursScreen({ navigation }) {
         {loading ? (
           <SkeletonList count={5} lines={1} avatar />
         ) : (
-          <View style={{ gap: 12 }}>
+          <View style={styles.liste}>
             {filtered.map((cat, idx) => {
               const color = SECTOR_COLORS[idx % SECTOR_COLORS.length];
 
@@ -120,7 +121,7 @@ export default function SecteursScreen({ navigation }) {
                     <Ionicons name="construct" size={22} color={color} />
                   </View>
 
-                  <View style={{ flex: 1 }}>
+                  <View style={styles.flex}>
                     <Text style={[styles.sectorName, { color: theme.textMain }]}>{tr(cat.nom)}</Text>
                     <Text style={[styles.sectorDesc, { color: theme.textMuted }]} numberOfLines={2}>
                       {cat.description || tr('Prestations spécialisées avec artisans certifiés.')}
@@ -139,6 +140,11 @@ export default function SecteursScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  contenu: { padding: 16 },
+  rechercheMarge: { marginBottom: 16 },
+  loupe: { marginRight: 8 },
+  liste: { gap: 12 },
   bannerCard: {
     flexDirection: 'row',
     alignItems: 'center',

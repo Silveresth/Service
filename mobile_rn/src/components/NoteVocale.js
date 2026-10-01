@@ -82,7 +82,7 @@ export default function NoteVocale({ uri, onChange }) {
         <TouchableOpacity onPress={ecouter} style={[s.rond, { backgroundColor: theme.primary }]} accessibilityLabel={tr('Écouter la note vocale')}>
           <Ionicons name={lecture.playing ? 'pause' : 'play'} size={20} color="#fff" />
         </TouchableOpacity>
-        <Text style={{ flex: 1, color: theme.textMain, fontWeight: '700' }}>{tr('Note vocale ·')} {duree || 1} {tr('s')}</Text>
+        <Text style={[s.flex, s.gras, { color: theme.textMain }]}>{tr('Note vocale ·')} {duree || 1} {tr('s')}</Text>
         <TouchableOpacity onPress={() => onChange(null)} accessibilityLabel={tr('Supprimer la note vocale')} hitSlop={10}>
           <Ionicons name="trash-outline" size={20} color="#ef4444" />
         </TouchableOpacity>
@@ -93,18 +93,18 @@ export default function NoteVocale({ uri, onChange }) {
   return (
     <TouchableOpacity
       onPress={basculer}
-      style={[s.boite, { backgroundColor: etat.isRecording ? 'rgba(239,68,68,0.1)' : theme.surface, borderColor: etat.isRecording ? '#ef4444' : theme.border }]}
+      style={[s.boite, etat.isRecording ? s.boiteEnregistre : { backgroundColor: theme.surface, borderColor: theme.border }]}
       accessibilityRole="button"
     >
-      <View style={[s.rond, { backgroundColor: etat.isRecording ? '#ef4444' : theme.primary }]}>
+      <View style={[s.rond, etat.isRecording ? s.rondEnregistre : { backgroundColor: theme.primary }]}>
         <Ionicons name={etat.isRecording ? 'stop' : 'mic'} size={20} color="#fff" />
       </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.textMain, fontWeight: '800' }}>
+      <View style={s.flex}>
+        <Text style={[s.titre, { color: theme.textMain }]}>
           {etat.isRecording ? tr('Enregistrement… {0} s (touchez pour arrêter)', [secondes]) : tr('Expliquer par la voix')}
         </Text>
         {!etat.isRecording && (
-          <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('Parlez dans votre langue, l’artisan écoutera.')}</Text>
+          <Text style={[s.petit, { color: theme.textSub }]}>{tr('Parlez dans votre langue, l’artisan écoutera.')}</Text>
         )}
       </View>
     </TouchableOpacity>
@@ -112,6 +112,12 @@ export default function NoteVocale({ uri, onChange }) {
 }
 
 const s = StyleSheet.create({
+  flex: { flex: 1 },
+  gras: { fontWeight: '700' },
+  titre: { fontWeight: '800' },
+  petit: { fontSize: 12 },
+  boiteEnregistre: { backgroundColor: 'rgba(239,68,68,0.1)', borderColor: '#ef4444' },
+  rondEnregistre: { backgroundColor: '#ef4444' },
   boite: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, padding: 12 },
   rond: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
 });

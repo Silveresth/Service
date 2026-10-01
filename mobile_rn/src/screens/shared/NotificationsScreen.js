@@ -83,7 +83,7 @@ export default function NotificationsScreen({ navigation }) {
   const unreadCount = notifs.filter((n) => !n.is_read && !n.lue).length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={[styles.ecran, { backgroundColor: theme.bg }]}>
       <Header
         title={tr('Notifications')}
         showBack={true}
@@ -92,7 +92,7 @@ export default function NotificationsScreen({ navigation }) {
       />
 
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 90 }}
+        contentContainerStyle={[styles.contenu, { paddingBottom: insets.bottom + 90 }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -108,7 +108,7 @@ export default function NotificationsScreen({ navigation }) {
           </Text>
           {unreadCount > 0 && (
             <TouchableOpacity onPress={markAllRead}>
-              <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>
+              <Text style={[styles.lien, { color: theme.primary }]}>
                 {tr('Tout marquer lu')}
               </Text>
             </TouchableOpacity>
@@ -121,12 +121,12 @@ export default function NotificationsScreen({ navigation }) {
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="notifications-off-outline" size={44} color={theme.textSub} />
             <Text style={[styles.emptyTitle, { color: theme.textMain }]}>{tr('Aucune notification')}</Text>
-            <Text style={{ color: theme.textMuted, fontSize: 13, marginTop: 4 }}>
+            <Text style={[styles.videTexte, { color: theme.textMuted }]}>
               {tr('Vous êtes à jour ! Vos alertes et confirmations s\'afficheront ici.')}
             </Text>
           </View>
         ) : (
-          <View style={{ gap: 10, marginTop: 12 }}>
+          <View style={styles.liste}>
             {notifs.map((n) => {
               const isUnread = !n.is_read && !n.lue;
 
@@ -136,20 +136,20 @@ export default function NotificationsScreen({ navigation }) {
                   style={[
                     styles.notifCard,
                     { backgroundColor: theme.card, borderColor: theme.border },
-                    isUnread && { borderColor: theme.primary, borderWidth: 1.5 },
+                    isUnread && [styles.nonLue, { borderColor: theme.primary }],
                   ]}
                   onPress={() => handleNotifPress(n)}
                   activeOpacity={0.8}
                 >
-                  <View style={[styles.notifIcon, { backgroundColor: 'rgba(2, 132, 199, 0.15)' }]}>
+                  <View style={[styles.notifIcon, styles.iconeFond]}>
                     <Ionicons name="notifications" size={20} color="#38bdf8" />
                   </View>
 
-                  <View style={{ flex: 1 }}>
+                  <View style={styles.flex}>
                     <Text style={[styles.notifMessage, { color: theme.textMain }]}>
                       {tr(n.message || n.titre) || tr('Nouvelle notification')}
                     </Text>
-                    <Text style={{ color: theme.textSub, fontSize: 11, marginTop: 4 }}>
+                    <Text style={[styles.date, { color: theme.textSub }]}>
                       {n.date_creation
                         ? new Date(n.date_creation).toLocaleDateString('fr-FR', {
                             day: 'numeric',
@@ -161,7 +161,7 @@ export default function NotificationsScreen({ navigation }) {
                     </Text>
                   </View>
 
-                  <TouchableOpacity onPress={() => deleteNotif(n.id)} style={{ padding: 6 }}>
+                  <TouchableOpacity onPress={() => deleteNotif(n.id)} style={styles.supprimer}>
                     <Ionicons name="close" size={18} color={theme.textSub} />
                   </TouchableOpacity>
                 </TouchableOpacity>
@@ -175,6 +175,16 @@ export default function NotificationsScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  ecran: { flex: 1 },
+  flex: { flex: 1 },
+  contenu: { padding: 16 },
+  lien: { fontWeight: '700', fontSize: 13 },
+  videTexte: { fontSize: 13, marginTop: 4 },
+  liste: { gap: 10, marginTop: 12 },
+  nonLue: { borderWidth: 1.5 },
+  iconeFond: { backgroundColor: 'rgba(2, 132, 199, 0.15)' },
+  date: { fontSize: 11, marginTop: 4 },
+  supprimer: { padding: 6 },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',

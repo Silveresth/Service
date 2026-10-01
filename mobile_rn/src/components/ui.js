@@ -32,10 +32,10 @@ export function Ecran({ navigation, titre, children, onRefresh, refreshing = fal
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={[s.ecran, { backgroundColor: theme.bg }]}>
       <Header navigation={navigation} title={tr(titre)} showBack />
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + (bas ? 110 : 40), gap: 12 }}
+        contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + (bas ? 110 : 40) }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} /> : undefined}
       >
@@ -61,7 +61,7 @@ export function Carte({ children, style, onPress }) {
 export function Titre({ children, sous }) {
   const { theme } = useTheme();
   return (
-    <View style={{ marginTop: 4 }}>
+    <View style={s.titreBloc}>
       <Text style={[s.titre, { color: theme.textMain }]}>{children}</Text>
       {sous ? <Text style={[s.sous, { color: theme.textSub }]}>{tr(sous)}</Text> : null}
     </View>
@@ -79,7 +79,7 @@ export function Bouton({ titre, onPress, icone, variante = 'plein', chargement =
       onPress={onPress}
       disabled={desactive || chargement}
       accessibilityRole="button"
-      style={[s.bouton, { backgroundColor: fond, opacity: desactive ? 0.5 : 1 }, style]}
+      style={[s.bouton, { backgroundColor: fond }, desactive && s.desactive, style]}
       activeOpacity={0.8}
     >
       {chargement ? (
@@ -108,7 +108,7 @@ export function Puces({ options, valeur, onChange }) {
             style={[s.puce, { borderColor: actif ? theme.primary : theme.border, backgroundColor: actif ? theme.primaryGlow : theme.surface }]}
           >
             {o.icone ? <Ionicons name={o.icone} size={15} color={actif ? theme.primary : theme.textSub} /> : null}
-            <Text style={{ color: actif ? theme.primary : theme.textMain, fontWeight: '700', fontSize: 13 }}>{tr(o.label)}</Text>
+            <Text style={[s.puceTexte, { color: actif ? theme.primary : theme.textMain }]}>{tr(o.label)}</Text>
           </TouchableOpacity>
         );
       })}
@@ -119,11 +119,11 @@ export function Puces({ options, valeur, onChange }) {
 export function Champ({ label, style, ...props }) {
   const { theme } = useTheme();
   return (
-    <View style={{ gap: 6 }}>
+    <View style={s.champBloc}>
       {label ? <Text style={[s.label, { color: theme.textMuted }]}>{tr(label)}</Text> : null}
       <TextInput
         placeholderTextColor={theme.textSub}
-        style={[s.champ, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, style]}
+        style={[s.champ, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }, props.multiline && s.zone, style]}
         {...props}
       />
     </View>
@@ -135,7 +135,7 @@ export function Vide({ icone = 'file-tray-outline', texte, action }) {
   return (
     <View style={s.vide}>
       <Ionicons name={icone} size={44} color={theme.textSub} />
-      <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 14 }}>{tr(texte)}</Text>
+      <Text style={[s.videTexte, { color: theme.textMuted }]}>{tr(texte)}</Text>
       {action}
     </View>
   );
@@ -143,7 +143,7 @@ export function Vide({ icone = 'file-tray-outline', texte, action }) {
 
 export function Chargement() {
   const { theme } = useTheme();
-  return <ActivityIndicator style={{ marginTop: 40 }} color={theme.primary} />;
+  return <ActivityIndicator style={s.chargement} color={theme.primary} />;
 }
 
 const COULEURS_STATUT = {
@@ -158,7 +158,7 @@ export function Statut({ texte, couleur = 'gris' }) {
   const [fond, c] = COULEURS_STATUT[couleur] || COULEURS_STATUT.gris;
   return (
     <View style={[s.statut, { backgroundColor: fond }]}>
-      <Text style={{ color: c, fontWeight: '800', fontSize: 11 }}>{tr(texte)}</Text>
+      <Text style={[s.statutTexte, { color: c }]}>{tr(texte)}</Text>
     </View>
   );
 }
@@ -168,12 +168,23 @@ export function Ligne({ icone, children }) {
   return (
     <View style={s.ligne}>
       {icone ? <Ionicons name={icone} size={15} color={theme.textSub} /> : null}
-      <Text style={{ color: theme.textMuted, fontSize: 13, flex: 1 }}>{children}</Text>
+      <Text style={[s.ligneTexte, { color: theme.textMuted }]}>{children}</Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  ecran: { flex: 1 },
+  contenu: { padding: 16, gap: 12 },
+  titreBloc: { marginTop: 4 },
+  desactive: { opacity: 0.5 },
+  puceTexte: { fontWeight: '700', fontSize: 13 },
+  champBloc: { gap: 6 },
+  zone: { minHeight: 80, textAlignVertical: 'top' },
+  videTexte: { textAlign: 'center', fontSize: 14 },
+  chargement: { marginTop: 40 },
+  statutTexte: { fontWeight: '800', fontSize: 11 },
+  ligneTexte: { fontSize: 13, flex: 1 },
   carte: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 8 },
   titre: { fontSize: 16, fontWeight: '800' },
   sous: { fontSize: 12, marginTop: 2 },

@@ -141,9 +141,9 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <ChatbotAvatar size={42} enLigne />
-            <View style={{ flex: 1 }}>
+            <View style={styles.flex}>
               <Text style={[styles.headerTitle, { color: theme.textMain }]}>{tr('Assistant Service Market')}</Text>
-              <Text style={{ color: '#16a34a', fontSize: 11, fontWeight: '700' }}>{tr('En ligne · répond en quelques secondes')}</Text>
+              <Text style={styles.enLigne}>{tr('En ligne · répond en quelques secondes')}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel={tr('Fermer l’assistant')}>
               <Ionicons name="close" size={24} color={theme.textSub} />
@@ -155,7 +155,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.quickBar}
-            contentContainerStyle={{ gap: 8 }}
+            contentContainerStyle={styles.messages}
           >
             {QUICK_ACTIONS.map((item, i) => (
               <TouchableOpacity
@@ -190,30 +190,28 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                   ]}
                 >
                   {!isUser && (
-                    <View style={{ marginRight: 8, alignSelf: 'flex-end' }}>
+                    <View style={styles.avatar}>
                       <ChatbotAvatar size={28} />
                     </View>
                   )}
                   <View
                     style={[
                       styles.bubble,
-                      isUser
-                        ? { backgroundColor: theme.primary, borderBottomRightRadius: 4 }
-                        : { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, borderBottomLeftRadius: 4 },
+                      isUser ? [styles.bulleMoi, { backgroundColor: theme.primary }] : [styles.bulleAssistant, { backgroundColor: theme.surface, borderColor: theme.border }],
                     ]}
                   >
                     {isUser ? (
-                      <Text style={[styles.bubbleText, { color: '#ffffff' }]}>{m.content}</Text>
+                      <Text style={[styles.bubbleText, styles.blanc]}>{m.content}</Text>
                     ) : (
                       <RichText
                         texte={m.content}
                         style={[styles.bubbleText, { color: theme.textMain }]}
-                        lienStyle={{ color: theme.primary, fontWeight: '700', textDecorationLine: 'underline' }}
+                        lienStyle={[styles.lien, { color: theme.primary }]}
                         couleurPuce={theme.primary}
                         onLien={(cible) => ouvrirLien(cible, onClose)}
                       />
                     )}
-                    <Text style={[styles.bubbleTime, { color: isUser ? 'rgba(255,255,255,0.7)' : theme.textSub }]}>
+                    <Text style={[styles.bubbleTime, isUser ? styles.heureMoi : { color: theme.textSub }]}>
                       {m.time}
                     </Text>
                   </View>
@@ -223,12 +221,12 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
 
             {loading && (
               <View style={[styles.msgRow, styles.msgRowAssistant]}>
-                <View style={{ marginRight: 8, alignSelf: 'flex-end' }}>
+                <View style={styles.avatar}>
                   <ChatbotAvatar size={28} />
                 </View>
-                <View style={[styles.bubble, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                <View style={[styles.bubble, styles.bulleAssistant, styles.ecrit, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <ActivityIndicator size="small" color={theme.primary} />
-                  <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('L’assistant écrit…')}</Text>
+                  <Text style={[styles.petit, { color: theme.textSub }]}>{tr('L’assistant écrit…')}</Text>
                 </View>
               </View>
             )}
@@ -265,6 +263,17 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  enLigne: { color: '#16a34a', fontSize: 11, fontWeight: '700' },
+  messages: { gap: 8 },
+  avatar: { marginRight: 8, alignSelf: 'flex-end' },
+  bulleMoi: { borderBottomRightRadius: 4 },
+  bulleAssistant: { borderWidth: 1, borderBottomLeftRadius: 4 },
+  ecrit: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  blanc: { color: '#ffffff' },
+  lien: { fontWeight: '700', textDecorationLine: 'underline' },
+  heureMoi: { color: 'rgba(255,255,255,0.7)' },
+  petit: { fontSize: 12 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
