@@ -9,6 +9,7 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import RootNavigator from './src/navigation/RootNavigator';
+import EviterClavier from './src/components/EviterClavier';
 import Onboarding from './src/components/Onboarding';
 import ChatbotModal from './src/components/ChatbotModal';
 import ChatbotAvatar from './src/components/ChatbotAvatar';
@@ -119,7 +120,7 @@ function AppContent() {
   }, []);
 
   // Envoi automatique, au retour du réseau, de ce qui a été fait hors connexion
-  useEffect(() => (user ? surveillerConnexion(user.id) : undefined), [user?.id]);
+  useEffect(() => (user ? surveillerConnexion(user.id) : undefined), [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- seul le changement de compte compte
 
   // Le splash natif (logo) reste affiché jusqu'à ce que l'app soit prête : un seul écran, sans flash
   useEffect(() => {
@@ -150,7 +151,10 @@ function AppContent() {
       style={{ flex: 1, backgroundColor: theme.bg }}
     >
       <StatusBar style={theme.statusBarStyle || 'light'} />
-      <RootNavigator />
+      {/* Le clavier ne masque jamais un champ de saisie (Android bord à bord compris) */}
+      <EviterClavier>
+        <RootNavigator />
+      </EviterClavier>
 
       {/* Draggable AI Chatbot trigger personalized SM */}
       <DraggableChatbotButton

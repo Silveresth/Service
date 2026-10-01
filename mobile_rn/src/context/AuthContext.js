@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api from '../api/axios';
+import api, { oublierJeton } from '../api/axios';
 import { emit } from '../utils/events';
 import { registerForPushNotifications, unregisterPushNotifications } from '../services/pushNotifications';
 import { signOutGoogle } from '../services/googleAuth';
@@ -39,6 +39,7 @@ export function AuthProvider({ children }) {
       console.error('[AuthContext] Failed to fetch profile:', err);
       if (err.response && (err.response.status === 401 || err.response.status === 403)) {
         await AsyncStorage.removeItem('token');
+        oublierJeton();
         await AsyncStorage.removeItem('sm_cached_user');
         setUser(null);
       }
@@ -57,7 +58,7 @@ export function AuthProvider({ children }) {
         if (cached) {
           try {
             setUser(JSON.parse(cached));
-          } catch (e) {}
+          } catch {}
           setLoading(false);
           setAuthChecked(true);
           if (token) {
@@ -69,7 +70,7 @@ export function AuthProvider({ children }) {
           setLoading(false);
           setAuthChecked(true);
         }
-      } catch (e) {
+      } catch {
         setLoading(false);
         setAuthChecked(true);
       }
@@ -110,7 +111,7 @@ export function AuthProvider({ children }) {
               setNonLus((p) => ({ compte: user?.id, n: (p.compte === user?.id ? p.n : 0) + 1 }));
             }
             emit('ws_message', data);
-          } catch (err) {}
+          } catch {}
         };
 
         socket.onclose = () => {
@@ -120,7 +121,7 @@ export function AuthProvider({ children }) {
 
         // En cas d'erreur, l'app continue avec le rafraîchissement REST
         socket.onerror = () => {};
-      } catch (err) {}
+      } catch {}
     };
 
     if (user) {
@@ -141,13 +142,14 @@ export function AuthProvider({ children }) {
         socketRef.current.close();
       }
     };
-  }, [user?.id]);
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- connexion temps réel refaite seulement au changement de compte
 
   const login = async (data) => {
     setLoading(false);
     setAuthChecked(true);
     if (data.access) {
       await AsyncStorage.setItem('token', data.access);
+      oublierJeton();
       if (data.refresh) {
         await AsyncStorage.setItem('refresh_token', data.refresh);
       }
@@ -165,6 +167,7 @@ export function AuthProvider({ children }) {
     await signOutGoogle();
     try {
       await AsyncStorage.removeItem('token');
+      oublierJeton();
       await AsyncStorage.removeItem('refresh_token');
       await AsyncStorage.removeItem('sm_cached_user');
       await AsyncStorage.removeItem('sm_skipped_login');
@@ -176,7 +179,7 @@ export function AuthProvider({ children }) {
       if (socketRef.current) {
         socketRef.current.close();
       }
-    } catch (e) {}
+    } catch {}
     setUser(null);
     setLoading(false);
     setAuthChecked(true);

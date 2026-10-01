@@ -167,7 +167,7 @@ export default function CallScreen({ navigation, route }) {
     // Appel sortant, ou « Répondre » depuis la notification : on décroche directement
     Promise.resolve().then(() => demarrer());
     return undefined;
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- une fois, à l'ouverture de l'écran d'appel
 
   // Pas de réponse au bout de 45 s
   useEffect(() => {
@@ -192,7 +192,7 @@ export default function CallScreen({ navigation, route }) {
     if (etat !== 'ended') return undefined;
     const t = setTimeout(fermer, 1800);
     return () => clearTimeout(t);
-  }, [etat]);
+  }, [etat]); // eslint-disable-line react-hooks/exhaustive-deps -- déclenché par la fin de l'appel
 
   const onMessage = (event) => {
     let m;
@@ -249,30 +249,30 @@ export default function CallScreen({ navigation, route }) {
         <Text style={styles.badgeText}>{tr('APPEL INTERNE CHIFFRÉ')}</Text>
       </View>
 
-      <View style={{ alignItems: 'center' }}>
+      <View style={styles.centre}>
         <View style={styles.avatar}>
           <Ionicons name="person" size={54} color="#ffffff" />
         </View>
         <Text style={styles.nom} numberOfLines={1}>
           {tr(nom)}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+        <View style={styles.etatLigne}>
           {['preparing', 'connecting', 'ringing', 'reconnecting'].includes(etat) && <ActivityIndicator size="small" color="#94a3b8" />}
-          <Text style={[styles.etat, etat === 'error' && { color: '#f87171' }]}>{tr(libelle)}</Text>
+          <Text style={[styles.etat, etat === 'error' && styles.etatErreur]}>{tr(libelle)}</Text>
         </View>
       </View>
 
       {etat === 'incoming' ? (
         <View style={styles.controls}>
           <TouchableOpacity
-            style={[styles.roundBtn, { backgroundColor: '#ef4444' }]}
+            style={[styles.roundBtn, styles.rouge]}
             onPress={() => demarrer({ refuse: true })}
             accessibilityLabel={tr('Refuser l\'appel')}
           >
             <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.roundBtn, { backgroundColor: '#10b981' }]}
+            style={[styles.roundBtn, styles.vert]}
             onPress={() => demarrer()}
             accessibilityLabel={tr('Répondre')}
           >
@@ -281,20 +281,20 @@ export default function CallScreen({ navigation, route }) {
         </View>
       ) : etat === 'ended' || etat === 'error' ? (
         <View style={styles.controls}>
-          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#334155' }]} onPress={fermer} accessibilityLabel={tr('Fermer')}>
+          <TouchableOpacity style={[styles.roundBtn, styles.gris]} onPress={fermer} accessibilityLabel={tr('Fermer')}>
             <Ionicons name="close" size={30} color="#fff" />
           </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.controls}>
           <TouchableOpacity
-            style={[styles.smallBtn, muted && { backgroundColor: '#f8fafc' }]}
+            style={[styles.smallBtn, muted && styles.micCoupe]}
             onPress={basculerMicro}
             accessibilityLabel={muted ? tr('Réactiver le micro') : tr('Couper le micro')}
           >
             <Ionicons name={muted ? 'mic-off' : 'mic'} size={24} color={muted ? '#0f172a' : '#fff'} />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.roundBtn, { backgroundColor: '#ef4444' }]} onPress={raccrocher} accessibilityLabel={tr('Raccrocher')}>
+          <TouchableOpacity style={[styles.roundBtn, styles.rouge]} onPress={raccrocher} accessibilityLabel={tr('Raccrocher')}>
             <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
           </TouchableOpacity>
         </View>
@@ -302,7 +302,7 @@ export default function CallScreen({ navigation, route }) {
 
       {/* Moteur WebRTC invisible */}
       {!!config && (
-        <View style={{ width: 1, height: 1, opacity: 0 }}>
+        <View style={styles.invisible}>
           <WebView
             ref={webRef}
             source={{ html: buildCallHtml(config), baseUrl: 'https://localhost' }}
@@ -320,6 +320,14 @@ export default function CallScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  centre: { alignItems: 'center' },
+  etatLigne: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  etatErreur: { color: '#f87171' },
+  rouge: { backgroundColor: '#ef4444' },
+  vert: { backgroundColor: '#10b981' },
+  gris: { backgroundColor: '#334155' },
+  micCoupe: { backgroundColor: '#f8fafc' },
+  invisible: { width: 1, height: 1, opacity: 0 },
   container: { flex: 1, backgroundColor: '#0b1329', alignItems: 'center', justifyContent: 'space-between' },
   badge: {
     flexDirection: 'row',

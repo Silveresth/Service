@@ -40,18 +40,19 @@ class Boutique(models.Model):
 
 
 class Produit(models.Model):
-    CATEGORIES = (
-        ('ciment', 'Ciment & maçonnerie'), ('fer', 'Fer & métal'), ('plomberie', 'Plomberie'),
-        ('electricite', 'Électricité'), ('peinture', 'Peinture'), ('bois', 'Bois & menuiserie'),
-        ('carrelage', 'Carrelage & revêtement'), ('outillage', 'Outillage'), ('quincaillerie', 'Quincaillerie'),
-        ('autre', 'Autre'),
-    )
+    # Libellés des anciennes catégories (codes) ; toute autre catégorie est libre (rayon choisi par la boutique)
+    LIBELLES_CATEGORIES = {
+        'ciment': 'Ciment & maçonnerie', 'fer': 'Fer & métal', 'plomberie': 'Plomberie',
+        'electricite': 'Électricité', 'peinture': 'Peinture', 'bois': 'Bois & menuiserie',
+        'carrelage': 'Carrelage & revêtement', 'outillage': 'Outillage', 'quincaillerie': 'Quincaillerie',
+        'autre': 'Autre',
+    }
     UNITES = (('piece', 'pièce'), ('sac', 'sac'), ('metre', 'mètre'), ('kg', 'kg'), ('litre', 'litre'),
               ('lot', 'lot'), ('rouleau', 'rouleau'), ('m2', 'm²'))
     boutique = models.ForeignKey(Boutique, on_delete=models.CASCADE, related_name='produits')
     nom = models.CharField(max_length=150)
     description = models.TextField(blank=True, default='')
-    categorie = models.CharField(max_length=20, choices=CATEGORIES, default='autre')
+    categorie = models.CharField(max_length=60, default='autre', help_text='Rayon libre (ex. « Téléphonie », « Ciment & maçonnerie »)')
     prix = models.PositiveIntegerField(help_text='Prix unitaire en FCFA')
     unite = models.CharField(max_length=10, choices=UNITES, default='piece')
     stock = models.PositiveIntegerField(null=True, blank=True, help_text='Vide = stock non suivi')
@@ -62,6 +63,15 @@ class Produit(models.Model):
     class Meta:
         ordering = ['nom']
         indexes = [models.Index(fields=['categorie', 'est_disponible'])]
+
+    @classmethod
+    def libelle(cls, categorie):
+        """Libellé affiché d'une catégorie (ancien code ou texte libre)."""
+        return cls.LIBELLES_CATEGORIES.get(categorie, categorie or 'Autre')
+
+    @property
+    def libelle_categorie(self):
+        return self.libelle(self.categorie)
 
     def __str__(self):
         return f'{self.nom} ({self.boutique})'

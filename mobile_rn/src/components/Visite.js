@@ -24,16 +24,34 @@ import BoutonEcouter from './BoutonEcouter';
 const VisiteContext = createContext(null);
 const MARGE = 6;
 
-/** Position {x, y, w, h} d'un élément par rapport à la racine de l'application. */
+/**
+ * Position {x, y, w, h} d'un élément par rapport à la racine de l'application.
+ * Si measureLayout ne répond pas (ni succès ni échec), la mesure en fenêtre prend le relais.
+ */
 function mesurer(noeud, racine, rappel) {
-  const repli = () =>
-    noeud.measureInWindow((x, y, w, h) => racine.measureInWindow((rx, ry) => rappel({ x: x - rx, y: y - ry, w, h })));
+  let fait = false;
+  const une = (r) => {
+    if (fait) return;
+    fait = true;
+    rappel(r);
+  };
+  const repli = () => {
+    try {
+      noeud.measureInWindow((x, y, w, h) => racine.measureInWindow((rx, ry) => une({ x: x - rx, y: y - ry, w, h })));
+    } catch {
+      une(null);
+    }
+  };
+  setTimeout(() => !fait && repli(), 350);
   try {
-    noeud.measureLayout(racine, (x, y, w, h) => rappel({ x, y, w, h }), repli);
-  } catch (e) {
+    noeud.measureLayout(racine, (x, y, w, h) => une({ x, y, w, h }), repli);
+  } catch {
     repli();
   }
 }
+
+// Rôles dont la visite est terminée pendant cette session (évite toute relance avant l'écriture du stockage)
+const vuesSession = new Set();
 
 export function VisiteProvider({ children }) {
   const cibles = useRef(new Map());
@@ -57,7 +75,10 @@ export function VisiteProvider({ children }) {
   }, []);
 
   const terminer = useCallback(() => {
-    if (roleRef.current) AsyncStorage.setItem(`sm_visite_${roleRef.current}`, '1').catch(() => {});
+    if (roleRef.current) {
+      vuesSession.add(roleRef.current);
+      AsyncStorage.setItem(`sm_visite_${roleRef.current}`, '1').catch(() => {});
+    }
     setEtapes(null);
     setRect(null);
   }, []);
@@ -70,7 +91,7 @@ export function VisiteProvider({ children }) {
     setEtapes(liste);
   }, []);
 
-  const dejaVue = useCallback(async (role) => (await AsyncStorage.getItem(`sm_visite_${role}`)) === '1', []);
+  const dejaVue = useCallback(async (role) => vuesSession.has(role) || (await AsyncStorage.getItem(`sm_visite_${role}`)) === '1', []);
 
   const suivant = useCallback(() => {
     if (etapes && index + 1 < etapes.length) setIndex(index + 1);
@@ -82,22 +103,31 @@ export function VisiteProvider({ children }) {
     if (!etapes || !hauteur) return undefined;
     let annule = false;
     const etape = etapes[index];
-    const essayer = (essai = 0) => {
+    // recherche : tentatives pour trouver l'élément (écran ou liste encore en cours d'affichage)
+    const essayer = (essai = 0, recherche = 0) => {
+      if (annule) return;
       const noeud = cibles.current.get(etape.cible);
       const racine = racineRef.current;
       if (!noeud?.measureLayout || !racine) {
-        // Élément absent de l'écran actuel : étape suivante
-        if (!annule) suivant();
+        // Élément pas (encore) affiché : nouvel essai pendant ~2 s, puis étape suivante
+        if (recherche < 8) setTimeout(() => essayer(essai, recherche + 1), 250);
+        else suivant();
         return;
       }
       mesurer(noeud, racine, (r) => {
         if (annule) return;
+        if (!r || r.w === 0 || r.h === 0) {
+          // Mesure impossible ou élément invisible : on réessaie un peu, puis étape suivante
+          if (recherche < 8) setTimeout(() => essayer(essai, recherche + 1), 250);
+          else suivant();
+          return;
+        }
         const defiler = defileurs.current.get(etape.cible);
         const horsEcran = r.y < 90 || r.y + r.h > hauteur - 260;
         if (horsEcran && defiler && essai < 2) {
           setRect((ancien) => (ancien ? { ...ancien, enMouvement: true } : ancien));
           defiler(r.y - hauteur * 0.3);
-          setTimeout(() => essayer(essai + 1), 400);
+          setTimeout(() => essayer(essai + 1, recherche), 400);
           return;
         }
         setRect(r);
@@ -164,7 +194,6 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
   const trou = rect && !rect.enMouvement
     ? { x: Math.max(rect.x - MARGE, 0), y: Math.max(rect.y - MARGE, 0), w: rect.w + MARGE * 2, h: rect.h + MARGE * 2 }
     : null;
-  const voile = 'rgba(8, 15, 35, 0.72)';
   // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus.
   // Pendant le défilement vers l'élément suivant, rect garde l'ancienne position : la carte reste là où elle était.
   let positionCarte = { top: H * 0.3 };
@@ -174,52 +203,62 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
     positionCarte = y + h / 2 < H / 2 ? { top: Math.min(y + h + 14, H - 250) } : { bottom: Math.max(H - y + 14, 20) };
   }
   const dernier = numero === total;
+  // Quatre bandes sombres autour de l'élément présenté, et son anneau (géométrie mesurée)
+  const bandes = trou
+    ? [
+        { top: 0, left: 0, right: 0, height: trou.y },
+        { top: trou.y + trou.h, left: 0, right: 0, bottom: 0 },
+        { top: trou.y, left: 0, width: trou.x, height: trou.h },
+        { top: trou.y, left: trou.x + trou.w, right: 0, height: trou.h },
+      ]
+    : [];
+  const anneau = trou ? { top: trou.y, left: trou.x, width: trou.w, height: trou.h } : null;
+  const largeurCarte = Math.min(L - 32, 420);
+  const placementCarte = { width: largeurCarte, left: (L - largeurCarte) / 2 };
+  const avancement = { width: `${(numero / total) * 100}%` };
 
   return (
     <View style={styles.racine} pointerEvents="box-none">
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         {trou ? (
           <>
-            <View style={[styles.voile, { backgroundColor: voile, top: 0, left: 0, right: 0, height: trou.y }]} />
-            <View style={[styles.voile, { backgroundColor: voile, top: trou.y + trou.h, left: 0, right: 0, bottom: 0 }]} />
-            <View style={[styles.voile, { backgroundColor: voile, top: trou.y, left: 0, width: trou.x, height: trou.h }]} />
-            <View style={[styles.voile, { backgroundColor: voile, top: trou.y, left: trou.x + trou.w, right: 0, height: trou.h }]} />
-            <View
-              pointerEvents="none"
-              style={[styles.anneau, { top: trou.y, left: trou.x, width: trou.w, height: trou.h, borderColor: '#ffffff' }]}
-            />
+            {bandes.map((bande, i) => (
+              <View key={i} style={[styles.voile, styles.voileCouleur, bande]} />
+            ))}
+            <View pointerEvents="none" style={[styles.anneau, styles.anneauCouleur, anneau]} />
           </>
         ) : (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: voile }]} />
+          <View style={[StyleSheet.absoluteFill, styles.voileCouleur]} />
         )}
 
         <Animated.View
           style={[
             styles.carte,
             positionCarte,
-            { width: Math.min(L - 32, 420), left: (L - Math.min(L - 32, 420)) / 2, backgroundColor: theme.card, borderColor: theme.border },
+            placementCarte,
+            { backgroundColor: theme.card, borderColor: theme.border },
             { opacity: apparition, transform: [{ translateY: apparition.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
           ]}
           accessibilityViewIsModal
         >
           <View style={styles.entete}>
-            <Text style={{ color: theme.textSub, fontSize: 12, fontWeight: '700' }}>
+            <Text style={[styles.etape, { color: theme.textSub }]}>
               {t('guide.etape', { n: numero, total })}
             </Text>
             <View style={[styles.progression, { backgroundColor: theme.border }]}>
-              <View style={{ width: `${(numero / total) * 100}%`, height: '100%', backgroundColor: theme.primary, borderRadius: 2 }} />
+              <View style={[styles.avancement, avancement, { backgroundColor: theme.primary }]} />
             </View>
           </View>
           <Text style={[styles.titre, { color: theme.textMain }]} accessibilityRole="header">
             {t(etape.titre)}
           </Text>
           <Text style={[styles.texte, { color: theme.textMuted }]}>{t(etape.texte)}</Text>
-          <View style={{ marginTop: 8 }}>
+          <View style={styles.ecouter}>
             <BoutonEcouter cles={[etape.titre, etape.texte]} couleur={theme.primary} fond={theme.surface} />
           </View>
           <View style={[styles.actions, { borderTopColor: theme.border }]}>
             <TouchableOpacity onPress={onPasser} style={styles.passer} accessibilityRole="button">
-              <Text style={{ color: theme.textSub, fontWeight: '700', fontSize: 15 }}>{t('commun.passer')}</Text>
+              <Text style={[styles.passerTexte, { color: theme.textSub }]}>{t('commun.passer')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={onSuivant}
@@ -257,6 +296,12 @@ export function useCibleVisite(id, defiler) {
 }
 
 const styles = StyleSheet.create({
+  voileCouleur: { backgroundColor: 'rgba(8, 15, 35, 0.72)' },
+  anneauCouleur: { borderColor: '#ffffff' },
+  etape: { fontSize: 12, fontWeight: '700' },
+  avancement: { height: '100%', borderRadius: 2 },
+  ecouter: { marginTop: 8 },
+  passerTexte: { fontWeight: '700', fontSize: 15 },
   racine: { ...StyleSheet.absoluteFillObject, zIndex: 100000, elevation: 100 },
   voile: { position: 'absolute' },
   anneau: { position: 'absolute', borderWidth: 2, borderRadius: 16 },

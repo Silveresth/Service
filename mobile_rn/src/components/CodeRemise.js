@@ -23,15 +23,15 @@ export function CodeRemise({ libelle, code, type, reference }) {
   const [qrVisible, setQrVisible] = useState(true);
   return (
     <View style={[s.boite, { backgroundColor: theme.primaryGlow }]}>
-      <Text style={{ color: theme.textMuted, fontSize: 12, textAlign: 'center' }}>{tr(libelle)}</Text>
-      <Text style={{ color: theme.primary, fontSize: 30, fontWeight: '900', letterSpacing: 10 }}>{code}</Text>
+      <Text style={[s.libelleCode, { color: theme.textMuted }]}>{tr(libelle)}</Text>
+      <Text style={[s.code, { color: theme.primary }]}>{code}</Text>
       {qrVisible && (
         <View style={s.qr}>
           <QRCode value={contenuQR(type, reference, code)} size={170} backgroundColor="#ffffff" color="#0b1329" />
         </View>
       )}
       <TouchableOpacity onPress={() => setQrVisible((v) => !v)} hitSlop={8}>
-        <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 12 }}>
+        <Text style={[s.lien, { color: theme.primary }]}>
           {qrVisible ? tr('Masquer le QR code') : tr('Afficher le QR code')}
         </Text>
       </TouchableOpacity>
@@ -59,7 +59,7 @@ function Scanner({ type, reference, onCode, onFermer }) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={onFermer}>
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={s.ecranNoir}>
         {permission?.granted ? (
           <CameraView
             style={StyleSheet.absoluteFill}
@@ -70,14 +70,14 @@ function Scanner({ type, reference, onCode, onFermer }) {
         ) : (
           <View style={s.centre}>
             <Text style={s.texteBlanc}>{tr("Autorisez l'appareil photo pour scanner le QR code.")}</Text>
-            <Bouton titre={tr('Autoriser')} onPress={demanderPermission} style={{ marginTop: 16 }} />
+            <Bouton titre={tr('Autoriser')} onPress={demanderPermission} style={s.espace16} />
           </View>
         )}
         {permission?.granted && (
           <View pointerEvents="none" style={s.centre}>
             <View style={s.cadre} />
-            <Text style={[s.texteBlanc, { marginTop: 18 }]}>{tr('Visez le QR code de la personne')}</Text>
-            {erreur ? <Text style={[s.texteBlanc, { color: '#fca5a5', marginTop: 8 }]}>{tr(erreur)}</Text> : null}
+            <Text style={[s.texteBlanc, s.espace18]}>{tr('Visez le QR code de la personne')}</Text>
+            {erreur ? <Text style={[s.texteBlanc, s.erreur]}>{tr(erreur)}</Text> : null}
           </View>
         )}
         <TouchableOpacity onPress={onFermer} style={[s.fermer, { top: insets.top + 14 }]} accessibilityLabel={tr('Fermer')}>
@@ -106,9 +106,9 @@ export function SaisieCode({ label, type, reference, onValider, titreBouton }) {
   };
 
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>{tr(label)}</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={s.pile}>
+      <Text style={[s.libelle, { color: theme.textMuted }]}>{tr(label)}</Text>
+      <View style={s.rangee}>
         <TextInput
           value={code}
           onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 4))}
@@ -125,7 +125,7 @@ export function SaisieCode({ label, type, reference, onValider, titreBouton }) {
           accessibilityLabel={tr('Scanner le QR code')}
         >
           <Ionicons name="qr-code" size={22} color={theme.primary} />
-          <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 12 }}>{tr('Scanner')}</Text>
+          <Text style={[s.scanner, { color: theme.primary }]}>{tr('Scanner')}</Text>
         </TouchableOpacity>
       </View>
       <Bouton titre={titreBouton || tr('Valider')} onPress={() => valider(code)} chargement={envoi} desactive={code.length !== 4} />
@@ -146,6 +146,17 @@ export function SaisieCode({ label, type, reference, onValider, titreBouton }) {
 }
 
 const s = StyleSheet.create({
+  libelleCode: { fontSize: 12, textAlign: 'center' },
+  code: { fontSize: 30, fontWeight: '900', letterSpacing: 10 },
+  lien: { fontWeight: '700', fontSize: 12 },
+  ecranNoir: { flex: 1, backgroundColor: '#000' },
+  espace16: { marginTop: 16 },
+  espace18: { marginTop: 18 },
+  erreur: { color: '#fca5a5', marginTop: 8 },
+  pile: { gap: 8 },
+  rangee: { flexDirection: 'row', gap: 8 },
+  libelle: { fontSize: 12, fontWeight: '700' },
+  scanner: { fontWeight: '800', fontSize: 12 },
   boite: { borderRadius: 14, padding: 14, alignItems: 'center', gap: 8 },
   qr: { padding: 10, backgroundColor: '#ffffff', borderRadius: 12 },
   champ: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 22, fontWeight: '800', letterSpacing: 8, textAlign: 'center' },

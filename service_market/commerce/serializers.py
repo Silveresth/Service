@@ -45,7 +45,7 @@ class ProduitSerializer(serializers.ModelSerializer):
     photo_url = serializers.SerializerMethodField()
     boutique_nom = serializers.CharField(source='boutique.nom', read_only=True)
     boutique_ville = serializers.CharField(source='boutique.ville', read_only=True)
-    categorie_label = serializers.CharField(source='get_categorie_display', read_only=True)
+    categorie_label = serializers.CharField(source='libelle_categorie', read_only=True)
     unite_label = serializers.CharField(source='get_unite_display', read_only=True)
     distance_km = serializers.SerializerMethodField()
 
@@ -67,6 +67,15 @@ class ProduitSerializer(serializers.ModelSerializer):
         if not 1 <= v <= 50_000_000:
             raise serializers.ValidationError('Prix invalide.')
         return v
+
+    def validate_categorie(self, v):
+        """Rayon libre : espaces superflus retirés, majuscule initiale (anciens codes conservés)."""
+        v = ' '.join((v or '').split())[:60]
+        if not v:
+            return 'autre'
+        if v.lower() in Produit.LIBELLES_CATEGORIES:
+            return v.lower()
+        return v[0].upper() + v[1:]
 
 
 class LigneCommandeSerializer(serializers.ModelSerializer):

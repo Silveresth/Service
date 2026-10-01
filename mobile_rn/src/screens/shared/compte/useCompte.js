@@ -18,6 +18,16 @@ export default function useCompte(navigation) {
   const [envoiPhoto, setEnvoiPhoto] = useState(false);
   const [telephone, setTelephone] = useState({ fenetre: null, code: '', occupe: false }); // fenetre : { destination, canal }
 
+  // Vérification d'identité (prestataires) : statut affiché dans le Compte
+  const [verification, setVerification] = useState(null);
+  useEffect(() => {
+    if (!isPrestataire) return;
+    api
+      .get('/prestataires/stats/')
+      .then((res) => setVerification(res.data?.statut_verification || 'non_verifie'))
+      .catch(() => {});
+  }, [isPrestataire, user?.id]);
+
   // Points fidélité (clients uniquement)
   const estClient = user?.type_compte === 'client';
   useEffect(() => {
@@ -118,6 +128,7 @@ export default function useCompte(navigation) {
 
   return {
     user, isPrestataire,
+    verification: isPrestataire ? verification : null, setVerification,
     fidelite: estClient ? fidelite : null,
     envoiPhoto, changerPhoto, changerRole, deconnecter,
     telephone: {

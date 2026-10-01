@@ -7,7 +7,36 @@ export const CHAT_CLOSED_STATUTS = ['terminee', 'annulee'];
 // Appel interne possible une fois la réservation confirmée (mêmes règles que le backend)
 export const APPEL_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'en_litige'];
 
-export const isChatAllowed = (r) => !!r && (r.confirmation || CHAT_OPEN_STATUTS.includes(r.statut));
+/** Couleurs de la messagerie, à la manière de WhatsApp (fond, bulles, accusés). */
+export const paletteChat = (theme) => {
+  const sombre = theme.statusBarStyle === 'light';
+  return {
+    sombre,
+    fond: sombre ? '#0b141a' : '#efeae2',
+    moi: sombre ? '#005c4b' : '#d9fdd3',
+    autre: sombre ? '#202c33' : '#ffffff',
+    texte: sombre ? '#e9edef' : '#111b21',
+    doux: sombre ? '#8696a0' : '#667781',
+    barre: sombre ? '#1f2c34' : '#f0f2f5',
+    champ: sombre ? '#2a3942' : '#ffffff',
+    jour: sombre ? '#182229' : '#ffffff',
+    lien: sombre ? '#53bdeb' : '#027eb5',
+    citation: sombre ? 'rgba(0,0,0,0.24)' : 'rgba(0,0,0,0.05)',
+    correspondant: '#7c5cff',
+    lu: '#53bdeb',
+    vert: '#00a884',
+  };
+};
+
+/** Deux messages se suivent dans un même groupe (même auteur, même jour) : pas de nouvelle « queue ». */
+export const memeGroupe = (m, precedent, estAMoi) =>
+  !!precedent &&
+  estAMoi(m) === estAMoi(precedent) &&
+  !!m.date_envoi &&
+  !!precedent.date_envoi &&
+  new Date(m.date_envoi).toDateString() === new Date(precedent.date_envoi).toDateString();
+
+export const isChatAllowed =(r) => !!r && (r.confirmation || CHAT_OPEN_STATUTS.includes(r.statut));
 
 export const getInitials = (name) =>
   (name || '')

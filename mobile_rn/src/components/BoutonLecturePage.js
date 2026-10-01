@@ -1,6 +1,6 @@
 /* Bouton « Lire la page » : lit à voix haute tout le texte de l'écran où il se trouve. */
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { TouchableOpacity } from 'react-native';
+import { TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationRouteContext } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
@@ -33,7 +33,7 @@ export default function BoutonLecturePage({ style }) {
     <TouchableOpacity
       ref={bouton}
       style={[
-        { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+        s.bouton,
         { backgroundColor: enLecture ? theme.primary : theme.card, borderColor: theme.border },
         style,
       ]}
@@ -46,3 +46,7 @@ export default function BoutonLecturePage({ style }) {
     </TouchableOpacity>
   );
 }
+
+const s = StyleSheet.create({
+  bouton: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+});

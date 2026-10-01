@@ -1,4 +1,4 @@
-/* Une quincaillerie : ses produits et ses prix ; on remplit le panier puis on commande. */
+/* Une boutique : ses produits et ses prix ; on remplit le panier puis on commande. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, Linking, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
@@ -94,7 +94,7 @@ export default function BoutiqueScreen({ navigation, route }) {
 
   if (!boutique) {
     return (
-      <Ecran navigation={navigation} titre={tr('Quincaillerie')}>
+      <Ecran navigation={navigation} titre={tr('Boutique')}>
         {produits === null ? <Chargement /> : <Vide texte={tr('Boutique introuvable.')} />}
       </Ecran>
     );

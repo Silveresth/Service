@@ -1,7 +1,7 @@
 /* Inscription en quatre étapes (profil, identité, coordonnées, sécurité).
    Les blocs sont dans register/ (logique dans useInscription). */
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import BoutonLecturePage from '../../components/BoutonLecturePage';
@@ -27,7 +27,7 @@ export default function RegisterScreen({ navigation, route }) {
   const libelleAction = derniere ? tr('Finaliser l\'inscription') : tr('Continuer');
 
   return (
-    <KeyboardAvoidingView style={[s.ecran, { backgroundColor: theme.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[s.ecran, { backgroundColor: theme.bg }]}>
       {/* Lire la page à voix haute */}
       <BoutonLecturePage style={[s.lecture, { top: insets.top + 10 }]} />
       <ScrollView contentContainerStyle={[s.contenu, { paddingTop: insets.top + ESPACE.l, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
@@ -86,7 +86,7 @@ export default function RegisterScreen({ navigation, route }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -8,7 +8,6 @@ import {
   Modal,
   ScrollView,
   KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,13 +18,15 @@ import { navigate } from '../navigation/navigationRef';
 import ChatbotAvatar from './ChatbotAvatar';
 import RichText from './RichText';
 import { CategoryIcon } from '../utils/categories';
-import { tr } from '../i18n';
+import { tr, langueCourante } from '../i18n';
 
 const QUICK_ACTIONS = [
   { metier: 'Plomberie', label: 'Plombier', query: 'J’ai besoin d’un plombier pour une fuite' },
   { metier: 'Électricité', label: 'Électricien', query: 'Je cherche un électricien à Lomé' },
   { metier: 'Menuiserie', label: 'Menuisier', query: 'Tarif moyen pour un menuisier ?' },
   { metier: 'Nettoyage', label: 'Ménage', query: 'Service de nettoyage complet' },
+  { icone: 'storefront-outline', label: 'Boutique', query: 'Où acheter ce dont j’ai besoin près de chez moi ?' },
+  { icone: 'bicycle-outline', label: 'Livraison', query: 'Comment faire livrer un colis ?' },
   { icone: 'calendar-outline', label: 'Réservation', query: 'Comment réserver un service ?' },
 ];
 
@@ -39,6 +40,7 @@ const ouvrirLien = (cible, fermer) => {
   if (service) navigate('ServiceDetail', { id: Number(service[1]) });
   else if (prestataire) navigate('Services', { prestataireId: Number(prestataire[1]) });
   else if (cible.includes('atelier')) navigate('Ateliers');
+  else if (cible.includes('boutique')) navigate('Materiaux');
   else if (cible.includes('inscription')) navigate('Register');
   else navigate('Services');
 };
@@ -51,8 +53,9 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content:
-        'Bonjour, je suis l’assistant de **Service Market**.\n\nJe peux vous aider à trouver un artisan, estimer un tarif ou vous expliquer comment réserver.',
+      content: tr(
+        'Bonjour, je suis l’assistant de **Service Market**.\n\nJe peux vous aider à trouver un artisan ou un produit en boutique, estimer un tarif, diagnostiquer une panne ou vous expliquer comment réserver.'
+      ),
       time: heure(),
     },
   ]);
@@ -78,26 +81,13 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     setLoading(true);
 
     try {
-      const res = await api.post('/chatbot/', { message: textToSend }).catch(() => null);
-      let reply = res?.data?.reply || res?.data?.message;
-
-      if (!reply) {
-        // Local intelligent heuristic responses
-        const q = textToSend.toLowerCase();
-        if (q.includes('plombier') || q.includes('fuite') || q.includes('eau')) {
-          reply =
-            'Pour un dépannage en plomberie à Lomé, le tarif moyen se situe entre 5 000 et 15 000 FCFA selon la complexité. Vous pouvez consulter nos plombiers certifiés dans l’onglet **Services** !';
-        } else if (q.includes('electricien') || q.includes('panne') || q.includes('courant')) {
-          reply =
-            'Nos électriciens interviennent rapidement à Tokoin, Agoè, Bè et partout à Lomé. Pour les urgences, touchez **J’ai besoin d’un artisan** sur l’accueil !';
-        } else if (q.includes('reserver') || q.includes('comment')) {
-          reply =
-            'Pour réserver : choisissez un service, cliquez sur **Réserver**, indiquez l’adresse et le créneau souhaité, puis validez avec T-Money, Flooz ou espèces.';
-        } else {
-          reply =
-            'Décrivez votre besoin (métier, quartier, urgence) et je vous oriente vers les bons artisans. Vous pouvez aussi utiliser la **recherche guidée** ou parcourir les **Services**.';
-        }
-      }
+      // L'assistant reçoit le fil de la conversation (sans le message d'accueil) et la langue de l'application
+      const historique = messages.slice(1).slice(-10).map(({ role, content }) => ({ role, content }));
+      const res = await api.post('/chatbot/', { message: textToSend, historique, langue: langueCourante() }).catch(() => null);
+      const reply =
+        res?.data?.reply ||
+        res?.data?.message ||
+        tr('Je n’arrive pas à joindre le serveur pour le moment. Vérifiez votre connexion puis réessayez. En attendant, vous pouvez parcourir les **Services** ou utiliser la **recherche guidée**.');
 
       setMessages((prev) => [
         ...prev,
@@ -107,12 +97,12 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
           time: heure(),
         },
       ]);
-    } catch (e) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: 'Désolé, je rencontre une petite difficulté réseau. Vous pouvez consulter nos services directement depuis l’accueil !',
+          content: tr('Désolé, je rencontre une petite difficulté réseau. Vous pouvez consulter nos services directement depuis l’accueil !'),
           time: heure(),
         },
       ]);
@@ -125,7 +115,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     <Modal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView
         style={styles.modalOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <View
           style={[
@@ -141,9 +131,9 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: theme.border }]}>
             <ChatbotAvatar size={42} enLigne />
-            <View style={{ flex: 1 }}>
+            <View style={styles.flex}>
               <Text style={[styles.headerTitle, { color: theme.textMain }]}>{tr('Assistant Service Market')}</Text>
-              <Text style={{ color: '#16a34a', fontSize: 11, fontWeight: '700' }}>{tr('En ligne · répond en quelques secondes')}</Text>
+              <Text style={styles.enLigne}>{tr('En ligne · répond en quelques secondes')}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel={tr('Fermer l’assistant')}>
               <Ionicons name="close" size={24} color={theme.textSub} />
@@ -155,13 +145,13 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.quickBar}
-            contentContainerStyle={{ gap: 8 }}
+            contentContainerStyle={styles.messages}
           >
             {QUICK_ACTIONS.map((item, i) => (
               <TouchableOpacity
                 key={i}
                 style={[styles.quickChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                onPress={() => handleSend(item.query)}
+                onPress={() => handleSend(tr(item.query))}
               >
                 {item.metier ? (
                   <CategoryIcon nom={item.metier} size={15} color={theme.primary} />
@@ -190,30 +180,28 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                   ]}
                 >
                   {!isUser && (
-                    <View style={{ marginRight: 8, alignSelf: 'flex-end' }}>
+                    <View style={styles.avatar}>
                       <ChatbotAvatar size={28} />
                     </View>
                   )}
                   <View
                     style={[
                       styles.bubble,
-                      isUser
-                        ? { backgroundColor: theme.primary, borderBottomRightRadius: 4 }
-                        : { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, borderBottomLeftRadius: 4 },
+                      isUser ? [styles.bulleMoi, { backgroundColor: theme.primary }] : [styles.bulleAssistant, { backgroundColor: theme.surface, borderColor: theme.border }],
                     ]}
                   >
                     {isUser ? (
-                      <Text style={[styles.bubbleText, { color: '#ffffff' }]}>{m.content}</Text>
+                      <Text style={[styles.bubbleText, styles.blanc]}>{m.content}</Text>
                     ) : (
                       <RichText
                         texte={m.content}
                         style={[styles.bubbleText, { color: theme.textMain }]}
-                        lienStyle={{ color: theme.primary, fontWeight: '700', textDecorationLine: 'underline' }}
+                        lienStyle={[styles.lien, { color: theme.primary }]}
                         couleurPuce={theme.primary}
                         onLien={(cible) => ouvrirLien(cible, onClose)}
                       />
                     )}
-                    <Text style={[styles.bubbleTime, { color: isUser ? 'rgba(255,255,255,0.7)' : theme.textSub }]}>
+                    <Text style={[styles.bubbleTime, isUser ? styles.heureMoi : { color: theme.textSub }]}>
                       {m.time}
                     </Text>
                   </View>
@@ -223,12 +211,12 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
 
             {loading && (
               <View style={[styles.msgRow, styles.msgRowAssistant]}>
-                <View style={{ marginRight: 8, alignSelf: 'flex-end' }}>
+                <View style={styles.avatar}>
                   <ChatbotAvatar size={28} />
                 </View>
-                <View style={[styles.bubble, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                <View style={[styles.bubble, styles.bulleAssistant, styles.ecrit, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <ActivityIndicator size="small" color={theme.primary} />
-                  <Text style={{ color: theme.textSub, fontSize: 12 }}>{tr('L’assistant écrit…')}</Text>
+                  <Text style={[styles.petit, { color: theme.textSub }]}>{tr('L’assistant écrit…')}</Text>
                 </View>
               </View>
             )}
@@ -265,6 +253,17 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  enLigne: { color: '#16a34a', fontSize: 11, fontWeight: '700' },
+  messages: { gap: 8 },
+  avatar: { marginRight: 8, alignSelf: 'flex-end' },
+  bulleMoi: { borderBottomRightRadius: 4 },
+  bulleAssistant: { borderWidth: 1, borderBottomLeftRadius: 4 },
+  ecrit: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  blanc: { color: '#ffffff' },
+  lien: { fontWeight: '700', textDecorationLine: 'underline' },
+  heureMoi: { color: 'rgba(255,255,255,0.7)' },
+  petit: { fontSize: 12 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',

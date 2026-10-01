@@ -20,7 +20,7 @@ export default function BandeauVerification({ statut, onOuvrir }) {
       </View>
       {aFaire && (
         <TouchableOpacity
-          style={[s.bouton, { backgroundColor: statut === 'rejete' ? '#dc2626' : ETAT.succes }]}
+          style={[s.bouton, statut === 'rejete' ? s.boutonRejete : s.boutonVert]}
           onPress={onOuvrir}
           accessibilityRole="button"
         >
@@ -32,6 +32,8 @@ export default function BandeauVerification({ statut, onOuvrir }) {
 }
 
 const s = StyleSheet.create({
+  boutonRejete: { backgroundColor: '#dc2626' },
+  boutonVert: { backgroundColor: ETAT.succes },
   bandeau: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.s + 2, padding: ESPACE.m, borderRadius: RAYON.carte, borderWidth: 1, marginBottom: ESPACE.m + 2 },
   texte: { flex: 1 },
   titre: { fontWeight: '800', fontSize: TEXTE.normal },

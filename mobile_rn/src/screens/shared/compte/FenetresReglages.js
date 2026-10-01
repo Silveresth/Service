@@ -1,4 +1,4 @@
-// Fenêtres de réglage du compte : thème, langue et informations légales.
+// Fenêtres de réglage du compte : langue et informations légales (le thème se choisit dans l'en-tête).
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,35 +7,6 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useLangue, LANGUES, tr } from '../../../i18n';
 import { ESPACE, ETAT, RAYON, TEXTE } from '../../../theme/mesures';
 import commun from './styles';
-
-export function FenetreThemes({ visible, onFermer }) {
-  const { theme, themeId, setTheme, themes } = useTheme();
-  return (
-    <Fenetre visible={visible} titre={tr('Choisir un thème')} onFermer={onFermer} position="centre">
-      <View style={s.options}>
-        {Object.values(themes).map((th) => {
-          const actif = themeId === th.id;
-          return (
-            <TouchableOpacity
-              key={th.id}
-              style={[commun.option, { backgroundColor: theme.surface, borderColor: actif ? theme.primary : theme.border }, actif && s.optionActive]}
-              onPress={() => {
-                setTheme(th.id);
-                onFermer();
-              }}
-            >
-              <View style={[s.pastille, { backgroundColor: th.bg, borderColor: th.border }]}>
-                <View style={[s.pastillePoint, { backgroundColor: th.primary }]} />
-              </View>
-              <Text style={[commun.optionLibelle, { color: theme.textMain }]}>{tr(th.label)}</Text>
-              {actif && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </Fenetre>
-  );
-}
 
 export function FenetreLangues({ visible, onFermer }) {
   const { theme } = useTheme();
@@ -128,8 +99,6 @@ export function FenetreMentionsLegales({ visible, onFermer }) {
 const s = StyleSheet.create({
   options: { gap: ESPACE.s, marginTop: ESPACE.s + 2 },
   optionActive: { borderWidth: 2 },
-  pastille: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  pastillePoint: { width: 12, height: 12, borderRadius: 6 },
   note: { fontSize: TEXTE.petit, marginTop: ESPACE.s + 2, lineHeight: 16 },
   defilementLegal: { maxHeight: 420 },
   sections: { gap: 14, paddingVertical: 6 },

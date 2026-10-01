@@ -45,7 +45,7 @@ export default function NearbyCard({
         )}
       </View>
 
-      <View style={{ flex: 1, paddingRight: 8 }}>
+      <View style={styles.infos}>
         <Text style={[styles.title, { color: theme.textMain }]} numberOfLines={1}>
           {tr(title)}
         </Text>
@@ -70,7 +70,7 @@ export default function NearbyCard({
           )}
           <View style={styles.metaItem}>
             <Ionicons name="star" size={11} color="#f59e0b" />
-            <Text style={[styles.metaText, { color: '#f59e0b' }]}>
+            <Text style={[styles.metaText, styles.orange]}>
               {note ? `${note}${nbAvis ? ` (${nbAvis})` : ''}` : tr('Nouveau')}
             </Text>
           </View>
@@ -103,6 +103,8 @@ export default function NearbyCard({
 }
 
 const styles = StyleSheet.create({
+  infos: { flex: 1, paddingRight: 8 },
+  orange: { color: '#f59e0b' },
   card: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1 },
   avatarBox: { position: 'relative', marginRight: 12 },
   avatar: { width: 46, height: 46, borderRadius: 23 },

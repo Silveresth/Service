@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const THEMES = {
@@ -178,25 +179,33 @@ export function ThemeProvider({ children }) {
     }).catch(() => {});
   }, []);
 
-  const setTheme = (id) => {
-    if (THEMES[id]) {
-      setThemeId(id);
+  // Changement animé : l'écran se voile de la couleur du nouveau thème, le thème change
+  // sous ce voile, puis le voile s'efface (aucun « flash » de couleurs mélangées)
+  const [voile, setVoile] = useState(null); // couleur du voile pendant la transition
+  const [opacite] = useState(() => new Animated.Value(0));
+  const setTheme = useCallback(
+    (id) => {
+      if (!THEMES[id] || id === themeId) return;
       AsyncStorage.setItem('sm_theme', id).catch(() => {});
-    }
-  };
+      setVoile(THEMES[id].bg);
+      opacite.setValue(0);
+      Animated.timing(opacite, { toValue: 1, duration: 170, useNativeDriver: true }).start(() => {
+        setThemeId(id);
+        Animated.timing(opacite, { toValue: 0, duration: 320, delay: 40, useNativeDriver: true }).start(() => setVoile(null));
+      });
+    },
+    [themeId, opacite]
+  );
 
   const currentTheme = THEMES[themeId] || THEMES.midnight;
+  const valeur = useMemo(() => ({ theme: currentTheme, themeId, setTheme, themes: Object.values(THEMES) }), [currentTheme, themeId, setTheme]);
 
   return (
-    <ThemeContext.Provider
-      value={{
-        theme: currentTheme,
-        themeId,
-        setTheme,
-        themes: Object.values(THEMES),
-      }}
-    >
-      {children}
+    <ThemeContext.Provider value={valeur}>
+      <View style={s.flex}>
+        {children}
+        {voile ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.voile, { backgroundColor: voile, opacity: opacite }]} /> : null}
+      </View>
     </ThemeContext.Provider>
   );
 }
@@ -206,3 +215,8 @@ export function useTheme() {
   if (!ctx) throw new Error('useTheme must be used within ThemeProvider');
   return ctx;
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  voile: { zIndex: 1000000, elevation: 1000 },
+});

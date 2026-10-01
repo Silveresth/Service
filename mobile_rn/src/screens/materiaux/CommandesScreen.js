@@ -1,4 +1,4 @@
-/* Commandes de matériaux : « Mes achats » (client) et « Reçues » (boutique). */
+/* Commandes en boutique : « Mes achats » (client) et « Reçues » (ma boutique). */
 import React, { useCallback, useState } from 'react';
 import { View, Text, Linking, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -122,13 +122,17 @@ export default function CommandesScreen({ navigation }) {
   const { showToast, showConfirm } = useNotification();
   const [role, setRole] = useState('client');
   const [commandes, setCommandes] = useState(null);
+  // Listes déjà chargées par onglet : le changement d'onglet s'affiche aussitôt
+  const [parRole, setParRole] = useState({});
   const [rafraichir, setRafraichir] = useState(false);
   const [destination, setDestination] = useState(null);
 
   const charger = useCallback(async () => {
     try {
       const r = await api.get('/commerce/commandes/', { params: { role } });
-      setCommandes(Array.isArray(r.data) ? r.data : r.data?.results || []);
+      const liste = Array.isArray(r.data) ? r.data : r.data?.results || [];
+      setCommandes(liste);
+      setParRole((p) => ({ ...p, [role]: liste }));
     } catch (err) {
       setCommandes([]);
       showToast(erreurApi(err), 'error');
@@ -142,20 +146,23 @@ export default function CommandesScreen({ navigation }) {
   const action = async (c, nom, donnees = {}) => {
     if (['refuser', 'annuler'].includes(nom) && !(await showConfirm(nom === 'refuser' ? tr('Refuser cette commande ?') : tr('Annuler cette commande ?'), tr('Confirmer')))) return;
     try {
-      await api.post(`/commerce/commandes/${c.id}/${nom}/`, donnees);
+      const r = await api.post(`/commerce/commandes/${c.id}/${nom}/`, donnees);
       if (nom === 'remettre' || nom === 'remettre-livreur') showToast(tr('Remise confirmée.'), 'success');
-      charger();
+      // La réponse contient la commande à jour : pas de rechargement de toute la liste
+      if (r.data?.id === c.id) setCommandes((liste) => (liste || []).map((x) => (x.id === c.id ? r.data : x)));
+      else charger();
     } catch (err) {
       showToast(erreurApi(err), 'error');
+      if (err?.response?.status === 409) charger();
     }
   };
 
   return (
-    <Ecran navigation={navigation} titre={tr('Commandes de matériaux')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
+    <Ecran navigation={navigation} titre={tr('Mes commandes')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
       <Puces
         options={[{ valeur: 'client', label: tr('Mes achats'), icone: 'cart' }, { valeur: 'boutique', label: tr('Reçues (ma boutique)'), icone: 'storefront' }]}
         valeur={role}
-        onChange={(r) => { setCommandes(null); setRole(r); }}
+        onChange={(r) => { setCommandes(parRole[r] || null); setRole(r); }}
       />
       {commandes === null ? (
         <Chargement />
@@ -163,7 +170,7 @@ export default function CommandesScreen({ navigation }) {
         <Vide
           icone="receipt-outline"
           texte={role === 'client' ? tr('Aucune commande pour le moment.') : tr('Aucune commande reçue. Publiez vos prix dans « Ma boutique ».')}
-          action={role === 'client' ? <Bouton titre={tr('Voir les matériaux')} variante="clair" onPress={() => navigation.navigate('Materiaux')} /> : null}
+          action={role === 'client' ? <Bouton titre={tr('Voir la boutique')} variante="clair" onPress={() => navigation.navigate('Materiaux')} /> : null}
         />
       ) : (
         commandes.map((c) => (

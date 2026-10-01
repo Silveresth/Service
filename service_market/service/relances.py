@@ -30,7 +30,7 @@ MESSAGES = {
     'devis_photos': "Envoyez 3 photos de votre problème et recevez plusieurs prix d'artisans : essayez les devis en photos.",
     'fidelite': "Vos points de fidélité vous donnent droit à une réduction sur la Formule Plus. Profitez-en dans votre profil.",
     'devenir_livreur': "Vous avez une moto ? Devenez livreur sur Service Market et gagnez de l'argent avec des courses près de chez vous.",
-    'ouvrir_boutique': "Vous vendez des matériaux ou des outils ? Ouvrez votre quincaillerie sur Service Market et recevez des commandes.",
+    'ouvrir_boutique': "Vous vendez des produits, du matériel ou des outils ? Ouvrez votre boutique sur Service Market et recevez des commandes.",
     'prest_photo': "Ajoutez une photo de profil : les clients choisissent plus souvent les artisans qui montrent leur visage.",
     'prest_service': "Publiez votre premier service pour commencer à recevoir des clients.",
     'prest_atelier': "Placez votre atelier sur la carte pour apparaître dans « Artisans à proximité ».",

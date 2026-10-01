@@ -59,7 +59,7 @@ export default function Onboarding({ onFinish }) {
                 )}
               </View>
               <View style={styles.texteBloc}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={styles.ligneEntre}>
                   <View style={[styles.pastille, { backgroundColor: theme.surface }]}>
                     <Ionicons name={e.icone} size={22} color={theme.primary} />
                   </View>
@@ -75,16 +75,16 @@ export default function Onboarding({ onFinish }) {
 
       {/* En-tête : langue + passer */}
       <View style={[styles.entete, { top: insets.top + 10 }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.langues}>
           {LANGUES.map((l) => (
             <TouchableOpacity
               key={l.code}
               onPress={() => setLangue(l.code)}
-              style={[styles.langue, langue === l.code && { backgroundColor: '#ffffff' }]}
+              style={[styles.langue, langue === l.code && styles.langueChoisie]}
               accessibilityRole="button"
               accessibilityState={{ selected: langue === l.code }}
             >
-              <Text style={[styles.langueTexte, langue === l.code && { color: '#0c2340' }]}>{l.nom.split(' ')[0]}</Text>
+              <Text style={[styles.langueTexte, langue === l.code && styles.langueTexteChoisie]}>{l.nom.split(' ')[0]}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -99,7 +99,7 @@ export default function Onboarding({ onFinish }) {
           {ECRANS.map((_, i) => (
             <TouchableOpacity key={i} onPress={() => aller(i)} hitSlop={8} accessibilityLabel={`${i + 1}/${ECRANS.length}`}>
               <View
-                style={[styles.point, { backgroundColor: i === courant ? theme.primary : theme.border, width: i === courant ? 22 : 8 }]}
+                style={[styles.point, i === courant ? [styles.pointCourant, { backgroundColor: theme.primary }] : { backgroundColor: theme.border }]}
               />
             </TouchableOpacity>
           ))}
@@ -119,6 +119,11 @@ export default function Onboarding({ onFinish }) {
 }
 
 const styles = StyleSheet.create({
+  ligneEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  langues: { gap: 6 },
+  langueChoisie: { backgroundColor: '#ffffff' },
+  langueTexteChoisie: { color: '#0c2340' },
+  pointCourant: { width: 22 },
   conteneur: { flex: 1 },
   photoBloc: { height: '58%', overflow: 'hidden' },
   credit: {

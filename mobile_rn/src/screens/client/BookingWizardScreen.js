@@ -1,7 +1,7 @@
 /* Assistant de réservation en cinq étapes : assemble les blocs de booking/
    (données et envoi dans useAssistantReservation, médias dans useMedias). */
 import React from 'react';
-import { View, Text, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Header from '../../components/Header';
 import { useTheme } from '../../context/ThemeContext';
@@ -29,7 +29,7 @@ export default function BookingWizardScreen({ navigation, route }) {
   }
 
   return (
-    <KeyboardAvoidingView style={[s.ecran, { backgroundColor: theme.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[s.ecran, { backgroundColor: theme.bg }]}>
       <Header title={tr('Réserver une prestation')} showBack navigation={navigation} />
       <ScrollView contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 100 }]} keyboardShouldPersistTaps="handled">
         <EnTeteEtape etape={a.etape} service={a.service} erreur={a.erreur} />
@@ -42,7 +42,7 @@ export default function BookingWizardScreen({ navigation, route }) {
 
         <BoutonsEtapes etape={a.etape} envoi={a.envoi} onPrecedent={a.precedent} onSuivant={a.suivant} />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -60,5 +60,5 @@ export async function signOutGoogle() {
   try {
     const { GoogleSignin } = ensureConfigured();
     await GoogleSignin.signOut();
-  } catch (e) {}
+  } catch {}
 }

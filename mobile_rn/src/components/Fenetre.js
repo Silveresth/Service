@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { ESPACE, RAYON, TEXTE, teinte } from '../theme/mesures';
 import { tr } from '../i18n';
+import EviterClavier from './EviterClavier';
 
 /** couleur : accent facultatif (titre et bordure), par ex. rouge pour un litige. */
 export default function Fenetre({ visible, titre, sousTitre, couleur, onFermer, position = 'bas', children }) {
@@ -15,6 +16,7 @@ export default function Fenetre({ visible, titre, sousTitre, couleur, onFermer, 
   const enBas = position === 'bas';
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer}>
+      <EviterClavier>
       <View style={[s.voile, enBas ? s.voileBas : s.voileCentre]}>
         <View
           style={[
@@ -35,6 +37,7 @@ export default function Fenetre({ visible, titre, sousTitre, couleur, onFermer, 
           {children}
         </View>
       </View>
+      </EviterClavier>
     </Modal>
   );
 }

@@ -18,7 +18,7 @@ function BoutonAction({ label, icone, couleur, plein = true, onPress, cle, actio
   const couleurTexte = plein ? '#ffffff' : couleur;
   return (
     <TouchableOpacity
-      style={[s.bouton, large && s.boutonLarge, plein ? { backgroundColor: couleur } : { backgroundColor: teinte(couleur, 0.08), borderWidth: 1, borderColor: teinte(couleur, 0.25) }]}
+      style={[s.bouton, large && s.boutonLarge, plein ? { backgroundColor: couleur } : [s.boutonLeger, { backgroundColor: teinte(couleur, 0.08), borderColor: teinte(couleur, 0.25) }]]}
       onPress={onPress}
       disabled={charge}
       accessibilityRole="button"
@@ -182,6 +182,7 @@ export function CarteHistorique({ r }) {
 }
 
 const s = StyleSheet.create({
+  boutonLeger: { borderWidth: 1 },
   carte: { borderRadius: RAYON.carte, borderWidth: 1, padding: 14 },
   attenuee: { opacity: 0.9 },
   pastille: { maxWidth: '65%', flexDirection: 'row', gap: 4 },

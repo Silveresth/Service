@@ -12,16 +12,18 @@ import EnTeteCompte from './compte/EnTeteCompte';
 import CarteFidelite from './compte/CarteFidelite';
 import InfosPersonnelles from './compte/InfosPersonnelles';
 import { CarteBascule, MenuActivites, MenuReglages, BoutonDeconnexion } from './compte/Menus';
-import { FenetreThemes, FenetreLangues, FenetreMentionsLegales } from './compte/FenetresReglages';
+import { FenetreLangues, FenetreMentionsLegales } from './compte/FenetresReglages';
 import { FenetreFavoris, FenetreAvis, FenetreTransactions } from './compte/FenetresListes';
 import FenetreTelephone from './compte/FenetreTelephone';
+import BandeauVerification from '../prestataire/dashboard/BandeauVerification';
+import FenetreVerification from '../prestataire/dashboard/FenetreVerification';
 
 export default function CompteScreen({ navigation }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const compte = useCompte(navigation);
   const { user, isPrestataire, fidelite } = compte;
-  const [fenetre, setFenetre] = useState(null); // theme | langue | favoris | avis | transactions | legal
+  const [fenetre, setFenetre] = useState(null); // langue | favoris | avis | transactions | legal
   const fermer = () => setFenetre(null);
 
   return (
@@ -39,6 +41,12 @@ export default function CompteScreen({ navigation }) {
         {user && !isPrestataire && fidelite?.disponible && (
           <CarteFidelite fidelite={fidelite} onPress={() => navigation.navigate('Fidelite')} />
         )}
+        {/* Vérification d'identité de l'artisan (déplacée ici pour alléger le tableau de bord) */}
+        {user && isPrestataire && compte.verification && (
+          <View style={s.verification}>
+            <BandeauVerification statut={compte.verification} onOuvrir={() => setFenetre('verification')} />
+          </View>
+        )}
         {user && <CarteBascule isPrestataire={isPrestataire} onPress={compte.changerRole} />}
         {user && <InfosPersonnelles />}
         {user && <MenuActivites isPrestataire={isPrestataire} navigation={navigation} />}
@@ -46,7 +54,6 @@ export default function CompteScreen({ navigation }) {
         {user && <BoutonDeconnexion onPress={compte.deconnecter} />}
       </ScrollView>
 
-      <FenetreThemes visible={fenetre === 'theme'} onFermer={fermer} />
       <FenetreLangues visible={fenetre === 'langue'} onFermer={fermer} />
       {/* Montées à l'ouverture : leur liste se charge à ce moment-là */}
       {fenetre === 'favoris' && <FenetreFavoris visible onFermer={fermer} />}
@@ -54,6 +61,14 @@ export default function CompteScreen({ navigation }) {
       {fenetre === 'transactions' && <FenetreTransactions visible onFermer={fermer} />}
       <FenetreMentionsLegales visible={fenetre === 'legal'} onFermer={fermer} />
       <FenetreTelephone telephone={compte.telephone} />
+      <FenetreVerification
+        visible={fenetre === 'verification'}
+        onFermer={fermer}
+        onSoumis={(statut) => {
+          compte.setVerification(statut);
+          fermer();
+        }}
+      />
     </View>
   );
 }
@@ -61,4 +76,5 @@ export default function CompteScreen({ navigation }) {
 const s = StyleSheet.create({
   ecran: { flex: 1 },
   contenu: { padding: ESPACE.l },
+  verification: { marginTop: 14 },
 });

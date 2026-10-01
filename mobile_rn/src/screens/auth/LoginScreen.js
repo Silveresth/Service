@@ -1,7 +1,7 @@
 /* Connexion : en-tête, messages, formulaire et accès sans compte. Les blocs sont dans
    login/ (actions dans useConnexion, « Mot de passe oublié » dans sa propre fenêtre). */
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import BoutonLecturePage from '../../components/BoutonLecturePage';
@@ -28,7 +28,7 @@ export default function LoginScreen({ navigation, route }) {
   const [oubli, setOubli] = useState(false);
 
   return (
-    <KeyboardAvoidingView style={[s.ecran, { backgroundColor: theme.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[s.ecran, { backgroundColor: theme.bg }]}>
       {/* Lire la page à voix haute */}
       <BoutonLecturePage style={[s.lecture, { top: insets.top + 10 }]} />
       <ScrollView
@@ -64,7 +64,7 @@ export default function LoginScreen({ navigation, route }) {
       {oubli && (
         <FenetreMotDePasseOublie identifiantInitial={c.identifiant.trim()} onFermer={() => setOubli(false)} onReussi={c.apresReinitialisation} />
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

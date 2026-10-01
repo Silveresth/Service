@@ -7,7 +7,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { PlatformPressable } from '@react-navigation/elements';
 import { useLangue } from '../i18n';
 import { useCibleVisite } from '../components/Visite';
@@ -70,9 +70,9 @@ const Tab = createBottomTabNavigator();
 function BoutonOnglet({ cible, style, ...props }) {
   const ref = useCibleVisite(cible);
   return (
-    <View ref={ref} collapsable={false} style={{ flex: 1 }}>
+    <View ref={ref} collapsable={false} style={s.flex}>
       {/* Le style d'origine (centrage de l'icône et du libellé) reste sur le bouton */}
-      <PlatformPressable {...props} style={[style, { flex: 1 }]} />
+      <PlatformPressable {...props} style={[style, s.flex]} />
     </View>
   );
 }
@@ -93,6 +93,7 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: theme.navBg,
           borderTopColor: theme.border,
@@ -273,3 +274,7 @@ export default function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+});

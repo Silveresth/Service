@@ -1,6 +1,6 @@
 /* Mes courses (demandeur) : suivi, livreur, code de livraison. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, Linking } from 'react-native';
+import { View, Text, Linking, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { STATUTS_COURSE } from '../materiaux/constantes';
@@ -33,8 +33,9 @@ export default function MesCoursesScreen({ navigation }) {
   const annuler = async (c) => {
     if (!(await showConfirm(tr('Annuler cette course ?'), tr('Annuler')))) return;
     try {
-      await api.post(`/commerce/courses/${c.id}/annuler/`);
-      charger();
+      const r = await api.post(`/commerce/courses/${c.id}/annuler/`);
+      if (r.data?.id === c.id) setCourses((liste) => (liste || []).map((x) => (x.id === c.id ? r.data : x)));
+      else charger();
     } catch (err) {
       showToast(erreurApi(err), 'error');
     }
@@ -52,10 +53,10 @@ export default function MesCoursesScreen({ navigation }) {
           const [texte, couleur] = STATUTS_COURSE[c.statut] || STATUTS_COURSE.en_attente;
           return (
             <Carte key={c.id}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.textMain, fontWeight: '800' }} numberOfLines={2}>{c.description}</Text>
-                  <Text style={{ color: theme.textSub, fontSize: 11 }}>{c.reference}</Text>
+              <View style={s.ligneEntre}>
+                <View style={s.flex}>
+                  <Text style={[s.titre, { color: theme.textMain }]} numberOfLines={2}>{c.description}</Text>
+                  <Text style={[s.mini, { color: theme.textSub }]}>{c.reference}</Text>
                 </View>
                 <Statut texte={tr(texte)} couleur={couleur} />
               </View>
@@ -66,14 +67,14 @@ export default function MesCoursesScreen({ navigation }) {
                 <>
                   <Ligne icone="bicycle">{tr(c.livreur.nom)} · {c.livreur.vehicule} {c.livreur.immatriculation}</Ligne>
                   {c.livreur.telephone ? (
-                    <Bouton titre={tr('Appeler le livreur')} icone="call" variante="clair" style={{ paddingVertical: 10 }} onPress={() => Linking.openURL(`tel:${c.livreur.telephone}`)} />
+                    <Bouton titre={tr('Appeler le livreur')} icone="call" variante="clair" style={s.boutonCompact} onPress={() => Linking.openURL(`tel:${c.livreur.telephone}`)} />
                   ) : null}
                 </>
               )}
               {c.code_livraison && ['acceptee', 'recuperee'].includes(c.statut) && (
                 <CodeRemise libelle={tr('Code à donner au livreur à l’arrivée')} code={c.code_livraison} type={TYPES_CODE.LIVRAISON} reference={c.reference} />
               )}
-              {c.statut === 'en_attente' && <Bouton titre={tr('Annuler')} variante="danger" style={{ paddingVertical: 10 }} onPress={() => annuler(c)} />}
+              {c.statut === 'en_attente' && <Bouton titre={tr('Annuler')} variante="danger" style={s.boutonCompact} onPress={() => annuler(c)} />}
             </Carte>
           );
         })
@@ -81,3 +82,11 @@ export default function MesCoursesScreen({ navigation }) {
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  titre: { fontWeight: '800' },
+  mini: { fontSize: 11 },
+  boutonCompact: { paddingVertical: 10 },
+});

@@ -36,7 +36,7 @@ export async function reverseGeocode(lat, lng) {
       adresse: data?.display_name || null,
       ville: a.city || a.town || a.village || a.municipality || a.county || a.state || null,
     };
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -69,24 +69,43 @@ export async function rechercherLieux(texte, pres) {
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((r) => ({ lat: Number(r.lat), lng: Number(r.lon), adresse: libelleCourt(r) }));
-  } catch (e) {
+  } catch {
     return [];
   }
 }
 
+// Dernière position obtenue (et son adresse), réutilisée pendant 2 minutes : les écrans
+// s'affichent sans attendre le GPS à chaque fois.
+const FRAICHEUR_MS = 2 * 60 * 1000;
+let memoire = null; // { pos, t }
+
 /**
- * Position GPS réelle de l'appareil. Retourne { lat, lng, adresse?, ville? }
+ * Position réelle de l'appareil. Retourne { lat, lng, adresse?, ville? }
  * ou null si la permission est refusée / le GPS indisponible (aucune position inventée).
+ * Rapide : position récente en mémoire, sinon dernière position connue du téléphone,
+ * sinon mesure GPS. precise : toujours une mesure GPS précise (ex. « Ma position »).
  */
 export async function getCurrentPosition({ withAddress = false, precise = false } = {}) {
   try {
+    const recente = memoire && Date.now() - memoire.t < FRAICHEUR_MS;
+    if (!precise && recente && (!withAddress || memoire.pos.adresse)) return { ...memoire.pos };
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') return null;
-    const loc = await Location.getCurrentPositionAsync({ accuracy: precise ? Location.Accuracy.High : Location.Accuracy.Balanced });
+    let loc = null;
+    if (!precise) {
+      loc = await Location.getLastKnownPositionAsync({ maxAge: FRAICHEUR_MS, requiredAccuracy: 300 }).catch(() => null);
+    }
+    if (!loc) loc = await Location.getCurrentPositionAsync({ accuracy: precise ? Location.Accuracy.High : Location.Accuracy.Balanced });
     const pos = { lat: loc.coords.latitude, lng: loc.coords.longitude, precision: loc.coords.accuracy };
-    if (withAddress) Object.assign(pos, (await reverseGeocode(pos.lat, pos.lng)) || {});
-    return pos;
-  } catch (e) {
+    if (withAddress) {
+      // Même endroit (moins de 150 m) : on garde l'adresse déjà trouvée
+      const ancienne = memoire?.pos;
+      const proche = ancienne?.adresse && distanceKm(ancienne.lat, ancienne.lng, pos.lat, pos.lng) < 0.15;
+      Object.assign(pos, proche ? { adresse: ancienne.adresse, ville: ancienne.ville } : (await reverseGeocode(pos.lat, pos.lng)) || {});
+    }
+    memoire = { pos, t: Date.now() };
+    return { ...pos };
+  } catch {
     return null;
   }
 }

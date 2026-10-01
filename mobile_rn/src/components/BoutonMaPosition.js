@@ -1,6 +1,6 @@
 /* « Utiliser ma position actuelle » : remplit une adresse à partir du GPS réel. */
 import React, { useState } from 'react';
-import { Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useNotification } from '../context/NotificationContext';
@@ -30,13 +30,18 @@ export default function BoutonMaPosition({ onPosition, style }) {
       disabled={recherche}
       accessibilityRole="button"
       style={[
-        { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 8 },
+        s.bouton,
         { backgroundColor: theme.primaryGlow, borderColor: theme.primary },
         style,
       ]}
     >
       {recherche ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="locate" size={18} color={theme.primary} />}
-      <Text style={{ color: theme.primary, fontWeight: '800' }}>{tr('Utiliser ma position actuelle')}</Text>
+      <Text style={[s.texte, { color: theme.primary }]}>{tr('Utiliser ma position actuelle')}</Text>
     </TouchableOpacity>
   );
 }
+
+const s = StyleSheet.create({
+  bouton: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 8 },
+  texte: { fontWeight: '800' },
+});

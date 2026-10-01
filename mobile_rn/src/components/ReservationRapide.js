@@ -15,6 +15,7 @@ import { getCurrentPosition } from '../utils/geo';
 import ChoixLieu from './ChoixLieu';
 import { mettreEnAttente, erreurReseau } from '../services/fileAttente';
 import api from '../api/axios';
+import EviterClavier from './EviterClavier';
 
 const PAIEMENTS = [
   { valeur: 'TMoney', label: 'T-Money', icone: 'phone-portrait-outline' },
@@ -98,12 +99,13 @@ function FormulaireRapide({ service, onClose, navigation }) {
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <EviterClavier>
       <View style={s.fond}>
         <View style={[s.feuille, { backgroundColor: theme.card, borderColor: theme.border, paddingBottom: insets.bottom + 16 }]}>
           <View style={s.entete}>
-            <View style={{ flex: 1 }}>
+            <View style={s.flex}>
               <Text style={[s.titre, { color: theme.textMain }]}>{t('rapide.titre')}</Text>
-              <Text style={{ color: theme.textSub, fontSize: 13 }} numberOfLines={1}>
+              <Text style={[s.normal, { color: theme.textSub }]} numberOfLines={1}>
                 {tr(service.nom)}{artisan ? ` · ${artisan}` : ''}
               </Text>
             </View>
@@ -112,7 +114,7 @@ function FormulaireRapide({ service, onClose, navigation }) {
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={s.pile} keyboardShouldPersistTaps="handled">
             <ChoixLieu
               label={t('rapide.adresse')}
               valeur={position ? { ...position, adresse: adresse } : { adresse: adresse }}
@@ -124,30 +126,39 @@ function FormulaireRapide({ service, onClose, navigation }) {
 
             <View style={[s.quand, { backgroundColor: theme.surface }]}>
               <Ionicons name="flash" size={18} color={theme.primary} />
-              <Text style={{ color: theme.textMain, fontWeight: '800', flex: 1 }}>{t('rapide.quand')}</Text>
+              <Text style={[s.quandTexte, { color: theme.textMain }]}>{t('rapide.quand')}</Text>
               <TouchableOpacity onPress={allerDatePrecise}>
-                <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}>{t('rapide.date_precise')}</Text>
+                <Text style={[s.lien, { color: theme.primary }]}>{t('rapide.date_precise')}</Text>
               </TouchableOpacity>
             </View>
 
-            <View style={{ gap: 6 }}>
-              <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>{t('rapide.paiement')}</Text>
+            <View style={s.pile6}>
+              <Text style={[s.libelle, { color: theme.textMuted }]}>{t('rapide.paiement')}</Text>
               <Puces options={PAIEMENTS} valeur={paiement} onChange={setPaiement} />
             </View>
 
             <NoteVocale uri={note} onChange={setNote} />
             <Champ value={texte} onChangeText={setTexte} placeholder={tr('Ou écrivez en quelques mots (facultatif)')} multiline />
 
-            <Text style={{ color: theme.textSub, fontSize: 12, textAlign: 'center' }}>{t('rapide.explication')}</Text>
+            <Text style={[s.explication, { color: theme.textSub }]}>{t('rapide.explication')}</Text>
             <Bouton titre={t('rapide.envoyer')} icone="send" onPress={envoyer} chargement={envoi} />
           </ScrollView>
         </View>
       </View>
+      </EviterClavier>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
+  flex: { flex: 1 },
+  normal: { fontSize: 13 },
+  pile: { gap: 14 },
+  pile6: { gap: 6 },
+  quandTexte: { fontWeight: '800', flex: 1 },
+  lien: { fontWeight: '700', fontSize: 13 },
+  libelle: { fontSize: 12, fontWeight: '700' },
+  explication: { fontSize: 12, textAlign: 'center' },
   fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   feuille: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, padding: 20, maxHeight: '90%' },
   entete: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },

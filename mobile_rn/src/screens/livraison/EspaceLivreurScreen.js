@@ -14,6 +14,7 @@ import { STATUTS_COURSE, VEHICULES } from '../materiaux/constantes';
 import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
@@ -122,7 +123,7 @@ function Inscription({ onInscrit }) {
     <>
       <Carte>
         <Text style={[s.normal, { color: theme.textMuted }]}>
-          {tr('Gagnez de l’argent en récupérant des pièces et des matériaux chez les fournisseurs pour les artisans et les clients. Chaque inscription est vérifiée.')}
+          {tr('Gagnez de l’argent en livrant les commandes des boutiques et les courses des clients. Chaque inscription est vérifiée.')}
         </Text>
       </Carte>
       <Titre>{tr('Votre véhicule')}</Titre>
@@ -240,42 +241,64 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
   );
 }
 
+// Dernier état affiché : l'écran réapparaît aussitôt, puis se met à jour en arrière-plan
+// (propre au compte : un autre compte sur le même téléphone repart de zéro)
+const VIDE = { compte: null, livreur: undefined, disponibles: [], miennes: [] };
+let cache = VIDE;
+const lireCache = (compte) => (cache.compte === compte ? cache : VIDE);
+const memoriser = (compte, cle, valeur) => {
+  cache = { ...lireCache(compte), compte, [cle]: valeur };
+  return valeur;
+};
+
+const enCours = (data) => (Array.isArray(data) ? data : data?.results || []).filter((c) => ['acceptee', 'recuperee'].includes(c.statut));
+
 export default function EspaceLivreurScreen({ navigation }) {
   const { theme } = useTheme();
   const { showToast } = useNotification();
-  const [livreur, setLivreur] = useState(undefined);
-  const [disponibles, setDisponibles] = useState([]);
-  const [miennes, setMiennes] = useState([]);
+  const compte = useAuth().user?.id;
+  const [livreur, setLivreurEtat] = useState(() => lireCache(compte).livreur);
+  const [disponibles, setDisponiblesEtat] = useState(() => lireCache(compte).disponibles);
+  const [miennes, setMiennesEtat] = useState(() => lireCache(compte).miennes);
   const [rafraichir, setRafraichir] = useState(false);
   const [destination, setDestination] = useState(null);
 
+  const setLivreur = useCallback((l) => setLivreurEtat((x) => memoriser(compte, 'livreur', typeof l === 'function' ? l(x) : l)), [compte]);
+  const setDisponibles = useCallback((d) => setDisponiblesEtat(memoriser(compte, 'disponibles', d)), [compte]);
+  const setMiennes = useCallback((m) => setMiennesEtat(memoriser(compte, 'miennes', m)), [compte]);
+
+  // Profil, courses en cours et position partent en même temps : rien n'attend le GPS
   const charger = useCallback(async () => {
+    const position = getCurrentPosition();
+    const courses = api.get('/commerce/courses/', { params: { role: 'livreur', statut: 'acceptee,recuperee' } }).catch(() => null);
     try {
       const r = await api.get('/commerce/livreurs/moi/');
       const l = r.data.livreur;
       setLivreur(l);
-      if (l?.statut === 'valide') {
-        const pos = await getCurrentPosition();
-        const params = pos ? { lat: pos.lat, lng: pos.lng } : {};
-        if (pos && l.disponible) api.patch('/commerce/livreurs/moi/', { latitude: pos.lat.toFixed(6), longitude: pos.lng.toFixed(6) }).catch(() => {});
-        const [d, m] = await Promise.all([
-          l.disponible ? api.get('/commerce/courses/disponibles/', { params }) : Promise.resolve({ data: [] }),
-          api.get('/commerce/courses/', { params: { role: 'livreur' } }),
-        ]);
-        setDisponibles(d.data);
-        setMiennes((Array.isArray(m.data) ? m.data : m.data?.results || []).filter((c) => ['acceptee', 'recuperee'].includes(c.statut)));
-      }
+      if (l?.statut !== 'valide') return;
+      const disponiblesPres = l.disponible
+        ? position.then((pos) => {
+            if (pos) api.patch('/commerce/livreurs/moi/', { latitude: pos.lat.toFixed(6), longitude: pos.lng.toFixed(6) }).catch(() => {});
+            return api.get('/commerce/courses/disponibles/', { params: pos ? { lat: pos.lat, lng: pos.lng } : {} });
+          })
+        : Promise.resolve({ data: [] });
+      const m = await courses;
+      if (m) setMiennes(enCours(m.data));
+      setDisponibles((await disponiblesPres).data);
     } catch (err) {
       setLivreur((x) => (x === undefined ? null : x));
       showToast(erreurApi(err), 'error');
     } finally {
       setRafraichir(false);
     }
-  }, [showToast]);
+  }, [showToast, setLivreur, setDisponibles, setMiennes]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
 
   const basculer = async (valeur) => {
+    const avant = livreur;
+    setLivreur((x) => (x ? { ...x, disponible: valeur } : x)); // l'interrupteur bouge tout de suite
+    if (!valeur) setDisponibles([]);
     try {
       const pos = valeur ? await getCurrentPosition() : null;
       const r = await api.patch('/commerce/livreurs/moi/', {
@@ -285,14 +308,23 @@ export default function EspaceLivreurScreen({ navigation }) {
       setLivreur(r.data.livreur);
       charger();
     } catch (err) {
+      setLivreur(avant);
       showToast(erreurApi(err), 'error');
     }
   };
 
   const action = async (c, nom, donnees = {}) => {
     try {
-      await api.post(`/commerce/courses/${c.id}/${nom}/`, donnees);
+      const r = await api.post(`/commerce/courses/${c.id}/${nom}/`, donnees);
       if (nom === 'livrer') showToast(tr('Livraison confirmée. Merci !'), 'success');
+      // Mise à jour immédiate de la liste avec la réponse, puis rafraîchissement discret
+      const maj = r.data?.id === c.id ? r.data : null;
+      if (nom === 'accepter') {
+        setDisponibles(disponibles.filter((x) => x.id !== c.id));
+        if (maj) setMiennes(enCours([maj, ...miennes]));
+      } else if (maj) {
+        setMiennes(enCours(miennes.map((x) => (x.id === c.id ? maj : x))));
+      }
       charger();
     } catch (err) {
       showToast(erreurApi(err), 'error');

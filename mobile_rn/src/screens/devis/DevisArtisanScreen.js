@@ -1,6 +1,6 @@
 /* Demandes de devis (artisan) : les demandes proches dans ses métiers ; il propose un prix. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
@@ -35,7 +35,7 @@ function FormulaireOffre({ demande, onEnvoye }) {
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={s.pile}>
       <Champ label={tr('Votre prix (FCFA)')} value={montant} onChangeText={setMontant} keyboardType="number-pad" placeholder="15000" />
       <Puces
         options={['Aujourd’hui', 'Demain', 'Cette semaine'].map((d) => ({ valeur: d, label: d }))}
@@ -92,19 +92,19 @@ export default function DevisArtisanScreen({ navigation }) {
         ) : (
           ouvertes.map((d) => (
             <Carte key={d.id}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ color: theme.textMain, fontWeight: '800', fontSize: 15 }}>{tr(d.categorie_nom)}</Text>
+              <View style={s.ligneEntre}>
+                <Text style={[s.categorie, { color: theme.textMain }]}>{tr(d.categorie_nom)}</Text>
                 {d.mon_offre ? <Statut texte={tr('Mon prix : {0}', [fcfa(d.mon_offre.montant)])} couleur="bleu" /> : null}
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.photos}>
                 {d.photos.map((uri) => (
                   <TouchableOpacity key={uri} onPress={() => setMedia({ url: uri, type: 'image' })}>
-                    <Image source={{ uri }} style={{ width: 90, height: 90, borderRadius: 10 }} />
+                    <Image source={{ uri }} style={s.photo} />
                   </TouchableOpacity>
                 ))}
               </ScrollView>
               {d.audio_url ? <AudioPlayerInline url={d.audio_url} color={theme.primary} textColor={theme.textMain} label={tr('Explication du client')} /> : null}
-              {d.description ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{d.description}</Text> : null}
+              {d.description ? <Text style={[s.normal, { color: theme.textMuted }]}>{d.description}</Text> : null}
               {d.distance_km != null && <Ligne icone="navigate-outline">{tr('À')} {d.distance_km} {tr('km ·')} {d.nb_offres} {tr('prix déjà proposé(s)')}</Ligne>}
               {ouverte === d.id ? (
                 <FormulaireOffre demande={d} onEnvoye={() => { setOuverte(null); charger(); }} />
@@ -123,11 +123,11 @@ export default function DevisArtisanScreen({ navigation }) {
             const [texte, couleur] = STATUT_OFFRE[o.statut] || STATUT_OFFRE.proposee;
             return (
               <Carte key={o.id}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ color: theme.textMain, fontWeight: '800' }}>{tr(o.demande.categorie_nom)}</Text>
+                <View style={s.ligneEntre}>
+                  <Text style={[s.gras, { color: theme.textMain }]}>{tr(o.demande.categorie_nom)}</Text>
                   <Statut texte={tr(texte)} couleur={couleur} />
                 </View>
-                <Text style={{ color: theme.primary, fontWeight: '900' }}>{fcfa(o.montant)}</Text>
+                <Text style={[s.montant, { color: theme.primary }]}>{fcfa(o.montant)}</Text>
                 {o.demande.reservation ? (
                   <Bouton titre={tr('Discuter avec le client')} icone="chatbubbles" variante="clair" onPress={() => navigation.navigate('Chat', { reservationId: o.demande.reservation })} />
                 ) : null}
@@ -139,3 +139,14 @@ export default function DevisArtisanScreen({ navigation }) {
     </Ecran>
   );
 }
+
+const s = StyleSheet.create({
+  pile: { gap: 10 },
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  categorie: { fontWeight: '800', fontSize: 15 },
+  photos: { gap: 8 },
+  photo: { width: 90, height: 90, borderRadius: 10 },
+  normal: { fontSize: 13 },
+  gras: { fontWeight: '800' },
+  montant: { fontWeight: '900' },
+});

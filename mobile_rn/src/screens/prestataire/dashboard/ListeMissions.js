@@ -36,7 +36,7 @@ export default function ListeMissions({ reservations, chargement, actions }) {
           const actif = onglet === o.id;
           return (
             <TouchableOpacity key={o.id} style={[s.onglet, actif && s.ongletActif]} onPress={() => setOnglet(o.id)} accessibilityRole="tab" accessibilityState={{ selected: actif }}>
-              <Text style={[s.ongletTexte, { color: actif ? '#ffffff' : theme.textMuted }]}>{tr(o.label)}</Text>
+              <Text style={[s.ongletTexte, actif ? s.blanc : { color: theme.textMuted }]}>{tr(o.label)}</Text>
             </TouchableOpacity>
           );
         })}
@@ -76,6 +76,7 @@ export default function ListeMissions({ reservations, chargement, actions }) {
 }
 
 const s = StyleSheet.create({
+  blanc: { color: '#ffffff' },
   onglets: { flexDirection: 'row', borderRadius: 14, borderWidth: 1, padding: 4, gap: 4, marginBottom: ESPACE.m + 2 },
   onglet: { flex: 1, alignItems: 'center', paddingVertical: ESPACE.s + 2, borderRadius: RAYON.moyen },
   ongletActif: { backgroundColor: ETAT.succes },

@@ -38,13 +38,11 @@ export function Statistiques({ stats, nbReservations }) {
 export function AccesRapides({ navigation, onPortfolio }) {
   const { theme } = useTheme();
   const acces = [
+    // (Services et réservations sont dans la barre de navigation)
     { label: tr('Demandes de devis'), icone: 'pricetags', couleur: ETAT.bleu, onPress: () => navigation.navigate('DevisArtisan') },
-    { label: tr('Ajouter service'), icone: 'add-circle', couleur: theme.primary, onPress: () => navigation.navigate('AjouterService') },
-    { label: tr('Matériaux'), icone: 'hammer', couleur: '#d97706', onPress: () => navigation.navigate('Materiaux') },
-    { label: tr('Mes services'), icone: 'list', couleur: ETAT.succes, onPress: () => navigation.navigate('MesServices') },
-    { label: tr('Mon atelier'), icone: 'storefront', couleur: '#8b5cf6', onPress: () => navigation.navigate('MonAtelier') },
+    { label: tr('Boutique'), icone: 'storefront', couleur: '#d97706', onPress: () => navigation.navigate('Materiaux') },
+    { label: tr('Mon atelier'), icone: 'business', couleur: '#8b5cf6', onPress: () => navigation.navigate('MonAtelier') },
     { label: tr('Mon portfolio'), icone: 'images', couleur: ETAT.violet, onPress: onPortfolio },
-    { label: tr('Toutes mes réservations'), icone: 'calendar', couleur: ETAT.attention, onPress: () => navigation.navigate('Reservations') },
   ];
   return (
     <View style={s.acces}>
