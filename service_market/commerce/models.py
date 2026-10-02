@@ -7,7 +7,8 @@ Organisation :
 - Livreur                     : zémidjan inscrit, validé par un administrateur.
 - Course                      : récupérer / déposer un objet (course libre, ou livraison d'une commande).
 Paiement : à la livraison / au retrait (espèces ou Mobile Money remis au vendeur / au livreur).
-Montants en francs CFA (XOF), entiers.
+La commission de la plateforme est ensuite prélevée sur le portefeuille du vendeur / du livreur
+(service/offres.py). Montants en francs CFA (XOF), entiers.
 """
 import secrets
 
@@ -101,6 +102,10 @@ class Commande(models.Model):
     note = models.TextField(blank=True, default='')
     total_produits = models.PositiveIntegerField(default=0)
     frais_livraison = models.PositiveIntegerField(default=0)
+    # Bon de livraison (fidélité) payé par la plateforme : le client règle frais − remise
+    remise_livraison = models.PositiveIntegerField(default=0)
+    # Commission de la plateforme sur les produits (prélevée sur le portefeuille de la boutique à la remise)
+    commission = models.PositiveIntegerField(default=0)
     code_retrait = models.CharField(max_length=4, default=code_livraison)
     date_creation = models.DateTimeField(auto_now_add=True)
     date_maj = models.DateTimeField(auto_now=True)
@@ -111,7 +116,8 @@ class Commande(models.Model):
 
     @property
     def total(self):
-        return self.total_produits + self.frais_livraison
+        """Ce que le client paie (produits + livraison − bon de livraison)."""
+        return self.total_produits + self.frais_livraison - self.remise_livraison
 
 
 class LigneCommande(models.Model):
@@ -184,7 +190,11 @@ class Course(models.Model):
     latitude_arrivee = models.DecimalField(max_digits=9, decimal_places=6)
     longitude_arrivee = models.DecimalField(max_digits=9, decimal_places=6)
     distance_km = models.DecimalField(max_digits=6, decimal_places=2, default=0)
-    prix = models.PositiveIntegerField()
+    prix = models.PositiveIntegerField()  # prix de la course (ce que le livreur gagne avant commission)
+    # Bon de livraison du programme de fidélité : payé par la plateforme, le client verse prix − remise
+    remise_fidelite = models.PositiveIntegerField(default=0)
+    # Commission de la plateforme, réglée sur le portefeuille du livreur à la livraison
+    commission = models.PositiveIntegerField(default=0)
     statut = models.CharField(max_length=12, choices=STATUTS, default='en_attente')
     code_livraison = models.CharField(max_length=4, default=code_livraison)  # détenu par le destinataire
     code_recuperation = models.CharField(max_length=4, default=code_aleatoire)  # détenu par le livreur (commande en boutique)

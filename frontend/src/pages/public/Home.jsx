@@ -236,18 +236,18 @@ export default function Home() {
   const proServices = useMemo(() => {
     return allServices.filter(s => 
       s.prestataire && 
-      (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')
+      (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise')
     );
   }, [allServices]);
 
   const recommendedServices = useMemo(() => {
     const pro = allServices.filter(s => 
       s.prestataire && 
-      (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')
+      (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise')
     );
     const standard = allServices.filter(s => 
       !s.prestataire || 
-      (s.prestataire.type_abonnement !== 'pro' && s.prestataire.type_abonnement !== 'prestige')
+      (s.prestataire.type_abonnement !== 'pro' && s.prestataire.type_abonnement !== 'entreprise')
     );
     return [...pro, ...standard].slice(0, 6);
   }, [allServices]);
@@ -932,7 +932,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* ── SECTION PRO & PRESTIGE SERVICES (SHOWCASE) ── */}
+      {/* ── SECTION PRO & ENTREPRISE SERVICES (SHOWCASE) ── */}
       {proServices.length > 0 && (
         <section style={{ padding: 'clamp(40px, 6vw, 70px) 0', background: '#0c2340', color: '#fff', position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', top: -50, left: '20%', width: 250, height: 250, borderRadius: '50%', background: 'radial-gradient(circle, rgba(2,132,199,0.2) 0%, transparent 70%)', pointerEvents: 'none' }} />
@@ -944,7 +944,7 @@ export default function Home() {
                   Sélection Premium
                 </span>
                 <h2 style={{ fontWeight: 800, fontSize: 'clamp(1.5rem, 3vw, 2.1rem)', color: '#fff', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: '-0.015em', textWrap: 'balance' }}>
-                  Nos Prestataires Certifiés PRO & Prestige
+                  Nos Prestataires Certifiés PRO & Entreprise
                 </h2>
               </div>
             </div>
@@ -952,7 +952,7 @@ export default function Home() {
             <div className="pro-slider-container">
               <div className="pro-slider-track-animated">
                 {[...proServices, ...proServices, ...proServices].map((s, idx) => {
-                  const isPres = s.prestataire?.type_abonnement === 'prestige';
+                  const isPres = s.prestataire?.type_abonnement === 'entreprise';
                   const color = isPres ? '#fbbf24' : '#22c55e';
                   const bgGrad = isPres 
                     ? 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)'
@@ -986,7 +986,7 @@ export default function Home() {
                             <i className={`bi ${s.categorie?.icone || 'bi-briefcase'}`} style={{ fontSize: '2.5rem', color: 'var(--text-muted)', opacity: 0.5 }} />
                           )}
                           <span style={{ position: 'absolute', top: 10, left: 10, background: bgGrad, color: 'white', padding: '3px 9px', borderRadius: 20, fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.02em', border: '1px solid rgba(255,255,255,0.2)' }}>
-                            {isPres ? 'Prestige' : 'Pro'}
+                            {isPres ? 'Entreprise' : 'Pro'}
                           </span>
                         </div>
 
@@ -1069,7 +1069,7 @@ export default function Home() {
             <div className="home-sv-grid">
               {recommendedServices.map((s, i) => {
                 const abonneTier = s.prestataire?.type_abonnement || 'gratuit';
-                const isPremium = abonneTier === 'pro' || abonneTier === 'prestige';
+                const isPremium = abonneTier === 'pro' || abonneTier === 'entreprise';
                 const gradIdx = (s.id || 0) % GRADIENTS.length;
                 return (
                   <div
@@ -1092,8 +1092,8 @@ export default function Home() {
 
                       {isPremium && (
                         <span className={`sv-tier-badge badge-${abonneTier}`}>
-                          {abonneTier === 'prestige' ? (
-                            <><i className="bi bi-gem" /> Prestige</>
+                          {abonneTier === 'entreprise' ? (
+                            <><i className="bi bi-building-check" /> Entreprise</>
                           ) : (
                             <><i className="bi bi-patch-check-fill" /> Pro</>
                           )}

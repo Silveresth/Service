@@ -225,16 +225,12 @@ class SecuritePaiementTests(APITestCase):
         p.refresh_from_db()
         self.assertEqual(p.statut, 'echoue')
 
-    def test_pack_drive_actif_ne_peut_pas_etre_rachete(self):
-        from django.utils import timezone
-        self.client_obj.type_abonnement = 'drive'
-        self.client_obj.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=10)
-        self.client_obj.save()
+    def test_reserver_sans_limite_par_jour(self):
+        """Réserver est gratuit et sans limite : plus de plafond quotidien (ancien plan Drive)."""
         self.client.force_authenticate(self.u_client)
-        r = self.client.post('/api/comptes/souscrire_abonnement_client/',
-                             {'plan': 'drive', 'phone_number': '90000000', 'network': 'tmoney'}, format='json')
-        self.assertEqual(r.status_code, 400)
-        self.assertIn('déjà actif', r.data['error'])
+        for _ in range(4):
+            r = self.client.post('/api/reservations/', {'service_id': self.resa.service_id, 'lieu': 'Bè'}, format='json')
+            self.assertEqual(r.status_code, 201, r.data)
 
     def test_evaluation_seulement_si_terminee(self):
         self.resa.statut = 'confirmee'
@@ -310,7 +306,7 @@ class SecuritePaiementTests(APITestCase):
     def test_retrait_exige_un_code_valide(self):
         from django.test import override_settings
         from service.models import DemandeRetrait
-        Prestataire.objects.filter(pk=self.prest.pk).update(solde=5000)
+        Compte.objects.filter(pk=self.u_prest.pk).update(solde=5000)
         self.client.force_authenticate(self.u_prest)
         donnees = {'montant': 1000, 'methode': 'flooz', 'numero_paiement': '97000000'}
         with override_settings(SIMULATE_PAYMENTS=False, DEBUG=False):
@@ -329,8 +325,8 @@ class SecuritePaiementTests(APITestCase):
             r = self.client.post('/api/retraits/', {**donnees, 'code': code}, format='json')
             self.assertEqual(r.status_code, 400)
         self.assertEqual(DemandeRetrait.objects.filter(prestataire=self.prest).count(), 1)
-        self.prest.refresh_from_db()
-        self.assertEqual(int(self.prest.solde), 4000)
+        self.u_prest.refresh_from_db()
+        self.assertEqual(int(self.u_prest.solde), 4000)
 
     def test_code_bloque_apres_cinq_essais(self):
         from service.otp import envoyer_code, verifier_code, ErreurCode

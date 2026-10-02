@@ -62,7 +62,8 @@ export default function MesCoursesScreen({ navigation }) {
               </View>
               <Ligne icone="storefront-outline">{c.adresse_depart}</Ligne>
               <Ligne icone="home-outline">{c.adresse_arrivee}</Ligne>
-              <Ligne icone="cash-outline">{fcfa(c.prix)} · {c.distance_km} {tr('km')}</Ligne>
+              <Ligne icone="cash-outline">{fcfa(c.a_payer ?? c.prix)} · {c.distance_km} {tr('km')}</Ligne>
+          {c.remise_fidelite ? <Ligne icone="gift-outline">{tr('Bon de livraison fidélité : −{0}', [fcfa(c.remise_fidelite)])}</Ligne> : null}
               {c.livreur && (
                 <>
                   <Ligne icone="bicycle">{tr(c.livreur.nom)} · {c.livreur.vehicule} {c.livreur.immatriculation}</Ligne>

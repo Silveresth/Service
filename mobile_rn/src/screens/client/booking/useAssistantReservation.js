@@ -132,13 +132,6 @@ export default function useAssistantReservation({ navigation, serviceId, service
         err.response?.data?.detail ||
         err.response?.data?.non_field_errors?.[0] ||
         tr('Erreur lors de l\'envoi. Vérifiez votre connexion.');
-      const bas = String(msg).toLowerCase();
-      const limite = ['limit', 'quota', 'abonne', 'pack'].some((k) => bas.includes(k));
-      if ((err.response?.status === 403 || err.response?.status === 400) && limite) {
-        await showAlert(tr('{0}\n\nPassez à la Formule Plus pour des réservations illimitées.', [msg]), tr('Limite atteinte'));
-        navigation.navigate('AbonnementClient');
-        return;
-      }
       setErreur(msg);
     } finally {
       setEnvoi(false);

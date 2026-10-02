@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from commerce.tarifs import coordonnees_valides, distance_km
 
+from .. import offres
 from ..models import Atelier, Categorie, Client, DemandeDevis, OffreDevis, Prestataire, Reservation, Service
 from ..taches import lancer
 from ..utils import fichier_media_valide
@@ -58,7 +59,7 @@ def serialiser_demande(demande, request, vue_artisan=None):
         'description': demande.description, 'photos': [p for p in photos if p],
         'audio_url': url_fichier(demande.audio, request), 'lieu': demande.lieu,
         'statut': demande.statut, 'expire_le': demande.expire_le, 'date_creation': demande.date_creation,
-        'reservation': demande.reservation_id,
+        'reservation': demande.reservation_id, 'gros_travaux': demande.gros_travaux,
     }
     if vue_artisan:
         # L'artisan ne voit ni le nom ni la position exacte du client avant d'être choisi
@@ -132,7 +133,7 @@ class DevisViewSet(viewsets.GenericViewSet):
 
         demande = DemandeDevis(
             client=client, categorie=categorie, description=str(d.get('description') or '')[:1000],
-            lieu=str(d.get('lieu') or '')[:300],
+            lieu=str(d.get('lieu') or '')[:300], gros_travaux=d.get('gros_travaux') in (True, 'true', '1', 1),
             latitude=round(float(d['latitude']), 6), longitude=round(float(d['longitude']), 6), audio=audio)
         for i, p in enumerate(photos, 1):
             setattr(demande, f'photo_{i}', p)
@@ -142,6 +143,8 @@ class DevisViewSet(viewsets.GenericViewSet):
 
         def prevenir():
             for prest in artisans_proches(categorie, lat, lng):
+                if demande.gros_travaux and not offres.regles(prest.user)['gros_travaux']:
+                    continue
                 if prest.user_id != request.user.id:
                     create_notification(prest.user, f"Nouvelle demande de devis en {categorie.nom} près de chez vous ({reference('DEV', demande_id)}). Proposez votre prix.", 'reservation')
         lancer(prevenir)
@@ -209,8 +212,10 @@ class DevisViewSet(viewsets.GenericViewSet):
         expirer_demandes()
         pos = self._position(prest)
         categories = Service.objects.filter(prestataire=prest).values_list('categorie_id', flat=True)
-        demandes = (DemandeDevis.objects.filter(statut='ouverte', categorie_id__in=categories)
-                    .exclude(client__user=request.user)
+        demandes = DemandeDevis.objects.filter(statut='ouverte', categorie_id__in=categories)
+        if not offres.regles(request.user)['gros_travaux']:
+            demandes = demandes.filter(gros_travaux=False)
+        demandes = (demandes.exclude(client__user=request.user)
                     .select_related('categorie').prefetch_related('offres')[:200])
         resultat = []
         for d in demandes:
@@ -232,6 +237,16 @@ class DevisViewSet(viewsets.GenericViewSet):
             return Response({'error': 'Vous ne pouvez pas répondre à votre propre demande.'}, status=400)
         if not Service.objects.filter(prestataire=prest, categorie=demande.categorie).exists():
             return Response({'error': 'Publiez d’abord un service dans cette catégorie.'}, status=403)
+        regles = offres.regles(request.user)
+        if demande.gros_travaux and not regles['gros_travaux']:
+            return Response({'error': 'Les gros travaux sont réservés aux formules Pro et Entreprise.'}, status=403)
+        # Offres du mois selon la formule (une offre modifiée ne compte pas deux fois)
+        deja = OffreDevis.objects.filter(demande=demande, prestataire=prest).exists()
+        if not deja and regles['max_offres_devis'] is not None:
+            debut_mois = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            if OffreDevis.objects.filter(prestataire=prest, date_creation__gte=debut_mois).count() >= regles['max_offres_devis']:
+                return Response({'error': f"Votre formule {regles['nom']} permet {regles['max_offres_devis']} offres de devis "
+                                          f"par mois. Passez à une formule supérieure pour en envoyer plus."}, status=403)
         try:
             montant = int(request.data.get('montant'))
         except (TypeError, ValueError):

@@ -45,38 +45,22 @@ class FideliteTests(APITestCase):
         self.assertTrue(r.data['disponible'])
         self.assertEqual(len(r.data['recompenses']), 3)
 
-    @override_settings(SIMULATE_PAYMENTS=True)
-    def test_reduction_formule_plus(self):
+    def test_points_contre_bons_de_livraison(self):
         self.client.force_authenticate(self.u)
-        corps = {'plan': 'drive', 'phone_number': '90000000', 'network': 'tmoney', 'recompense': 'plus_20'}
-        self.assertEqual(self.client.post('/api/comptes/souscrire_abonnement_client/', corps, format='json').status_code, 400)
+        corps = {'recompense': 'livraison_500'}
+        self.assertEqual(self.client.post('/api/fidelite/echanger/', corps, format='json').status_code, 400)
         for s in self.artisans:
             self.terminer(s, 2)  # 6 × 10 = 60 points
-        r = self.client.post('/api/comptes/souscrire_abonnement_client/', corps, format='json')
+        r = self.client.post('/api/fidelite/echanger/', corps, format='json')
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(int(Paiement.objects.get(client=self.client_obj).montant_total), 1200)
         self.client_obj.refresh_from_db()
-        self.assertEqual((self.client_obj.type_abonnement, solde_points(self.client_obj)), ('drive', 10))
+        self.assertEqual((self.client_obj.credit_livraison, solde_points(self.client_obj)), (500, 20))
+        self.assertEqual(r.data['credit_livraison'], 500)
 
-    def test_formule_offerte_sans_paiement(self):
-        for s in self.artisans:
-            self.terminer(s, 3, avis=True)  # 9 × 15 = 135
-        self.terminer(Service.objects.create(prestataire=self.artisans[0].prestataire, nom='T', categorie=self.cat, description='d'), 0)
-        self.client_obj.points_utilises = 0
-        self.client_obj.save()
-        # 135 < 180 : refusé
+    def test_formule_plus_supprimee(self):
         self.client.force_authenticate(self.u)
-        corps = {'plan': 'drive', 'recompense': 'plus_offerte'}
-        self.assertEqual(self.client.post('/api/comptes/souscrire_abonnement_client/', corps, format='json').status_code, 400)
-        # Un autre artisan apporte les points manquants
-        p = Prestataire.objects.get(user=compte('art9', 'prestataire'))
-        self.terminer(Service.objects.create(prestataire=p, nom='S', categorie=self.cat, description='d'), 3, avis=True)
-        r = self.client.post('/api/comptes/souscrire_abonnement_client/', corps, format='json')
-        self.assertEqual(r.status_code, 200, r.data)
-        self.assertFalse(Paiement.objects.exists())
-        self.client_obj.refresh_from_db()
-        self.assertEqual(self.client_obj.type_abonnement, 'drive')
-        self.assertEqual(self.client_obj.points_utilises, 180)
+        r = self.client.post('/api/comptes/souscrire_abonnement_client/', {'plan': 'drive'}, format='json')
+        self.assertEqual(r.status_code, 410)
 
 
 class RelancesTests(APITestCase):

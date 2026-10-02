@@ -34,8 +34,9 @@ function CarteCommande({ c, role, onAction, onItineraire }) {
         </Text>
       ))}
       <Text style={[s.total, { color: theme.textMain }]}>
-        {tr('Total')} {fcfa(c.total)}{c.frais_livraison ? tr('(dont livraison {0})', [fcfa(c.frais_livraison)]) : ''}
+        {tr('Total')} {fcfa(c.total)}{c.frais_livraison ? tr('(dont livraison {0})', [fcfa(c.frais_livraison - (c.remise_livraison || 0))]) : ''}
       </Text>
+      {c.remise_livraison ? <Ligne icone="gift-outline">{tr('Bon de livraison fidélité : −{0}', [fcfa(c.remise_livraison)])}</Ligne> : null}
       <Ligne icone={c.mode === 'livraison' ? 'bicycle' : 'walk-outline'}>
         {c.mode === 'livraison' ? tr('Livraison : {0}', [c.adresse_livraison || tr('position GPS')]) : tr('Retrait en boutique')}
       </Ligne>

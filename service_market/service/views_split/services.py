@@ -23,7 +23,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 
-from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription, FCMDevice, Signalement, Favori
+from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, FCMDevice, Signalement, Favori
 from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -32,11 +32,9 @@ from ..serializers import (
     PublicPrestataireSerializer,
 )
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
+from .. import offres
 from .helpers import (
     expirer_abonnement_si_necessaire,
-    expirer_abonnement_client_si_necessaire,
-    get_souscription_valide,
-    enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
     ChatbotRateThrottle
@@ -185,20 +183,15 @@ class ServiceViewSet(viewsets.ModelViewSet):
             logger.info(f"Created missing Prestataire profile for user {self.request.user.username}")
         prestataire = expirer_abonnement_si_necessaire(prestataire)
 
-        # Enforce subscription plan limits
-        current_count = Service.objects.filter(prestataire=prestataire).count()
-        plan = prestataire.type_abonnement
-        limit = 3
-        if plan == 'pro':
-            limit = 10
-        elif plan == 'prestige':
-            limit = 1000  # Virtual unlimited
-            
-        if current_count >= limit:
+        # Nombre de services publiés selon la formule du compte (offres.py)
+        limite = offres.limite(self.request.user, 'max_services')
+        if limite is not None and Service.objects.filter(prestataire=prestataire).count() >= limite:
+            nom = offres.regles(self.request.user)['nom']
             raise serializers.ValidationError({
-                'error': f"Limite de services atteinte pour votre forfait {plan.upper()} ({limit} services maximum). Veuillez mettre à niveau votre abonnement."
+                'error': f"Votre formule {nom} permet {limite} services publiés. "
+                         f"Passez à une formule supérieure pour en ajouter."
             })
-            
+
         service = serializer.save(prestataire=prestataire)
         
         # Enregistrer les images additionnelles
@@ -346,7 +339,7 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         from django.db.models import Avg, Count
         # Exclure les administrateurs (is_staff = True) de la liste publique des prestataires
         queryset = Prestataire.objects.select_related('user') \
-                                     .prefetch_related('portfolio', 'souscriptions_abonnement') \
+                                     .prefetch_related('portfolio') \
                                      .filter(user__is_staff=False) \
                                      .annotate(
                                          annotated_services_count=Count('services', distinct=True),
@@ -361,8 +354,8 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(
                 Q(statut_verification='verifie') |
                 Q(
-                     Q(type_abonnement__in=['pro', 'prestige']) &
-                     (Q(date_expiration_abonnement__isnull=True) | Q(date_expiration_abonnement__gt=now))
+                     Q(user__formule__in=['pro', 'entreprise']) &
+                     (Q(user__formule_expiration__isnull=True) | Q(user__formule_expiration__gt=now))
                 )
             )
         elif statut:
@@ -371,112 +364,23 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def souscrire_abonnement(self, request):
-        """Allows a provider to purchase or upgrade/downgrade their subscription plan"""
+        """Formule payée avec le portefeuille (anciennes versions de l'application : champ « plan »).
+        La formule appartient au compte : voir /api/formule/ et offres.py."""
+        from .formules import payer_formule_avec_solde
         try:
             prestataire = Prestataire.objects.select_related('user').get(user=request.user)
         except Prestataire.DoesNotExist:
             return Response({'error': 'Profil prestataire non trouvé.'}, status=404)
-
-        plan = request.data.get('plan')
-        if plan not in ['gratuit', 'pro', 'prestige']:
-            return Response({'error': "Plan invalide. Choisissez 'gratuit', 'pro' ou 'prestige'."}, status=400)
-
-        from django.utils import timezone
-
-        prestataire = expirer_abonnement_si_necessaire(prestataire)
-
-        # Downgrading to Gratuit is free and immediate. On NE réinitialise PAS
-        # abonnement_paye_type / abonnement_paye_expiration : le prestataire a
-        # déjà payé cette période, on garde donc le souvenir de ce plan payant
-        # pour lui permettre de le réactiver gratuitement plus tard, tant que
-        # sa période de 30 jours n'est pas terminée.
+        plan = request.data.get('formule') or request.data.get('plan')
         if plan == 'gratuit':
-            prestataire.type_abonnement = 'gratuit'
-            prestataire.date_expiration_abonnement = None
-            prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-            
-            try:
-                create_notification(
-                    request.user,
-                    "Votre abonnement a été mis en veille sur la formule gratuite. "
-                    "Vous pourrez réactiver votre formule payante sans frais tant qu'elle reste valide.",
-                    "compte"
-                )
-            except Exception:
-                pass
-                
-            return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
-
-        # Réactivation gratuite : CE plan précis a déjà été payé et sa
-        # période de 30 jours n'est pas encore écoulée -> on ne débite pas
-        # à nouveau. Ceci n'affecte ni ne dépend d'un autre plan déjà payé.
-        souscription_valide = get_souscription_valide(prestataire, plan)
-        if souscription_valide:
-            prestataire.type_abonnement = plan
-            prestataire.date_expiration_abonnement = souscription_valide.date_expiration
-            prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-
-            try:
-                create_notification(
-                    request.user,
-                    f"Abonnement {plan.upper()} réactivé sans frais (déjà payé jusqu'au "
-                    f"{prestataire.date_expiration_abonnement.strftime('%d/%m/%Y')}).",
-                    "compte"
-                )
-            except Exception:
-                pass
-
-            return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
-
-        # Subscription costs
-        costs = {
-            'pro': 5000,
-            'prestige': 15000
-        }
-        cost = costs[plan]
-
-        if prestataire.solde < cost:
-            return Response({
-                'error': f"Solde insuffisant. Le coût de l'abonnement {plan.upper()} est de {cost:,} FCFA. "
-                         f"Votre solde actuel est de {float(prestataire.solde):,} FCFA. "
-                         f"Vous pouvez recharger votre solde, ou payer directement par Mobile Money "
-                         f"(Flooz / Mix by Yas) via l'option 'Payer par Mobile Money'."
-            }, status=400)
-
-        # Deduct cost from balance and set subscription parameters
-        from django.db import transaction
-        import uuid
-        from ..models import Paiement
-        with transaction.atomic():
-            prestataire = Prestataire.objects.select_for_update().get(id=prestataire.id)
-            expiration = timezone.now() + timezone.timedelta(days=30)
-            prestataire.solde -= cost
-            prestataire.save(update_fields=['solde'])
-            enregistrer_paiement_abonnement(prestataire, plan, expiration)
-
-            # Record the subscription purchase in Paiement table
-            Paiement.objects.create(
-                prestataire=prestataire,
-                type_abonnement_vise=plan,
-                montant_total=cost,
-                montant_prestataire=0,
-                montant_frais=cost,  # 100% is kept as platform fee/revenue
-                statut='confirme',
-                methode='flooz',
-                telephone=prestataire.numero_flooz or prestataire.numero_mix or '',
-                transaction_ref=f"SUB-{uuid.uuid4().hex[:12].upper()}",
-            )
-
-        # Create notification for the provider
-        try:
-            create_notification(
-                request.user,
-                f"Félicitations ! Votre abonnement {plan.upper()} a été activé avec succès pour 30 jours (débit de {cost:,} FCFA de votre solde).",
-                "compte"
-            )
-        except Exception:
-            pass
-
+            if offres.formule_active(request.user) == 'gratuit':
+                return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
+            fin = request.user.formule_expiration.strftime('%d/%m/%Y')
+            return Response({'error': f"Votre formule reste active jusqu’au {fin}, puis repasse en Essentiel."}, status=400)
+        erreur = payer_formule_avec_solde(request.user, plan, request.data.get('duree') or 'mois')
+        if erreur:
+            return Response({'error': erreur}, status=400)
+        prestataire.user.refresh_from_db()
         return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
@@ -608,10 +512,10 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             'date_expiration_abonnement': prestataire.date_expiration_abonnement,
             'abonnement_paye_type': prestataire.abonnement_paye_type,
             'abonnement_paye_expiration': prestataire.abonnement_paye_expiration,
-            'abonnements_payes': {
-                s.type_abonnement: s.date_expiration
-                for s in prestataire.souscriptions_abonnement.all()
-            },
+            'abonnements_payes': (
+                {prestataire.type_abonnement: prestataire.date_expiration_abonnement}
+                if prestataire.type_abonnement != 'gratuit' and prestataire.date_expiration_abonnement else {}
+            ),
             'statut_verification': prestataire.statut_verification,
         }
 
@@ -757,8 +661,8 @@ class AtelierViewSet(viewsets.ModelViewSet):
         ).filter(
             Q(prestataire__statut_verification='verifie') |
             Q(
-                Q(prestataire__type_abonnement__in=['pro', 'prestige']) &
-                (Q(prestataire__date_expiration_abonnement__isnull=True) | Q(prestataire__date_expiration_abonnement__gt=now))
+                Q(prestataire__user__formule__in=['pro', 'entreprise']) &
+                (Q(prestataire__user__formule_expiration__isnull=True) | Q(prestataire__user__formule_expiration__gt=now))
             )
         ).select_related('prestataire__user').prefetch_related('prestataire__portfolio')
         # Filtre optionnel : ateliers d'un prestataire (évite de charger toute la liste)

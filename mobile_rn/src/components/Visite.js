@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Animated, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Animated, Modal, Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -144,18 +144,22 @@ export function VisiteProvider({ children }) {
 /** À placer en dernier enfant de la racine de l'application (voir App.js). */
 export function SurimpressionVisite() {
   const { etapes, index, rect, suivant, terminer } = useVisite();
-  const { height } = useWindowDimensions();
-  const [H, setH] = useState(0);
+  // Taille de l'écran entier (la fenêtre passe sous les barres système) : donnée explicitement, car
+  // sur Android le conteneur d'une fenêtre transparente peut mesurer 0 de haut — tout ce qui était
+  // placé depuis le bas (carte au-dessus de l'élément, voile du bas) devenait alors invisible.
+  const ecran = useWindowDimensions();
+  const { width, height } = Dimensions.get('screen');
+  const taille = { width: width || ecran.width, height: height || ecran.height };
   if (!etapes) return null;
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={terminer}>
-      <View style={styles.plein} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
+      <View style={[styles.plein, taille]}>
         <Surimpression
           etape={etapes[index]}
           numero={index + 1}
           total={etapes.length}
           rect={rect}
-          H={H || height}
+          H={taille.height}
           onSuivant={suivant}
           onPasser={terminer}
         />
@@ -169,6 +173,7 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
   const { t } = useLangue();
   const { width: L } = useWindowDimensions();
   const [apparition] = useState(() => new Animated.Value(1)); // valeur animée stable
+  const [hauteurCarte, setHauteurCarte] = useState(0);
 
   // Légère animation seulement quand la nouvelle position est connue (pas de retour au centre)
   useEffect(() => {
@@ -180,42 +185,41 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
   const trou = rect && !rect.enMouvement
     ? { x: Math.max(rect.x - MARGE, 0), y: Math.max(rect.y - MARGE, 0), w: rect.w + MARGE * 2, h: rect.h + MARGE * 2 }
     : null;
-  // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus.
-  // Pendant le défilement vers l'élément suivant, rect garde l'ancienne position : la carte reste là où elle était.
-  let positionCarte = { top: H * 0.3 };
+  // Carte sous l'élément s'il est dans la moitié haute, sinon au-dessus. Toujours placée par « top »
+  // (calculé avec la hauteur mesurée de la carte) : un passage de « top » à « bottom » la faisait
+  // disparaître sur Android. Pendant un défilement, rect garde l'ancienne position.
+  const hCarte = hauteurCarte || 260;
+  let positionCarte = { top: Math.max((H - hCarte) / 2, 20) };
   if (rect) {
     const y = Math.max(rect.y - MARGE, 0);
     const h = rect.h + MARGE * 2;
-    positionCarte = y + h / 2 < H / 2 ? { top: Math.min(y + h + 14, H - 250) } : { bottom: Math.max(H - y + 14, 20) };
+    positionCarte = y + h / 2 < H / 2
+      ? { top: Math.max(Math.min(y + h + 14, H - hCarte - 20), 20) }
+      : { top: Math.max(y - 14 - hCarte, 20) };
   }
   const dernier = numero === total;
-  // Quatre bandes sombres autour de l'élément présenté, et son anneau (géométrie mesurée)
+  // Quatre bandes sombres autour de l'élément présenté, et son anneau (géométrie mesurée).
+  // Uniquement top / left / width / height : « bottom » n'est pas appliqué dans cette fenêtre sur Android.
   const bandes = trou
     ? [
-        { top: 0, left: 0, right: 0, height: trou.y },
-        { top: trou.y + trou.h, left: 0, right: 0, bottom: 0 },
+        { top: 0, left: 0, width: L, height: trou.y },
+        { top: trou.y + trou.h, left: 0, width: L, height: Math.max(H - trou.y - trou.h, 0) },
         { top: trou.y, left: 0, width: trou.x, height: trou.h },
-        { top: trou.y, left: trou.x + trou.w, right: 0, height: trou.h },
+        { top: trou.y, left: trou.x + trou.w, width: Math.max(L - trou.x - trou.w, 0), height: trou.h },
       ]
-    : [];
+    : [{ top: 0, left: 0, width: L, height: H }];
   const anneau = trou ? { top: trou.y, left: trou.x, width: trou.w, height: trou.h } : null;
   const largeurCarte = Math.min(L - 32, 420);
   const placementCarte = { width: largeurCarte, left: (L - largeurCarte) / 2 };
   const avancement = { width: `${(numero / total) * 100}%` };
 
   return (
-    <View style={styles.racine} pointerEvents="box-none">
-      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-        {trou ? (
-          <>
-            {bandes.map((bande, i) => (
-              <View key={i} style={[styles.voile, styles.voileCouleur, bande]} />
-            ))}
-            <View pointerEvents="none" style={[styles.anneau, styles.anneauCouleur, anneau]} />
-          </>
-        ) : (
-          <View style={[StyleSheet.absoluteFill, styles.voileCouleur]} />
-        )}
+    <View style={[styles.racine, { width: L, height: H }]} pointerEvents="box-none">
+      <View style={[styles.racine, { width: L, height: H }]} pointerEvents="box-none">
+        {bandes.map((bande, i) => (
+          <View key={i} style={[styles.voile, styles.voileCouleur, bande]} />
+        ))}
+        {anneau && <View pointerEvents="none" style={[styles.anneau, styles.anneauCouleur, anneau]} />}
 
         <Animated.View
           style={[
@@ -226,6 +230,7 @@ function Surimpression({ etape, numero, total, rect, H, onSuivant, onPasser }) {
             { opacity: apparition, transform: [{ translateY: apparition.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
           ]}
           accessibilityViewIsModal
+          onLayout={(e) => setHauteurCarte(Math.round(e.nativeEvent.layout.height))}
         >
           <View style={styles.entete}>
             <Text style={[styles.etape, { color: theme.textSub }]}>
@@ -282,14 +287,14 @@ export function useCibleVisite(id, defiler) {
 }
 
 const styles = StyleSheet.create({
-  plein: { flex: 1 },
+  plein: { position: 'absolute', top: 0, left: 0 },
   voileCouleur: { backgroundColor: 'rgba(8, 15, 35, 0.72)' },
   anneauCouleur: { borderColor: '#ffffff' },
   etape: { fontSize: 12, fontWeight: '700' },
   avancement: { height: '100%', borderRadius: 2 },
   ecouter: { marginTop: 8 },
   passerTexte: { fontWeight: '700', fontSize: 15 },
-  racine: { ...StyleSheet.absoluteFillObject, zIndex: 100000, elevation: 100 },
+  racine: { position: 'absolute', top: 0, left: 0 },
   voile: { position: 'absolute' },
   anneau: { position: 'absolute', borderWidth: 2, borderRadius: 16 },
   carte: {

@@ -7,6 +7,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from service import offres
+from service.fidelite import rendre_credit_livraison, utiliser_credit_livraison
 from service.utils import fichier_media_valide, reference
 from service.utils_notifications import create_notification
 
@@ -30,6 +32,29 @@ def trier_par_distance(objets, pos, lat_de, lng_de):
         la, lo = lat_de(o), lng_de(o)
         o.distance = distance_km(pos[0], pos[1], la, lo) if la is not None and lo is not None else None
     return sorted(objets, key=lambda o: o.distance if o.distance is not None else 1e9)
+
+
+def cloturer_commande(commande):
+    """Commande remise au client : commission de la plateforme sur les produits, prélevée sur le
+    portefeuille de la boutique (le client paie la boutique en main propre). Une seule fois."""
+    if commande.commission:
+        return
+    proprietaire = commande.boutique.proprietaire
+    commande.commission = round(commande.total_produits * offres.taux_boutique(proprietaire))
+    Commande.objects.filter(pk=commande.pk).update(commission=commande.commission)
+    offres.prelever_commission(proprietaire, commande.commission)
+
+
+def cloturer_course(course):
+    """Course livrée : part de la plateforme prélevée sur le portefeuille du livreur ; le bon de
+    livraison du client (payé par la plateforme) lui est rendu sur ce même portefeuille."""
+    if course.commission or not course.livreur_id:
+        return
+    course.commission = round(course.prix * offres.COMMISSION_COURSE / 100)
+    Course.objects.filter(pk=course.pk).update(commission=course.commission)
+    net = course.commission - course.remise_fidelite
+    offres.crediter(course.livreur.compte, -net)
+    offres.crediter_plateforme(net)
 
 
 def image_valide(request, champ='photo'):
@@ -148,6 +173,11 @@ class ProduitViewSet(viewsets.ModelViewSet):
         boutique = Boutique.objects.filter(proprietaire=self.request.user, statut='active').first()
         if not boutique:
             raise PermissionDenied('Créez d’abord votre boutique.')
+        limite = offres.limite(self.request.user, 'max_produits')
+        if limite is not None and boutique.produits.count() >= limite:
+            nom = offres.regles(self.request.user)['nom']
+            raise ValidationError({'error': f'Votre formule {nom} permet {limite} produits. '
+                                            f'Passez à une formule supérieure pour en ajouter.'})
         image_valide(self.request)
         serializer.save(boutique=boutique)
 
@@ -219,7 +249,8 @@ class CommandeViewSet(viewsets.ModelViewSet):
                 adresse_livraison=str(d.get('adresse_livraison') or '')[:255] if mode == 'livraison' else '',
                 latitude=d.get('latitude') if mode == 'livraison' else None,
                 longitude=d.get('longitude') if mode == 'livraison' else None,
-                total_produits=total, frais_livraison=frais)
+                total_produits=total, frais_livraison=frais,
+                remise_livraison=utiliser_credit_livraison(request.user, frais))
             for l in a_creer:
                 l.commande = commande
             LigneCommande.objects.bulk_create(a_creer)
@@ -238,6 +269,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             commande = Commande.objects.select_for_update().get(pk=self._ma_commande_boutique(pk).pk)
             if commande.statut != 'en_attente':
                 return Response({'error': 'Commande déjà traitée.'}, status=400)
+            offres.verifier_portefeuille(request.user)
             for ligne in commande.lignes.select_related('produit'):
                 p = ligne.produit
                 if p and p.stock is not None:
@@ -256,6 +288,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Commande déjà traitée.'}, status=400)
         commande.statut = 'refusee'
         commande.save(update_fields=['statut', 'date_maj'])
+        rendre_credit_livraison(commande.client, commande.remise_livraison)
         create_notification(commande.client, f"Votre commande {reference('CMD', commande.pk)} n'a pas pu être acceptée par {commande.boutique.nom}.", 'reservation')
         return Response(CommandeSerializer(commande, context={'request': request}).data)
 
@@ -275,7 +308,8 @@ class CommandeViewSet(viewsets.ModelViewSet):
                     adresse_depart=b.adresse, latitude_depart=b.latitude, longitude_depart=b.longitude,
                     adresse_arrivee=commande.adresse_livraison or 'Adresse du client',
                     latitude_arrivee=commande.latitude, longitude_arrivee=commande.longitude,
-                    distance_km=round(km, 2), prix=commande.frais_livraison or prix_course(km))
+                    distance_km=round(km, 2), prix=commande.frais_livraison or prix_course(km),
+                    remise_fidelite=commande.remise_livraison)
                 commande.statut = 'en_livraison'
                 message = f"Votre commande {reference('CMD', commande.pk)} est prête : un livreur va la récupérer."
             else:
@@ -293,8 +327,10 @@ class CommandeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Commande non prête pour le retrait.'}, status=400)
         if str(request.data.get('code', '')).strip() != commande.code_retrait:
             return Response({'error': 'Code de retrait incorrect.'}, status=400)
-        commande.statut = 'terminee'
-        commande.save(update_fields=['statut', 'date_maj'])
+        with transaction.atomic():
+            commande.statut = 'terminee'
+            commande.save(update_fields=['statut', 'date_maj'])
+            cloturer_commande(commande)
         return Response(CommandeSerializer(commande, context={'request': request}).data)
 
     @action(detail=True, methods=['post'], url_path='remettre-livreur')
@@ -322,6 +358,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'La boutique a déjà traité cette commande : contactez-la.'}, status=400)
         commande.statut = 'annulee'
         commande.save(update_fields=['statut', 'date_maj'])
+        rendre_credit_livraison(commande.client, commande.remise_livraison)
         return Response(CommandeSerializer(commande, context={'request': request}).data)
 
 
@@ -449,8 +486,9 @@ class CourseViewSet(viewsets.ModelViewSet):
         km = distance_km(d['latitude_depart'], d['longitude_depart'], d['latitude_arrivee'], d['longitude_arrivee'])
         if km > distance_max_km():
             return Response({'error': f'Trajet trop long ({round(km)} km, maximum {distance_max_km()} km).'}, status=400)
+        remise = utiliser_credit_livraison(request.user, prix_course(km))
         course = Course.objects.create(
-            demandeur=request.user, type='course', description=description[:500],
+            demandeur=request.user, type='course', description=description[:500], remise_fidelite=remise,
             adresse_depart=str(d.get('adresse_depart') or 'Point de départ')[:255],
             latitude_depart=round(float(d['latitude_depart']), 6), longitude_depart=round(float(d['longitude_depart']), 6),
             adresse_arrivee=str(d.get('adresse_arrivee') or 'Point d’arrivée')[:255],
@@ -487,6 +525,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def accepter(self, request, pk=None):
         livreur = self._livreur_valide()
+        offres.verifier_portefeuille(request.user)
         with transaction.atomic():
             course = Course.objects.select_for_update().filter(pk=pk).first()
             if not course or course.statut != 'en_attente':
@@ -530,8 +569,10 @@ class CourseViewSet(viewsets.ModelViewSet):
                 return Response({'error': 'Code de livraison incorrect.'}, status=400)
             course.statut = 'livree'
             course.save(update_fields=['statut', 'date_maj'])
+            cloturer_course(course)
             if course.commande_id:
                 Commande.objects.filter(pk=course.commande_id).update(statut='terminee')
+                cloturer_commande(Commande.objects.select_related('boutique__proprietaire').get(pk=course.commande_id))
         return Response(CourseSerializer(course, context={'request': request}).data)
 
     @action(detail=True, methods=['post'])
@@ -544,4 +585,5 @@ class CourseViewSet(viewsets.ModelViewSet):
                 return Response({'error': 'Un livreur a déjà pris la course : contactez-le.'}, status=400)
             course.statut = 'annulee'
             course.save(update_fields=['statut', 'date_maj'])
+            rendre_credit_livraison(course.demandeur, course.remise_fidelite)
         return Response(CourseSerializer(course, context={'request': request}).data)

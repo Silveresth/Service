@@ -20,6 +20,24 @@ class Compte(AbstractUser):
     # Numéro confirmé par un code reçu par SMS (remis à False si le numéro change)
     telephone_verifie = models.BooleanField(default=False)
 
+    # ── Activités qui rapportent (artisan, boutique, livreur) : un seul portefeuille et une
+    #    seule formule par personne, quel que soit le mode (client / prestataire). Voir offres.py.
+    FORMULES = (('gratuit', 'Essentiel'), ('pro', 'Pro'), ('entreprise', 'Entreprise'))
+    solde = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                help_text="Portefeuille (FCFA) : gains Mobile Money moins commissions des ventes en espèces")
+    formule = models.CharField(max_length=12, choices=FORMULES, default='gratuit')
+    formule_expiration = models.DateTimeField(null=True, blank=True)
+
+    # Entreprise (gros travaux) : identité légale contrôlée par un administrateur
+    STATUTS_ENTREPRISE = (('aucun', 'Pas une entreprise'), ('en_cours', 'Dossier en cours'),
+                          ('verifiee', 'Entreprise vérifiée'), ('rejetee', 'Dossier refusé'))
+    entreprise_statut = models.CharField(max_length=10, choices=STATUTS_ENTREPRISE, default='aucun')
+    raison_sociale = models.CharField(max_length=150, blank=True, default='')
+    rccm = models.CharField(max_length=40, blank=True, default='', help_text='N° RCCM (registre du commerce)')
+    nif = models.CharField(max_length=30, blank=True, default='', help_text="N° d'identification fiscale (OTR)")
+    document_rccm = models.ImageField(upload_to=NomAleatoire('kyc/entreprises'), blank=True, null=True)
+    motif_rejet_entreprise = models.CharField(max_length=255, blank=True, default='')
+
     def save(self, *args, **kwargs):
         update_fields = kwargs.get('update_fields')
         if self.pk and (update_fields is None or 'telephone' in update_fields):
@@ -36,20 +54,11 @@ class Compte(AbstractUser):
 
 class Client(models.Model):
     user = models.OneToOneField(Compte, on_delete=models.CASCADE, related_name='client_profile')
-    type_abonnement = models.CharField(
-        max_length=20,
-        choices=(('gratuit', 'Gratuit'), ('drive', 'Drive')),
-        default='gratuit',
-        help_text="Type d'abonnement / pack du client"
-    )
-    date_expiration_abonnement = models.DateTimeField(
-        null=True,
-        blank=True,
-        help_text="Date d'expiration de l'abonnement du client"
-    )
     # Programme de fidélité (clients uniquement) : points dépensés en récompenses.
     # Les points gagnés sont recalculés à partir de l'activité réelle (service/fidelite.py).
     points_utilises = models.PositiveIntegerField(default=0)
+    # Bons de livraison gagnés avec les points (FCFA), déduits de la prochaine course / livraison
+    credit_livraison = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return f"Client: {self.user.username}"
@@ -60,7 +69,6 @@ class Prestataire(models.Model):
     numero_flooz = models.CharField(max_length=15, blank=True, default='', help_text="Numéro Flooz (ex: 97430290)")
     numero_mix = models.CharField(max_length=15, blank=True, default='', help_text="Numéro Mix by Yas (ex: 93354922)")
     photo = models.ImageField(upload_to='prestataires/', blank=True, null=True, help_text="Photo de profil du prestataire")
-    solde = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="Solde disponible pour retrait (FCFA)")
     code_promo_utilise = models.BooleanField(default=False, help_text="Indique si le code promo de fidélité à usage unique a été utilisé")
     STATUT_ACTIVITE_CHOICES = (
         ('disponible', 'Disponible'),
@@ -74,41 +82,28 @@ class Prestataire(models.Model):
         help_text="Statut d'activité en temps réel"
     )
     
-    TYPE_ABONNEMENT_CHOICES = (
-        ('gratuit', 'Gratuit'),
-        ('pro', 'Pro'),
-        ('prestige', 'Prestige'),
-    )
-    type_abonnement = models.CharField(
-        max_length=20,
-        choices=TYPE_ABONNEMENT_CHOICES,
-        default='gratuit',
-        help_text="Type d'abonnement du prestataire"
-    )
-    date_expiration_abonnement = models.DateTimeField(
-        null=True,
-        blank=True,
-        help_text="Date d'expiration de l'abonnement"
-    )
+    # Portefeuille et formule appartiennent au compte (Compte.solde / formule) : une même
+    # personne peut aussi tenir une boutique ou livrer. Noms conservés pour l'API.
+    @property
+    def solde(self):
+        return self.user.solde
 
-    # Mémorise le dernier abonnement payant réellement payé (et sa date
-    # d'expiration), indépendamment du plan actuellement sélectionné.
-    # Cela permet à un prestataire qui repasse temporairement en Gratuit
-    # de réactiver son abonnement Pro/Prestige plus tard SANS être facturé
-    # une seconde fois, tant que la période de 30 jours déjà payée n'est
-    # pas terminée.
-    abonnement_paye_type = models.CharField(
-        max_length=20,
-        choices=TYPE_ABONNEMENT_CHOICES,
-        default='gratuit',
-        help_text="Dernier abonnement payant payé et encore valide"
-    )
-    abonnement_paye_expiration = models.DateTimeField(
-        null=True,
-        blank=True,
-        help_text="Date d'expiration de l'abonnement payant mémorisé"
-    )
-    
+    @property
+    def type_abonnement(self):
+        return self.user.formule
+
+    @property
+    def date_expiration_abonnement(self):
+        return self.user.formule_expiration
+
+    @property
+    def abonnement_paye_type(self):
+        return self.user.formule
+
+    @property
+    def abonnement_paye_expiration(self):
+        return self.user.formule_expiration
+
     # Workshop / Profile fields for Mobile App compatibility
     type_lieu = models.CharField(max_length=50, default='Atelier')
     nom_atelier = models.CharField(max_length=200, blank=True, default='')
@@ -159,28 +154,6 @@ class Prestataire(models.Model):
 
     def __str__(self):
         return f"Prestataire: {self.user.username}"
-
-
-class AbonnementSouscription(models.Model):
-    """Mémorise, pour chaque forfait payant (Pro et Prestige), l'état payé du
-    prestataire de façon indépendante."""
-    prestataire = models.ForeignKey(
-        Prestataire, on_delete=models.CASCADE, related_name='souscriptions_abonnement'
-    )
-    type_abonnement = models.CharField(
-        max_length=20,
-        choices=(('pro', 'Pro'), ('prestige', 'Prestige')),
-    )
-    date_expiration = models.DateTimeField(
-        help_text="Date d'expiration de cette souscription payée"
-    )
-    date_paiement = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        unique_together = ('prestataire', 'type_abonnement')
-
-    def __str__(self):
-        return f"{self.prestataire} - {self.type_abonnement} (exp: {self.date_expiration})"
 
 
 class DemandeRetrait(models.Model):
@@ -315,6 +288,13 @@ class Paiement(models.Model):
         null=True,
         blank=True
     )
+
+    # Formule ou recharge du portefeuille : le compte qui paie (artisan, boutique, livreur)
+    compte = models.ForeignKey(
+        Compte, on_delete=models.CASCADE, related_name='paiements_compte', null=True, blank=True
+    )
+    # Formule Pro : 'mois' ou 'semaine'
+    duree = models.CharField(max_length=10, blank=True, default='')
 
     type_abonnement_vise = models.CharField(
         max_length=50,
@@ -609,6 +589,8 @@ class DemandeDevis(models.Model):
     lieu = models.CharField(max_length=300, blank=True, default='')
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    # Gros travaux (chantier, budget ≥ offres.SEUIL_GROS_TRAVAUX) : offres réservées aux formules Pro et Entreprise
+    gros_travaux = models.BooleanField(default=False)
     statut = models.CharField(max_length=12, choices=STATUTS, default='ouverte')
     expire_le = models.DateTimeField(default=expiration_devis)
     reservation = models.OneToOneField(Reservation, on_delete=models.SET_NULL, null=True, blank=True, related_name='demande_devis')

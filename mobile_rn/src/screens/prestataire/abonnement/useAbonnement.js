@@ -1,61 +1,65 @@
-/* Données et actions de l'abonnement prestataire (sans affichage) : plan actuel, solde,
-   activation (gratuite, réactivation, solde) ou paiement Mobile Money, recharge du solde. */
+/* Données et actions de « Ma formule » (sans affichage), pour tout compte qui vend ou livre :
+   offre du serveur, formule et portefeuille du compte, paiement (portefeuille ou Mobile Money),
+   recharge du portefeuille, dossier entreprise. */
 import { useCallback, useEffect, useState } from 'react';
 import api from '../../../api/axios';
 import { useNotification } from '../../../context/NotificationContext';
+import { erreurApi } from '../../../components/ui';
 import { tr } from '../../../i18n';
-import { PLAN_COST } from './constantes';
+import { NOM_PLAN } from './constantes';
 
 export default function useAbonnement() {
   const { showToast, showConfirm } = useNotification();
-  // Le plan, le solde et les abonnements déjà payés viennent de /prestataires/stats/
-  const [profil, setProfil] = useState(null);
-  const [chargement, setChargement] = useState(true);
-  const [choisi, setChoisi] = useState('pro'); // 'gratuit' | 'pro' | 'prestige'
+  const [offre, setOffre] = useState(null); // /offres/ : formules, commission des courses, seuils
+  const [etat, setEtat] = useState(null); // /formule/ : formule, portefeuille, entreprise
+  const [choisi, setChoisi] = useState('pro');
+  const [duree, setDuree] = useState('mois');
   const [envoi, setEnvoi] = useState(false);
-  const [paiementOuvert, setPaiementOuvert] = useState(false);
+  const [fenetre, setFenetre] = useState(null); // 'paiement' | 'recharge' | 'entreprise'
 
   const recharger = useCallback(
     () =>
-      api
-        .get('/prestataires/stats/')
-        .then((res) => {
-          setProfil(res.data);
-          return res.data;
+      Promise.all([api.get('/offres/'), api.get('/formule/')])
+        .then(([o, e]) => {
+          setOffre(o.data);
+          setEtat(e.data);
+          return e.data;
         })
-        .catch(() => null)
-        .finally(() => setChargement(false)),
-    []
+        .catch((err) => {
+          showToast(erreurApi(err), 'error');
+          return null;
+        }),
+    [showToast]
   );
 
   useEffect(() => {
-    recharger().then((p) => {
-      if (p?.type_abonnement === 'prestige') setChoisi('prestige');
+    recharger().then((e) => {
+      if (e && e.formule !== 'gratuit') setChoisi(e.formule);
     });
   }, [recharger]);
 
-  const actuel = profil?.type_abonnement || 'gratuit';
-  const solde = Number(profil?.solde || 0);
+  const actuel = etat?.formule || 'gratuit';
+  const solde = Number(etat?.solde || 0);
+  const formule = offre?.formules.find((f) => f.code === choisi);
+  // La formule Entreprise n'existe qu'au mois
+  const dureeEffective = formule?.prix?.[duree] ? duree : 'mois';
+  const prix = formule?.prix?.[dureeEffective] || 0;
+  const entrepriseVerifiee = etat?.entreprise_statut === 'verifiee';
 
-  // Plan déjà payé et encore valide → réactivation sans frais
-  const reactivationGratuite = (plan) => {
-    if (plan === 'gratuit') return false;
-    const exp = profil?.abonnements_payes?.[plan];
-    return !!exp && new Date(exp) > new Date();
+  const choisir = (code) => {
+    setChoisi(code);
+    const f = offre?.formules.find((x) => x.code === code);
+    if (f?.reserve_entreprises && !entrepriseVerifiee) setFenetre('entreprise');
   };
 
-  // Gratuit, réactivation gratuite ou paiement par le solde
-  const activerSansMobileMoney = async (plan) => {
+  const payerAvecPortefeuille = async () => {
     setEnvoi(true);
     try {
-      await api.post('/prestataires/souscrire_abonnement/', { plan });
-      await recharger();
-      let message = tr('Abonnement {0} activé avec succès !', [plan.toUpperCase()]);
-      if (plan === 'gratuit') message = tr('Repassé sur la formule Gratuite.');
-      else if (reactivationGratuite(plan)) message = tr('Abonnement {0} réactivé sans frais !', [plan.toUpperCase()]);
-      showToast(message, 'success');
+      const r = await api.post('/formule/souscrire/', { formule: choisi, duree: dureeEffective });
+      setEtat(r.data);
+      showToast(tr('Formule {0} activée !', [tr(NOM_PLAN[choisi])]), 'success');
     } catch (err) {
-      showToast(err.response?.data?.error || tr('Erreur de communication avec le serveur.'), 'error');
+      showToast(erreurApi(err), 'error');
     } finally {
       setEnvoi(false);
     }
@@ -67,26 +71,23 @@ export default function useAbonnement() {
       return;
     }
     if (choisi === 'gratuit') {
+      const fin = etat?.formule_expiration ? new Date(etat.formule_expiration).toLocaleDateString('fr-FR') : '';
+      showToast(tr('Votre formule reste active jusqu’au {0}, puis repasse en Essentiel.', [fin]), 'info');
+      return;
+    }
+    if (formule?.reserve_entreprises && !entrepriseVerifiee) {
+      setFenetre('entreprise');
+      return;
+    }
+    if (solde >= prix) {
       const ok = await showConfirm(
-        tr('Repasser en Gratuit ? Vous pourrez réactiver sans frais votre formule payante tant qu’elle reste valide.'),
-        tr('Formule Gratuite')
+        tr('Payer {0} FCFA avec votre portefeuille ({1} FCFA) ?', [prix.toLocaleString('fr-FR'), solde.toLocaleString('fr-FR')]),
+        tr('Formule {0}', [tr(NOM_PLAN[choisi])])
       );
-      if (ok) activerSansMobileMoney('gratuit');
+      if (ok) payerAvecPortefeuille();
       return;
     }
-    if (reactivationGratuite(choisi)) {
-      activerSansMobileMoney(choisi);
-      return;
-    }
-    if (solde >= PLAN_COST[choisi]) {
-      const ok = await showConfirm(
-        tr('Payer {0} FCFA avec votre solde ({1} FCFA) ?', [PLAN_COST[choisi].toLocaleString('fr-FR'), solde.toLocaleString('fr-FR')]),
-        tr('Activer {0}', [choisi.toUpperCase()])
-      );
-      if (ok) activerSansMobileMoney(choisi);
-      return;
-    }
-    setPaiementOuvert(true);
+    setFenetre('paiement');
   };
 
   /** Paiement Mobile Money de la formule choisie. Renvoie true si la demande est partie. */
@@ -97,23 +98,25 @@ export default function useAbonnement() {
     }
     setEnvoi(true);
     try {
-      const res = await api.post('/paiement/abonnement/initier/', { plan: choisi, phone_number: telephone.trim(), network: reseau });
-      if (res.data?.already_paid || res.data?.type_abonnement) {
+      const r = await api.post('/paiement/abonnement/initier/', {
+        formule: choisi, duree: dureeEffective, phone_number: telephone.trim(), network: reseau,
+      });
+      if (r.data?.simulation) {
         await recharger();
-        showToast(res.data.message || tr('Abonnement {0} activé !', [choisi.toUpperCase()]), 'success');
+        showToast(tr('Formule {0} activée !', [tr(NOM_PLAN[choisi])]), 'success');
       } else {
         showToast(tr('Paiement Mobile Money initié. Validez la demande sur votre téléphone.'), 'success');
       }
       return true;
     } catch (err) {
-      showToast(err.response?.data?.error || tr('Erreur de paiement.'), 'error');
+      showToast(erreurApi(err), 'error');
       return false;
     } finally {
       setEnvoi(false);
     }
   };
 
-  /** Recharge du solde. Renvoie true si la demande est partie. */
+  /** Recharge du portefeuille. Renvoie true si la demande est partie. */
   const rechargerSolde = async (saisie, telephone, reseau) => {
     const montant = parseInt(saisie, 10);
     if (!montant || montant <= 0) {
@@ -126,35 +129,50 @@ export default function useAbonnement() {
     }
     setEnvoi(true);
     try {
-      const res = await api.post('/paiement/recharge/initier/', { montant, phone_number: telephone.trim(), network: reseau });
-      if (res.data?.simulation) {
+      const r = await api.post('/paiement/recharge/initier/', { montant, phone_number: telephone.trim(), network: reseau });
+      if (r.data?.simulation) {
         await recharger();
-        showToast(tr('Votre compte a été rechargé de {0} FCFA !', [montant.toLocaleString('fr-FR')]), 'success');
+        showToast(tr('Votre portefeuille a été rechargé de {0} FCFA !', [montant.toLocaleString('fr-FR')]), 'success');
       } else {
         showToast(tr('Recharge initiée. Veuillez valider le paiement.'), 'success');
       }
       return true;
     } catch (err) {
-      showToast(err.response?.data?.error || tr('Erreur.'), 'error');
+      showToast(erreurApi(err), 'error');
       return false;
     } finally {
       setEnvoi(false);
     }
   };
 
-  // Libellé du bouton principal selon la formule choisie
-  let libelleAction = tr('Activer avec T-Money / Flooz');
-  if (choisi === actuel) libelleAction = tr('Formule actuelle');
-  else if (choisi === 'gratuit') libelleAction = tr('Repasser en Gratuit');
-  else if (reactivationGratuite(choisi)) libelleAction = tr('Réactiver sans frais');
-  else if (solde >= PLAN_COST[choisi]) libelleAction = tr('Payer avec mon solde ({0} F)', [PLAN_COST[choisi].toLocaleString('fr-FR')]);
+  /** Dossier entreprise (formulaire multipart). Renvoie true s'il est envoyé. */
+  const envoyerEntreprise = async (donnees) => {
+    setEnvoi(true);
+    try {
+      const r = await api.post('/formule/entreprise/', donnees, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setEtat(r.data);
+      showToast(tr('Dossier envoyé : un administrateur vérifie votre entreprise.'), 'success');
+      return true;
+    } catch (err) {
+      showToast(erreurApi(err), 'error');
+      return false;
+    } finally {
+      setEnvoi(false);
+    }
+  };
 
-  // Paiement direct Mobile Money proposé même quand le solde suffit
-  const mobileMoneyPossible = ['pro', 'prestige'].includes(choisi) && choisi !== actuel && !reactivationGratuite(choisi) && solde >= PLAN_COST[choisi];
+  let libelleAction = tr('Payer {0} FCFA par Mobile Money', [prix.toLocaleString('fr-FR')]);
+  if (choisi === actuel) libelleAction = tr('Formule actuelle');
+  else if (choisi === 'gratuit') libelleAction = tr('Formule gratuite');
+  else if (formule?.reserve_entreprises && !entrepriseVerifiee) libelleAction = tr('Vérifier mon entreprise');
+  else if (solde >= prix) libelleAction = tr('Payer avec mon portefeuille ({0} F)', [prix.toLocaleString('fr-FR')]);
+
+  const mobileMoneyPossible = choisi !== 'gratuit' && choisi !== actuel && solde >= prix &&
+    !(formule?.reserve_entreprises && !entrepriseVerifiee);
 
   return {
-    profil, chargement, actuel, solde, choisi, setChoisi, envoi,
-    reactivationGratuite, souscrire, libelleAction, mobileMoneyPossible,
-    paiementOuvert, setPaiementOuvert, payerMobileMoney, rechargerSolde,
+    chargement: !offre || !etat, offre, etat, actuel, solde, choisi, choisir, formule,
+    duree: dureeEffective, setDuree, prix, envoi, fenetre, setFenetre,
+    souscrire, libelleAction, mobileMoneyPossible, payerMobileMoney, rechargerSolde, envoyerEntreprise,
   };
 }

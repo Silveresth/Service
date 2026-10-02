@@ -24,7 +24,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 
-from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription, FCMDevice, Signalement, Favori
+from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, FCMDevice, Signalement, Favori
 from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -34,9 +34,6 @@ from ..serializers import (
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
 from .helpers import (
     expirer_abonnement_si_necessaire,
-    expirer_abonnement_client_si_necessaire,
-    get_souscription_valide,
-    enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
     ChatbotRateThrottle
@@ -238,8 +235,12 @@ def chatbot_view(request):
             "- PAIEMENTS ET SÉQUESTRE : Les paiements s'effectuent par T-Money ou Flooz. L'argent est bloqué en séquestre et n'est versé au prestataire que lorsque le client valide la fin des travaux. En cas de désaccord, un admin intervient pour arbitrer.\n"
             "- DEVENIR PRESTATAIRE : Créer un compte via l'Espace Pro, ajouter ses services et tarifs, et passer la vérification KYC.\n"
             "- KYC / VÉRIFICATION : Validation biométrique via Smile Identity (photo CNI/Passeport + selfie vidéo liveness check) pour éviter les arnaques.\n"
-            "- PROGRAMME FIDÉLITÉ : Chaque commande rapporte des points de fidélité convertibles en remises.\n"
-            "- ABONNEMENTS PRO : Les artisans choisissent des formules (Standard, Pro, Prestige) pour augmenter leur visibilité, créer des ateliers sur la carte des ateliers, etc.\n"
+            "- GRATUIT POUR LES CLIENTS : réserver, commander et demander une course sont gratuits et sans limite.\n"
+            "- PROGRAMME FIDÉLITÉ : les prestations, avis, commandes et courses rapportent des points, échangeables contre des bons de livraison.\n"
+            "- FORMULES (artisans, boutiques) : Essentiel gratuite (commission 10 % sur les prestations, 6 % sur les ventes), "
+            "Pro à 3 000 F/mois ou 1 000 F/semaine (8 % et 4 %, plus de services et de produits, gros travaux), "
+            "Entreprise à 20 000 F/mois pour les sociétés vérifiées (RCCM et NIF, 5 % et 3 %, gros travaux). "
+            "Les livreurs gardent 85 % de chaque course. Un client peut aussi ouvrir sa boutique ou devenir livreur.\n"
             "- DEMANDE DE DEVIS : Le client décrit son besoin (photos possibles), plusieurs artisans proposent un prix, il choisit la meilleure offre.\n"
             "- BOUTIQUE : Onglet [Boutique](/boutique) : produits de toutes sortes vendus par des boutiques proches (matériel, outils, téléphonie, alimentation…). "
             "Commande avec retrait en boutique (code de retrait) ou livraison par un livreur. Tout utilisateur peut ouvrir sa boutique depuis son profil (« Ma boutique »).\n"
@@ -458,17 +459,18 @@ def chatbot_view(request):
                     "- **Escrow / Séquestre** : Vos fonds sont bloqués et ne sont versés à l'artisan que lorsque vous confirmez la réussite de la prestation.\n"
                     "- **Résolution des litiges** : En cas de problème, le support administrateur arbitre de manière impartiale."
                 )
-            elif any(w in user_msg_norm for w in ["abonnement", "prestige", "pro", "premium", "formule"]):
+            elif any(w in user_msg_norm for w in ["abonnement", "entreprise", "premium", "formule", "commission"]):
                 small_talk_reply = (
-                    "Les artisans sur Service Market Togo ont accès à trois formules d'abonnement :\n"
-                    "- **Standard** : Fonctionnalités de base.\n"
-                    "- **Pro** : Visibilité accrue dans les résultats et frais de commission réduits.\n"
-                    "- **Prestige** : Positionnement en tête de liste, badge premium, et possibilité d'organiser des ateliers géolocalisés sur la carte."
+                    "Pour les clients, tout est **gratuit et sans limite**. Pour ceux qui vendent :\n"
+                    "- **Essentiel** (gratuit) : 10 % de commission sur les prestations, 6 % sur les ventes en boutique.\n"
+                    "- **Pro** (3 000 F/mois ou 1 000 F/semaine) : 8 % et 4 %, plus de services et de produits, accès aux gros travaux.\n"
+                    "- **Entreprise** (20 000 F/mois, sociétés vérifiées) : 5 % et 3 %, sans limite.\n"
+                    "Les livreurs gardent 85 % de chaque course."
                 )
             elif any(w in user_msg_norm for w in ["point", "points", "fidelite", "remise", "reduction", "bonus"]):
                 small_talk_reply = (
-                    "Chaque commande effectuée sur Service Market vous rapporte des **points de fidélité** !\n"
-                    "Ces points s'accumulent sur votre compte et peuvent être convertis en remises immédiates pour vos prochaines prestations."
+                    "Chaque prestation terminée, avis, commande ou course livrée vous rapporte des **points de fidélité**.\n"
+                    "Échangez-les dans « Mes récompenses » contre des **bons de livraison**, déduits automatiquement de vos prochaines livraisons."
                 )
 
             # Synonymes des catégories courantes au Togo

@@ -30,7 +30,6 @@ import SecteursScreen from '../screens/client/SecteursScreen';
 import AteliersScreen from '../screens/client/AteliersScreen';
 import ReservationsScreen from '../screens/client/ReservationsScreen';
 import EvaluerScreen from '../screens/client/EvaluerScreen';
-import AbonnementClientScreen from '../screens/client/AbonnementClientScreen';
 import FideliteScreen from '../screens/client/FideliteScreen';
 
 // Prestataire Screens
@@ -234,7 +233,6 @@ export default function RootNavigator() {
         <Stack.Screen name="Ateliers" component={AteliersScreen} />
         <Stack.Screen name="Reservations" component={ReservationsScreen} />
         <Stack.Screen name="Evaluer" component={EvaluerScreen} />
-        <Stack.Screen name="AbonnementClient" component={AbonnementClientScreen} />
         <Stack.Screen name="Fidelite" component={FideliteScreen} />
 
         {/* Prestataire Flow */}

@@ -4,7 +4,7 @@ Les points GAGNÉS sont recalculés à partir de l'activité réelle du client (
 falsifier côté application) ; les points DÉPENSÉS sont mémorisés sur le client.
 Solde = gagnés − dépensés. Les récompenses s'échangent contre des points.
 """
-from django.db.models import Count
+from django.db.models import Count, F
 
 from .models import Client, Reservation
 
@@ -18,23 +18,23 @@ POINTS_COURSE = 5            # course livrée
 COMMENT_GAGNER = [
     {'action': 'Réservation terminée', 'points': POINTS_RESERVATION},
     {'action': 'Avis laissé après une prestation', 'points': POINTS_AVIS},
-    {'action': 'Commande de matériaux terminée', 'points': POINTS_COMMANDE},
+    {'action': 'Commande en boutique terminée', 'points': POINTS_COMMANDE},
     {'action': 'Course livrée par un zémidjan', 'points': POINTS_COURSE},
 ]
 
-# Récompenses disponibles (reduction : % sur la Formule Plus)
+# Récompenses disponibles : bons de livraison payés par la plateforme, déduits
+# automatiquement de la prochaine course ou livraison de commande (Client.credit_livraison).
 RECOMPENSES = [
-    {'code': 'plus_20', 'titre': '-20 % sur la Formule Plus', 'cout': 50, 'reduction': 20},
-    {'code': 'plus_50', 'titre': '-50 % sur la Formule Plus', 'cout': 100, 'reduction': 50},
-    {'code': 'plus_offerte', 'titre': 'Formule Plus offerte pendant 30 jours', 'cout': 180, 'reduction': 100},
+    {'code': 'livraison_500', 'titre': '500 F de réduction sur une livraison', 'cout': 40, 'credit': 500},
+    {'code': 'livraison_1000', 'titre': '1 000 F de réduction sur une livraison', 'cout': 75, 'credit': 1000},
+    {'code': 'livraison_2500', 'titre': '2 500 F de bons de livraison', 'cout': 170, 'credit': 2500},
 ]
 RECOMPENSES_PAR_CODE = {r['code']: r for r in RECOMPENSES}
 
 # Prochainement (affichées comme « bientôt » dans l'application)
 A_VENIR = [
-    'Livraison offerte sur une commande de matériaux',
     'Déplacement de l’artisan offert',
-    'Réduction sur un devis en photos',
+    'Réduction sur une prestation payée par Mobile Money',
 ]
 
 NIVEAUX = [  # (points gagnés minimum, code, libellé, couleur)
@@ -89,9 +89,42 @@ def resume(client):
         'next_level_points': suivant[0] if suivant else None,
         'progress_pct': min(100, round(gagnes * 100 / suivant[0])) if suivant else 100,
         'recompenses': [{**r, 'disponible': solde >= r['cout']} for r in RECOMPENSES],
+        'credit_livraison': client.credit_livraison,
         'a_venir': A_VENIR,
         'comment_gagner': COMMENT_GAGNER,
     }
+
+
+def echanger(client, code):
+    """Échange des points contre une récompense ; False si le solde ne suffit pas."""
+    r = RECOMPENSES_PAR_CODE.get(code)
+    if not r or not depenser(client, r['cout']):
+        return False
+    from .models import Client
+    Client.objects.filter(pk=client.pk).update(credit_livraison=F('credit_livraison') + r['credit'])
+    client.refresh_from_db(fields=['credit_livraison'])
+    return True
+
+
+def utiliser_credit_livraison(compte, prix):
+    """Part du prix d'une livraison couverte par les bons du client (et décomptée)."""
+    from django.db import transaction
+    from .models import Client
+    with transaction.atomic():
+        c = Client.objects.select_for_update().filter(user=compte).first()
+        if not c or not c.credit_livraison or prix <= 0:
+            return 0
+        remise = min(c.credit_livraison, prix)
+        c.credit_livraison -= remise
+        c.save(update_fields=['credit_livraison'])
+    return remise
+
+
+def rendre_credit_livraison(compte, montant):
+    """Commande ou course annulée : le bon de livraison utilisé est rendu au client."""
+    from .models import Client
+    if montant > 0:
+        Client.objects.filter(user=compte).update(credit_livraison=F('credit_livraison') + montant)
 
 
 def depenser(client, cout):

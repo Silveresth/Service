@@ -23,27 +23,22 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from ..models import Client, Prestataire, Reservation, Paiement, DemandeRetrait
+from ..models import Client, Compte, Prestataire, Reservation, Paiement, DemandeRetrait
+from .. import offres
 from ..serializers import DemandeRetraitSerializer, PaiementSerializer
 from ..utils import (
     normaliser_telephone_togo, normaliser_reseau, valider_montant_fcfa, paiements_simules,
     secret_egal, verifier_statut_paygate, demander_paiement_paygate,
 )
 from ..utils_notifications import create_notification
-from .helpers import (
-    expirer_abonnement_si_necessaire, get_souscription_valide,
-    enregistrer_paiement_abonnement, PaiementRateThrottle,
-)
+from .helpers import PaiementRateThrottle
 
 logger = logging.getLogger(__name__)
 
-COUT_ABONNEMENT = {'pro': 5000, 'prestige': 15000}
-COUT_PACK_DRIVE = 1500
-
 
 def _taux_commission(prestataire):
-    """Commission plateforme selon l'abonnement : Gratuit 10 %, Pro 3 %, Prestige 0 %."""
-    return {'pro': 0.03, 'prestige': 0.0}.get(prestataire.type_abonnement, 0.10)
+    """Commission de la plateforme sur une prestation, selon la formule du compte (offres.py)."""
+    return offres.taux_services(prestataire.user)
 
 
 def _valider_coordonnees_paiement(request):
@@ -65,7 +60,7 @@ def appliquer_confirmation_paiement(paiement_id):
     with transaction.atomic():
         paiement = Paiement.objects.select_for_update().select_related(
             'reservation__client__user', 'reservation__service__prestataire__user',
-            'prestataire__user', 'client__user',
+            'prestataire__user', 'client__user', 'compte',
         ).get(pk=paiement_id)
         if paiement.statut == 'confirme':
             return paiement
@@ -88,31 +83,21 @@ def appliquer_confirmation_paiement(paiement_id):
                 reservation.service.prestataire.user,
                 f"Le client a payé pour '{reservation.service.nom}'. Les fonds sont sécurisés en séquestre.",
                 'paiement'))
-        elif paiement.prestataire_id:
-            prestataire = Prestataire.objects.select_for_update().get(pk=paiement.prestataire_id)
+        elif paiement.compte_id or paiement.prestataire_id:
+            # Recharge du portefeuille ou formule : toujours au niveau du compte
+            compte = Compte.objects.select_for_update().get(
+                pk=paiement.compte_id or paiement.prestataire.user_id)
             if paiement.type_abonnement_vise == 'recharge':
-                Prestataire.objects.filter(pk=prestataire.pk).update(solde=F('solde') + paiement.montant_total)
+                offres.crediter(compte, paiement.montant_total)
                 montant = int(paiement.montant_total)
                 transaction.on_commit(lambda: create_notification(
-                    prestataire.user, f"Votre solde a été rechargé de {montant:,} FCFA via Mobile Money.", 'paiement'))
-            else:
-                plan = paiement.type_abonnement_vise
-                enregistrer_paiement_abonnement(prestataire, plan, timezone.now() + timezone.timedelta(days=30))
+                    compte, f"Votre portefeuille a été rechargé de {montant:,} FCFA via Mobile Money.", 'paiement'))
+            elif paiement.type_abonnement_vise in offres.FORMULES:
+                formule = paiement.type_abonnement_vise
+                fin = offres.activer_formule(compte, formule, paiement.duree or 'mois')
+                nom = offres.FORMULES[formule]['nom']
                 transaction.on_commit(lambda: create_notification(
-                    prestataire.user, f"Votre abonnement {plan.upper()} est activé pour 30 jours.", 'paiement'))
-        elif paiement.client_id:
-            client = paiement.client
-            if paiement.recompense:
-                # Points de fidélité décomptés une fois le paiement réduit confirmé
-                from ..fidelite import RECOMPENSES_PAR_CODE, depenser
-                recompense = RECOMPENSES_PAR_CODE.get(paiement.recompense)
-                if recompense and not depenser(client, recompense['cout']):
-                    logger.warning('Points insuffisants à la confirmation du paiement %s', paiement.pk)
-            client.type_abonnement = 'drive'
-            client.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=30)
-            client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-            transaction.on_commit(lambda: create_notification(
-                client.user, "Votre Formule Plus est activée pour 30 jours.", 'paiement'))
+                    compte, f"Votre formule {nom} est active jusqu’au {fin.strftime('%d/%m/%Y')}.", 'paiement'))
         return paiement
 
 
@@ -171,10 +156,10 @@ class DemandeRetraitViewSet(viewsets.ModelViewSet):
             # En simulation, le solde peut contenir de l'argent fictif :
             # aucun décaissement réel ne doit être possible.
             raise ValidationError({"error": "Les retraits sont désactivés en mode test (paiements simulés)."})
-        prestataire_actuel = Prestataire.objects.filter(user=self.request.user).only('solde').first()
-        if not prestataire_actuel:
+        if not Prestataire.objects.filter(user=self.request.user).exists():
             raise PermissionDenied("Seuls les prestataires peuvent demander un retrait.")
-        if prestataire_actuel.solde < serializer.validated_data['montant']:
+        self.request.user.refresh_from_db(fields=['solde'])
+        if self.request.user.solde < serializer.validated_data['montant']:
             raise ValidationError({"error": "Solde insuffisant pour ce retrait."})
         # Double authentification : code à usage unique reçu par SMS / email
         from ..otp import verifier_code, ErreurCode
@@ -184,11 +169,12 @@ class DemandeRetraitViewSet(viewsets.ModelViewSet):
             raise ValidationError({"error": str(e), "code_requis": True})
         try:
             with transaction.atomic():
-                prestataire = Prestataire.objects.select_for_update().get(user=self.request.user)
+                compte = Compte.objects.select_for_update().get(pk=self.request.user.pk)
+                prestataire = Prestataire.objects.get(user=compte)
                 montant = serializer.validated_data['montant']
-                if prestataire.solde < montant:
+                if compte.solde < montant:
                     raise ValidationError({"error": "Solde insuffisant pour ce retrait."})
-                Prestataire.objects.filter(pk=prestataire.pk).update(solde=F('solde') - montant)
+                Compte.objects.filter(pk=compte.pk).update(solde=F('solde') - montant)
                 serializer.save(prestataire=prestataire)
         except Prestataire.DoesNotExist:
             raise PermissionDenied("Seuls les prestataires peuvent demander un retrait.")
@@ -224,7 +210,7 @@ class DemandeRetraitViewSet(viewsets.ModelViewSet):
             retrait.notes_admin = str(request.data.get('notes_admin', "Refusé par l'admin."))[:500]
             retrait.save()
             # Le montant débité est rendu au prestataire
-            Prestataire.objects.filter(pk=retrait.prestataire_id).update(solde=F('solde') + retrait.montant)
+            Compte.objects.filter(pk=retrait.prestataire.user_id).update(solde=F('solde') + retrait.montant)
             transaction.on_commit(lambda: create_notification(
                 retrait.prestataire.user,
                 f"Votre retrait de {retrait.montant} FCFA a été rejeté (montant recrédité). Motif : {retrait.notes_admin}",
@@ -265,8 +251,7 @@ def initier_paiement(request):
         total = valider_montant_fcfa(reservation.montant)
         if total is None:
             return Response({"error": "Montant de la réservation invalide."}, status=400)
-        prestataire = expirer_abonnement_si_necessaire(reservation.service.prestataire)
-        frais = round(total * _taux_commission(prestataire))
+        frais = round(total * _taux_commission(reservation.service.prestataire))
 
         paiement, _ = _creer_paiement_en_attente(
             reservation=reservation, methode=reseau.lower(), montant_total=total,
@@ -289,50 +274,44 @@ def initier_paiement(request):
                      "message": "Validez le paiement sur votre téléphone."})
 
 
-# ── Abonnement prestataire par Mobile Money ─────────────────────────────────
+# ── Formule (Pro / Entreprise) par Mobile Money ─────────────────────────────
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([PaiementRateThrottle])
 def initier_paiement_abonnement(request):
-    plan = request.data.get('plan')
-    if plan not in COUT_ABONNEMENT:
-        return Response({"error": "Plan invalide. Choisissez 'pro' ou 'prestige'."}, status=400)
+    """Formule payée par Mobile Money, pour tout compte qui vend (artisan, boutique).
+    Corps : formule ('pro' | 'entreprise'), duree ('mois' | 'semaine'), phone_number, network.
+    L'ancien champ « plan » est accepté pour les anciennes versions de l'application."""
+    compte = request.user
+    formule = request.data.get('formule') or request.data.get('plan')
+    duree = request.data.get('duree') or 'mois'
+    cout = offres.prix_formule(formule, duree)
+    if cout is None:
+        return Response({"error": "Formule ou durée invalide."}, status=400)
+    refus = offres.peut_souscrire(compte, formule)
+    if refus:
+        return Response({"error": refus}, status=400)
     telephone, reseau, erreur = _valider_coordonnees_paiement(request)
     if erreur:
         return erreur
+    if Paiement.objects.filter(compte=compte, type_abonnement_vise=formule, statut='pending').exists():
+        return Response({"error": "Un paiement pour cette formule est déjà en cours."}, status=400)
 
-    prestataire = Prestataire.objects.filter(user=request.user).first()
-    if not prestataire:
-        return Response({"error": "Vous devez être prestataire pour souscrire à un abonnement."}, status=403)
-    prestataire = expirer_abonnement_si_necessaire(prestataire)
-
-    # Abonnement déjà payé et valide : réactivation sans nouveau paiement
-    souscription = get_souscription_valide(prestataire, plan)
-    if souscription:
-        prestataire.type_abonnement = plan
-        prestataire.date_expiration_abonnement = souscription.date_expiration
-        prestataire.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-        return Response({"already_paid": True, "message": f"Abonnement {plan.upper()} déjà payé : réactivé sans frais.",
-                         "type_abonnement": plan, "date_expiration_abonnement": souscription.date_expiration})
-
-    if Paiement.objects.filter(prestataire=prestataire, type_abonnement_vise=plan, statut='pending').exists():
-        return Response({"error": "Un paiement pour cet abonnement est déjà en cours."}, status=400)
-
-    cout = COUT_ABONNEMENT[plan]
     identifier = f"SUB{uuid.uuid4().hex[:16].upper()}"
     paiement, _ = _creer_paiement_en_attente(
-        prestataire=prestataire, type_abonnement_vise=plan, montant_total=cout, montant_prestataire=0,
+        compte=compte, prestataire=Prestataire.objects.filter(user=compte).first(),
+        type_abonnement_vise=formule, duree=duree, montant_total=cout, montant_prestataire=0,
         montant_frais=cout, telephone=telephone, methode=reseau.lower(), transaction_ref=identifier,
     )
 
     if paiements_simules():
         appliquer_confirmation_paiement(paiement.pk)
-        prestataire.refresh_from_db()
-        return Response({"identifier": identifier, "simulation": True, "message": "Paiement simulé — abonnement activé.",
-                         "type_abonnement": prestataire.type_abonnement,
-                         "date_expiration_abonnement": prestataire.date_expiration_abonnement})
+        compte.refresh_from_db()
+        return Response({"identifier": identifier, "simulation": True, "message": "Paiement simulé — formule activée.",
+                         **offres.etat_compte(compte)})
 
-    data, message = demander_paiement_paygate(telephone, cout, reseau, identifier, f"Abonnement {plan.upper()}")
+    data, message = demander_paiement_paygate(telephone, cout, reseau, identifier,
+                                             f"Formule {offres.FORMULES[formule]['nom']}")
     if not data:
         Paiement.objects.filter(pk=paiement.pk).update(statut='echoue')
         return Response({"error": message}, status=400)
@@ -340,7 +319,7 @@ def initier_paiement_abonnement(request):
     return Response({"identifier": identifier, "statut": "pending", "message": "Validez le paiement sur votre téléphone."})
 
 
-# ── Recharge du solde prestataire ───────────────────────────────────────────
+# ── Recharge du portefeuille (tout compte) ──────────────────────────────────
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([PaiementRateThrottle])
@@ -352,24 +331,22 @@ def initier_recharge_solde(request):
     if erreur:
         return erreur
 
-    prestataire = Prestataire.objects.filter(user=request.user).first()
-    if not prestataire:
-        return Response({"error": "Vous devez être prestataire pour recharger votre solde."}, status=403)
-
+    compte = request.user
     identifier = f"RCG{uuid.uuid4().hex[:16].upper()}"
     paiement, _ = _creer_paiement_en_attente(
-        prestataire=prestataire, type_abonnement_vise='recharge', montant_total=montant,
+        compte=compte, prestataire=Prestataire.objects.filter(user=compte).first(),
+        type_abonnement_vise='recharge', montant_total=montant,
         montant_prestataire=montant, montant_frais=0, telephone=telephone,
         methode=reseau.lower(), transaction_ref=identifier,
     )
 
     if paiements_simules():
         appliquer_confirmation_paiement(paiement.pk)
-        prestataire.refresh_from_db()
+        compte.refresh_from_db(fields=['solde'])
         return Response({"identifier": identifier, "simulation": True, "message": "Recharge simulée.",
-                         "solde": float(prestataire.solde)})
+                         "solde": float(compte.solde)})
 
-    data, message = demander_paiement_paygate(telephone, montant, reseau, identifier, "Recharge solde prestataire")
+    data, message = demander_paiement_paygate(telephone, montant, reseau, identifier, "Recharge du portefeuille")
     if not data:
         Paiement.objects.filter(pk=paiement.pk).update(statut='echoue')
         return Response({"error": message}, status=400)
@@ -422,7 +399,8 @@ def verifier_paiement(request):
     user = request.user
     qs = Paiement.objects.filter(transaction_ref=identifier)
     if not user.is_staff:
-        qs = qs.filter(Q(reservation__client__user=user) | Q(prestataire__user=user) | Q(client__user=user))
+        qs = qs.filter(Q(reservation__client__user=user) | Q(prestataire__user=user) | Q(client__user=user)
+                       | Q(compte=user))
     paiement = qs.first()
     if not paiement:
         return Response({"error": "Paiement introuvable"}, status=404)
@@ -439,10 +417,10 @@ class PaiementViewSet(viewsets.ReadOnlyModelViewSet):
             return Paiement.objects.all().order_by('-date_paiement')
         if user.type_compte == 'prestataire':
             return Paiement.objects.filter(
-                Q(prestataire__user=user) | Q(reservation__service__prestataire__user=user)
+                Q(prestataire__user=user) | Q(reservation__service__prestataire__user=user) | Q(compte=user)
             ).distinct().order_by('-date_paiement')
         return Paiement.objects.filter(
-            Q(client__user=user) | Q(reservation__client__user=user)
+            Q(client__user=user) | Q(reservation__client__user=user) | Q(compte=user)
         ).distinct().order_by('-date_paiement')
 
     @action(detail=False, methods=['get'], url_path='releve-pdf')

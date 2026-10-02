@@ -143,13 +143,16 @@ class CourseSerializer(serializers.ModelSerializer):
     code_recuperation = serializers.SerializerMethodField()
     telephone_destinataire = serializers.SerializerMethodField()
     depart = serializers.SerializerMethodField()
+    a_payer = serializers.SerializerMethodField()
+    gain_livreur = serializers.SerializerMethodField()
 
     class Meta:
         model = Course
         fields = ['id', 'reference', 'type', 'commande', 'description', 'adresse_depart', 'latitude_depart', 'longitude_depart',
                   'adresse_arrivee', 'latitude_arrivee', 'longitude_arrivee', 'distance_km', 'prix', 'statut',
                   'statut_label', 'livreur', 'demandeur_nom', 'code_livraison', 'code_recuperation',
-                  'telephone_destinataire', 'depart', 'date_creation', 'date_maj']
+                  'telephone_destinataire', 'depart', 'remise_fidelite', 'a_payer', 'commission',
+                  'gain_livreur', 'date_creation', 'date_maj']
         read_only_fields = fields
 
     def _user(self):
@@ -161,6 +164,15 @@ class CourseSerializer(serializers.ModelSerializer):
 
     def get_reference(self, obj):
         return reference('CRS', obj.pk)
+
+    def get_a_payer(self, obj):
+        """Montant que le destinataire remet au livreur (prix − bon de livraison)."""
+        return obj.prix - obj.remise_fidelite
+
+    def get_gain_livreur(self, obj):
+        """Ce que le livreur garde une fois la part de la plateforme déduite."""
+        from service.offres import COMMISSION_COURSE
+        return obj.prix - round(obj.prix * COMMISSION_COURSE / 100)
 
     def get_telephone_destinataire(self, obj):
         # Uniquement pour le livreur attribué, pendant la course
@@ -212,6 +224,7 @@ class CommandeSerializer(serializers.ModelSerializer):
         model = Commande
         fields = ['id', 'reference', 'boutique', 'client_nom', 'client_telephone', 'statut', 'statut_label', 'mode',
                   'adresse_livraison', 'latitude', 'longitude', 'note', 'lignes', 'total_produits', 'frais_livraison',
+                  'remise_livraison',
                   'total', 'code_retrait', 'course', 'date_creation', 'date_maj']
         read_only_fields = fields
 

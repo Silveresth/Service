@@ -398,8 +398,8 @@ export default function ServiceDetail() {
                           {service.prestataire?.type_abonnement === 'pro' && (
                             <span className="sd-badge-pro"><i className="bi bi-patch-check-fill" /> PRO</span>
                           )}
-                          {service.prestataire?.type_abonnement === 'prestige' && (
-                            <span className="sd-badge-prestige"><i className="bi bi-gem" /> PRESTIGE</span>
+                          {service.prestataire?.type_abonnement === 'entreprise' && (
+                            <span className="sd-badge-prestige"><i className="bi bi-building-check" /> ENTREPRISE</span>
                           )}
                         </div>
 

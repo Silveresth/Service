@@ -24,7 +24,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 
-from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription, FCMDevice, Signalement, Favori
+from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, FCMDevice, Signalement, Favori
 from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -34,11 +34,9 @@ from ..serializers import (
 from ..serializers import apercu_message
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
 from ..taches import lancer
+from .. import offres
 from .helpers import (
     expirer_abonnement_si_necessaire,
-    expirer_abonnement_client_si_necessaire,
-    get_souscription_valide,
-    enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
     ChatbotRateThrottle,
@@ -129,37 +127,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if created:
             logger.info(f"Created missing Client profile for user {self.request.user.username}")
             
-        client = expirer_abonnement_client_si_necessaire(client)
-        
-        # 1. Enforce client daily reservation limit
-        today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        client_limit = 10 if client.type_abonnement == 'drive' else 2
-        
-        client_today_count = Reservation.objects.filter(client=client, date_res__gte=today_start).count()
-        if client_today_count >= client_limit:
-            raise serializers.ValidationError({
-                'error': "Vous devez vous abonner pour pouvoir faire plus de réservations."
-            })
-            
-        # 2. Enforce prestataire daily reservation limit
+        # Réserver est gratuit et sans limite (offres.py) : la plateforme gagne à la fin du travail
         service = serializer.validated_data.get('service')
-        if service:
-            prestataire = service.prestataire
-            prestataire = expirer_abonnement_si_necessaire(prestataire)
-            
-            if prestataire.type_abonnement == 'prestige':
-                prest_limit = 1000  # Virtual unlimited
-            elif prestataire.type_abonnement == 'pro':
-                prest_limit = 10
-            else:
-                prest_limit = 3
-                
-            prest_today_count = Reservation.objects.filter(service__prestataire=prestataire, date_res__gte=today_start).count()
-            if prest_today_count >= prest_limit:
-                raise serializers.ValidationError({
-                    'error': f"Ce prestataire a atteint sa limite de réservations pour aujourd'hui ({prest_limit} réservations max)."
-                })
-                
+        if service and service.prestataire.user_id == self.request.user.id:
+            raise serializers.ValidationError({'error': 'Vous ne pouvez pas réserver votre propre service.'})
+
         # Le prix est fixé ensuite par le prestataire (fixer_prix), jamais par le client
         reservation = serializer.save(client=client, montant=0, statut='en_attente')
 
@@ -279,6 +251,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
 
             elif is_prestataire_owner:
                 if instance.statut == 'en_attente' and new_statut == 'en_attente_paiement':
+                    offres.verifier_portefeuille(user)
                     instance.statut = 'en_attente_paiement'
                     instance.confirmation = True
                     instance.save()
@@ -382,35 +355,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
       if created:
           logger.info(f"Created missing Client profile for user {request.user.username}")
 
-      # Enforce client daily reservation limit
-      from django.utils import timezone
-      today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-      
-      client = expirer_abonnement_client_si_necessaire(client)
-      client_limit = 10 if client.type_abonnement == 'drive' else 2
-      client_today_count = Reservation.objects.filter(client=client, date_res__gte=today_start).count()
-      if client_today_count >= client_limit:
-          return Response(
-              {'error': 'Vous devez vous abonner pour pouvoir faire plus de réservations.'},
-              status=403
-          )
-      
-      # Enforce prestataire daily reservation limit
       service = get_object_or_404(Service, id=service_id)
-      prestataire = service.prestataire
-      prestataire = expirer_abonnement_si_necessaire(prestataire)
-      if prestataire.type_abonnement == 'prestige':
-          prest_limit = 1000
-      elif prestataire.type_abonnement == 'pro':
-          prest_limit = 10
-      else:
-          prest_limit = 3
-      prest_today_count = Reservation.objects.filter(service__prestataire=prestataire, date_res__gte=today_start).count()
-      if prest_today_count >= prest_limit:
-          return Response(
-              {'error': f"Ce prestataire a atteint sa limite de réservations pour aujourd'hui ({prest_limit} réservations max). Essayez un autre artisan."},
-              status=403
-          )
 
       reservation = Reservation.objects.create(
           service=service,
@@ -476,6 +421,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if reservation.statut != 'en_attente':
             return Response({'error': 'La réservation n\'est pas en attente de confirmation'}, status=400)
             
+        offres.verifier_portefeuille(request.user)
         reservation.confirmation = True
         # La confirmation prestataire passe toujours à 'confirmee'.
         # Cela débloque le chat immédiatement.
@@ -1168,6 +1114,8 @@ class SmartMatchViewSet(viewsets.ViewSet):
         services_par_prestataire = {}
         for s in services:
             services_par_prestataire.setdefault(s.prestataire_id, []).append(s)
+        # Rang de visibilité des formules (Pro, Entreprise) : léger avantage à qualité égale
+        rang_formule = offres.priorites(s.prestataire.user_id for s in services)
 
         def calculate_matches(d_max):
             matches_dict = {}
@@ -1199,6 +1147,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
                     # Option to favor rating even more if requested
                     if mieux_note:
                         final_score = (note_avg * 0.6) + (completion_rate * 0.2) - (distance_km * 0.2)
+                    final_score += 0.3 * rang_formule.get(prestataire.user_id, 0)
 
                     current = matches_dict.get(service.id)
                     if current is None or final_score > current['score']:
@@ -1493,6 +1442,8 @@ class SmartMatchViewSet(viewsets.ViewSet):
         services_par_prestataire = {}
         for s in services:
             services_par_prestataire.setdefault(s.prestataire_id, []).append(s)
+        # Rang de visibilité des formules (Pro, Entreprise) : léger avantage à qualité égale
+        rang_formule = offres.priorites(s.prestataire.user_id for s in services)
 
         # Notes moyennes calculées en une requête (au lieu de 3 requêtes par service)
         from django.db.models import Avg as _Avg
@@ -1584,6 +1535,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
                         prix_w      * prix_score +
                         text_w      * text_score
                     ) / weight_sum
+                    final_score += offres.BONUS_CLASSEMENT * rang_formule.get(prestataire.user_id, 0)
 
                     current = matches_dict.get(service.id)
                     if current is None or final_score > current['score']:
