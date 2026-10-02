@@ -12,25 +12,31 @@ class CompteSerializer(serializers.ModelSerializer):
         model = Compte
         fields = ['id', 'reference', 'username', 'email', 'first_name', 'last_name',
                   'telephone', 'adresse', 'type_compte', 'is_staff', 'is_active', 'date_joined',
-                  'client_abonnement', 'photo_profil', 'telephone_verifie']
+                  'client_abonnement', 'photo_profil', 'telephone_verifie',
+                  'formule', 'formule_expiration', 'solde', 'entreprise_statut', 'raison_sociale']
 
     def get_reference(self, obj):
         from .utils import reference
         return reference('CPT', obj.pk)
-        read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active', 'telephone_verifie']
+        read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active', 'telephone_verifie',
+                            'formule', 'formule_expiration', 'solde', 'entreprise_statut', 'raison_sociale']
+
+    # Portefeuille et formule : visibles uniquement par le titulaire du compte (ce sérialiseur
+    # est aussi imbriqué dans les réservations, vues par l'autre partie)
+    CHAMPS_PRIVES = ('formule', 'formule_expiration', 'solde', 'entreprise_statut')
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        request = self.context.get('request')
+        if not (request and getattr(request.user, 'pk', None) == obj.pk):
+            for champ in self.CHAMPS_PRIVES:
+                data.pop(champ, None)
+        return data
 
     def get_client_abonnement(self, obj):
-        if obj.type_compte == 'client' and hasattr(obj, 'client_profile'):
-            client = obj.client_profile
-            from django.utils import timezone
-            if client.type_abonnement == 'drive' and client.date_expiration_abonnement and client.date_expiration_abonnement < timezone.now():
-                client.type_abonnement = 'gratuit'
-                client.date_expiration_abonnement = None
-                client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-            return {
-                'type_abonnement': client.type_abonnement,
-                'date_expiration_abonnement': client.date_expiration_abonnement
-            }
+        # Les clients n'ont plus d'abonnement (tout est gratuit) : valeur gardée pour les anciennes versions
+        if obj.type_compte == 'client':
+            return {'type_abonnement': 'gratuit', 'date_expiration_abonnement': None}
         return None
 
 
@@ -232,11 +238,10 @@ class PrestataireSerializer(serializers.ModelSerializer):
         return url if url.startswith('http') or not request else request.build_absolute_uri(url)
 
     def get_abonnements_payes(self, obj):
-        from django.utils import timezone
-        return {
-            s.type_abonnement: s.date_expiration
-            for s in obj.souscriptions_abonnement.filter(date_expiration__gt=timezone.now())
-        }
+        # Formule payante en cours (une seule à la fois, au niveau du compte)
+        if obj.type_abonnement != 'gratuit' and obj.date_expiration_abonnement:
+            return {obj.type_abonnement: obj.date_expiration_abonnement}
+        return {}
 
     def get_photo_url(self, obj):
         if obj.photo:
@@ -341,15 +346,15 @@ class PrestataireSerializer(serializers.ModelSerializer):
                 'border': '#bae6fd'
             })
             
-        # 4. Statut d'abonnement (Pro ou Prestige)
-        if obj.type_abonnement == 'prestige':
+        # 4. Formule (Pro ou Entreprise vérifiée)
+        if obj.type_abonnement == 'entreprise':
             badges_list.append({
-                'id': 'prestige',
-                'label': 'Membre Prestige',
-                'icon': 'bi-gem',
-                'color': '#db2777',
-                'bg': '#fce7f3',
-                'border': '#fbcfe8'
+                'id': 'entreprise',
+                'label': 'Entreprise vérifiée',
+                'icon': 'bi-building-check',
+                'color': '#7c3aed',
+                'bg': '#ede9fe',
+                'border': '#ddd6fe'
             })
         elif obj.type_abonnement == 'pro':
             badges_list.append({

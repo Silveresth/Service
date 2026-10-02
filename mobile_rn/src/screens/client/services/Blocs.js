@@ -110,7 +110,7 @@ export function Compteur({ l, vue }) {
 
 // Formules payantes : bordure et badge de couleur
 const PLANS = {
-  prestige: { couleur: ETAT.attention, badge: 'PRESTIGE' },
+  entreprise: { couleur: '#7c3aed', badge: 'ENTREPRISE' },
   pro: { couleur: ETAT.succes, badge: 'PRO' },
 };
 
@@ -132,7 +132,7 @@ export function CarteGrille({ service: svc, onPress }) {
         )}
         {plan && (
           <View style={[s.badge, { backgroundColor: plan.couleur }]}>
-            <Text style={s.badgeTexte}>{plan.badge === 'PRO' ? tr('PRO') : tr('PRESTIGE')}</Text>
+            <Text style={s.badgeTexte}>{plan.badge === 'PRO' ? tr('PRO') : tr('ENTREPRISE')}</Text>
           </View>
         )}
       </View>

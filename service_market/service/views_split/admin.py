@@ -24,7 +24,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 
-from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription, FCMDevice, Signalement, Favori
+from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, FCMDevice, Signalement, Favori
 from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -34,9 +34,6 @@ from ..serializers import (
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
 from .helpers import (
     expirer_abonnement_si_necessaire,
-    expirer_abonnement_client_si_necessaire,
-    get_souscription_valide,
-    enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
     ChatbotRateThrottle
@@ -424,6 +421,44 @@ class AdminViewSet(viewsets.ViewSet):
                                              else f"Votre inscription livreur a été refusée. Motif : {motif}"), 'systeme')
         return Response({'ok': True, 'statut': livreur.statut})
 
+    # ── Admin : vérification des entreprises (formule Entreprise, gros travaux) ────
+    @action(detail=False, methods=['get'], url_path='entreprises')
+    def entreprises(self, request):
+        """Dossiers entreprise (filtre ?statut=en_cours|verifiee|rejetee), avec la photo du RCCM."""
+        qs = Compte.objects.exclude(entreprise_statut='aucun').order_by('-date_joined')
+        statut = request.query_params.get('statut')
+        if statut:
+            qs = qs.filter(entreprise_statut=statut)
+        donnees = [{
+            'id': c.id, 'username': c.username, 'nom': c.get_full_name() or c.username, 'telephone': c.telephone,
+            'raison_sociale': c.raison_sociale, 'rccm': c.rccm, 'nif': c.nif, 'statut': c.entreprise_statut,
+            'motif_rejet': c.motif_rejet_entreprise,
+            'document_rccm': request.build_absolute_uri(c.document_rccm.url) if c.document_rccm else None,
+        } for c in qs[:200]]
+        return Response(donnees)
+
+    @action(detail=True, methods=['post'], url_path='valider-entreprise')
+    def valider_entreprise(self, request, pk=None):
+        compte = Compte.objects.filter(pk=pk).first()
+        if not compte or compte.entreprise_statut == 'aucun':
+            return Response({'error': 'Dossier introuvable.'}, status=404)
+        compte.entreprise_statut, compte.motif_rejet_entreprise = 'verifiee', ''
+        compte.save(update_fields=['entreprise_statut', 'motif_rejet_entreprise'])
+        create_notification(compte, f"{compte.raison_sociale} est une entreprise vérifiée : la formule Entreprise "
+                                    f"est disponible depuis « Ma formule ».", 'systeme')
+        return Response({'ok': True, 'statut': 'verifiee'})
+
+    @action(detail=True, methods=['post'], url_path='rejeter-entreprise')
+    def rejeter_entreprise(self, request, pk=None):
+        compte = Compte.objects.filter(pk=pk).first()
+        if not compte or compte.entreprise_statut == 'aucun':
+            return Response({'error': 'Dossier introuvable.'}, status=404)
+        motif = str(request.data.get('motif') or 'RCCM ou NIF illisible ou non valide.')[:255]
+        compte.entreprise_statut, compte.motif_rejet_entreprise = 'rejetee', motif
+        compte.save(update_fields=['entreprise_statut', 'motif_rejet_entreprise'])
+        create_notification(compte, f"Votre dossier entreprise a été refusé. Motif : {motif}", 'systeme')
+        return Response({'ok': True, 'statut': 'rejetee'})
+
     # ── Admin: Gestion des Litiges (Escrow / Dispute Resolution) ────
 
     @action(detail=False, methods=['get'], url_path='all_litiges')
@@ -520,9 +555,9 @@ class AdminViewSet(viewsets.ViewSet):
                     paiement = reservation.paiement
                     paiement.fonds_liberes = True
                     paiement.save()
-                    prestataire = reservation.service.prestataire
-                    prestataire.solde = F('solde') + paiement.montant_prestataire
-                    prestataire.save()
+                    from .. import offres
+                    offres.crediter(reservation.service.prestataire.user, paiement.montant_prestataire)
+                    offres.crediter_plateforme(paiement.montant_frais)
 
                 # Notifier le prestataire
                 create_notification(

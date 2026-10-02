@@ -206,8 +206,8 @@ export default function Prestataires() {
                           {p.type_abonnement === 'pro' && (
                             <i className="bi bi-patch-check-fill" style={{ color: '#22c55e', fontSize: '0.98rem' }} title="Prestataire PRO" />
                           )}
-                          {p.type_abonnement === 'prestige' && (
-                            <i className="bi bi-gem" style={{ color: '#fbbf24', fontSize: '0.98rem' }} title="Prestataire PRESTIGE" />
+                          {p.type_abonnement === 'entreprise' && (
+                            <i className="bi bi-building-check" style={{ color: '#fbbf24', fontSize: '0.98rem' }} title="Prestataire ENTREPRISE" />
                           )}
                         </h4>
                         <span className="pr2-handle">@{p.user?.username || 'artisan'}</span>

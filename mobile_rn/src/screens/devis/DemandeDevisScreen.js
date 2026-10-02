@@ -30,6 +30,7 @@ export default function DemandeDevisScreen({ navigation }) {
   const [position, setPosition] = useState(null);
   const [lieu, setLieu] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  const [grosTravaux, setGrosTravaux] = useState(false);
 
   useEffect(() => {
     api.get('/categories/').then((r) => setCategories(Array.isArray(r.data) ? r.data : r.data?.results || [])).catch(() => {});
@@ -65,6 +66,7 @@ export default function DemandeDevisScreen({ navigation }) {
     fd.append('lieu', lieu.trim());
     fd.append('latitude', position.lat.toFixed(6));
     fd.append('longitude', position.lng.toFixed(6));
+    if (grosTravaux) fd.append('gros_travaux', 'true');
     photos.forEach((uri, i) => fd.append(`photo_${i + 1}`, { uri, name: `photo_${i + 1}.jpg`, type: 'image/jpeg' }));
     if (note) fd.append('note_vocale', fichierAudio(note));
     setEnvoi(true);
@@ -100,6 +102,23 @@ export default function DemandeDevisScreen({ navigation }) {
           <Text style={[s.petit, { color: theme.textSub }]}>{tr('Les artisans de ce métier à moins de 30 km seront prévenus.')}</Text>
         </View>
       ) : null}
+
+      <Puces
+        options={[
+          { valeur: false, label: tr('Petits travaux'), icone: 'hammer-outline' },
+          { valeur: true, label: tr('Gros travaux (chantier)'), icone: 'business-outline' },
+        ]}
+        valeur={grosTravaux}
+        onChange={setGrosTravaux}
+      />
+      {grosTravaux && (
+        <View style={s.ligne}>
+          <Ionicons name="shield-checkmark" size={16} color={theme.primary} />
+          <Text style={[s.petit, s.texteFlex, { color: theme.textSub }]}>
+            {tr('Budget de 500 000 FCFA ou plus : seuls les artisans Pro et les entreprises vérifiées pourront répondre.')}
+          </Text>
+        </View>
+      )}
 
       <Titre sous={`${photos.length}/${MAX_PHOTOS}`}>{tr('2. Les photos du problème')}</Titre>
       <View style={s.photos}>

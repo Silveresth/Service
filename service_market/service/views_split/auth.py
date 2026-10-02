@@ -25,7 +25,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 
-from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription, FCMDevice, Signalement, Favori
+from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, FCMDevice, Signalement, Favori
 from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -35,9 +35,6 @@ from ..serializers import (
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
 from .helpers import (
     expirer_abonnement_si_necessaire,
-    expirer_abonnement_client_si_necessaire,
-    get_souscription_valide,
-    enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
     ChatbotRateThrottle,
@@ -585,86 +582,9 @@ class CompteViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def souscrire_abonnement_client(self, request):
-        """Pack Drive client (1 500 FCFA / 30 jours) ou retour au plan gratuit.
-        Un Pack Drive encore actif ne peut pas être racheté : il faut attendre
-        son expiration (évite de payer deux fois la même période)."""
-        from django.db import transaction
-        from ..utils import normaliser_telephone_togo, normaliser_reseau, paiements_simules, demander_paiement_paygate
-        from .payment import appliquer_confirmation_paiement, COUT_PACK_DRIVE
-
-        client = Client.objects.select_related('user').filter(user=request.user).first()
-        if not client or request.user.type_compte != 'client':
-            return Response({'error': 'Passez en mode client pour gérer votre Pack Drive.'}, status=403)
-
-        plan = request.data.get('plan')
-        if plan not in ['gratuit', 'drive']:
-            return Response({'error': "Plan invalide. Choisissez 'gratuit' ou 'drive'."}, status=400)
-
-        client = expirer_abonnement_client_si_necessaire(client)
-
-        if plan == 'gratuit':
-            client.type_abonnement = 'gratuit'
-            client.date_expiration_abonnement = None
-            client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-            create_notification(request.user, "Vous êtes repassé sur la formule gratuite.", 'systeme')
-            return Response(CompteSerializer(request.user, context={'request': request}).data)
-
-        if client.type_abonnement == 'drive':
-            expiration = client.date_expiration_abonnement
-            date_txt = expiration.strftime('%d/%m/%Y') if expiration else ''
-            return Response({'error': f"Votre Pack Drive est déjà actif jusqu'au {date_txt}. "
-                                      "Vous pourrez le renouveler après son expiration."}, status=400)
-
-        if Paiement.objects.filter(client=client, type_abonnement_vise='drive', statut='pending').exists():
-            return Response({'error': 'Un paiement de Pack Drive est déjà en cours de validation.'}, status=400)
-
-        # Récompense de fidélité éventuelle (réduction sur la Formule Plus)
-        from ..fidelite import RECOMPENSES_PAR_CODE, depenser, solde_points
-        code_recompense = str(request.data.get('recompense') or '').strip()
-        recompense = RECOMPENSES_PAR_CODE.get(code_recompense) if code_recompense else None
-        if code_recompense and not recompense:
-            return Response({'error': 'Récompense inconnue.'}, status=400)
-        if recompense and solde_points(client) < recompense['cout']:
-            return Response({'error': 'Pas assez de points de fidélité pour cette récompense.'}, status=400)
-        montant = COUT_PACK_DRIVE * (100 - (recompense['reduction'] if recompense else 0)) // 100
-
-        if recompense and montant == 0:
-            # Formule offerte : points décomptés et formule activée immédiatement, sans paiement
-            if not depenser(client, recompense['cout']):
-                return Response({'error': 'Pas assez de points de fidélité pour cette récompense.'}, status=400)
-            client.type_abonnement = 'drive'
-            client.date_expiration_abonnement = timezone.now() + timezone.timedelta(days=30)
-            client.save(update_fields=['type_abonnement', 'date_expiration_abonnement'])
-            create_notification(request.user, "Votre Formule Plus offerte est activée pour 30 jours. Merci pour votre fidélité !", 'paiement')
-            request.user.refresh_from_db()
-            return Response(CompteSerializer(request.user, context={'request': request}).data)
-
-        telephone = normaliser_telephone_togo(request.data.get('phone_number'))
-        reseau = normaliser_reseau(request.data.get('network'))
-        if not telephone or not reseau:
-            return Response({'error': 'Numéro (8 chiffres) ou réseau (Flooz / T-Money) invalide.'}, status=400)
-
-        identifier = f"DRV{uuid.uuid4().hex[:16].upper()}"
-        with transaction.atomic():
-            paiement = Paiement.objects.create(
-                client=client, type_abonnement_vise='drive', montant_total=montant,
-                montant_prestataire=0, montant_frais=montant, statut='pending',
-                methode=reseau.lower(), telephone=telephone, transaction_ref=identifier,
-                recompense=recompense['code'] if recompense else '',
-            )
-
-        if paiements_simules():
-            appliquer_confirmation_paiement(paiement.pk)
-            request.user.refresh_from_db()
-            return Response(CompteSerializer(request.user, context={'request': request}).data)
-
-        data, message = demander_paiement_paygate(telephone, montant, reseau, identifier, "Formule Plus client")
-        if not data:
-            Paiement.objects.filter(pk=paiement.pk).update(statut='echoue')
-            return Response({'error': message}, status=400)
-        Paiement.objects.filter(pk=paiement.pk).update(tx_reference_paygate=str(data.get('tx_reference', '')))
-        return Response({'status': 'pending', 'identifier': identifier,
-                         'message': 'Paiement initié, validez-le sur votre téléphone.'})
+        """Ancienne Formule Plus : supprimée, l'application est gratuite et sans limite pour les clients."""
+        return Response({'error': "La Formule Plus n'existe plus : réserver, commander et demander une course "
+                                  "sont gratuits et sans limite. Mettez l'application à jour."}, status=410)
 
 
 # ── Categorie ────────────────────────────────────────────────────

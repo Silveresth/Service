@@ -8,6 +8,9 @@ from .views import (
     SignalementViewSet, FavoriViewSet, FCMViewSet, appliquer_code_promo, PaiementViewSet,
     DevisViewSet, sms_entrant
 )
+from .views_split.formules import (
+    offres_publiques, ma_formule, souscrire_formule, dossier_entreprise, echanger_recompense,
+)
 
 router = DefaultRouter()
 router.register('auth',          AuthViewSet,         basename='auth')
@@ -34,6 +37,11 @@ urlpatterns = router.urls + [
     path('paiement/recharge/initier/', initier_recharge_solde, name='paiement-recharge-initier'),
     path('paiement/callback/',      paygate_callback,     name='paiement-callback'),
     path('paiement/statut/',        verifier_paiement,    name='paiement-statut'),
+    path('offres/',                 offres_publiques,     name='offres'),
+    path('formule/',                ma_formule,           name='formule'),
+    path('formule/souscrire/',      souscrire_formule,    name='formule-souscrire'),
+    path('formule/entreprise/',     dossier_entreprise,   name='formule-entreprise'),
+    path('fidelite/echanger/',      echanger_recompense,  name='fidelite-echanger'),
     path('fidelite/mes-points/',    mes_points_fidelite,  name='fidelite-points'),
     path('fidelite/ajouter-points/', ajouter_points,      name='fidelite-ajouter-points'),
     path('fidelite/appliquer-code/', appliquer_code_promo, name='fidelite-appliquer-code'),

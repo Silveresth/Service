@@ -15,6 +15,7 @@ import { getCurrentPosition } from '../../utils/geo';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
+import CartePortefeuille from '../../components/CartePortefeuille';
 import api from '../../api/axios';
 import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
@@ -178,8 +179,10 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
     <Carte>
       <View style={s.ligneEntre}>
         <View>
-          <Text style={[s.prix, { color: theme.primary }]}>{fcfa(c.prix)}</Text>
-          <Text style={[s.mini, { color: theme.textSub }]}>{c.reference}</Text>
+          <Text style={[s.prix, { color: theme.primary }]}>{fcfa(c.gain_livreur ?? c.prix)}</Text>
+          <Text style={[s.mini, { color: theme.textSub }]}>
+            {tr('pour vous')} · {c.reference}
+          </Text>
         </View>
         {disponible ? (
           <Text style={[s.petit, { color: theme.textSub }]}>{c.distance_livreur_km != null ? tr('à {0} km de vous', [c.distance_livreur_km]) : ''}</Text>
@@ -192,6 +195,10 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
         {tr('Récupérer :')} {estCommande && c.depart?.nom ? `${c.depart.nom} — ` : ''}{c.adresse_depart}
       </Ligne>
       <Ligne icone="home-outline">{tr('Livrer :')} {c.adresse_arrivee} ({c.distance_km} {tr('km)')}</Ligne>
+      <Ligne icone="cash-outline">
+        {tr('À encaisser auprès du destinataire : {0}', [fcfa(c.a_payer ?? c.prix)])}
+        {c.remise_fidelite ? ` ${tr('(bon fidélité de {0} remboursé sur votre portefeuille)', [fcfa(c.remise_fidelite)])}` : ''}
+      </Ligne>
 
       {/* Se rendre au point de récupération, puis au destinataire */}
       {!disponible && ['acceptee', 'recuperee'].includes(c.statut) && (
@@ -357,6 +364,7 @@ export default function EspaceLivreurScreen({ navigation }) {
           </View>
           <Switch value={livreur.disponible} onValueChange={basculer} trackColor={{ true: theme.primary }} />
         </Carte>
+        <CartePortefeuille navigation={navigation} texte={tr('Vous gardez 85 % de chaque course ; 15 % sont pris sur ce portefeuille.')} />
 
         {miennes.length > 0 && <Titre>{tr('Mes courses en cours')}</Titre>}
         {miennes.map((c) => <CarteCourse key={c.id} c={c} onAction={action} onItineraire={setDestination} />)}

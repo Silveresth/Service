@@ -105,6 +105,7 @@ export default function DevisArtisanScreen({ navigation }) {
               </ScrollView>
               {d.audio_url ? <AudioPlayerInline url={d.audio_url} color={theme.primary} textColor={theme.textMain} label={tr('Explication du client')} /> : null}
               {d.description ? <Text style={[s.normal, { color: theme.textMuted }]}>{d.description}</Text> : null}
+              {d.gros_travaux && <Ligne icone="business-outline">{tr('Gros travaux (chantier)')}</Ligne>}
               {d.distance_km != null && <Ligne icone="navigate-outline">{tr('À')} {d.distance_km} {tr('km ·')} {d.nb_offres} {tr('prix déjà proposé(s)')}</Ligne>}
               {ouverte === d.id ? (
                 <FormulaireOffre demande={d} onEnvoye={() => { setOuverte(null); charger(); }} />

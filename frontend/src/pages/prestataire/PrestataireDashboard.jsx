@@ -384,9 +384,9 @@ export default function PrestataireDashboard() {
                       <i className="bi bi-patch-check-fill" style={{ marginRight: 4 }} /> PRO
                     </span>
                   )}
-                  {stats.type_abonnement === 'prestige' && (
+                  {stats.type_abonnement === 'entreprise' && (
                     <span style={{ fontSize: '0.72rem', background: 'linear-gradient(135deg, #fbbf24, #d97706)', color: 'white', padding: '4px 10px', borderRadius: 20, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em', border: '1px solid rgba(255,255,255,0.2)', display: 'inline-flex', alignItems: 'center', boxShadow: '0 4px 10px rgba(217,119,6,0.2)' }}>
-                      <i className="bi bi-gem" style={{ marginRight: 4 }} /> PRESTIGE
+                      <i className="bi bi-building-check" style={{ marginRight: 4 }} /> ENTREPRISE
                     </span>
                   )}
                 </h1>
@@ -663,7 +663,7 @@ export default function PrestataireDashboard() {
             <div style={{ background: 'var(--bg-secondary, #fff)', borderRadius: 18, padding: '20px 22px', border: '1.5px solid var(--border-light, #e2e8f0)', boxShadow: '0 4px 16px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ width: 42, height: 42, borderRadius: 12, background: '#ede9fe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <i className="bi bi-gem" style={{ fontSize: '1.2rem', color: '#6366f1' }} />
+                  <i className="bi bi-building-check" style={{ fontSize: '1.2rem', color: '#6366f1' }} />
                 </div>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-dark, #0c2340)' }}>Abonnement</div>
@@ -671,10 +671,10 @@ export default function PrestataireDashboard() {
                 </div>
               </div>
               <div style={{ padding: '8px 12px', borderRadius: 10, fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6,
-                background: stats.type_abonnement === 'prestige' ? '#fef3c7' : stats.type_abonnement === 'pro' ? '#d1fae5' : '#f1f5f9',
-                color:      stats.type_abonnement === 'prestige' ? '#92400e' : stats.type_abonnement === 'pro' ? '#065f46' : '#475569'
+                background: stats.type_abonnement === 'entreprise' ? '#fef3c7' : stats.type_abonnement === 'pro' ? '#d1fae5' : '#f1f5f9',
+                color:      stats.type_abonnement === 'entreprise' ? '#92400e' : stats.type_abonnement === 'pro' ? '#065f46' : '#475569'
               }}>
-                {stats.type_abonnement === 'prestige' && <><i className="bi bi-gem" /> Plan Prestige </>}
+                {stats.type_abonnement === 'entreprise' && <><i className="bi bi-building-check" /> Plan Entreprise </>}
                 {stats.type_abonnement === 'pro'      && <><i className="bi bi-patch-check-fill" /> Plan Pro ✓</>}
                 {(!stats.type_abonnement || stats.type_abonnement === 'standard' || stats.type_abonnement === 'gratuit') && <><i className="bi bi-person-fill" /> Plan Standard</>}
               </div>

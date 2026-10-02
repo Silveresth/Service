@@ -150,7 +150,7 @@ function AppContent() {
           <Route path="/evaluer/:id" element={<Evaluer />} />
           <Route path="/chat/:id" element={<ChatPage />} />
           <Route path="/ajouter-atelier" element={<PrivateRoute prestataireOnly><AjouterAtelier /></PrivateRoute>} />
-          <Route path="/mon-abonnement" element={<PrivateRoute prestataireOnly><MonAbonnement /></PrivateRoute>} />
+          <Route path="/mon-abonnement" element={<PrivateRoute><MonAbonnement /></PrivateRoute>} />
           <Route path="/client/abonnement" element={<PrivateRoute><MonAbonnementClient /></PrivateRoute>} />
           <Route path="/register-prestataire" element={<RegisterPrestataire />} />
           <Route path="/login" element={<Login />} />

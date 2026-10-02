@@ -104,12 +104,12 @@ class Command(BaseCommand):
             prests_data = [
                 ("amadou", "95678901", "Tokoin Ouest, Lomé", "Peinture", "standard"),
                 ("michel", "96789012", "Agoè Carrefour, Lomé", "Électricité", "pro"),
-                ("kodjo", "97890123", "Bè Bassin, Lomé", "Plomberie", "prestige"),
+                ("kodjo", "97890123", "Bè Bassin, Lomé", "Plomberie", "pro"),
                 ("yao", "98901234", "Adidogomé Route, Lomé", "Maçonnerie", "pro"),
                 ("folly", "99012345", "Sogbossito Station, Lomé", "Climatisation", "standard"),
                 ("alio", "95666666", "Tokoin Ouest, Lomé", "Menuiserie", "standard"),
                 ("boris", "96777777", "Agoè Carrefour, Lomé", "Mécanique", "pro"),
-                ("chris", "97888888", "Bè Bassin, Lomé", "Informatique", "prestige"),
+                ("chris", "97888888", "Bè Bassin, Lomé", "Informatique", "pro"),
                 ("delali", "98999999", "Adidogomé Route, Lomé", "Coiffure", "pro"),
                 ("edem", "99000000", "Sogbossito Station, Lomé", "Ménage", "standard"),
             ]
@@ -138,8 +138,10 @@ class Command(BaseCommand):
                 prest.specialite = spec
                 prest.numero_flooz = f"228{tel}"
                 prest.numero_mix = f"228{tel}"
-                prest.type_abonnement = plan
-                prest.date_expiration_abonnement = exp_date
+                # Formule au niveau du compte (offres.py) : « standard » = Essentiel
+                user.formule = 'gratuit' if plan == "standard" else plan
+                user.formule_expiration = exp_date
+                user.save(update_fields=['formule', 'formule_expiration'])
                 prest.statut_verification = 'verifie'
                 prest.save()
 

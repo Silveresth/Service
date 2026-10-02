@@ -317,7 +317,7 @@ export default function Services() {
   }).sort((a, b) => {
     const planA = a.prestataire?.type_abonnement || 'standard';
     const planB = b.prestataire?.type_abonnement || 'standard';
-    const rank = { prestige: 3, pro: 2, standard: 1, gratuit: 1 };
+    const rank = { entreprise: 3, pro: 2, standard: 1, gratuit: 1 };
     const rankA = rank[planA] || 1;
     const rankB = rank[planB] || 1;
     
@@ -725,16 +725,16 @@ export default function Services() {
             </div>
           )}
 
-          {/* Mobile horizontal showcase for PRO & Prestige */}
-          {!loading && services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')).length > 0 && (
+          {/* Mobile horizontal showcase for PRO & Entreprise */}
+          {!loading && services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise')).length > 0 && (
             <div className="sv-mobile-showcase">
               <div style={{ color: '#fff', fontSize: '0.85rem', fontWeight: 800, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <i className="bi bi-patch-check-fill" style={{ color: '#38bdf8' }} />
                 <span>Artisans à la Une (Certifiés Partner)</span>
               </div>
               <div className="sv-mobile-scroll-row">
-                {services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')).map((svc) => {
-                  const isPres = svc.prestataire?.type_abonnement === 'prestige';
+                {services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise')).map((svc) => {
+                  const isPres = svc.prestataire?.type_abonnement === 'entreprise';
                   return (
                     <Link key={`${svc.id}-mob-swipe`} to={`/services/${svc.id}`} style={{ textDecoration: 'none' }}>
                       <div className="sv-mobile-scroll-card" style={{ borderColor: isPres ? '#fbbf24' : '#22c55e' }}>
@@ -796,15 +796,15 @@ export default function Services() {
                       const isMatch = matchIds.has(svc.id);
                       const gradIdx = (svc.id || 0) % GRADIENTS.length;
                       const abonneTier = svc.prestataire?.type_abonnement || 'gratuit';
-                      const isPremium = abonneTier === 'pro' || abonneTier === 'prestige';
+                      const isPremium = abonneTier === 'pro' || abonneTier === 'entreprise';
                       return (
                         <div
                           key={svc.id}
                           className={`sv-card ${abonneTier !== 'gratuit' ? `sv-premium-${abonneTier}` : ''} ${isMatch ? 'sv-matched-highlight' : ''}`}
                           style={{ 
                             animationDelay: `${Math.min(idx, 8) * 0.045}s`,
-                            border: abonneTier === 'prestige' ? '2px solid #fbbf24' : (abonneTier === 'pro' ? '2px solid #22c55e' : undefined),
-                            boxShadow: abonneTier === 'prestige' ? '0 6px 20px rgba(251, 191, 36, 0.2)' : (abonneTier === 'pro' ? '0 6px 20px rgba(34, 197, 94, 0.15)' : undefined)
+                            border: abonneTier === 'entreprise' ? '2px solid #fbbf24' : (abonneTier === 'pro' ? '2px solid #22c55e' : undefined),
+                            boxShadow: abonneTier === 'entreprise' ? '0 6px 20px rgba(251, 191, 36, 0.2)' : (abonneTier === 'pro' ? '0 6px 20px rgba(34, 197, 94, 0.15)' : undefined)
                           }}
                         >
                           {isMatch && (
@@ -829,15 +829,15 @@ export default function Services() {
 
                             {isPremium && (
                               <span className={`sv-tier-badge badge-${abonneTier}`} style={{
-                                background: abonneTier === 'prestige' ? 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' : 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)',
+                                background: abonneTier === 'entreprise' ? 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' : 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)',
                                 color: 'white',
                                 padding: '4px 10px',
                                 borderRadius: '8px',
                                 boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                                 fontWeight: 'bold'
                               }}>
-                                {abonneTier === 'prestige' ? (
-                                  <><i className="bi bi-gem" style={{ marginRight: '4px' }} /> Prestige</>
+                                {abonneTier === 'entreprise' ? (
+                                  <><i className="bi bi-building-check" style={{ marginRight: '4px' }} /> Entreprise</>
                                 ) : (
                                   <><i className="bi bi-patch-check-fill" style={{ marginRight: '4px' }} /> Pro</>
                                 )}
@@ -881,7 +881,7 @@ export default function Services() {
                             {/* Badges / Reputation */}
                             {svc.prestataire?.badges && svc.prestataire.badges.length > 0 && (
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '4px 0 8px' }}>
-                                {svc.prestataire.badges.filter(b => b.id !== 'disponible' && b.id !== 'pro' && b.id !== 'prestige').map(b => (
+                                {svc.prestataire.badges.filter(b => b.id !== 'disponible' && b.id !== 'pro' && b.id !== 'entreprise').map(b => (
                                   <span
                                     key={b.id}
                                     style={{
@@ -929,7 +929,7 @@ export default function Services() {
               </div>
             </div>
 
-            {/* Sidebar Infinite Showcase for PRO & Prestige */}
+            {/* Sidebar Infinite Showcase for PRO & Entreprise */}
             {!loading && (
               <div className="sv-sidebar-showcase">
                 <div className="sv-sidebar-title">
@@ -938,16 +938,16 @@ export default function Services() {
                 </div>
                 <div className="sv-sidebar-scroll-wrapper">
                   <div className="sv-sidebar-track">
-                    {services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')).length === 0 ? (
+                    {services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise')).length === 0 ? (
                       <div style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'center', fontSize: '0.8rem', padding: '20px 0' }}>
-                        Aucun artisan PRO/Prestige disponible.
+                        Aucun artisan PRO/Entreprise disponible.
                       </div>
                     ) : (
                       [
-                        ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige')), 
-                        ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'prestige'))
+                        ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise')), 
+                        ...services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise'))
                       ].map((svc, idx) => {
-                        const isPres = svc.prestataire?.type_abonnement === 'prestige';
+                        const isPres = svc.prestataire?.type_abonnement === 'entreprise';
                         return (
                           <Link key={`${svc.id}-scroll-${idx}`} to={`/services/${svc.id}`} style={{ textDecoration: 'none' }}>
                             <div style={{

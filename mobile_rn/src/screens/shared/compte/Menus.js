@@ -145,13 +145,6 @@ export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephon
             onPress={() => ouvrir('avis')}
           />
           <LigneMenu icone="receipt" couleur={ETAT.succes} titre={tr('Mes transactions')} sous={tr('Historique des paiements')} onPress={() => ouvrir('transactions')} />
-          <LigneMenu
-            icone="diamond"
-            couleur={ETAT.attention}
-            titre={tr('Mon Abonnement')}
-            sous={tr('Gérer mes avantages')}
-            onPress={() => navigation.navigate(isPrestataire ? 'MonAbonnement' : 'AbonnementClient')}
-          />
         </>
       )}
       <LigneMenu

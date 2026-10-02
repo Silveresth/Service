@@ -11,6 +11,7 @@ import { tr } from '../i18n';
 const libelleBadge = (badge) => {
   if (badge === 'elite') return tr('ÉLITE');
   if (badge === 'recommande') return tr('RECOMMANDÉ');
+  if (badge === 'entreprise') return tr('ENTREPRISES');
   return tr('POPULAIRE');
 };
 

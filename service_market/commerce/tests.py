@@ -118,6 +118,10 @@ class CommerceTests(APITestCase):
         self.assertEqual(self.client.post(f"/api/commerce/commandes/{cmd['id']}/remettre/", {'code': '99999'}).status_code, 400)
         r = self.client.post(f"/api/commerce/commandes/{cmd['id']}/remettre/", {'code': cmd['code_retrait']})
         self.assertEqual(r.data['statut'], 'terminee')
+        # Un client peut tenir une boutique : 6 % des produits (Essentiel), prélevés sur son portefeuille
+        self.vendeur.refresh_from_db()
+        self.assertEqual((self.vendeur.type_compte, int(self.vendeur.solde)), ('client', -600))
+        self.assertEqual(Commande.objects.get(pk=cmd['id']).commission, 600)
 
     def test_parcours_livraison_avec_zemidjan(self):
         cmd = self.commander(mode='livraison', adresse_livraison='Chantier', **BE).data
@@ -153,6 +157,27 @@ class CommerceTests(APITestCase):
         r = self.client.post(f'/api/commerce/courses/{course.id}/livrer/', {'code': course.code_livraison})
         self.assertEqual(r.data['statut'], 'livree')
         self.assertEqual(Commande.objects.get(pk=cmd['id']).statut, 'terminee')
+        # Le livreur (un client) garde 85 % : 15 % pris sur son portefeuille ; la boutique paie 6 %
+        zem.refresh_from_db()
+        self.assertEqual(int(zem.solde), -round(course.prix * 15 / 100))
+        self.vendeur.refresh_from_db()
+        self.assertEqual(int(self.vendeur.solde), -600)
+
+    def test_bon_de_livraison_du_client(self):
+        from service.models import Client
+        Client.objects.filter(user=self.client_u).update(credit_livraison=500)
+        cmd = self.commander(mode='livraison', adresse_livraison='Chantier', **BE).data
+        self.assertEqual(cmd['remise_livraison'], 500)
+        self.assertEqual(cmd['total'], 10000 + cmd['frais_livraison'] - 500)
+        # Commande annulée : le bon est rendu
+        self.client.post(f"/api/commerce/commandes/{cmd['id']}/annuler/")
+        self.assertEqual(Client.objects.get(user=self.client_u).credit_livraison, 500)
+
+    def test_limite_de_produits_selon_la_formule(self):
+        self.client.force_authenticate(self.vendeur)
+        codes = [self.client.post('/api/commerce/produits/', {'nom': f'P{i}', 'prix': 100}, format='json').status_code
+                 for i in range(10)]
+        self.assertEqual(codes, [201] * 9 + [400])  # 10 produits en Essentiel (le ciment compte)
 
     def test_course_libre_prix_serveur(self):
         self.client.force_authenticate(self.client_u)

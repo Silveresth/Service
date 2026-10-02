@@ -1,4 +1,4 @@
-/* Salutation, formule (PRO / PRESTIGE) et disponibilité du prestataire. */
+/* Salutation, formule (PRO / ENTREPRISE) et disponibilité du prestataire. */
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
@@ -7,7 +7,7 @@ import { STATUT_ACTIVITE } from './constantes';
 import commun from './styles';
 import { tr } from '../../../i18n';
 
-const FORMULES = { pro: { label: 'PRO', couleur: '#22c55e' }, prestige: { label: 'PRESTIGE', couleur: '#d97706' } };
+const FORMULES = { pro: { label: 'PRO', couleur: '#22c55e' }, entreprise: { label: 'ENTREPRISE', couleur: '#7c3aed' } };
 
 export default function EnTeteProfil({ prenom, formule, statut, onChangerStatut }) {
   const { theme } = useTheme();

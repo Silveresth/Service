@@ -418,33 +418,25 @@ export default function MonCompte() {
             </div>
           </div>
 
-          {/* Client Abonnement Card */}
-          {user.type_compte === 'client' && (() => {
-            const clientAbonnement = user.client_abonnement || { type_abonnement: 'gratuit', date_expiration_abonnement: null };
-            const isDrive = clientAbonnement.type_abonnement === 'drive';
+          {/* Formule et portefeuille (vendre, livrer) : les achats restent gratuits */}
+          {(() => {
+            const noms = { gratuit: 'Essentiel', pro: 'Pro', entreprise: 'Entreprise' };
+            const solde = Number(user.solde || 0);
             return (
               <div className="mc-card">
                 <div className="mc-card-header">
-                  <h2 className="mc-card-title"><i className="bi bi-speedometer2"></i> Mon Formule Plus</h2>
-                  {isDrive ? (
-                    <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: '#dcfce7', color: '#15803d' }}>PACK ACTIVE</span>
-                  ) : (
-                    <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: 'var(--bg-tertiary)', color: 'var(--text-muted)' }}>GRATUIT</span>
-                  )}
+                  <h2 className="mc-card-title"><i className="bi bi-wallet2"></i> Ma formule et mon portefeuille</h2>
+                  <span style={{ padding: '4px 12px', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, background: 'var(--bg-tertiary)', color: 'var(--text-muted)' }}>
+                    {(noms[user.formule] || 'Essentiel').toUpperCase()}
+                  </span>
                 </div>
                 <div className="mc-card-body">
                   <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 16px', lineHeight: 1.5 }}>
-                    {isDrive ? (
-                      `Félicitations ! Vous profitez du pack DRIVE actif jusqu'au ${new Date(clientAbonnement.date_expiration_abonnement).toLocaleDateString('fr-FR')}. Vous bénéficiez d'une limite augmentée à 10 réservations de services par jour.`
-                    ) : (
-                      "La formule gratuite limite votre compte à 2 réservations de services par jour maximum. Passez au pack DRIVE pour effectuer jusqu'à 10 réservations par jour et trouver un artisan rapidement."
-                    )}
+                    Réserver, commander et demander une course sont gratuits et sans limite. Si vous vendez (services, boutique)
+                    ou livrez, la plateforme prend une petite commission sur ce que vous gagnez. Portefeuille : {solde.toLocaleString('fr-FR')} FCFA.
                   </p>
-                  <button
-                    onClick={() => navigate('/client/abonnement')}
-                    className={`mc-btn ${isDrive ? 'mc-btn-danger' : 'mc-btn-primary'} mc-btn-full`}
-                  >
-                    {isDrive ? 'Gérer ou résilier mon Formule Plus' : 'Activer le Formule Plus'}
+                  <button onClick={() => navigate('/mon-abonnement')} className="mc-btn mc-btn-primary mc-btn-full">
+                    Voir ma formule
                   </button>
                 </div>
               </div>

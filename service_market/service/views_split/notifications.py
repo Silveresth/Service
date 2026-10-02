@@ -23,7 +23,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 
-from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, AbonnementSouscription, FCMDevice, Signalement, Favori
+from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, FCMDevice, Signalement, Favori
 from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
     ServiceSerializer, ReservationSerializer, PaiementSerializer,
@@ -33,9 +33,6 @@ from ..serializers import (
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
 from .helpers import (
     expirer_abonnement_si_necessaire,
-    expirer_abonnement_client_si_necessaire,
-    get_souscription_valide,
-    enregistrer_paiement_abonnement,
     liberer_fonds_escrow,
     LoginRateThrottle,
     ChatbotRateThrottle

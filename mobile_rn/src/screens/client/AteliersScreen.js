@@ -10,8 +10,7 @@ import InteractiveMap from '../../components/InteractiveMap';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
-import { useAuth } from '../../context/AuthContext';
-import { ESPACE, ETAT, TEXTE } from '../../theme/mesures';
+import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
 import useAteliers, { nomPrestataire } from './ateliers/useAteliers';
 import { Filtres, CarteAtelier, FicheCarte } from './ateliers/Blocs';
@@ -22,12 +21,10 @@ export default function AteliersScreen({ navigation }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { showToast } = useNotification();
-  const { user } = useAuth();
   const a = useAteliers();
   const [vueCarte, setVueCarte] = useState(false);
   const [selection, setSelection] = useState(null);
   const [gps, setGps] = useState(null);
-  const abonneDrive = user?.client_abonnement?.type_abonnement === 'drive';
 
   const appeler = (telephone) => {
     if (!telephone) {
@@ -59,12 +56,6 @@ export default function AteliersScreen({ navigation }) {
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
       <Header title={tr('Ateliers & Garages Agréés')} showBack navigation={navigation} onRefresh={a.recharger} />
       <View style={s.ecran}>
-        {abonneDrive && (
-          <View style={s.drive}>
-            <Ionicons name="car-sport" size={20} color="#ffffff" />
-            <Text style={s.driveTexte}>{tr('Formule Plus active : jusqu\'à 10 réservations par jour.')}</Text>
-          </View>
-        )}
 
         <Filtres a={a} vueCarte={vueCarte} onBasculerVue={() => setVueCarte(!vueCarte)} />
 
@@ -129,8 +120,6 @@ export default function AteliersScreen({ navigation }) {
 
 const s = StyleSheet.create({
   ecran: { flex: 1 },
-  drive: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: ESPACE.l, paddingVertical: ESPACE.s + 2, gap: ESPACE.s + 2, backgroundColor: ETAT.bleu },
-  driveTexte: { color: '#ffffff', fontSize: TEXTE.secondaire, fontWeight: '700', flex: 1 },
   squelette: { paddingTop: ESPACE.xs },
   carte: { marginTop: ESPACE.s + 2 },
   liste: { padding: ESPACE.l },

@@ -1,22 +1,22 @@
-/* Programme de fidélité (clients) : points, niveau, récompenses à utiliser et à venir. */
+/* Programme de fidélité (clients) : points, niveau, bons de livraison à échanger, à venir. */
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Vide, Chargement, Statut, Ligne, erreurApi } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
-import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 import { ESPACE, TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 
 export default function FideliteScreen({ navigation }) {
   const { theme } = useTheme();
-  const { user } = useAuth();
+  const { showToast, showConfirm } = useNotification();
   const [donnees, setDonnees] = useState(null);
   const [erreur, setErreur] = useState('');
   const [rafraichir, setRafraichir] = useState(false);
-  const formuleActive = user?.client_abonnement?.type_abonnement === 'drive';
+  const [echange, setEchange] = useState(null); // code de la récompense en cours d'échange
 
   const charger = useCallback(async () => {
     try {
@@ -31,6 +31,20 @@ export default function FideliteScreen({ navigation }) {
   }, []);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
+
+  const echanger = async (r) => {
+    if (!(await showConfirm(tr('Échanger {0} points contre « {1} » ?', [r.cout, tr(r.titre)]), tr('Échanger')))) return;
+    setEchange(r.code);
+    try {
+      const res = await api.post('/fidelite/echanger/', { recompense: r.code });
+      setDonnees(res.data);
+      showToast(tr('Bon ajouté : il sera déduit de votre prochaine livraison.'), 'success');
+    } catch (err) {
+      showToast(erreurApi(err), 'error');
+    } finally {
+      setEchange(null);
+    }
+  };
 
   if (erreur && !donnees) {
     return (
@@ -73,24 +87,29 @@ export default function FideliteScreen({ navigation }) {
         </Text>
       </Carte>
 
+      {/* Bons de livraison déjà gagnés */}
+      {donnees.credit_livraison > 0 && (
+        <Carte style={s.ligne}>
+          <Ionicons name="bicycle" size={22} color={theme.primary} />
+          <Text style={[s.flex, s.titre, { color: theme.textMain }]}>
+            {tr('{0} FCFA de bons de livraison, déduits automatiquement de vos prochaines livraisons.', [donnees.credit_livraison.toLocaleString('fr-FR')])}
+          </Text>
+        </Carte>
+      )}
+
       {/* Récompenses */}
-      <Titre sous={tr('Échangez vos points contre une réduction')}>{tr('Récompenses')}</Titre>
+      <Titre sous={tr('Échangez vos points contre des bons de livraison')}>{tr('Récompenses')}</Titre>
       {donnees.recompenses.map((r) => (
         <Carte key={r.code} style={!r.disponible && s.attenue}>
           <View style={s.ligne}>
-            <Ionicons name={r.reduction === 100 ? 'diamond' : 'pricetag'} size={22} color={theme.primary} />
+            <Ionicons name={r.credit >= 2500 ? 'diamond' : 'pricetag'} size={22} color={theme.primary} />
             <View style={s.flex}>
               <Text style={[s.titre, { color: theme.textMain }]}>{tr(r.titre)}</Text>
               <Text style={[s.petit, { color: theme.textSub }]}>{tr('{0} points', [r.cout])}</Text>
             </View>
           </View>
           {r.disponible ? (
-            <Bouton
-              titre={formuleActive ? tr('Formule Plus déjà active') : tr('Utiliser')}
-              desactive={formuleActive}
-              style={s.bouton}
-              onPress={() => navigation.navigate('AbonnementClient', { recompense: r })}
-            />
+            <Bouton titre={tr('Échanger')} chargement={echange === r.code} style={s.bouton} onPress={() => echanger(r)} />
           ) : (
             <Ligne icone="lock-closed-outline">{tr('Encore {0} points', [r.cout - donnees.points])}</Ligne>
           )}

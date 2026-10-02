@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Ligne, fcfa, erreurApi } from '../../components/ui';
+import CartePortefeuille from '../../components/CartePortefeuille';
 import Fenetre from '../../components/Fenetre';
 import { UNITES } from './constantes';
 import { getCurrentPosition } from '../../utils/geo';
@@ -279,6 +280,7 @@ export default function MaBoutiqueScreen({ navigation }) {
           <Bouton titre={tr('Commandes')} icone="receipt-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('Commandes')} />
         </View>
       </Carte>
+      <CartePortefeuille navigation={navigation} texte={tr('Une petite commission sur les produits vendus est prise ici à chaque remise.')} />
 
       <Titre sous={tr('Touchez un produit pour changer son prix ou son stock')}>
         {tr('Mes produits (')}
