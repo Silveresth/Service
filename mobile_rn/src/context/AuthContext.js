@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api, { oublierJeton } from '../api/axios';
+import api, { oublierJeton, definirCompteCache } from '../api/axios';
+import { lireJetonStocke, ecrireJetonStocke, effacerJetonsStockes, JETON, JETON_RAFRAICHISSEMENT } from '../services/jetons';
 import { emit } from '../utils/events';
 import { registerForPushNotifications, unregisterPushNotifications } from '../services/pushNotifications';
 import { signOutGoogle } from '../services/googleAuth';
@@ -10,7 +11,13 @@ import { viderPourDeconnexion } from '../services/fileAttente';
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUserEtat] = useState(null);
+  // Le cache hors ligne des lectures suit toujours le compte connecté (aucune donnée d'un autre compte)
+  const setUser = useCallback((u) => setUserEtat((prec) => {
+    const suivant = typeof u === 'function' ? u(prec) : u;
+    definirCompteCache(suivant?.id);
+    return suivant;
+  }), []);
   const [loading, setLoading] = useState(true);
   const [authChecked, setAuthChecked] = useState(false);
   const socketRef = useRef(null);
@@ -38,7 +45,7 @@ export function AuthProvider({ children }) {
     } catch (err) {
       console.error('[AuthContext] Failed to fetch profile:', err);
       if (err.response && (err.response.status === 401 || err.response.status === 403)) {
-        await AsyncStorage.removeItem('token');
+        await effacerJetonsStockes();
         oublierJeton();
         await AsyncStorage.removeItem('sm_cached_user');
         setUser(null);
@@ -54,7 +61,7 @@ export function AuthProvider({ children }) {
     async function initAuth() {
       try {
         const cached = await AsyncStorage.getItem('sm_cached_user');
-        const token = await AsyncStorage.getItem('token');
+        const token = await lireJetonStocke();
         if (cached) {
           try {
             setUser(JSON.parse(cached));
@@ -76,14 +83,14 @@ export function AuthProvider({ children }) {
       }
     }
     initAuth();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- au lancement de l'application uniquement
 
   // Gestion des WebSockets pour les notifications en temps réel
   useEffect(() => {
     let reconnectTimeout = null;
 
     const setupWs = async () => {
-      const token = await AsyncStorage.getItem('token');
+      const token = await lireJetonStocke();
       if (!user || !token) return;
 
       try {
@@ -148,10 +155,10 @@ export function AuthProvider({ children }) {
     setLoading(false);
     setAuthChecked(true);
     if (data.access) {
-      await AsyncStorage.setItem('token', data.access);
+      await ecrireJetonStocke(JETON, data.access);
       oublierJeton();
       if (data.refresh) {
-        await AsyncStorage.setItem('refresh_token', data.refresh);
+        await ecrireJetonStocke(JETON_RAFRAICHISSEMENT, data.refresh);
       }
       setUser(data.user);
       await AsyncStorage.setItem('sm_cached_user', JSON.stringify(data.user));
@@ -166,16 +173,16 @@ export function AuthProvider({ children }) {
     await unregisterPushNotifications();
     await signOutGoogle();
     try {
-      await AsyncStorage.removeItem('token');
+      await effacerJetonsStockes();
       oublierJeton();
-      await AsyncStorage.removeItem('refresh_token');
       await AsyncStorage.removeItem('sm_cached_user');
       await AsyncStorage.removeItem('sm_skipped_login');
       // Envois hors connexion de ce compte : jamais rejoués avec un autre compte
       await viderPourDeconnexion();
       // Données mises en cache pour ce compte (réservations…) : effacées
       const cles = await AsyncStorage.getAllKeys();
-      await AsyncStorage.multiRemove(cles.filter((c) => c.startsWith('sm_cached_reservations')));
+      // …y compris le cache hors ligne des lectures (propre au compte)
+      await AsyncStorage.multiRemove(cles.filter((c) => c.startsWith('sm_cached_reservations') || c.startsWith('sm_cache_')));
       if (socketRef.current) {
         socketRef.current.close();
       }

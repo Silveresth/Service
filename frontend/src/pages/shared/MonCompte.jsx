@@ -438,6 +438,9 @@ export default function MonCompte() {
                   <button onClick={() => navigate('/mon-abonnement')} className="mc-btn mc-btn-primary mc-btn-full">
                     Voir ma formule
                   </button>
+                  <button onClick={() => navigate('/supprimer-mon-compte')} className="mc-btn mc-btn-danger mc-btn-full" style={{ marginTop: 10 }}>
+                    Supprimer mon compte
+                  </button>
                 </div>
               </div>
             );

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { lireJetonStocke, effacerJetonsStockes } from '../services/jetons';
 
 // URL par défaut pour la production et pour les tests
 const PRODUCTION_URL = 'https://apk-back.onrender.com/api/';
@@ -10,8 +11,18 @@ export const getBaseUrl = () => {
   return PRODUCTION_URL;
 };
 
-// Helper for offline cache key
-const getCacheKey = (config) => `sm_cache_${config.method}_${config.url}_${JSON.stringify(config.params || {})}`;
+// Cache hors ligne des lectures (GET) : propre au compte connecté (jamais servi à un autre compte
+// sur le même téléphone), vidé à la déconnexion, et JAMAIS pour les données sensibles (paiements,
+// portefeuille, profil, retraits, codes) qui ne doivent pas rester en clair sur le téléphone.
+let compteCache = 'visiteur';
+export const definirCompteCache = (id) => {
+  compteCache = id ? String(id) : 'visiteur';
+};
+const NON_CACHABLES = [/paiement/, /formule/, /comptes\//, /retraits/, /prestataires\/stats/, /fidelite/, /prestataire\/profil/,
+  /livreurs\/moi/, /ticket/, /admin\//];
+const TAILLE_MAX_CACHE = 200 * 1024; // une réponse plus grosse n'est pas gardée (le stockage n'est pas illimité)
+const cachable = (config) => !NON_CACHABLES.some((r) => r.test(config?.url || ''));
+const getCacheKey = (config) => `sm_cache_${compteCache}_${config.method}_${config.url}_${JSON.stringify(config.params || {})}`;
 
 const api = axios.create({ // eslint-disable-line import/no-named-as-default-member -- usage standard d'axios
   baseURL: getBaseUrl(),
@@ -27,7 +38,7 @@ export const oublierJeton = () => {
   jeton = undefined;
 };
 const lireJeton = async () => {
-  if (jeton === undefined) jeton = await AsyncStorage.getItem('token');
+  if (jeton === undefined) jeton = await lireJetonStocke();
   return jeton;
 };
 
@@ -49,9 +60,10 @@ api.interceptors.response.use(
   async (response) => {
     // Si la requête GET réussit, on met en cache pour le mode hors-ligne
     // (écriture en arrière-plan : l'écran reçoit les données sans attendre le stockage)
-    if (response.config && response.config.method === 'get') {
+    if (response.config && response.config.method === 'get' && cachable(response.config)) {
       try {
-        AsyncStorage.setItem(getCacheKey(response.config), JSON.stringify({ data: response.data, timestamp: Date.now() })).catch(() => {});
+        const contenu = JSON.stringify({ data: response.data, timestamp: Date.now() });
+        if (contenu.length <= TAILLE_MAX_CACHE) AsyncStorage.setItem(getCacheKey(response.config), contenu).catch(() => {});
       } catch (e) {
         console.warn('[Offline Cache] Failed to write cache:', e);
       }
@@ -66,13 +78,12 @@ api.interceptors.response.use(
     const isNetworkError = !error.response || error.code === 'ECONNABORTED' || error.message === 'Network Error';
 
     if (isNetworkError && config) {
-      if (method === 'get') {
+      if (method === 'get' && cachable(config)) {
         const cacheKey = getCacheKey(config);
         try {
           const cached = await AsyncStorage.getItem(cacheKey);
           if (cached) {
             const parsed = JSON.parse(cached);
-            console.log(`[Offline Cache] Serving fallback for ${config.url}`);
             return {
               data: parsed.data,
               status: 200,
@@ -97,7 +108,7 @@ api.interceptors.response.use(
 
     if (error.response?.status === 401) {
       try {
-        await AsyncStorage.removeItem('token');
+        await effacerJetonsStockes();
         oublierJeton();
         await AsyncStorage.removeItem('sm_cached_user');
       } catch {}

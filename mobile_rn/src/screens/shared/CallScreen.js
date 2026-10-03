@@ -4,7 +4,7 @@ import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AudioModule } from 'expo-audio';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { lireJetonStocke } from '../../services/jetons';
 import api from '../../api/axios';
 
 import { tr } from '../../i18n';
@@ -139,7 +139,7 @@ export default function CallScreen({ navigation, route }) {
           return;
         }
       }
-      const token = await AsyncStorage.getItem('token');
+      const token = await lireJetonStocke();
       // Refus : pas besoin de configuration ICE, on prévient simplement l'appelant
       const res = refuse
         ? { data: {} }

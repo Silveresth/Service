@@ -540,10 +540,27 @@ class CompteViewSet(viewsets.ModelViewSet):
         return super().partial_update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if instance != request.user and not request.user.is_staff:
-            return Response({'error': "Vous ne pouvez supprimer que votre propre compte."}, status=403)
-        return super().destroy(request, *args, **kwargs)
+        # Une suppression brute effacerait en cascade réservations et paiements (traces financières
+        # à conserver) : on passe toujours par l'anonymisation de supprimer-mon-compte.
+        return Response({'error': "Utilisez /comptes/supprimer-mon-compte/ (confirmation par code)."}, status=405)
+
+    @action(detail=False, methods=['post'], url_path='supprimer-mon-compte',
+            permission_classes=[permissions.IsAuthenticated], throttle_classes=[OtpRateThrottle])
+    def supprimer_mon_compte(self, request):
+        """Suppression définitive du compte (exigence Google Play / App Store), confirmée par code.
+        Les données personnelles et documents sont effacés ; les réservations et paiements sont
+        conservés, rattachés à un compte anonyme (obligations comptables et litiges)."""
+        from ..comptes import refus_suppression, anonymiser_compte
+        from ..otp import verifier_code, ErreurCode
+        refus = refus_suppression(request.user)
+        if refus:
+            return Response({'error': refus}, status=400)
+        try:
+            verifier_code(request.user, 'suppression', request.data.get('code'))
+        except ErreurCode as e:
+            return Response({'error': str(e), 'code_requis': True}, status=e.status)
+        anonymiser_compte(request.user)
+        return Response({'ok': True, 'message': 'Votre compte a été supprimé.'})
 
     @action(detail=False, methods=['post'], url_path='envoyer-code',
             permission_classes=[permissions.IsAuthenticated], throttle_classes=[OtpRateThrottle])
@@ -552,7 +569,7 @@ class CompteViewSet(viewsets.ModelViewSet):
         numéro, par SMS) ou 'retrait' (confirmation d'un retrait, SMS sinon email)."""
         from ..otp import envoyer_code, ErreurCode
         objet = request.data.get('objet')
-        if objet not in ('telephone', 'retrait'):
+        if objet not in ('telephone', 'retrait', 'suppression'):
             return Response({'error': "Objet invalide."}, status=400)
         if objet == 'retrait' and request.user.type_compte != 'prestataire':
             return Response({'error': "Seuls les prestataires peuvent effectuer un retrait."}, status=403)

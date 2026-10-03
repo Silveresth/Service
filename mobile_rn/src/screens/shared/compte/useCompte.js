@@ -92,6 +92,12 @@ export default function useCompte(navigation) {
     navigation.replace('Login');
   };
 
+  // Compte supprimé sur le serveur : sortie immédiate, sans nouvelle confirmation
+  const apresSuppression = async () => {
+    await logout();
+    navigation.replace('Login');
+  };
+
   // Vérification du numéro de téléphone par code
   const majTelephone = (champs) => setTelephone((p) => ({ ...p, ...champs }));
 
@@ -130,7 +136,7 @@ export default function useCompte(navigation) {
     user, isPrestataire,
     verification: isPrestataire ? verification : null, setVerification,
     fidelite: estClient ? fidelite : null,
-    envoiPhoto, changerPhoto, changerRole, deconnecter,
+    envoiPhoto, changerPhoto, changerRole, deconnecter, apresSuppression,
     telephone: {
       ...telephone,
       setCode: (code) => majTelephone({ code }),

@@ -342,10 +342,16 @@ class Paiement(models.Model):
         choices=[
             ('pending', 'En attente'), 
             ('confirme', 'Confirmé'), 
-            ('echoue', 'Échoué')
+            ('echoue', 'Échoué'),
+            # Argent reçu à rendre (litige perdu par l'artisan, réservation annulée avant la confirmation)
+            ('a_rembourser', 'À rembourser'),
+            ('rembourse', 'Remboursé'),
         ],
         default='pending'
     )
+    # Remboursement effectué par l'administrateur (référence de l'opération Mobile Money)
+    date_remboursement = models.DateTimeField(null=True, blank=True)
+    reference_remboursement = models.CharField(max_length=60, blank=True, default='')
     fonds_liberes = models.BooleanField(default=False, help_text="Les fonds ont-ils été libérés au prestataire ?")
 
     class Meta:
@@ -554,7 +560,7 @@ class CodeVerification(models.Model):
     """Code à usage unique (OTP) : vérification du téléphone ou confirmation
     d'un retrait. Seule l'empreinte HMAC du code est stockée."""
     OBJETS = (('telephone', 'Vérification du téléphone'), ('retrait', 'Confirmation de retrait'),
-              ('reset', 'Réinitialisation du mot de passe'))
+              ('reset', 'Réinitialisation du mot de passe'), ('suppression', 'Suppression du compte'))
     user = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='codes_verification')
     objet = models.CharField(max_length=20, choices=OBJETS)
     empreinte = models.CharField(max_length=64)

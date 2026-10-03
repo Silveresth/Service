@@ -57,6 +57,23 @@ def cloturer_course(course):
     offres.crediter_plateforme(net)
 
 
+def code_correct(objet, attendu, fourni, max_essais=5):
+    """Vérifie un code à 4 chiffres (retrait, récupération, livraison) : 5 essais au plus par heure
+    pour une même commande ou course (sinon 10 000 combinaisons se testent en une heure)."""
+    import hmac
+    from django.core.cache import cache
+    from rest_framework.exceptions import Throttled
+    cle = f'essais_code:{objet}'
+    essais = cache.get(cle, 0)
+    if essais >= max_essais:
+        raise Throttled(detail='Trop d’essais de code : réessayez dans une heure ou contactez le support.')
+    if hmac.compare_digest(str(fourni or '').strip(), str(attendu)):
+        cache.delete(cle)
+        return True
+    cache.set(cle, essais + 1, 3600)
+    return False
+
+
 def image_valide(request, champ='photo'):
     if not fichier_media_valide(request.FILES.get(champ), ['image']):
         raise ValidationError({'error': 'Photo invalide (image de 10 Mo maximum).'})
@@ -325,7 +342,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
         commande = self._ma_commande_boutique(pk)
         if commande.statut != 'prete' or commande.mode != 'retrait':
             return Response({'error': 'Commande non prête pour le retrait.'}, status=400)
-        if str(request.data.get('code', '')).strip() != commande.code_retrait:
+        if not code_correct(f'retrait:{commande.pk}', commande.code_retrait, request.data.get('code')):
             return Response({'error': 'Code de retrait incorrect.'}, status=400)
         with transaction.atomic():
             commande.statut = 'terminee'
@@ -342,7 +359,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
             course = Course.objects.select_for_update().filter(commande=commande).first()
             if not course or course.statut != 'acceptee':
                 return Response({'error': 'Aucun livreur n’a encore accepté cette livraison.'}, status=400)
-            if str(request.data.get('code', '')).strip() != course.code_recuperation:
+            if not code_correct(f'recuperation:{course.pk}', course.code_recuperation, request.data.get('code')):
                 return Response({'error': 'Code du livreur incorrect.'}, status=400)
             course.statut = 'recuperee'
             course.save(update_fields=['statut', 'date_maj'])
@@ -565,7 +582,7 @@ class CourseViewSet(viewsets.ModelViewSet):
             course = Course.objects.select_for_update().get(pk=self._ma_course(pk).pk)
             if course.statut != 'recuperee':
                 return Response({'error': 'Récupérez d’abord l’objet.'}, status=400)
-            if str(request.data.get('code', '')).strip() != course.code_livraison:
+            if not code_correct(f'livraison:{course.pk}', course.code_livraison, request.data.get('code')):
                 return Response({'error': 'Code de livraison incorrect.'}, status=400)
             course.statut = 'livree'
             course.save(update_fields=['statut', 'date_maj'])

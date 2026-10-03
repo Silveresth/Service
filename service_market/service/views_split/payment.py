@@ -69,7 +69,19 @@ def appliquer_confirmation_paiement(paiement_id):
         paiement.save(update_fields=['statut'])
         reservation = paiement.reservation
 
-        if reservation is not None:
+        if reservation is not None and reservation.statut != 'en_attente_paiement':
+            # Argent reçu pour une réservation annulée (ou déjà payée) entre-temps : jamais
+            # « ressuscitée » ; le paiement est marqué à rembourser et l'équipe est prévenue.
+            paiement.statut = 'a_rembourser'
+            paiement.save(update_fields=['statut'])
+            ref = paiement.transaction_ref
+            transaction.on_commit(lambda: [create_notification(
+                a, f"Paiement {ref} reçu pour une réservation qui n'attendait plus de paiement : à rembourser.",
+                'systeme') for a in Compte.objects.filter(is_staff=True)])
+            transaction.on_commit(lambda: create_notification(
+                reservation.client.user, "Votre paiement est arrivé après l'annulation de la réservation : "
+                "il vous sera remboursé.", 'paiement'))
+        elif reservation is not None:
             # Paiement d'une prestation : les fonds restent en séquestre jusqu'à
             # ce que le client confirme la fin de l'intervention.
             reservation.statut = 'confirmee'

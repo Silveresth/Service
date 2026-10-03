@@ -224,10 +224,11 @@ TARIF_DISTANCE_MAX_KM = config('TARIF_DISTANCE_MAX_KM', default=40, cast=int)
 # Simulation des paiements (environnement de TEST uniquement). Quand elle est
 # active, aucun argent réel ne circule : les retraits sont donc refusés.
 SIMULATE_PAYMENTS = config('SIMULATE_PAYMENTS', default=False, cast=bool)
-if SIMULATE_PAYMENTS and not DEBUG:
-    logging.getLogger(__name__).warning(
-        "SIMULATE_PAYMENTS actif hors DEBUG : paiements fictifs, retraits désactivés. "
-        "Ne JAMAIS laisser cette option en production réelle.")
+if SIMULATE_PAYMENTS and not DEBUG and not config('AUTORISER_SIMULATION_HORS_DEBUG', default=False, cast=bool):
+    # En simulation, une recharge « payée » créditerait un vrai portefeuille : refus de démarrer.
+    # (AUTORISER_SIMULATION_HORS_DEBUG=1 uniquement pour un serveur de démonstration isolé.)
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured("SIMULATE_PAYMENTS est interdit en production (DEBUG=False).")
 
 # ─── CHANNELS (WebSocket) ─────────────────────────────────────────────────────
 ASGI_APPLICATION = 'service_market.asgi.application'
@@ -478,7 +479,7 @@ LOGGING = {
         },
         'service': {
             'handlers': ['file', 'console'],
-            'level': 'DEBUG',
+            'level': 'DEBUG' if DEBUG else 'INFO',
             'propagate': False,
         },
     },

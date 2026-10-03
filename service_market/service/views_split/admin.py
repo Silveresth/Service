@@ -421,6 +421,38 @@ class AdminViewSet(viewsets.ViewSet):
                                              else f"Votre inscription livreur a été refusée. Motif : {motif}"), 'systeme')
         return Response({'ok': True, 'statut': livreur.statut})
 
+    # ── Admin : remboursements à effectuer ────
+    @action(detail=False, methods=['get'], url_path='remboursements')
+    def remboursements(self, request):
+        """Paiements à rembourser (?statut=rembourse pour l'historique)."""
+        statut = 'rembourse' if request.query_params.get('statut') == 'rembourse' else 'a_rembourser'
+        qs = Paiement.objects.filter(statut=statut).select_related('reservation__client__user').order_by('-date_paiement')
+        return Response([{
+            'id': p.id, 'reference': p.transaction_ref, 'montant': float(p.montant_total), 'methode': p.methode,
+            'telephone': p.telephone, 'reservation': p.reservation_id, 'date_paiement': p.date_paiement,
+            'client': p.reservation.client.user.get_full_name() if p.reservation_id else '',
+            'date_remboursement': p.date_remboursement, 'reference_remboursement': p.reference_remboursement,
+        } for p in qs[:200]])
+
+    @action(detail=True, methods=['post'], url_path='marquer-rembourse')
+    def marquer_rembourse(self, request, pk=None):
+        """L'administrateur a rendu l'argent : référence de l'opération Mobile Money obligatoire."""
+        from django.db import transaction
+        from django.utils import timezone
+        reference_op = str(request.data.get('reference') or '').strip()[:60]
+        if len(reference_op) < 4:
+            return Response({'error': 'Indiquez la référence de l’opération de remboursement.'}, status=400)
+        with transaction.atomic():
+            p = Paiement.objects.select_for_update().filter(pk=pk).first()
+            if not p or p.statut != 'a_rembourser':
+                return Response({'error': 'Aucun remboursement en attente pour ce paiement.'}, status=400)
+            p.statut, p.date_remboursement, p.reference_remboursement = 'rembourse', timezone.now(), reference_op
+            p.save(update_fields=['statut', 'date_remboursement', 'reference_remboursement'])
+        if p.reservation_id:
+            create_notification(p.reservation.client.user,
+                                f"Remboursement de {int(p.montant_total)} FCFA effectué (référence {reference_op}).", 'paiement')
+        return Response({'ok': True, 'statut': 'rembourse'})
+
     # ── Admin : vérification des entreprises (formule Entreprise, gros travaux) ────
     @action(detail=False, methods=['get'], url_path='entreprises')
     def entreprises(self, request):
@@ -513,9 +545,11 @@ class AdminViewSet(viewsets.ViewSet):
                 reservation.statut = 'annulee'
                 reservation.save()
 
-                # Marquer le paiement comme non libéré (remboursement côté client)
+                # Paiement Mobile Money à rendre au client : tracé jusqu'au remboursement effectif
                 if reservation.paiement:
                     reservation.paiement.fonds_liberes = False
+                    if reservation.paiement.statut == 'confirme' and reservation.paiement.methode != 'cash':
+                        reservation.paiement.statut = 'a_rembourser'
                     reservation.paiement.save()
 
                 # Notifier le client

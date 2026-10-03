@@ -97,3 +97,26 @@ services:
       # "1" pour partager le temps réel entre plusieurs instances via REDIS_URL
       - key: USE_REDIS_CHANNEL_LAYER
         value: "0"
+  # Réconciliation des paiements Mobile Money en attente (callback manqué, application fermée).
+  # Partage la base et les variables du service web (DATABASE_URL, PAYGATE_TOKEN, SECRET_KEY…).
+  # Note : le service web doit être sur une offre sans mise en veille (sinon les callbacks PayGate se perdent).
+  - type: cron
+    name: reconciliation-paiements
+    runtime: python
+    schedule: "*/10 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py reconcilier_paiements
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: service_market.settings
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        fromService:
+          type: web
+          name: service-market-backend
+          envVarKey: SECRET_KEY
+      - key: DATABASE_URL
+        sync: false
+      - key: PAYGATE_TOKEN
+        sync: false
