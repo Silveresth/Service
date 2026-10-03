@@ -27,6 +27,15 @@ SORTIE = os.path.join(ICI, '..', '..', 'service_market', 'service', 'static', 'v
 LANGUES = {'ee': 'ewe', 'kbp': 'kbp'}
 
 
+
+def verifier_licence():
+    """Voix MMS-TTS de Meta : licence CC BY-NC 4.0 (usage NON commercial). Ces fichiers ne doivent
+    pas être publiés dans l'application commerciale : uniquement pour une démonstration interne."""
+    if '--accepter-licence-non-commerciale' not in sys.argv:
+        sys.exit("Refusé : voix MMS-TTS sous licence CC BY-NC 4.0 (non commerciale), interdites dans l'application "
+                 "publiée. Utilisez des enregistrements de locuteurs natifs (scripts/voix_natives.py). "
+                 "Démonstration interne uniquement : ajoutez --accepter-licence-non-commerciale.")
+
 def empreinte(texte):
     """FNV-1a 32 bits sur les points de code (même calcul que src/services/voix.js)."""
     h = 0x811C9DC5
@@ -90,4 +99,5 @@ def ecrire_liste():
 
 
 if __name__ == '__main__':
+    verifier_licence()
     main()

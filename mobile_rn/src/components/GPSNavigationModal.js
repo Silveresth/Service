@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet, ActivityIndicator, Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { enteteCarte, scriptsCarte, fondCarte } from '../utils/cartes';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,16 +24,17 @@ const buildHtml = (dest, nom, adresse) => `
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  ${enteteCarte()}
   <style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:#0b1329;}</style>
 </head>
 <body>
   <div id="map"></div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  ${scriptsCarte()}
   <script>
-    var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([${dest.lat}, ${dest.lng}], 14);
+    var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([${dest.lat}, ${dest.lng}], 14);
+    map.attributionControl.setPrefix(false);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    ${fondCarte('map')}
     var destIcon = L.divIcon({
       className: 'dest-pin',
       html: '<div style="background:#0284c7;width:34px;height:34px;border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center;color:white;font-size:15px;"></div>',

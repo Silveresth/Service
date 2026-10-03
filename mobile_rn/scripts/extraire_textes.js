@@ -24,6 +24,7 @@ const ressembleUnTexte = (s) =>
   !/^[a-z0-9_\-./:#@?=&]+$/.test(s) && // identifiants, icônes, URLs
   !/^[A-Z][a-z]+[A-Z]\w*$/.test(s) && // noms de routes (DemandeDevis)
   !/^(https?:|\/|rgba?\(|hsla?\()/.test(s) &&
+  !/^\s*[<©]/.test(s) && !/<a\s/.test(s) && // balises HTML des pages de carte, mentions de sources
   !/^[A-Z_]+$/.test(s);
 
 function lister(dossier) {

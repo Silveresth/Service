@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { enteteCarte, scriptsCarte, fondCarte } from '../utils/cartes';
 
 // Échappe le texte fourni par les utilisateurs avant insertion dans le HTML de la carte
 const escapeHtml = (s) =>
@@ -32,7 +33,7 @@ export default function InteractiveMap({
     <html>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        ${enteteCarte()}
         <style>
           html, body, #map {
             margin: 0; padding: 0; width: 100%; height: 100%;
@@ -61,18 +62,18 @@ export default function InteractiveMap({
       </head>
       <body>
         <div id="map"></div>
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        ${scriptsCarte()}
         <script>
+          // Mention des sources toujours visible (licence ODbL d'OpenStreetMap)
           const map = L.map('map', {
             zoomControl: false,
-            attributionControl: false
+            attributionControl: true
           }).setView([${Number(center.lat)}, ${Number(center.lng)}], ${Number(zoom)});
 
           L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19
-          }).addTo(map);
+          map.attributionControl.setPrefix(false);
+          ${fondCarte('map')}
 
           // Épingle d'atelier : goutte verte avec une icône de boutique / atelier (pointe sur le lieu exact)
           const defaultIcon = L.divIcon({
