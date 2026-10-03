@@ -405,9 +405,19 @@ class CallConsumer(AsyncWebsocketConsumer):
 
 
 def _utilisateur_depuis_jeton(scope):
+    """Compte de la connexion WebSocket. Méthode normale : ?ticket=… (ticket signé, valable 60 s,
+    à usage unique, obtenu par /api/comptes/ticket-ws/) : le jeton de connexion n'apparaît jamais
+    dans les URL ni les journaux. ?token=<JWT> reste accepté pour les anciennes versions de l'app."""
     try:
         from urllib.parse import parse_qs
-        token = parse_qs(scope.get('query_string', b'').decode()).get('token', [None])[0]
+        params = parse_qs(scope.get('query_string', b'').decode())
+        ticket = params.get('ticket', [None])[0]
+        if ticket:
+            from .tickets_ws import compte_du_ticket
+            reservation_id = (scope.get('url_route') or {}).get('kwargs', {}).get('reservation_id')
+            pk = compte_du_ticket(ticket, reservation_id if '/ws/call/' in scope.get('path', '') else None)
+            return Compte.objects.get(id=pk, is_active=True) if pk else AnonymousUser()
+        token = params.get('token', [None])[0]
         if token:
             return Compte.objects.get(id=AccessToken(token)['user_id'], is_active=True)
     except Exception:

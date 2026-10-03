@@ -437,17 +437,53 @@ class PaiementViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='releve-pdf')
     def releve_pdf(self, request):
-        """Relevé PDF des transactions de l'utilisateur connecté (?annee=AAAA optionnel)."""
-        from django.http import HttpResponse
-        from ..releve_pdf import generer_releve_pdf
-        annee = request.query_params.get('annee')
-        if annee and not (str(annee).isdigit() and 2020 <= int(annee) <= timezone.now().year):
-            return Response({'error': 'Année invalide.'}, status=400)
+        """Relevé des transactions de l'utilisateur connecté (jamais celles d'un autre).
+        Période : ?periode=semaine|mois|annee, ou ?du=AAAA-MM-JJ&au=AAAA-MM-JJ (366 jours au plus),
+        ou ?annee=AAAA (anciennes versions). Format : PDF, ou ?fichier=csv (tableur ; « format » est réservé par DRF)."""
+        import csv
+        import datetime
+        from django.http import HttpResponse, StreamingHttpResponse
+        from ..releve_pdf import generer_releve_pdf, lignes_csv
+        q = request.query_params
+        aujourd_hui = timezone.localdate()
+        debut = fin = None
         try:
-            pdf = generer_releve_pdf(request.user, int(annee) if annee else None)
+            if q.get('du') or q.get('au'):
+                debut = datetime.date.fromisoformat(q['du']) if q.get('du') else None
+                fin = datetime.date.fromisoformat(q['au']) if q.get('au') else aujourd_hui
+            elif q.get('periode') in ('semaine', 'mois', 'annee'):
+                fin = aujourd_hui
+                debut = fin - datetime.timedelta(days={'semaine': 6, 'mois': 29, 'annee': 364}[q['periode']])
+            elif q.get('annee'):
+                annee = int(q['annee'])
+                if not 2020 <= annee <= aujourd_hui.year:
+                    raise ValueError
+                debut, fin = datetime.date(annee, 1, 1), datetime.date(annee, 12, 31)
+        except (ValueError, KeyError):
+            return Response({'error': 'Période invalide.'}, status=400)
+        if debut and fin and (fin < debut or (fin - debut).days > 366):
+            return Response({'error': 'Période invalide (366 jours au plus).'}, status=400)
+        nom = f"releve-servicemarket-{debut or 'debut'}-{fin or 'aujourdhui'}"
+
+        if q.get('fichier') == 'csv':
+            class Tampon:
+                def write(self, valeur):
+                    return valeur
+            ecrivain = csv.writer(Tampon(), delimiter=';')
+
+            def flux():
+                yield '\ufeff'  # BOM : accents corrects \u00e0 l'ouverture dans Excel
+                for ligne in lignes_csv(request.user, debut, fin):
+                    yield ecrivain.writerow(ligne)
+            reponse = StreamingHttpResponse(flux(), content_type='text/csv; charset=utf-8')
+            reponse['Content-Disposition'] = f'attachment; filename="{nom}.csv"'
+            reponse['Cache-Control'] = 'no-store'
+            return reponse
+        try:
+            pdf = generer_releve_pdf(request.user, debut=debut, fin=fin)
         except ImportError:
             return Response({'error': "Génération PDF indisponible sur le serveur."}, status=503)
         response = HttpResponse(pdf, content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="releve-servicemarket-{annee or "complet"}.pdf"'
+        response['Content-Disposition'] = f'attachment; filename="{nom}.pdf"'
         response['Cache-Control'] = 'no-store'
         return response

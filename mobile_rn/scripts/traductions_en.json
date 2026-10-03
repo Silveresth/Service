@@ -1797,5 +1797,20 @@
  "Utilisez /comptes/supprimer-mon-compte/ (confirmation par code).": "Use /comptes/supprimer-mon-compte/ (confirmation by code).",
  "Vos informations personnelles, photos et documents d’identité sont effacés.": "Your personal information, photos and identity documents are erased.",
  "Vos services, votre boutique et votre espace livreur sont fermés.": "Your services, your shop and your courier area are closed.",
- "Votre compte a été supprimé.": "Your account has been deleted."
+ "Votre compte a été supprimé.": "Your account has been deleted.",
+ "12 mois": "12 months",
+ "30 jours": "30 days",
+ "7 jours": "7 days",
+ "À rembourser": "To be refunded",
+ "Apple n'a pas transmis d'email : autorisez le partage de l'email": "Apple did not share an email: allow email sharing (even hidden) and try again.",
+ "Ce compte est désactivé.": "This account is disabled.",
+ "Impossible de se connecter avec Apple.": "Unable to sign in with Apple.",
+ "Jeton Apple invalide ou expiré.": "Invalid or expired Apple token.",
+ "Jeton Apple invalide.": "Invalid Apple token.",
+ "Jeton Apple manquant.": "Missing Apple token.",
+ "Période invalide (366 jours au plus).": "Invalid period (366 days maximum).",
+ "Relevé PDF": "PDF statement",
+ "Remboursé": "Refunded",
+ "Réservation introuvable.": "Booking not found.",
+ "Tableur (CSV)": "Spreadsheet (CSV)"
 }

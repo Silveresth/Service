@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useTheme } from '../../../context/ThemeContext';
 import { useLangue, tr } from '../../../i18n';
 import { ESPACE, TEXTE } from '../../../theme/mesures';
@@ -119,6 +120,17 @@ export default function FormulaireConnexion({ c, onMotDePasseOublie }) {
           </>
         )}
       </TouchableOpacity>
+
+      {/* iOS : bouton officiel « Se connecter avec Apple » (règle 4.8 de l'App Store) */}
+      {c.apple && (
+        <AppleAuthentication.AppleAuthenticationButton
+          buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+          buttonStyle={theme.statusBarStyle === 'light' ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+          cornerRadius={14}
+          style={[s.apple, c.chargementApple && s.attenue]}
+          onPress={c.chargementApple ? () => {} : c.connecterApple}
+        />
+      )}
     </View>
   );
 }
@@ -155,4 +167,6 @@ const s = StyleSheet.create({
   google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 14, borderWidth: 1 },
   googleIcone: { marginRight: ESPACE.s },
   googleTexte: { fontSize: 14, fontWeight: '700' },
+  apple: { height: 48, marginTop: ESPACE.s + 2 },
+  attenue: { opacity: 0.6 },
 });

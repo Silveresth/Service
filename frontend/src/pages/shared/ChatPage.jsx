@@ -761,7 +761,6 @@ export default function ChatPage() {
   useEffect(() => {
     if (!id || !user) return;
 
-    const token = localStorage.getItem('token');
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
     let base = process.env.REACT_APP_BACKEND_WS;
     if (!base) {
@@ -775,7 +774,9 @@ export default function ChatPage() {
       }
     }
 
-    const url = `${base}/ws/chat/${id}/?token=${token}`;
+    // Un ticket neuf (60 s, usage unique) à chaque connexion ou reconnexion
+    const urlAvecTicket = () => api.get('/comptes/ticket-ws/')
+      .then(({ data: t }) => `${base}/ws/chat/${id}/?ticket=${encodeURIComponent(t.ticket)}`);
 
     let attempt = 0;
     let stopped = false;
@@ -789,7 +790,15 @@ export default function ChatPage() {
       reconnectTimerRef.current = setTimeout(() => connect(), delay);
     };
 
-    const connect = () => {
+    const connect = async () => {
+      if (stopped) return;
+      let url;
+      try {
+        url = await urlAvecTicket();
+      } catch {
+        scheduleReconnect();
+        return;
+      }
       if (stopped) return;
       const ws = new WebSocket(url);
 

@@ -15,7 +15,7 @@ import secrets
 from django.conf import settings
 from django.db import models
 
-from service.stockage import NomAleatoire
+from service.stockage import NomAleatoire, stockage_documents
 
 
 class Boutique(models.Model):
@@ -145,13 +145,13 @@ class Livreur(models.Model):
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     # Vérification d'identité (contrôlée par un administrateur avant la première course)
-    piece_identite_recto = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
-    piece_identite_verso = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
-    selfie = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    piece_identite_recto = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    piece_identite_verso = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    selfie = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
     selfie_defi = models.CharField(max_length=200, blank=True, default='')
-    permis_conduire = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
-    photo_vehicule = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
-    photo_plaque = models.ImageField(upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    permis_conduire = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    photo_vehicule = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
+    photo_plaque = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/livreurs'), blank=True, null=True)
 
     # Documents exigés avant la validation (champ → libellé)
     DOCUMENTS = {

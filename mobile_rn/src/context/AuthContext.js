@@ -97,7 +97,9 @@ export function AuthProvider({ children }) {
         const base = api.defaults.baseURL || 'https://apk-back.onrender.com/api/';
         const wsProtocol = base.startsWith('https') ? 'wss:' : 'ws:';
         const wsHost = base.replace('https://', '').replace('http://', '').replace('/api/', '');
-        const wsUrl = `${wsProtocol}//${wsHost}/ws/notifications/?token=${token}`;
+        // Ticket de 60 s à usage unique : le jeton de connexion n'apparaît jamais dans l'URL
+        const { data } = await api.get('/comptes/ticket-ws/');
+        const wsUrl = `${wsProtocol}//${wsHost}/ws/notifications/?ticket=${encodeURIComponent(data.ticket)}`;
 
         // Ne jamais journaliser wsUrl : elle contient le jeton d'accès
         const socket = new WebSocket(wsUrl);

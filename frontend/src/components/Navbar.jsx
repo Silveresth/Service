@@ -720,7 +720,6 @@ export default function Navbar() {
       setUnreadCount((r.data || []).filter(n => !n.lue).length);
     }).catch(() => {});
 
-    const token = localStorage.getItem('token');
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
     let base = process.env.REACT_APP_BACKEND_WS;
     if (!base) {
@@ -733,9 +732,16 @@ export default function Navbar() {
           : `wss://apk-back.onrender.com`;
       }
     }
-    const ws = new WebSocket(`${base}/ws/notifications/?token=${token}`);
+    // Ticket de 60 s à usage unique : le jeton de connexion n'apparaît jamais dans l'URL
+    let ws = null;
+    let ferme = false;
+    api.get('/comptes/ticket-ws/').then(({ data: t }) => {
+      if (ferme) return;
+      ws = new WebSocket(`${base}/ws/notifications/?ticket=${encodeURIComponent(t.ticket)}`);
+      ws.onmessage = surMessage;
+    }).catch(() => {});
 
-    ws.onmessage = (e) => {
+    const surMessage = (e) => {
       const data = JSON.parse(e.data);
       if (data.type === 'notification') {
         const newNotif = { id: Date.now(), message: data.message, type: data.notif_type, lue: false, created_at: data.created_at || new Date().toISOString() };
@@ -750,7 +756,7 @@ export default function Navbar() {
         }
       }
     };
-    return () => ws.close();
+    return () => { ferme = true; if (ws) ws.close(); };
   }, [user]);
 
   const handleLogout = () => { logout(); navigate('/'); };

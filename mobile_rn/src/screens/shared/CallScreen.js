@@ -4,7 +4,6 @@ import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AudioModule } from 'expo-audio';
-import { lireJetonStocke } from '../../services/jetons';
 import api from '../../api/axios';
 
 import { tr } from '../../i18n';
@@ -139,7 +138,8 @@ export default function CallScreen({ navigation, route }) {
           return;
         }
       }
-      const token = await lireJetonStocke();
+      // Ticket d'appel lié à cette réservation (la page se reconnecte seule après une coupure)
+      const { data: ticket } = await api.get('/comptes/ticket-ws/', { params: { reservation: reservationId } });
       // Refus : pas besoin de configuration ICE, on prévient simplement l'appelant
       const res = refuse
         ? { data: {} }
@@ -147,7 +147,7 @@ export default function CallScreen({ navigation, route }) {
       if (res.data?.correspondant) setNom(res.data.correspondant);
       setEtat(refuse ? 'ending' : incoming ? 'connecting' : 'ringing');
       setConfig({
-        wsUrl: `${wsBase()}/ws/call/${reservationId}/?token=${encodeURIComponent(token || '')}`,
+        wsUrl: `${wsBase()}/ws/call/${reservationId}/?ticket=${encodeURIComponent(ticket.ticket)}`,
         iceServers: res.data?.ice_servers || [],
         isCaller: !incoming,
         refuse,

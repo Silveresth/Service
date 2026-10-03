@@ -1,5 +1,5 @@
 from django.db import models
-from .stockage import NomAleatoire
+from .stockage import NomAleatoire, stockage_documents
 from django.contrib.auth.models import AbstractUser
 from cloudinary_storage.storage import VideoMediaCloudinaryStorage, RawMediaCloudinaryStorage
 
@@ -19,6 +19,8 @@ class Compte(AbstractUser):
     type_compte = models.CharField(max_length=20, choices=CHOIX_TYPE)
     # Numéro confirmé par un code reçu par SMS (remis à False si le numéro change)
     telephone_verifie = models.BooleanField(default=False)
+    # Identifiant stable « Se connecter avec Apple » (l'email relais d'Apple peut changer)
+    apple_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
 
     # ── Activités qui rapportent (artisan, boutique, livreur) : un seul portefeuille et une
     #    seule formule par personne, quel que soit le mode (client / prestataire). Voir offres.py.
@@ -35,7 +37,7 @@ class Compte(AbstractUser):
     raison_sociale = models.CharField(max_length=150, blank=True, default='')
     rccm = models.CharField(max_length=40, blank=True, default='', help_text='N° RCCM (registre du commerce)')
     nif = models.CharField(max_length=30, blank=True, default='', help_text="N° d'identification fiscale (OTR)")
-    document_rccm = models.ImageField(upload_to=NomAleatoire('kyc/entreprises'), blank=True, null=True)
+    document_rccm = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/entreprises'), blank=True, null=True)
     motif_rejet_entreprise = models.CharField(max_length=255, blank=True, default='')
 
     def save(self, *args, **kwargs):
@@ -127,13 +129,13 @@ class Prestataire(models.Model):
         help_text="Statut de vérification de l'identité / KYC"
     )
     document_identite = models.ImageField(
-        upload_to=NomAleatoire('kyc/identite'),
+        storage=stockage_documents, upload_to=NomAleatoire('kyc/identite'),
         blank=True,
         null=True,
         help_text="Pièce d'identité — RECTO (CNI, Passeport, etc.)"
     )
     document_identite_verso = models.ImageField(
-        upload_to=NomAleatoire('kyc/identite'),
+        storage=stockage_documents, upload_to=NomAleatoire('kyc/identite'),
         blank=True,
         null=True,
         help_text="Pièce d'identité — VERSO"
@@ -141,12 +143,12 @@ class Prestataire(models.Model):
     motif_rejet_kyc = models.CharField(max_length=255, blank=True, default='',
                                        help_text="Motif du dernier refus du dossier (affiché au prestataire)")
     # Selfie « vivant » : pris avec la caméra avant, en faisant le geste imposé par le serveur
-    selfie = models.ImageField(upload_to=NomAleatoire('kyc/selfies'), blank=True, null=True)
+    selfie = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/selfies'), blank=True, null=True)
     selfie_defi = models.CharField(max_length=200, blank=True, default='', help_text="Geste demandé lors du selfie")
-    photo_atelier = models.ImageField(upload_to=NomAleatoire('kyc/ateliers'), blank=True, null=True,
+    photo_atelier = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/ateliers'), blank=True, null=True,
                                       help_text="Photo de l'atelier ou des outils (facultatif)")
     document_certification = models.ImageField(
-        upload_to=NomAleatoire('kyc/certifs'),
+        storage=stockage_documents, upload_to=NomAleatoire('kyc/certifs'),
         blank=True,
         null=True,
         help_text="Diplômes, certifications ou attestation d'atelier"

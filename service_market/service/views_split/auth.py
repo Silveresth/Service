@@ -211,9 +211,48 @@ class AuthViewSet(viewsets.ViewSet):
         if idinfo.get('email_verified') is not True:
             return Response({'error': "Cet email Google n'est pas vérifié."}, status=400)
 
-        type_compte_demande = request.data.get('type_compte', 'client')
+        return self._connexion_sociale(
+            email=email, prenom=idinfo.get('given_name', ''), nom=idinfo.get('family_name', ''),
+            type_compte_demande=request.data.get('type_compte', 'client'))
 
-        compte = Compte.objects.filter(email=email).first()
+    @action(detail=False, methods=['post'])
+    def apple(self, request):
+        """Connexion / inscription « Se connecter avec Apple » (obligatoire sur l'App Store dès qu'une
+        connexion Google est proposée). L'application envoie l'identity_token reçu d'Apple ; on vérifie
+        sa signature avec les clés publiques d'Apple, son émetteur et son audience (bundle iOS)."""
+        import jwt
+        jeton = request.data.get('identity_token')
+        if not jeton:
+            return Response({'error': "Jeton Apple manquant."}, status=400)
+        try:
+            cle = jwt.PyJWKClient('https://appleid.apple.com/auth/keys', cache_keys=True).get_signing_key_from_jwt(jeton)
+            infos = jwt.decode(jeton, cle.key, algorithms=['RS256'], audience=settings.APPLE_BUNDLE_IDS,
+                               issuer='https://appleid.apple.com')
+        except Exception as e:
+            logger.warning(f"Apple auth refusée : {type(e).__name__}")
+            return Response({'error': "Jeton Apple invalide ou expiré."}, status=400)
+        apple_id = infos.get('sub')
+        if not apple_id:
+            return Response({'error': "Jeton Apple invalide."}, status=400)
+        compte = Compte.objects.filter(apple_id=apple_id).first()
+        email = infos.get('email') if str(infos.get('email_verified')).lower() == 'true' else None
+        if not compte and not email:
+            return Response({'error': "Apple n'a pas transmis d'email : autorisez le partage de l'email "
+                                      "(même masqué) puis réessayez."}, status=400)
+        # Le nom n'est donné par Apple qu'à la toute première connexion (transmis par l'application)
+        return self._connexion_sociale(
+            email=email, prenom=str(request.data.get('prenom') or '')[:150], nom=str(request.data.get('nom') or '')[:150],
+            type_compte_demande=request.data.get('type_compte', 'client'), apple_id=apple_id, compte=compte)
+
+    def _connexion_sociale(self, email, prenom, nom, type_compte_demande, apple_id=None, compte=None):
+        """Connecte le compte retrouvé (Apple : identifiant stable ; sinon email vérifié) ou en crée un."""
+        if compte is None:
+            compte = Compte.objects.filter(email=email).first()
+        if compte and not compte.is_active:
+            return Response({'error': "Ce compte est désactivé."}, status=403)
+        if compte and apple_id and not compte.apple_id:
+            compte.apple_id = apple_id
+            compte.save(update_fields=['apple_id'])
         is_new_account = False
         if not compte:
             is_new_account = True
@@ -228,8 +267,9 @@ class AuthViewSet(viewsets.ViewSet):
             compte = Compte(
                 username=username,
                 email=email,
-                first_name=idinfo.get('given_name', ''),
-                last_name=idinfo.get('family_name', ''),
+                apple_id=apple_id,
+                first_name=prenom,
+                last_name=nom,
                 type_compte='prestataire' if type_compte_demande == 'prestataire' else 'client',
                 telephone='',
                 adresse='',
@@ -561,6 +601,19 @@ class CompteViewSet(viewsets.ModelViewSet):
             return Response({'error': str(e), 'code_requis': True}, status=e.status)
         anonymiser_compte(request.user)
         return Response({'ok': True, 'message': 'Votre compte a été supprimé.'})
+
+    @action(detail=False, methods=['get'], url_path='ticket-ws', permission_classes=[permissions.IsAuthenticated])
+    def ticket_ws(self, request):
+        """Ticket d'ouverture d'une connexion temps réel (WebSocket) : 60 s, usage unique ;
+        ?reservation=<id> : ticket d'appel lié à cette réservation (participants uniquement)."""
+        from ..tickets_ws import nouveau_ticket
+        rid = request.query_params.get('reservation')
+        if rid is not None:
+            if not str(rid).isdigit() or not Reservation.objects.filter(
+                    Q(client__user=request.user) | Q(service__prestataire__user=request.user), pk=int(rid)).exists():
+                return Response({'error': 'Réservation introuvable.'}, status=404)
+            return Response({'ticket': nouveau_ticket(request.user, int(rid))})
+        return Response({'ticket': nouveau_ticket(request.user)})
 
     @action(detail=False, methods=['post'], url_path='envoyer-code',
             permission_classes=[permissions.IsAuthenticated], throttle_classes=[OtpRateThrottle])
