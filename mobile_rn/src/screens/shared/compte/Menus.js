@@ -178,6 +178,15 @@ export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephon
         sous={tr('Confidentialité, mentions & conformité')}
         onPress={() => ouvrir('legal')}
       />
+      {user && (
+        <LigneMenu
+          icone="trash-outline"
+          couleur={ETAT.danger}
+          titre={tr('Supprimer mon compte')}
+          sous={tr('Effacer définitivement mes données')}
+          onPress={() => ouvrir('suppression')}
+        />
+      )}
     </View>
   );
 }

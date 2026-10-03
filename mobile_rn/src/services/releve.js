@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { lireJetonStocke } from './jetons';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import api from '../api/axios';
@@ -8,7 +8,7 @@ import api from '../api/axios';
  * de partage (enregistrer, imprimer, envoyer). Le fichier reste dans le cache de l'app.
  */
 export async function telechargerReleve(annee) {
-  const token = await AsyncStorage.getItem('token');
+  const token = await lireJetonStocke();
   const base = (api.defaults.baseURL || '').replace(/\/?$/, '/');
   const url = `${base}paiements/releve-pdf/${annee ? `?annee=${annee}` : ''}`;
   const destination = new File(Paths.cache, `releve-servicemarket-${annee || 'complet'}.pdf`);

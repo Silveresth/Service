@@ -146,11 +146,14 @@ def envoyer_code(user, objet):
                    f"Ne le communiquez à personne, même à notre équipe.",
         'reset': f"Service Market : code de réinitialisation de votre mot de passe {code} (valable 10 min). "
                  f"Si vous n'avez rien demandé, ignorez ce message.",
+        'suppression': f"Service Market : code de confirmation de la SUPPRESSION de votre compte {code} "
+                       f"(valable 10 min). Si vous n'avez rien demandé, ignorez ce message.",
     }[objet]
     sujet = {
         'telephone': "Service Market — vérification du numéro",
         'retrait': "Service Market — code de confirmation de retrait",
         'reset': "Service Market — réinitialisation du mot de passe",
+        'suppression': "Service Market — suppression de votre compte",
     }[objet]
 
     def par_telephone():

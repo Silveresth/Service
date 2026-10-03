@@ -21,6 +21,7 @@ import MesAteliers from './pages/prestataire/MesAteliers';
 import ModifierAtelier from './pages/prestataire/ModifierAtelier';
 import MonAbonnement from './pages/prestataire/MonAbonnement';
 import MonAbonnementClient from './pages/client/MonAbonnementClient';
+import SuppressionCompte from './pages/shared/SuppressionCompte';
 import Reserver from './pages/client/Reserver';
 import Evaluer from './pages/client/Evaluer';
 import ChatPage from './pages/shared/ChatPage';
@@ -152,6 +153,8 @@ function AppContent() {
           <Route path="/ajouter-atelier" element={<PrivateRoute prestataireOnly><AjouterAtelier /></PrivateRoute>} />
           <Route path="/mon-abonnement" element={<PrivateRoute><MonAbonnement /></PrivateRoute>} />
           <Route path="/client/abonnement" element={<PrivateRoute><MonAbonnementClient /></PrivateRoute>} />
+          {/* Lien de suppression de compte déclaré dans la Play Console (connexion demandée si besoin) */}
+          <Route path="/supprimer-mon-compte" element={<PrivateRoute><SuppressionCompte /></PrivateRoute>} />
           <Route path="/register-prestataire" element={<RegisterPrestataire />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

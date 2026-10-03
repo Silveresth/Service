@@ -15,6 +15,7 @@ import { CarteBascule, MenuActivites, MenuReglages, BoutonDeconnexion } from './
 import { FenetreLangues, FenetreMentionsLegales } from './compte/FenetresReglages';
 import { FenetreFavoris, FenetreAvis, FenetreTransactions } from './compte/FenetresListes';
 import FenetreTelephone from './compte/FenetreTelephone';
+import FenetreSuppression from './compte/FenetreSuppression';
 import BandeauVerification from '../prestataire/dashboard/BandeauVerification';
 import FenetreVerification from '../prestataire/dashboard/FenetreVerification';
 
@@ -23,7 +24,7 @@ export default function CompteScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const compte = useCompte(navigation);
   const { user, isPrestataire, fidelite } = compte;
-  const [fenetre, setFenetre] = useState(null); // langue | favoris | avis | transactions | legal
+  const [fenetre, setFenetre] = useState(null); // langue | favoris | avis | transactions | legal | suppression
   const fermer = () => setFenetre(null);
 
   return (
@@ -61,6 +62,7 @@ export default function CompteScreen({ navigation }) {
       {fenetre === 'transactions' && <FenetreTransactions visible onFermer={fermer} />}
       <FenetreMentionsLegales visible={fenetre === 'legal'} onFermer={fermer} />
       <FenetreTelephone telephone={compte.telephone} />
+      {fenetre === 'suppression' && <FenetreSuppression visible onFermer={fermer} onSupprime={compte.apresSuppression} />}
       <FenetreVerification
         visible={fenetre === 'verification'}
         onFermer={fermer}
