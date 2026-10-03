@@ -81,8 +81,15 @@ class ServiceViewSet(viewsets.ModelViewSet):
         # Recherche textuelle intelligente
         q = self.request.query_params.get('search')
         if q:
-            # Récupérer tous les services pour effectuer le filtrage intelligent en Python
-            all_services = list(qs)
+            # Filtrage intelligent (accents, racines, synonymes) en Python, mais sur une requête légère :
+            # uniquement les textes utiles, sans les notes moyennes, photos ni portfolios (avant : tout
+            # le catalogue annoté et préchargé à chaque recherche).
+            textes = Service.objects.all()
+            if prestataire_id:
+                textes = textes.filter(prestataire_id=prestataire_id)
+            if categorie_id:
+                textes = textes.filter(categorie_id=categorie_id)
+            all_services = textes.values_list('id', 'nom', 'description', 'categorie__nom', 'prestataire__specialite')
             matching_ids = []
             
             import unicodedata
@@ -142,30 +149,30 @@ class ServiceViewSet(viewsets.ModelViewSet):
                 if any(word_root_match(syn, w) for syn in synonyms for w in q_words) or any(syn in q_norm for syn in synonyms):
                     matched_synonym_categories.append(cat_name)
 
-            for s in all_services:
-                s_nom_norm = normalize_text(s.nom)
-                s_desc_norm = normalize_text(s.description)
-                s_cat_norm = normalize_text(s.categorie.nom if s.categorie else "")
-                s_pres_norm = normalize_text(s.prestataire.specialite if s.prestataire else "")
+            for s_id, s_nom, s_desc, s_cat, s_spec in all_services:
+                s_nom_norm = normalize_text(s_nom)
+                s_desc_norm = normalize_text(s_desc)
+                s_cat_norm = normalize_text(s_cat or "")
+                s_pres_norm = normalize_text(s_spec or "")
 
                 # 1. Match direct ou racine sur nom/description
                 if texte_correspond_a(s_nom_norm, q_norm, q_words) or texte_correspond_a(s_desc_norm, q_norm, q_words):
-                    matching_ids.append(s.id)
+                    matching_ids.append(s_id)
                     continue
 
                 # 2. Match sur catégorie
                 if s_cat_norm and texte_correspond_a(s_cat_norm, q_norm, q_words):
-                    matching_ids.append(s.id)
+                    matching_ids.append(s_id)
                     continue
 
                 # 3. Match sur spécialité prestataire
                 if s_pres_norm and texte_correspond_a(s_pres_norm, q_norm, q_words):
-                    matching_ids.append(s.id)
+                    matching_ids.append(s_id)
                     continue
 
                 # 4. Match via les synonymes de catégorie
                 if s_cat_norm and any(texte_correspond_a(cat, s_cat_norm, [w for w in s_cat_norm.split(' ') if len(w) >= 3]) for cat in matched_synonym_categories):
-                    matching_ids.append(s.id)
+                    matching_ids.append(s_id)
                     continue
 
             qs = qs.filter(id__in=matching_ids)

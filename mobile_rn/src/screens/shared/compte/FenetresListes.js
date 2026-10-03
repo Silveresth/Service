@@ -5,11 +5,12 @@ import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import Fenetre from '../../../components/Fenetre';
+import { Puces } from '../../../components/ui';
 import api from '../../../api/axios';
 import { useTheme } from '../../../context/ThemeContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { telechargerReleve } from '../../../services/releve';
-import { ETAT, TEXTE } from '../../../theme/mesures';
+import { ESPACE, ETAT, TEXTE } from '../../../theme/mesures';
 import { extractList, getMediaUrl } from '../../../utils/reservation';
 import EtatListe from './EtatListe';
 import commun from './styles';
@@ -111,40 +112,52 @@ export function FenetreAvis({ visible, onFermer, isPrestataire }) {
 const STATUT_TRANSACTION = {
   confirme: { libelle: 'Confirmé', couleur: ETAT.succes },
   echoue: { libelle: 'Échoué', couleur: ETAT.danger },
+  a_rembourser: { libelle: 'À rembourser', couleur: ETAT.attention },
+  rembourse: { libelle: 'Remboursé', couleur: ETAT.bleu },
 };
+const PERIODES = [
+  { valeur: 'semaine', label: '7 jours' },
+  { valeur: 'mois', label: '30 jours' },
+  { valeur: 'annee', label: '12 mois' },
+  { valeur: null, label: 'Tout' },
+];
 const EN_ATTENTE = { libelle: 'En attente', couleur: ETAT.attention };
 
 export function FenetreTransactions({ visible, onFermer }) {
   const { theme } = useTheme();
   const { showToast } = useNotification();
   const { liste, chargement } = useListe('/paiements/');
-  const [releve, setReleve] = useState(false);
+  const [releve, setReleve] = useState(null); // format en cours de préparation
+  const [periode, setPeriode] = useState('mois');
 
-  const telecharger = async () => {
-    setReleve(true);
+  const telecharger = async (format) => {
+    setReleve(format);
     try {
-      await telechargerReleve();
+      await telechargerReleve({ periode, format });
     } catch (e) {
       showToast(e?.message || tr('Impossible de télécharger le relevé.'), 'error');
     } finally {
-      setReleve(false);
+      setReleve(null);
     }
   };
 
   return (
     <Fenetre visible={visible} titre={tr('Mes transactions')} onFermer={onFermer} position="centre">
-      <TouchableOpacity
-        style={[commun.bouton, { borderColor: theme.border, backgroundColor: theme.surface }]}
-        onPress={telecharger}
-        disabled={releve}
-        accessibilityRole="button"
-        accessibilityLabel={tr('Télécharger le relevé PDF')}
-      >
-        {releve ? <ActivityIndicator size="small" color={theme.primary} /> : <Ionicons name="document-text-outline" size={18} color={theme.primary} />}
-        <Text style={[s.boutonTexte, { color: theme.textMain }]}>
-          {releve ? tr('Préparation du relevé…') : tr('Télécharger le relevé (PDF)')}
-        </Text>
-      </TouchableOpacity>
+      <Puces options={PERIODES} valeur={periode} onChange={setPeriode} />
+      <View style={s.formats}>
+        {[['pdf', 'document-text-outline', 'Relevé PDF'], ['csv', 'grid-outline', 'Tableur (CSV)']].map(([format, icone, libelle]) => (
+          <TouchableOpacity
+            key={format}
+            style={[commun.bouton, s.format, { borderColor: theme.border, backgroundColor: theme.surface }]}
+            onPress={() => telecharger(format)}
+            disabled={!!releve}
+            accessibilityRole="button"
+          >
+            {releve === format ? <ActivityIndicator size="small" color={theme.primary} /> : <Ionicons name={icone} size={18} color={theme.primary} />}
+            <Text style={[s.boutonTexte, { color: theme.textMain }]}>{tr(libelle)}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
       <EtatListe chargement={chargement} vide={liste.length === 0} icone="card-outline" texte={tr('Aucune transaction')}>
         <ScrollView style={commun.liste}>
           {liste.map((tx) => {
@@ -184,4 +197,6 @@ const s = StyleSheet.create({
   montant: { fontWeight: '800' },
   statut: { fontWeight: '800', fontSize: TEXTE.petit },
   boutonTexte: { fontWeight: '700', fontSize: TEXTE.normal },
+  formats: { flexDirection: 'row', gap: ESPACE.s, marginTop: ESPACE.s },
+  format: { flex: 1 },
 });

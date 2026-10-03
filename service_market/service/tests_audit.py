@@ -113,6 +113,78 @@ class AuditTests(APITestCase):
         self.assertTrue(code_correct('livraison:2', '1234', ' 1234 '))
 
 
+class SuiteAuditTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.u = compte('cli2')
+        self.cli = Client.objects.get(user=self.u)
+
+    def test_ticket_ws_usage_unique_et_appel_lie_a_la_reservation(self):
+        from service.tickets_ws import compte_du_ticket, nouveau_ticket
+        self.client.force_authenticate(self.u)
+        ticket = self.client.get('/api/comptes/ticket-ws/').data['ticket']
+        self.assertEqual(compte_du_ticket(ticket), self.u.pk)
+        self.assertIsNone(compte_du_ticket(ticket))  # rejeu refusé
+        self.assertIsNone(compte_du_ticket('falsifie'))
+        # Ticket d'appel : seulement pour la réservation prévue, réutilisable (reconnexion)
+        appel = nouveau_ticket(self.u, 42)
+        self.assertEqual(compte_du_ticket(appel, 42), self.u.pk)
+        self.assertEqual(compte_du_ticket(appel, 42), self.u.pk)
+        self.assertIsNone(compte_du_ticket(appel, 43))
+        self.assertIsNone(compte_du_ticket(appel))
+        # Réservation d'un autre : pas de ticket d'appel
+        self.assertEqual(self.client.get('/api/comptes/ticket-ws/', {'reservation': 999}).status_code, 404)
+
+    def test_releve_csv_par_periode_et_limite_au_titulaire(self):
+        autre = Client.objects.get(user=compte('autre'))
+        cat = Categorie.objects.create(nom='Plomberie', icone='x')
+        service = Service.objects.create(prestataire=Prestataire.objects.get(user=compte('art2', 'prestataire')),
+                                         nom='Fuite', categorie=cat, description='d')
+        for client, ref in ((self.cli, 'MIEN'), (autre, 'AUTRE')):
+            resa = Reservation.objects.create(client=client, service=service, montant=3000, statut='terminee')
+            Paiement.objects.create(reservation=resa, montant_total=3000, statut='confirme', transaction_ref=ref)
+        self.client.force_authenticate(self.u)
+        r = self.client.get('/api/paiements/releve-pdf/', {'periode': 'mois', 'fichier': 'csv'})
+        self.assertEqual(r.status_code, 200)
+        contenu = b''.join(r.streaming_content).decode('utf-8')
+        self.assertIn('MIEN', contenu)
+        self.assertNotIn('AUTRE', contenu)  # jamais les opérations d'un autre utilisateur
+        self.assertEqual(self.client.get('/api/paiements/releve-pdf/', {'du': '2026-01-01', 'au': '2027-06-01'}).status_code, 400)
+
+    def test_documents_kyc_prives_sur_cloudinary(self):
+        import cloudinary
+        from service.stockage import _stockage_documents_cloudinary
+        cloudinary.config(cloud_name='demo', api_key='123', api_secret='abc')
+        stockage = _stockage_documents_cloudinary()
+        url_privee = stockage.url('prive/kyc/identite/abc123')
+        self.assertIn('/image/authenticated/s--', url_privee)  # adresse signée, type authentifié
+        self.assertIn('/image/upload/', stockage.url('kyc/identite/ancien'))  # anciens documents toujours lisibles
+
+    def test_connexion_apple(self):
+        with mock.patch('jwt.PyJWKClient') as client_cles, \
+                mock.patch('jwt.decode', return_value={'sub': 'apple-001', 'email': 'x@privaterelay.appleid.com',
+                                                       'email_verified': 'true'}):
+            client_cles.return_value.get_signing_key_from_jwt.return_value = mock.Mock(key='cle')
+            r = self.client.post('/api/auth/apple/', {'identity_token': 'jeton', 'prenom': 'Ama'}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertTrue(r.data['is_new'])
+            # Deuxième connexion : retrouvé par l'identifiant Apple, même sans email
+            with mock.patch('jwt.decode', return_value={'sub': 'apple-001'}):
+                r2 = self.client.post('/api/auth/apple/', {'identity_token': 'jeton'}, format='json')
+        self.assertEqual((r2.status_code, r2.data['is_new']), (200, False))
+        self.assertEqual(Compte.objects.get(apple_id='apple-001').first_name, 'Ama')
+        with mock.patch('jwt.PyJWKClient', side_effect=Exception('signature')):
+            self.assertEqual(self.client.post('/api/auth/apple/', {'identity_token': 'faux'}, format='json').status_code, 400)
+
+    def test_recherche_legere_garde_accents_et_synonymes(self):
+        cat = Categorie.objects.create(nom='Électricité', icone='x')
+        p = Prestataire.objects.get(user=compte('elec', 'prestataire'))
+        Service.objects.create(prestataire=p, nom='Installation de prises', categorie=cat, description='Câblage maison')
+        r = self.client.get('/api/services/', {'search': 'electricien'})
+        noms = [s['nom'] for s in (r.data['results'] if isinstance(r.data, dict) else r.data)]
+        self.assertIn('Installation de prises', noms)
+
+
 class SimulationTests(APITestCase):
     def test_simulation_interdite_en_production(self):
         import importlib

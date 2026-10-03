@@ -162,6 +162,8 @@ if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_ID not in GOOGLE_ALLOWED_CLIENT_IDS:
 # Doit être ajouté dans l'URL de callback configurée côté PayGate, ex:
 # https://apk-back.onrender.com/api/paiement/callback/?secret=XXXX
 PAYGATE_CALLBACK_SECRET = config('PAYGATE_CALLBACK_SECRET', default='')
+# « Se connecter avec Apple » (iOS) : identifiants de bundle acceptés comme audience des jetons Apple
+APPLE_BUNDLE_IDS = [b.strip() for b in config('APPLE_BUNDLE_IDS', default='tg.servicemarket.app').split(',') if b.strip()]
 PAYGATE_CALLBACK_PATH = "/api/paiement/callback/"
 
 # ─── Appels audio internes (WebRTC) ──────────────────────────────────────────

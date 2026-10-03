@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../../../api/axios';
 import { useAuth } from '../../../context/AuthContext';
 import { signInWithGoogle } from '../../../services/googleAuth';
+import { appleDisponible, signInWithApple } from '../../../services/appleAuth';
 import { capaciteBiometrique, compteBiometrique, connexionBiometrique } from '../../../services/biometrie';
 import { tr } from '../../../i18n';
 
@@ -16,6 +17,8 @@ export default function useConnexion(navigation, route) {
   const [motDePasse, setMotDePasse] = useState('');
   const [chargement, setChargement] = useState(false);
   const [chargementGoogle, setChargementGoogle] = useState(false);
+  const [apple, setApple] = useState(false); // bouton Apple affiché (iOS)
+  const [chargementApple, setChargementApple] = useState(false);
   const [erreur, setErreur] = useState('');
   const [succes, setSucces] = useState('');
 
@@ -103,6 +106,30 @@ export default function useConnexion(navigation, route) {
     }
   };
 
+  /* ── Apple (iOS) ────────────────────────────────────────────────────── */
+  useEffect(() => {
+    appleDisponible().then(setApple);
+  }, []);
+
+  const connecterApple = async () => {
+    setChargementApple(true);
+    setErreur('');
+    try {
+      const resultat = await signInWithApple();
+      if (resultat.cancelled) return;
+      const res = await api.post('/auth/apple/', {
+        identity_token: resultat.identityToken, prenom: resultat.prenom, nom: resultat.nom, type_compte: 'client',
+      });
+      await AsyncStorage.setItem('sm_login_method', 'apple');
+      await login(res.data);
+      entrer(res.data?.user);
+    } catch (e) {
+      setErreur(e.response ? e.response.data?.error || tr('Impossible de se connecter avec Apple.') : e.message || tr('Impossible de se connecter avec Apple.'));
+    } finally {
+      setChargementApple(false);
+    }
+  };
+
   const passer = async () => {
     await AsyncStorage.setItem('sm_skipped_login', 'true');
     navigation.replace('MainTabs', { screen: 'HomeTab' });
@@ -122,6 +149,6 @@ export default function useConnexion(navigation, route) {
   return {
     identifiant, setIdentifiant, motDePasse, setMotDePasse, chargement, erreur, setErreur, messageSucces,
     connecter, bioCompte, bioCapacite, bioChargement, connecterBiometrie,
-    chargementGoogle, connecterGoogle, passer, apresReinitialisation,
+    chargementGoogle, connecterGoogle, apple, chargementApple, connecterApple, passer, apresReinitialisation,
   };
 }

@@ -72,6 +72,7 @@ def anonymiser_compte(compte):
 
     compte.username = f'supprime_{compte.pk}'
     compte.email = None
+    compte.apple_id = None
     compte.first_name = compte.last_name = ''
     compte.telephone = compte.adresse = ''
     compte.raison_sociale = compte.rccm = compte.nif = ''

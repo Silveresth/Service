@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "tg.servicemarket.app",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Service Market a besoin de votre localisation pour vous proposer les artisans les plus proches et vous guider jusqu'aux ateliers.",
         "NSCameraUsageDescription": "Service Market a besoin de la caméra pour vous permettre de photographier les pannes.",
@@ -103,7 +104,8 @@
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-apple-authentication"
     ],
     "extra": {
       "eas": {
