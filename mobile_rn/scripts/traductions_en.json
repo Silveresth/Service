@@ -1812,5 +1812,18 @@
  "Relevé PDF": "PDF statement",
  "Remboursé": "Refunded",
  "Réservation introuvable.": "Booking not found.",
- "Tableur (CSV)": "Spreadsheet (CSV)"
+ "Tableur (CSV)": "Spreadsheet (CSV)",
+ "Assistant": "Assistant",
+ "Cartes": "Maps",
+ "Crédits et licences": "Credits and licences",
+ "Groq (modèle Llama 3.3 de Meta, licence Llama 3.3 Community) ou Mistral AI": "Groq (Meta Llama 3.3 model, Llama 3.3 Community licence) or Mistral AI",
+ "Les questions posées à l’assistant sont transmises à un fournisseur d’intelligence artificielle (Groq ou Mistral) pour produire la réponse ; ne lui confiez pas de données sensibles. Vous pouvez supprimer votre compte à tout moment depuis votre profil.": "Questions asked to the assistant are sent to an artificial intelligence provider (Groq or Mistral) to produce the answer; do not share sensitive data with it. You can delete your account at any time from your profile.",
+ "Licences open source ({0} bibliothèques)": "Open source licences ({0} libraries)",
+ "Licences open source": "Open source licences",
+ "OpenFreeMap © OpenMapTiles — données © contributeurs OpenStreetMap (licence ODbL)": "OpenFreeMap © OpenMapTiles — data © OpenStreetMap contributors (ODbL licence)",
+ "Paiements": "Payments",
+ "PayGate Global (T-Money, Flooz)": "PayGate Global (T-Money, Flooz)",
+ "Photos du premier lancement (recadrées)": "First launch photos (cropped)",
+ "Service Market utilise ces logiciels libres. Leurs textes de licence complets sont disponibles sur la page de chaque projet (npmjs.com).": "Service Market uses this free software. Their full licence texts are available on each project page (npmjs.com).",
+ "Services utilisés": "Services used"
 }

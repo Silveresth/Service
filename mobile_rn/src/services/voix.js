@@ -1,12 +1,13 @@
 /* Lecture à voix haute des textes de l'application.
    - Français / anglais : synthèse vocale du téléphone (expo-speech).
-   - Éwé / kabiyè : enregistrements de la voix MMS-TTS (Meta), car les téléphones
-     n'ont pas de voix dans ces langues :
-       · textes du guide et de l'accueil : embarqués dans l'application ;
+   - Éwé / kabiyè : enregistrements de locuteurs natifs (les téléphones n'ont pas de voix
+     dans ces langues), branchés par scripts/voix_natives.py :
+       · textes du guide et de l'accueil : embarqués dans l'application (i18n/voix/index.js) ;
        · textes des écrans : servis par le serveur, gardés sur le téléphone après la
-         première écoute (voir scripts/generer_voix_textes.py).
-     Ce qui n'a pas d'enregistrement (noms, montants, adresses) est lu par la voix
-     du téléphone. */
+         première écoute (i18n/voix/disponibles.json).
+     Tant qu'un texte n'a pas d'enregistrement (et pour les noms, montants, adresses), il est
+     lu en français par la voix du téléphone. Les anciennes voix de synthèse MMS-TTS (licence
+     non commerciale) ne sont plus utilisées. */
 import * as Speech from 'expo-speech';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { Directory, File, Paths } from 'expo-file-system';
