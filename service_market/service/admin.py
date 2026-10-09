@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, FCMDevice, DemandeDevis, OffreDevis
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, FCMDevice, DemandeDevis, OffreDevis, VersionAPK
 
 
 class OffreDevisInline(admin.TabularInline):
@@ -66,6 +66,13 @@ admin.site.register(FCMDevice)
 class CategorieAdmin(admin.ModelAdmin):
     list_display = ('nom', 'icone')
     search_fields = ('nom',)
+
+@admin.register(VersionAPK)
+class VersionAPKAdmin(admin.ModelAdmin):
+    list_display = ('version', 'actif', 'telechargements', 'date_publication')
+    list_filter = ('actif',)
+    readonly_fields = ('telechargements', 'date_publication')
+    ordering = ('-date_publication',)
 
 # Personnalisation du titre de l'interface
 admin.site.site_header = "Administration Service Market"
