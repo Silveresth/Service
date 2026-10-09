@@ -6,7 +6,7 @@ from .views import (
     EvaluationViewSet, NotificationViewSet, initier_paiement, initier_paiement_abonnement, initier_recharge_solde, paygate_callback, verifier_paiement, SmartMatchViewSet,
     mes_points_fidelite, prestataire_profil, rapport_pdf_admin, ajouter_points, chatbot_view, DemandeRetraitViewSet,
     SignalementViewSet, FavoriViewSet, FCMViewSet, appliquer_code_promo, PaiementViewSet,
-    DevisViewSet, sms_entrant
+    DevisViewSet, sms_entrant, download_apk
 )
 from .views_split.formules import (
     offres_publiques, ma_formule, souscrire_formule, dossier_entreprise, echanger_recompense,
@@ -49,4 +49,5 @@ urlpatterns = router.urls + [
     path('prestataire/profil/',      prestataire_profil,   name='prestataire-profil'),
     path('chatbot/',                chatbot_view,         name='chatbot'),
     path('sms/entrant/',            sms_entrant,          name='sms-entrant'),
+    path('download-apk/',           download_apk,         name='download-apk'),
 ]

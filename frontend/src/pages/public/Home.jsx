@@ -721,6 +721,28 @@ export default function Home() {
                 >
                   <i className="bi bi-lightning-fill"></i> Trouver vite 
                 </button>
+                <a 
+                  href={`${process.env.REACT_APP_API_URL || 'https://apk-back.onrender.com'}/api/download-apk/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    padding: '14px 32px', 
+                    borderRadius: 14, 
+                    fontWeight: 700, 
+                    fontSize: '0.98rem',
+                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                    border: 'none',
+                    boxShadow: '0 8px 25px rgba(16, 185, 129, 0.35)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    textDecoration: 'none'
+                  }}
+                >
+                  <i className="bi bi-android2"></i> Télécharger l'APK
+                </a>
               </div>
 
               {/* Statistiques clés */}

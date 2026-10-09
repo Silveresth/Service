@@ -641,3 +641,27 @@ class Relance(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'code'], name='relance_unique_par_code')]
         indexes = [models.Index(fields=['user', 'envoyee_le'])]
+
+
+class VersionAPK(models.Model):
+    """Version de l'APK Android, uploadée sur Cloudinary.
+    L'admin dépose le fichier .apk depuis l'interface Django ;
+    l'endpoint public /api/download-apk/ redirige vers la dernière version."""
+    version = models.CharField(max_length=20, unique=True, help_text="Ex : 1.0.0, 1.2.3")
+    fichier = models.FileField(
+        upload_to='apk/',
+        storage=RawMediaCloudinaryStorage(),
+        help_text="Fichier .apk (uploadé sur Cloudinary)"
+    )
+    notes = models.TextField(blank=True, default='', help_text="Notes de version (changelog)")
+    telechargements = models.PositiveIntegerField(default=0, help_text="Nombre de téléchargements")
+    actif = models.BooleanField(default=True, help_text="Version proposée au téléchargement")
+    date_publication = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date_publication']
+        verbose_name = "Version APK"
+        verbose_name_plural = "Versions APK"
+
+    def __str__(self):
+        return f"ServiceMarket v{self.version} ({'actif' if self.actif else 'désactivé'})"

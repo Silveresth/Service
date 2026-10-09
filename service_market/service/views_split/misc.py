@@ -635,3 +635,35 @@ def prestataire_profil(request):
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=400)
+
+
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+def download_apk(request):
+    """Redirige vers l'URL Cloudinary de la dernière version APK active.
+    GET /api/download-apk/          → redirect 302 vers le fichier
+    GET /api/download-apk/?info=1   → JSON { version, url, notes, telechargements }"""
+    from ..models import VersionAPK
+
+    apk = VersionAPK.objects.filter(actif=True).order_by('-date_publication').first()
+    if not apk or not apk.fichier:
+        return Response(
+            {'error': "Aucune version de l'APK n'est disponible pour le moment."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    info_only = request.query_params.get('info', '').strip()
+    if info_only in ('1', 'true', 'yes'):
+        return Response({
+            'version': apk.version,
+            'url': apk.fichier.url,
+            'notes': apk.notes,
+            'telechargements': apk.telechargements,
+            'date_publication': apk.date_publication,
+        })
+
+    # Incrémenter le compteur de téléchargements de façon atomique
+    VersionAPK.objects.filter(pk=apk.pk).update(telechargements=F('telechargements') + 1)
+
+    from django.shortcuts import redirect
+    return redirect(apk.fichier.url)
