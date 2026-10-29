@@ -112,8 +112,14 @@ def _envoyer_whatsapp(telephone, code, texte):
 
 
 def _envoyer_email(email, sujet, message):
+    """Resend (API HTTPS) en priorité, SMTP en secours : les ports SMTP sortants
+    peuvent être bloqués par l'hébergeur."""
     if not email:
         return False
+    if getattr(settings, 'RESEND_API_KEY', ''):
+        from .utils import send_resend_email
+        if send_resend_email(sujet, message, None, email):
+            return True
     from django.core.mail import send_mail
     try:
         return send_mail(sujet, message, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False) > 0

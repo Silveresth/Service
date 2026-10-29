@@ -290,119 +290,6 @@ class AuthViewSet(viewsets.ViewSet):
             'is_new':  is_new_account,
         })
 
-    @action(detail=False, methods=['post'], url_path='forgot-password')
-    def forgot_password(self, request):
-        """
-        Demande de réinitialisation du mot de passe.
-        Envoie un email avec un lien sécurisé valable 1h.
-        """
-        email = (request.data.get('email') or '').strip().lower()
-        if not email:
-            return Response({'error': 'Adresse email requise.'}, status=400)
-
-        # Always return success (security: don't reveal if email exists)
-        user = Compte.objects.filter(email__iexact=email).first()
-        if user:
-            from django.contrib.auth.tokens import default_token_generator
-            from django.utils.encoding import force_bytes
-            from django.utils.http import urlsafe_base64_encode
-            from django.core.mail import send_mail
-            from django.conf import settings as dj_settings
-
-            uid   = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-
-            frontend_url = getattr(dj_settings, 'FRONTEND_URL', 'https://apk-back.onrender.com')
-            reset_link   = f"{frontend_url}/#/reset-password/{uid}/{token}/"
-
-            subject = "Service Market – Réinitialisation de votre mot de passe"
-            body = (
-                f"Bonjour {user.first_name or user.username},\n\n"
-                f"Vous avez demandé la réinitialisation de votre mot de passe Service Market.\n\n"
-                f"Cliquez sur le lien ci-dessous pour choisir un nouveau mot de passe (lien valable 1 heure) :\n"
-                f"{reset_link}\n\n"
-                f"Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.\n\n"
-                f"L'équipe Service Market"
-            )
-            try:
-                resend_success = False
-                if getattr(dj_settings, 'RESEND_API_KEY', ''):
-                    from ..utils import send_resend_email
-                    from django.utils.html import escape
-                    nom_html = escape(user.first_name or user.username)
-                    html_body = (
-                        f"<div style='font-family: sans-serif; line-height: 1.5; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 20px; border-radius: 8px;'>"
-                        f"  <h2 style='color: #2b6cb0; text-align: center;'>Service Market</h2>"
-                        f"  <p>Bonjour <strong>{nom_html}</strong>,</p>"
-                        f"  <p>Vous avez demandé la réinitialisation de votre mot de passe Service Market.</p>"
-                        f"  <p style='text-align: center; margin: 30px 0;'>"
-                        f"    <a href='{reset_link}' style='background-color: #2b6cb0; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;'>Réinitialiser mon mot de passe</a>"
-                        f"  </p>"
-                        f"  <p style='color: #666; font-size: 0.9em;'>Ce lien est valable pendant 1 heure. Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet email en toute sécurité.</p>"
-                        f"  <hr style='border: none; border-top: 1px solid #eee; margin: 20px 0;'>"
-                        f"  <p style='font-size: 0.8em; color: #999; text-align: center;'>L'équipe Service Market</p>"
-                        f"</div>"
-                    )
-                    resend_success = send_resend_email(subject, body, html_body, user.email)
-                
-                if not resend_success:
-                    send_mail(subject, body, dj_settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
-                    logger.info(f"[PasswordReset] Email envoyé via Django send_mail à {user.email}")
-                else:
-                    logger.info(f"[PasswordReset] Email envoyé via Resend à {user.email}")
-            except Exception as e:
-                logger.error(f"[PasswordReset] Échec envoi email : {e}")
-
-        return Response({'success': "Si cette adresse email est associée à un compte, vous recevrez un lien de réinitialisation dans quelques minutes."})
-
-    @action(detail=False, methods=['post'], url_path='reset-password')
-    def reset_password(self, request):
-        """
-        Confirmation du nouveau mot de passe via uid + token.
-        """
-        uid      = request.data.get('uid', '')
-        token    = request.data.get('token', '')
-        password = request.data.get('password', '')
-
-        if not (uid and token and password):
-            return Response({'error': 'uid, token et password sont requis.'}, status=400)
-
-        if len(password) < 8 or len(password) > 128:
-            return Response({'error': 'Le mot de passe doit contenir entre 8 et 128 caractères.'}, status=400)
-
-        try:
-            from django.utils.encoding import force_str
-            from django.utils.http import urlsafe_base64_decode
-            from django.contrib.auth.tokens import default_token_generator
-
-            pk   = force_str(urlsafe_base64_decode(uid))
-            user = Compte.objects.get(pk=pk)
-        except Exception:
-            return Response({'error': 'Lien invalide ou expiré.'}, status=400)
-
-        if not default_token_generator.check_token(user, token):
-            return Response({'error': 'Ce lien de réinitialisation a expiré ou est invalide.'}, status=400)
-
-        from django.contrib.auth.password_validation import validate_password
-        from django.core.exceptions import ValidationError as DjangoValidationError
-        try:
-            validate_password(password, user=user)
-        except DjangoValidationError as e:
-            return Response({'error': ' '.join(e.messages)}, status=400)
-
-        user.set_password(password)
-        user.save()
-        # Déconnexion de toutes les sessions existantes (compte possiblement compromis)
-        try:
-            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
-            for jeton in OutstandingToken.objects.filter(user=user):
-                BlacklistedToken.objects.get_or_create(token=jeton)
-        except Exception as e:
-            logger.error(f"[PasswordReset] Révocation des sessions impossible : {e}")
-        logger.info(f"[PasswordReset] Mot de passe réinitialisé (utilisateur {user.pk})")
-        return Response({'success': 'Votre mot de passe a été réinitialisé avec succès. Vous pouvez maintenant vous connecter.'})
-
-
     @staticmethod
     def _compte_par_identifiant(identifiant):
         """Email, nom d'utilisateur ou téléphone → compte actif (None si ambigu ou inconnu)."""
@@ -503,7 +390,8 @@ class AuthViewSet(viewsets.ViewSet):
         password = str(request.data.get('password') or '')
         user = self._compte_par_identifiant(request.data.get('identifiant'))
         if not user:
-            return Response({'error': 'Code invalide ou expiré.'}, status=400)
+            # Même réponse qu'un code expiré : ne révèle pas si le compte existe
+            return Response({'error': 'Code expiré ou inexistant. Demandez un nouveau code.'}, status=400)
         if not (8 <= len(password) <= 128):
             return Response({'error': 'Le mot de passe doit contenir entre 8 et 128 caractères.'}, status=400)
         try:

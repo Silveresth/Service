@@ -421,10 +421,7 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = False
 
 # Password validation
-# Lien de réinitialisation du mot de passe valable 1 heure (l'email l'annonce ;
-# la valeur par défaut de Django était de 3 jours)
-PASSWORD_RESET_TIMEOUT = 3600
-
+# (mot de passe oublié : code à usage unique, voir service/otp.py)
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
