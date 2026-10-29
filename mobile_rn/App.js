@@ -16,6 +16,7 @@ import ChatbotAvatar from './src/components/ChatbotAvatar';
 import { LangueProvider, useLangue, tr } from './src/i18n';
 import { VisiteProvider, useCibleVisite, useVisite, SurimpressionVisite } from './src/components/Visite';
 import { surveillerConnexion } from './src/services/fileAttente';
+import { surveillerReveil } from './src/services/reveilServeur';
 
 // Garde le splash natif affiché pendant le chargement initial (session, onboarding)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -118,6 +119,9 @@ function AppContent() {
     const timer = setTimeout(() => setDelaiDepasse(true), 3000);
     return () => clearTimeout(timer);
   }, []);
+
+  // Réveil du serveur à l'ouverture et au retour au premier plan
+  useEffect(() => surveillerReveil(), []);
 
   // Envoi automatique, au retour du réseau, de ce qui a été fait hors connexion
   useEffect(() => (user ? surveillerConnexion(user.id) : undefined), [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- seul le changement de compte compte

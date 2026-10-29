@@ -19,7 +19,7 @@ export const definirCompteCache = (id) => {
   compteCache = id ? String(id) : 'visiteur';
 };
 const NON_CACHABLES = [/paiement/, /formule/, /comptes\//, /retraits/, /prestataires\/stats/, /fidelite/, /prestataire\/profil/,
-  /livreurs\/moi/, /ticket/, /admin\//];
+  /livreurs\/moi/, /ticket/, /admin\//, /ping\//];
 const TAILLE_MAX_CACHE = 200 * 1024; // une réponse plus grosse n'est pas gardée (le stockage n'est pas illimité)
 const cachable = (config) => !NON_CACHABLES.some((r) => r.test(config?.url || ''));
 const getCacheKey = (config) => `sm_cache_${compteCache}_${config.method}_${config.url}_${JSON.stringify(config.params || {})}`;
