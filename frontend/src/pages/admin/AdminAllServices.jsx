@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import '../../styles/admin.css';
 import DataTable from '../../components/DataTable';
 import ConfirmModal from '../../components/ConfirmModal';
 
 export default function AdminAllServices() {
+  const { showMessage } = useNotification();
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -34,7 +36,7 @@ export default function AdminAllServices() {
           })
           .catch(err => {
             console.error('Erreur suppression:', err);
-            alert('Erreur lors de la suppression');
+            showMessage('Erreur lors de la suppression', 'error');
             setDeleteModal(null);
           });
       },
@@ -51,7 +53,7 @@ export default function AdminAllServices() {
       })
       .catch(err => {
         console.error('Erreur suppression:', err);
-        alert('Erreur lors de la suppression');
+        showMessage('Erreur lors de la suppression', 'error');
         setDeleteModal(null);
       });
   };

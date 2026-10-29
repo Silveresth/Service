@@ -50,7 +50,7 @@ export default function BoutonMaPosition({ onPosition, style }) {
       >
         <i className="bi bi-crosshair2" /> {recherche ? 'Localisation…' : 'Utiliser ma position actuelle'}
       </button>
-      {erreur && <div style={{ color: '#ef4444', fontSize: '0.78rem', marginTop: 4 }}>{erreur}</div>}
+      {erreur && <div style={{ color: 'var(--danger)', fontSize: '0.78rem', marginTop: 4 }}>{erreur}</div>}
     </div>
   );
 }

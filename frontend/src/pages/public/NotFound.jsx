@@ -14,7 +14,7 @@ export default function NotFound() {
     }}>
       <div style={{
         background: 'var(--bg-secondary)',
-        borderRadius: 24,
+        borderRadius: 'var(--r-xl)',
         padding: '48px 32px',
         maxWidth: 500,
         boxShadow: '0 10px 30px rgba(0,0,0,0.03)',
@@ -23,9 +23,9 @@ export default function NotFound() {
         <div style={{
           width: 72,
           height: 72,
-          borderRadius: 20,
+          borderRadius: 'var(--r-xl)',
           background: 'var(--bg-tertiary)',
-          color: '#0284c7',
+          color: 'var(--accent)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -34,7 +34,7 @@ export default function NotFound() {
         }}>
           <i className="bi bi-compass" />
         </div>
-        <h1 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '2rem', margin: '0 0 10px' }}>
+        <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-dark)', fontSize: '2rem', margin: '0 0 10px' }}>
           Page non trouvée
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
@@ -44,11 +44,11 @@ export default function NotFound() {
           to="/"
           style={{
             display: 'inline-block',
-            background: '#0284c7',
-            color: 'white',
+            background: 'var(--accent)',
+            color: 'var(--on-accent)',
             textDecoration: 'none',
             padding: '12px 28px',
-            borderRadius: 12,
+            borderRadius: 'var(--r-md)',
             fontWeight: 700,
             fontSize: '0.95rem'
           }}

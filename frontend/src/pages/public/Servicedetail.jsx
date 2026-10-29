@@ -20,7 +20,7 @@ function StarRating({ value, onChange, size = '1.4rem', readOnly = false }) {
           style={{
             fontSize: size,
             cursor: readOnly ? 'default' : 'pointer',
-            color: s <= display ? '#f59e0b' : '#e2e8f0',
+            color: s <= display ? 'var(--warning)' : 'var(--on-inverse-2)',
             display: 'inline-block',
             transition: 'color 0.15s, transform 0.15s',
             transform: (!readOnly && s <= display) ? 'scale(1.2)' : 'scale(1)'
@@ -61,10 +61,10 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
       <div className="sd-modal-box">
         <div className="sd-modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 14, background: '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #fde68a' }}>
-              <i className="bi bi-star-fill" style={{ color: '#f59e0b', fontSize: '1.2rem' }} />
+            <div style={{ width: 44, height: 44, borderRadius: 'var(--r-lg)', background: 'var(--warning-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid rgba(var(--warning-rgb), .3)' }}>
+              <i className="bi bi-star-fill" style={{ color: 'var(--warning)', fontSize: '1.2rem' }} />
             </div>
-            <h4 style={{ fontWeight: 800, color: 'var(--text-dark)', margin: 0, fontFamily: 'Outfit, sans-serif' }}>Laisser un avis</h4>
+            <h4 style={{ fontWeight: 800, color: 'var(--text-dark)', margin: 0, fontFamily: 'var(--font-display)' }}>Laisser un avis</h4>
           </div>
           <button onClick={onClose} className="sd-modal-close-btn">✕</button>
         </div>
@@ -74,11 +74,11 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <StarRating value={note} onChange={setNote} size="2.4rem" />
           </div>
-          {note > 0 && <div style={{ marginTop: 10, fontWeight: 800, color: '#f59e0b', fontSize: '0.95rem', animation: 'sd-fadeUp 0.2s ease' }}>{labels[note]}</div>}
+          {note > 0 && <div style={{ marginTop: 10, fontWeight: 800, color: 'var(--warning)', fontSize: '0.95rem', animation: 'sd-fadeUp 0.2s ease' }}>{labels[note]}</div>}
         </div>
 
         <div style={{ marginBottom: 24 }}>
-          <label style={{ fontWeight: 700, fontSize: '0.75rem', color: '#94a3b8', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
+          <label style={{ fontWeight: 700, fontSize: '0.75rem', color: 'var(--ink-3)', display: 'block', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.05em' }}>
             Votre commentaire
           </label>
           <textarea
@@ -89,7 +89,7 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
             style={{
               width: '100%',
               border: '1.5px solid var(--border-light)',
-              borderRadius: 16,
+              borderRadius: 'var(--r-lg)',
               padding: '14px 16px',
               fontSize: '0.9rem',
               resize: 'vertical',
@@ -99,19 +99,19 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
               background: 'var(--bg-tertiary)',
               transition: 'all 0.2s'
             }}
-            onFocus={e => { e.target.style.borderColor = '#0284c7'; e.target.style.background = 'white'; }}
-            onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.background = '#f8fafc'; }}
+            onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.background = 'var(--surface)'; }}
+            onBlur={e => { e.target.style.borderColor = 'var(--line)'; e.target.style.background = 'var(--surface-2)'; }}
           />
         </div>
 
         {err && (
           <div style={{
-            background: 'rgba(239, 68, 68, 0.08)',
-            border: '1px solid rgba(239, 68, 68, 0.15)',
-            borderRadius: '14px',
+            background: 'rgba(var(--danger-rgb), 0.08)',
+            border: '1px solid rgba(var(--danger-rgb), 0.15)',
+            borderRadius: 'var(--r-lg)',
             padding: '12px 16px',
             marginBottom: '20px',
-            color: '#ef4444',
+            color: 'var(--danger)',
             fontSize: '0.85rem',
             display: 'flex',
             alignItems: 'center',
@@ -123,17 +123,17 @@ function EvalModal({ reservationId, onClose, onSubmitted }) {
         )}
 
         <div style={{ display: 'flex', gap: 12 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: 16, border: '1.5px solid var(--border-light)', background: 'transparent', color: 'var(--text-muted)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}>Annuler</button>
+          <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: 'var(--r-lg)', border: '1.5px solid var(--border-light)', background: 'transparent', color: 'var(--text-muted)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}>Annuler</button>
           <button
             onClick={submit}
             disabled={sub || !note}
             style={{
               flex: 1,
               padding: '14px',
-              borderRadius: 16,
+              borderRadius: 'var(--r-lg)',
               border: 'none',
-              background: !note ? '#cbd5e1' : 'linear-gradient(135deg, #0c2340, #0284c7)',
-              color: !note ? '#94a3b8' : '#fff',
+              background: !note ? 'var(--line-strong)' : 'var(--inverse)',
+              color: !note ? 'var(--ink-3)' : 'var(--on-accent)',
               fontWeight: 800,
               cursor: !note ? 'not-allowed' : 'pointer',
               fontSize: '0.9rem',
@@ -198,14 +198,14 @@ export default function ServiceDetail() {
 
   if (loading) return (
     <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, background: 'var(--bg-tertiary)' }}>
-      <div style={{ width: 44, height: 44, borderRadius: '50%', border: '4px solid #e2e8f0', borderTopColor: '#0284c7', animation: 'sd-spin .8s linear infinite' }} />
+      <div style={{ width: 44, height: 44, borderRadius: '50%', border: '4px solid var(--line)', borderTopColor: 'var(--accent)', animation: 'sd-spin .8s linear infinite' }} />
       <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 600 }}>Chargement du service...</span>
     </div>
   );
 
   if (!service) return (
     <div className="container py-5">
-      <div className="alert alert-danger" style={{ borderRadius: 16, border: 'none', background: '#fef2f2', color: '#dc2626', padding: '16px 20px', fontWeight: 600 }}>
+      <div className="alert alert-danger" style={{ borderRadius: 'var(--r-lg)', border: 'none', background: 'var(--danger-soft)', color: 'var(--danger)', padding: '16px 20px', fontWeight: 600 }}>
         <i className="bi bi-exclamation-octagon-fill" style={{ marginRight: 8 }} />
         Service introuvable.
       </div>
@@ -227,13 +227,7 @@ export default function ServiceDetail() {
   ];
 
   // Calculer une couleur de gradient abstraite et élégante si le service n'a pas d'image
-  const gradients = [
-    'linear-gradient(135deg, #0f172a 0%, #0284c7 100%)',
-    'linear-gradient(135deg, #0c2340 0%, #4f46e5 100%)',
-    'linear-gradient(135deg, #0f172a 0%, #10b981 100%)',
-    'linear-gradient(135deg, #1e1b4b 0%, #db2777 100%)',
-    'linear-gradient(135deg, #180828 0%, #7c3aed 100%)',
-  ];
+  const gradients = ['var(--accent-soft)', 'var(--accent-2-soft)', 'var(--surface-3)', 'var(--warning-soft)', 'var(--success-soft)', 'var(--surface-2)'];
   const gradIdx = (service.id || 0) % gradients.length;
 
   return (
@@ -359,13 +353,13 @@ export default function ServiceDetail() {
                       <p className="sd-description-text">{service.description || 'Aucune description disponible pour ce service.'}</p>
                     </div>
 
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-dark, #0c2340)', margin: '32px 0 16px' }}>Détails clés</h3>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-dark, var(--ink))', margin: '32px 0 16px' }}>Détails clés</h3>
                     <div className="sd-features-grid">
                       {[
-                        { icon: 'clock',         title: 'Durée moyenne', value: '1h à 3h',              color: '#0284c7', bg: 'rgba(2, 132, 199, 0.05)' },
-                        { icon: 'geo-alt',        title: 'Zone d\'action', value: 'Tout le Togo',        color: '#10b981', bg: 'rgba(16, 185, 129, 0.05)' },
-                        { icon: 'shield-check',   title: 'Garantie Pro',  value: 'Satisfaction assurée', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.05)' },
-                        { icon: 'bell',           title: 'Temps de réponse', value: 'Sous 24h',          color: '#ea580c', bg: 'rgba(234, 88, 12, 0.05)' },
+                        { icon: 'clock',         title: 'Durée moyenne', value: '1h à 3h',              color: 'var(--accent)', bg: 'rgba(var(--accent-rgb), 0.05)' },
+                        { icon: 'geo-alt',        title: 'Zone d\'action', value: 'Tout le Togo',        color: 'var(--success)', bg: 'rgba(var(--success-rgb), 0.05)' },
+                        { icon: 'shield-check',   title: 'Garantie Pro',  value: 'Satisfaction assurée', color: 'var(--accent-2)', bg: 'rgba(var(--accent-2-rgb), 0.05)' },
+                        { icon: 'bell',           title: 'Temps de réponse', value: 'Sous 24h',          color: 'var(--warning)', bg: 'rgba(var(--warning-rgb), 0.05)' },
                       ].map(feat => (
                         <div key={feat.title} className="sd-feature-card">
                           <div className="sd-feature-icon-box" style={{ background: feat.bg }}>
@@ -586,10 +580,10 @@ export default function ServiceDetail() {
                 <h4>Nos engagements</h4>
                 <div className="sd-commitment-list">
                   {[
-                    { icon: 'shield-fill-check',    color: '#10b981', text: 'Paiement protégé jusqu’à la fin du travail' },
-                    { icon: 'chat-left-text-fill',  color: '#0284c7', text: 'Assistance client disponible 7j/7' },
-                    { icon: 'patch-check-fill',     color: '#8b5cf6', text: 'Prestataires togolais certifiés' },
-                    { icon: 'arrow-counterclockwise', color: '#ea580c', text: 'Litige et remboursement garantis' },
+                    { icon: 'shield-fill-check',    color: 'var(--success)', text: 'Paiement protégé jusqu’à la fin du travail' },
+                    { icon: 'chat-left-text-fill',  color: 'var(--accent)', text: 'Assistance client disponible 7j/7' },
+                    { icon: 'patch-check-fill',     color: 'var(--accent-2)', text: 'Prestataires togolais certifiés' },
+                    { icon: 'arrow-counterclockwise', color: 'var(--warning)', text: 'Litige et remboursement garantis' },
                   ].map((item, idx) => (
                     <div key={idx} className="sd-commitment-item">
                       <i className={`bi bi-${item.icon}`} style={{ color: item.color }} />

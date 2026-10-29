@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { telechargerReleve } from '../../utils/releve';
 import BoutonMaPosition from '../../components/BoutonMaPosition';
@@ -12,12 +13,12 @@ const MC_STYLES = `
 
   /* Hero */
   .mc-hero {
-    background: linear-gradient(135deg, #0c2340 0%, #0a3d6b 50%, #0284c7 100%);
-    padding: 40px 0 70px; color: white; position: relative; overflow: hidden;
+    background: var(--inverse);
+    padding: 40px 0 70px; color: var(--on-accent); position: relative; overflow: hidden;
   }
   .mc-hero::after {
     content: ''; position: absolute; bottom: -2px; left: 0; right: 0;
-    height: 40px; background: #f0f8ff;
+    height: 40px; background: var(--accent-soft);
     clip-path: ellipse(55% 100% at 50% 100%);
   }
   .mc-hero-deco {
@@ -35,11 +36,11 @@ const MC_STYLES = `
     display: flex; align-items: center; justify-content: center;
     font-size: 2rem; font-weight: 800;
 
-    margin: 0 auto 16px; color: white;
+    margin: 0 auto 16px; color: var(--on-inverse);
     box-shadow: 0 8px 28px rgba(0,0,0,0.2);
   }
   .mc-username {
-    font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800;
+    font-family: var(--font-body); font-weight: 800;
     font-size: 1.6rem; margin: 0 0 8px;
 
   }
@@ -63,9 +64,9 @@ const MC_STYLES = `
 
   /* Cards */
   .mc-card {
-    background: white; border-radius: 20px;
-    border: 1.5px solid #e0f2fe;
-    box-shadow: 0 4px 20px rgba(2,132,199,0.08);
+    background: var(--surface); border-radius: var(--r-xl);
+    border: 1.5px solid var(--accent-line);
+    box-shadow: var(--shadow-md);
     overflow: hidden;
     animation: mc-in 0.35s ease both;
   }
@@ -73,86 +74,73 @@ const MC_STYLES = `
 
   .mc-card-header {
     padding: 18px 22px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--line);
     display: flex; align-items: center; justify-content: space-between;
   }
   .mc-card-title {
-    font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 0.95rem;
+    font-family: var(--font-body); font-weight: 800; font-size: 0.95rem;
 
-    color: #0c2340; margin: 0;
+    color: var(--ink); margin: 0;
     display: flex; align-items: center; gap: 10px;
   }
-  .mc-card-title i { color: #0284c7; }
+  .mc-card-title i { color: var(--accent); }
   .mc-card-body { padding: 22px; }
 
   /* Info rows (read mode) */
   .mc-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media(max-width:500px) { .mc-info-grid { grid-template-columns: 1fr; } }
-  .mc-info-item { background: #f8faff; border-radius: 12px; padding: 12px 16px; border: 1px solid #f1f5f9; }
-  .mc-info-lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; font-weight: 700; margin-bottom: 4px; }
-  .mc-info-val { font-size: 0.9rem; font-weight: 600; color: #0c2340; display: flex; align-items: center; gap: 8px; }
-  .mc-info-val i { color: #0284c7; font-size: 0.85rem; }
+  .mc-info-item { background: var(--accent-soft); border-radius: var(--r-md); padding: 12px 16px; border: 1px solid var(--line); }
+  .mc-info-lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 700; margin-bottom: 4px; }
+  .mc-info-val { font-size: 0.9rem; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .mc-info-val i { color: var(--accent); font-size: 0.85rem; }
 
   /* Edit form */
   .mc-field { margin-bottom: 16px; }
-  .mc-label { display: block; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 7px; letter-spacing: .02em; }
+  .mc-label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--ink-2); margin-bottom: 7px; letter-spacing: .02em; }
   .mc-input-wrap {
     display: flex; align-items: center;
-    border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fafbfc;
+    border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--surface-2);
     transition: border-color .2s, box-shadow .2s, background .2s;
   }
   .mc-input-wrap:focus-within {
-    border-color: #0284c7; background: white;
-    box-shadow: 0 0 0 4px rgba(2,132,199,0.10);
+    border-color: var(--accent); background: var(--surface);
+    box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.10);
   }
-  .mc-input-icon { padding: 0 0 0 14px; color: #94a3b8; font-size: 0.95rem; flex-shrink: 0; transition: color .2s; }
-  .mc-input-wrap:focus-within .mc-input-icon { color: #0284c7; }
+  .mc-input-icon { padding: 0 0 0 14px; color: var(--ink-3); font-size: 0.95rem; flex-shrink: 0; transition: color .2s; }
+  .mc-input-wrap:focus-within .mc-input-icon { color: var(--accent); }
   .mc-input {
     flex: 1; border: none; background: transparent;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
+    padding: 12px 14px; font-size: 0.9rem; color: var(--ink);
     outline: none; min-width: 0; font-family: inherit;
   }
   .mc-textarea {
-    width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
-    background: #fafbfc; outline: none; resize: vertical; font-family: inherit;
+    width: 100%; border: 1.5px solid var(--line); border-radius: var(--r-md);
+    padding: 12px 14px; font-size: 0.9rem; color: var(--ink);
+    background: var(--surface-2); outline: none; resize: vertical; font-family: inherit;
     transition: border-color .2s, box-shadow .2s;
   }
-  .mc-textarea:focus { border-color: #0284c7; box-shadow: 0 0 0 4px rgba(2,132,199,0.10); background: white; }
+  .mc-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.10); background: var(--surface); }
   .mc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media(max-width:500px) { .mc-grid2 { grid-template-columns: 1fr; } }
-
-  /* Alert */
-  .mc-success {
-    background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px;
-    padding: 11px 16px; color: #166534; font-size: 0.86rem;
-    display: flex; align-items: center; gap: 9px; margin-bottom: 18px;
-    animation: mc-in .3s ease;
-  }
-  .mc-error {
-    background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px;
-    padding: 11px 16px; color: #dc2626; font-size: 0.86rem;
-    display: flex; align-items: center; gap: 9px; margin-bottom: 18px;
-  }
 
   /* Buttons */
   .mc-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 11px 20px; border-radius: 12px; border: none;
+    padding: 11px 20px; border-radius: var(--r-md); border: none;
     font-size: 0.88rem; font-weight: 700; font-family: inherit;
     cursor: pointer; text-decoration: none; transition: all .2s;
   }
   .mc-btn-primary {
-    background: linear-gradient(135deg,#0284c7,#0369a1); color: white;
-    box-shadow: 0 4px 14px rgba(2,132,199,0.28);
+    background: var(--accent); color: var(--on-accent);
+    box-shadow: var(--shadow-md);
   }
-  .mc-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 7px 20px rgba(2,132,199,0.38); color: white; }
+  .mc-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-md); color: var(--on-accent); }
   .mc-btn-outline {
-    border: 1.5px solid #e2e8f0; background: white; color: #64748b;
+    border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-3);
   }
-  .mc-btn-outline:hover { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
-  .mc-btn-danger { background: #fee2e2; color: #dc2626; border: 1.5px solid #fecaca; }
-  .mc-btn-danger:hover { background: #fecaca; }
+  .mc-btn-outline:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .mc-btn-danger { background: var(--danger-soft); color: var(--danger); border: 1.5px solid rgba(var(--danger-rgb), .3); }
+  .mc-btn-danger:hover { background: var(--danger-soft); }
   .mc-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
   .mc-btn-full { width: 100%; }
 
@@ -160,16 +148,16 @@ const MC_STYLES = `
   .mc-nav-list { display: flex; flex-direction: column; gap: 8px; }
   .mc-nav-item {
     display: flex; align-items: center; gap: 12px;
-    padding: 13px 16px; border-radius: 12px;
+    padding: 13px 16px; border-radius: var(--r-md);
     text-decoration: none; font-weight: 700; font-size: 0.88rem;
     transition: all .2s; border: 1.5px solid transparent;
   }
-  .mc-nav-item.primary { background: linear-gradient(135deg,#0284c7,#0369a1); color: white; box-shadow: 0 4px 14px rgba(2,132,199,0.25); }
-  .mc-nav-item.primary:hover { transform: translateY(-1px); box-shadow: 0 7px 20px rgba(2,132,199,0.35); color: white; }
-  .mc-nav-item.outline { background: white; color: #64748b; border-color: #e2e8f0; }
-  .mc-nav-item.outline:hover { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
-  .mc-nav-item.danger { background: #fee2e2; color: #dc2626; border-color: #fecaca; cursor: pointer; }
-  .mc-nav-item.danger:hover { background: #fecaca; }
+  .mc-nav-item.primary { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-md); }
+  .mc-nav-item.primary:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); color: var(--on-accent); }
+  .mc-nav-item.outline { background: var(--surface); color: var(--ink-3); border-color: var(--line); }
+  .mc-nav-item.outline:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .mc-nav-item.danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(var(--danger-rgb), .3); cursor: pointer; }
+  .mc-nav-item.danger:hover { background: var(--danger-soft); }
   .mc-nav-item i { font-size: 1.1rem; flex-shrink: 0; }
   .mc-nav-item span { flex: 1; }
   .mc-nav-item .mc-nav-arrow { opacity: 0.5; margin-left: auto; font-size: 0.85rem; }
@@ -180,8 +168,8 @@ const MC_STYLES = `
   .mc-collapse.open { max-height: 600px; }
 
   /* Eye toggle */
-  .mc-eye { background: none; border: none; cursor: pointer; padding: 0 14px; color: #94a3b8; transition: color .2s; }
-  .mc-eye:hover { color: #0284c7; }
+  .mc-eye { background: none; border: none; cursor: pointer; padding: 0 14px; color: var(--ink-3); transition: color .2s; }
+  .mc-eye:hover { color: var(--accent); }
 
   /* Spinner */
   .mc-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.4); border-top-color: white; border-radius: 50%; animation: mc-spin .7s linear infinite; display: inline-block; }
@@ -194,9 +182,9 @@ const MC_STYLES = `
 `;
 
 const TYPE_INFO = {
-  prestataire: { label: 'Prestataire', icon: 'bi-briefcase-fill', color: '#22c55e' },
-  client:      { label: 'Client',       icon: 'bi-person-fill',   color: '#38bdf8' },
-  admin:       { label: 'Admin',        icon: 'bi-shield-fill',   color: '#f59e0b' },
+  prestataire: { label: 'Prestataire', icon: 'bi-briefcase-fill', color: 'var(--success)' },
+  client:      { label: 'Client',       icon: 'bi-person-fill',   color: 'var(--accent)' },
+  admin:       { label: 'Admin',        icon: 'bi-shield-fill',   color: 'var(--warning)' },
 };
 
 function FieldWrap({ label, icon, children }) {
@@ -213,6 +201,7 @@ function FieldWrap({ label, icon, children }) {
 
 export default function MonCompte() {
   const { user, logout, updateUser } = useAuth();
+  const { showMessage } = useNotification();
   const navigate = useNavigate();
 
   const [editMode, setEditMode]     = useState(false);
@@ -222,8 +211,6 @@ export default function MonCompte() {
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', telephone: '', adresse: '' });
   const [pwdForm, setPwdForm] = useState({ current_password: '', new_password: '', confirm_password: '' });
 
-  const [success, setSuccess] = useState('');
-  const [error, setError]     = useState('');
   const [loading, setLoading] = useState(false);
   const [releveLoading, setReleveLoading] = useState(false);
 
@@ -232,7 +219,7 @@ export default function MonCompte() {
     try {
       await telechargerReleve();
     } catch {
-      setError('Impossible de télécharger le relevé pour le moment.');
+      showMessage('Impossible de télécharger le relevé pour le moment.', 'error');
     } finally {
       setReleveLoading(false);
     }
@@ -252,14 +239,8 @@ export default function MonCompte() {
       updateUser(res.data);
       // Notifier toutes les pages montées de vider leur cache
       window.dispatchEvent(new CustomEvent('role_switched', { detail: { newRole } }));
-      notify(`Basculement réussi en mode ${newRole === 'prestataire' ? 'Prestataire' : 'Client'}`);
-      setTimeout(() => {
-        if (newRole === 'prestataire') {
-          navigate('/prestataire-dashboard');
-        } else {
-          navigate('/');
-        }
-      }, 1200);
+      await showMessage(`Basculement réussi en mode ${newRole === 'prestataire' ? 'Prestataire' : 'Client'}.`, 'success');
+      navigate(newRole === 'prestataire' ? '/prestataire-dashboard' : '/');
     } catch (err) {
       notify('Impossible de changer de mode.', true);
     } finally {
@@ -274,11 +255,7 @@ export default function MonCompte() {
   const setF  = f => e => setForm(p => ({ ...p, [f]: e.target.value }));
   const setPF = f => e => setPwdForm(p => ({ ...p, [f]: e.target.value }));
 
-  const notify = (msg, isError = false) => {
-    if (isError) { setError(msg); setSuccess(''); }
-    else { setSuccess(msg); setError(''); }
-    setTimeout(() => { setSuccess(''); setError(''); }, 4000);
-  };
+  const notify = (msg, isError = false) => showMessage(msg, isError ? 'error' : 'success');
 
   const handleSubmit = async e => {
     e.preventDefault(); setLoading(true);
@@ -328,9 +305,9 @@ export default function MonCompte() {
                 background: 'rgba(255,255,255,0.15)',
                 backdropFilter: 'blur(10px)',
                 border: '1px solid rgba(255,255,255,0.25)',
-                color: 'white',
+                color: 'var(--on-inverse)',
                 padding: '6px 14px',
-                borderRadius: 20,
+                borderRadius: 'var(--r-xl)',
                 fontSize: '0.75rem',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -338,7 +315,7 @@ export default function MonCompte() {
                 alignItems: 'center',
                 gap: 6,
                 transition: 'all 0.2s',
-                fontFamily: 'Outfit, sans-serif',
+                fontFamily: 'var(--font-display)',
                 marginTop: 8
               }}
               onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.3)'}
@@ -353,8 +330,6 @@ export default function MonCompte() {
         <div className="mc-layout">
 
           {/* Alerts */}
-          {success && <div className="mc-success"><i className="bi bi-check-circle-fill"></i> {success}</div>}
-          {error   && <div className="mc-error"><i className="bi bi-exclamation-triangle-fill"></i> {error}</div>}
 
           {/* Profile card */}
           <div className="mc-card">
@@ -456,7 +431,7 @@ export default function MonCompte() {
             </div>
 
             <div className={`mc-collapse ${showPwd ? 'open' : 'closed'}`}>
-              <div className="mc-card-body" style={{ borderTop: '1px solid #f1f5f9' }}>
+              <div className="mc-card-body" style={{ borderTop: '1px solid var(--line)' }}>
                 <form onSubmit={handlePwdSubmit}>
                   {[
                     { f: 'current_password', label: 'Mot de passe actuel',   key: 'cur', ph: '••••••••' },

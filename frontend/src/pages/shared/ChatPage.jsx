@@ -1,10 +1,10 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 
 const CHAT_STYLES = `
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
 
   @keyframes ch-fadeIn {
     from { opacity: 0; transform: translateY(8px); }
@@ -26,9 +26,9 @@ const CHAT_STYLES = `
   }
 
   .ch-page-wrapper {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--font-body);
     min-height: calc(100vh - 64px);
-    background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+    background: linear-gradient(135deg, #f0f4f8 0%, var(--surface-3) 100%);
     display: flex; 
     align-items: center;
     justify-content: center;
@@ -36,7 +36,7 @@ const CHAT_STYLES = `
   }
 
   :root[data-theme="dark"] .ch-page-wrapper {
-    background: linear-gradient(135deg, #060d19 0%, #0b1220 100%);
+    background: var(--inverse);
   }
 
 
@@ -45,37 +45,37 @@ const CHAT_STYLES = `
     flex-direction: column;
     height: 680px; 
     max-height: 85vh;
-    background: white;
+    background: var(--surface);
     width: 100%;
     max-width: 520px;
     margin: 0 auto;
-    border: 1px solid #e2e8f0;
-    border-radius: 24px;
-    box-shadow: 0 25px 50px -12px rgba(12, 35, 64, 0.15);
+    border: 1px solid var(--line);
+    border-radius: var(--r-xl);
+    box-shadow: 0 25px 50px -12px rgba(var(--shade-rgb), 0.15);
     overflow: hidden;
     animation: ch-fadeIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   /* ── Header ── */
   .ch-header {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    background: var(--inverse);
     padding: 18px 20px;
     display: flex; 
     align-items: center; 
     gap: 14px;
     flex-shrink: 0;
-    box-shadow: 0 4px 20px rgba(12, 35, 64, 0.15);
+    box-shadow: 0 4px 20px rgba(var(--shade-rgb), 0.15);
     position: relative; 
     z-index: 10;
   }
 
   .ch-back {
-    color: white; 
+    color: var(--on-inverse); 
     text-decoration: none; 
     font-size: 1.1rem;
     width: 38px; 
     height: 38px; 
-    border-radius: 12px;
+    border-radius: var(--r-md);
     background: rgba(255, 255, 255, 0.12); 
     border: 1px solid rgba(255, 255, 255, 0.15);
     display: flex; 
@@ -87,7 +87,7 @@ const CHAT_STYLES = `
 
   .ch-back:hover { 
     background: rgba(255, 255, 255, 0.22); 
-    color: white; 
+    color: var(--on-inverse); 
     transform: translateX(-1px);
   }
 
@@ -95,14 +95,14 @@ const CHAT_STYLES = `
     width: 44px; 
     height: 44px; 
     border-radius: 50%;
-    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); 
+    background: var(--accent); 
     border: 2px solid rgba(255, 255, 255, 0.25);
     display: flex; 
     align-items: center; 
     justify-content: center;
     font-weight: 800; 
     font-size: 1.1rem; 
-    color: white; 
+    color: var(--on-inverse); 
     flex-shrink: 0;
     box-shadow: 0 4px 10px rgba(0,0,0,0.1);
   }
@@ -113,9 +113,9 @@ const CHAT_STYLES = `
   }
 
   .ch-header-name { 
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-display);
     font-weight: 700; 
-    color: white; 
+    color: var(--on-accent); 
     font-size: 1.05rem; 
     white-space: nowrap; 
     overflow: hidden; 
@@ -139,8 +139,8 @@ const CHAT_STYLES = `
   }
 
   .ch-status-dot.connected {
-    background: #4ade80;
-    box-shadow: 0 0 8px #4ade80;
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
   }
   
   .ch-status-dot.connecting {
@@ -149,7 +149,7 @@ const CHAT_STYLES = `
   }
 
   .ch-status-dot.disconnected {
-    background: #f87171;
+    background: var(--danger);
   }
 
   .ch-status-pill {
@@ -161,29 +161,29 @@ const CHAT_STYLES = `
 
   /* ── Service info bar ── */
   .ch-service-bar {
-    background: #f0f9ff; 
-    border-bottom: 1px solid #e0f2fe;
+    background: var(--accent-soft); 
+    border-bottom: 1px solid var(--accent-line);
     padding: 10px 20px;
     display: flex; 
     align-items: center; 
     gap: 10px;
     font-size: 0.82rem; 
-    color: #0369a1; 
+    color: var(--accent-strong); 
     font-weight: 700;
     flex-shrink: 0;
   }
 
-  .ch-service-bar i { font-size: 0.95rem; color: #0284c7; }
+  .ch-service-bar i { font-size: 0.95rem; color: var(--accent); }
 
   .ch-service-price {
     margin-left: auto;
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-display);
     font-weight: 800;
-    color: #0284c7;
+    color: var(--accent);
     font-size: 0.9rem;
-    background: #e0f2fe;
+    background: var(--accent-soft);
     padding: 2px 10px;
-    border-radius: 20px;
+    border-radius: var(--r-xl);
   }
 
   /* ── Messages area ── */
@@ -194,13 +194,13 @@ const CHAT_STYLES = `
     display: flex; 
     flex-direction: column; 
     gap: 14px;
-    background: #f8fafc;
+    background: var(--surface-2);
     scrollbar-width: thin; 
-    scrollbar-color: #cbd5e1 transparent;
+    scrollbar-color: var(--ink-4) transparent;
   }
 
   .ch-messages::-webkit-scrollbar { width: 4px; }
-  .ch-messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .ch-messages::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: var(--r-xs); }
 
   /* Empty state */
   .ch-empty {
@@ -209,7 +209,7 @@ const CHAT_STYLES = `
     flex-direction: column; 
     align-items: center; 
     justify-content: center;
-    color: #94a3b8; 
+    color: var(--ink-3); 
     text-align: center; 
     padding: 40px 20px;
   }
@@ -217,9 +217,9 @@ const CHAT_STYLES = `
   .ch-empty-icon {
     width: 68px;
     height: 68px;
-    border-radius: 20px;
-    background: #e0f2fe;
-    color: #0284c7;
+    border-radius: var(--r-xl);
+    background: var(--accent-soft);
+    color: var(--accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -228,9 +228,9 @@ const CHAT_STYLES = `
   }
 
   .ch-empty h4 { 
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-display);
     font-weight: 700; 
-    color: #475569; 
+    color: var(--ink-2); 
     margin-bottom: 6px; 
     font-size: 1.1rem;
   }
@@ -248,7 +248,7 @@ const CHAT_STYLES = `
     align-items: center; 
     gap: 12px;
     font-size: 0.72rem; 
-    color: #94a3b8; 
+    color: var(--ink-3); 
     font-weight: 700; 
     margin: 12px 0;
     text-transform: uppercase;
@@ -259,7 +259,7 @@ const CHAT_STYLES = `
     content: ''; 
     flex: 1; 
     height: 1px; 
-    background: #e2e8f0; 
+    background: var(--surface-3); 
   }
 
   /* Message bubble */
@@ -277,8 +277,8 @@ const CHAT_STYLES = `
     height: 32px; 
     border-radius: 50%; 
     flex-shrink: 0;
-    background: #e2e8f0; 
-    color: #475569;
+    background: var(--surface-3); 
+    color: var(--ink-2);
     display: flex; 
     align-items: center; 
     justify-content: center;
@@ -291,60 +291,60 @@ const CHAT_STYLES = `
   .ch-bubble {
     max-width: 75%; 
     padding: 14px 18px; 
-    border-radius: 20px;
+    border-radius: var(--r-xl);
     font-size: 0.95rem; 
     line-height: 1.6;
     word-break: break-word; 
     position: relative;
-    box-shadow: 0 2px 8px rgba(12, 35, 64, 0.04);
+    box-shadow: 0 2px 8px rgba(var(--shade-rgb), 0.04);
     animation: ch-bubblePop 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .ch-bubble { position: relative; }
   .ch-actions {
     position: absolute; top: -14px; display: none; gap: 2px; padding: 2px;
-    background: var(--bg-secondary, #fff); border: 1px solid var(--border-light, #e2e8f0);
-    border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.12); z-index: 2;
+    background: var(--bg-secondary, var(--surface)); border: 1px solid var(--border-light, var(--line));
+    border-radius: var(--r-md); box-shadow: 0 4px 12px rgba(0,0,0,.12); z-index: 2;
   }
   .ch-bubble.me .ch-actions { right: 8px; }
   .ch-bubble.other .ch-actions { left: 8px; }
   .ch-bubble:hover .ch-actions, .ch-bubble:focus-within .ch-actions { display: flex; }
   .ch-actions button {
-    border: none; background: transparent; width: 28px; height: 26px; border-radius: 7px;
-    color: var(--text-muted, #64748b); cursor: pointer; font-size: .85rem;
+    border: none; background: transparent; width: 28px; height: 26px; border-radius: var(--r-sm);
+    color: var(--text-muted, var(--ink-3)); cursor: pointer; font-size: .85rem;
   }
-  .ch-actions button:hover { background: rgba(2,132,199,.1); color: #0284c7; }
+  .ch-actions button:hover { background: rgba(var(--accent-rgb),.1); color: var(--accent); }
   .ch-quote {
     display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left;
-    border: none; border-left: 3px solid currentColor; border-radius: 8px; padding: 5px 8px; margin-bottom: 6px;
+    border: none; border-left: 3px solid currentColor; border-radius: var(--r-sm); padding: 5px 8px; margin-bottom: 6px;
     background: rgba(0,0,0,.08); color: inherit; cursor: pointer; font-size: .78rem;
   }
   .ch-quote strong { font-size: .75rem; }
   .ch-quote span { opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .ch-deleted { font-style: italic; opacity: .75; display: inline-flex; gap: 6px; align-items: center; }
-  .ch-lu { color: #7dd3fc; }
+  .ch-lu { color: var(--accent); }
   .ch-flash { animation: ch-flash 1.2s ease; }
-  @keyframes ch-flash { 0%, 100% { background: transparent; } 30% { background: rgba(2,132,199,.15); } }
+  @keyframes ch-flash { 0%, 100% { background: transparent; } 30% { background: rgba(var(--accent-rgb),.15); } }
   .ch-reply-bar {
     display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 10px;
-    border-left: 3px solid #0284c7; border-radius: 10px; background: var(--bg-tertiary, #f1f5f9);
+    border-left: 3px solid var(--accent); border-radius: var(--r-md); background: var(--bg-tertiary, var(--surface-2));
   }
   .ch-reply-bar div { flex: 1; display: flex; flex-direction: column; min-width: 0; font-size: .8rem; }
-  .ch-reply-bar strong { color: #0284c7; font-size: .78rem; }
-  .ch-reply-bar span { color: var(--text-muted, #64748b); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ch-reply-bar button { border: none; background: transparent; cursor: pointer; color: var(--text-muted, #64748b); }
+  .ch-reply-bar strong { color: var(--accent); font-size: .78rem; }
+  .ch-reply-bar span { color: var(--text-muted, var(--ink-3)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ch-reply-bar button { border: none; background: transparent; cursor: pointer; color: var(--text-muted, var(--ink-3)); }
   .ch-bubble.me {
-    background: linear-gradient(135deg, #0284c7 0%, #3b82f6 100%);
-    color: white; 
-    border-radius: 20px 20px 4px 20px;
-    box-shadow: 0 4px 15px rgba(2, 132, 199, 0.25);
+    background: var(--accent);
+    color: var(--on-inverse); 
+    border-radius: var(--r-xl) var(--r-xl) var(--r-xs) var(--r-xl);
+    box-shadow: var(--shadow-md);
   }
 
   .ch-bubble.other {
-    background: #f8fafc; 
-    color: #0f172a;
-    border: 1.5px solid #e2e8f0; 
-    border-radius: 20px 20px 20px 4px;
+    background: var(--surface-2); 
+    color: var(--ink);
+    border: 1.5px solid var(--line); 
+    border-radius: var(--r-xl) var(--r-xl) var(--r-xl) var(--r-xs);
   }
 
   .ch-bubble-time {
@@ -357,18 +357,18 @@ const CHAT_STYLES = `
   }
 
   .ch-bubble.other .ch-bubble-time { 
-    color: #94a3b8;
+    color: var(--ink-3);
     text-align: left; 
   }
 
   /* ── Input area ── */
   .ch-input-area {
     background: rgba(255, 255, 255, 0.85); 
-    border-top: 1.5px solid #f1f5f9;
+    border-top: 1.5px solid var(--line);
     padding: 16px 20px; 
     flex-shrink: 0;
     backdrop-filter: blur(10px);
-    border-radius: 0 0 24px 24px;
+    border-radius: 0 0 var(--r-xl) var(--r-xl);
   }
 
   .ch-input-row { 
@@ -381,9 +381,9 @@ const CHAT_STYLES = `
     flex: 1; 
     display: flex; 
     align-items: center;
-    background: #f8fafc; 
-    border: 1.5px solid #e2e8f0;
-    border-radius: 20px; 
+    background: var(--surface-2); 
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-xl); 
     overflow: hidden; 
     padding: 6px 16px;
     transition: all 0.25s ease;
@@ -391,9 +391,9 @@ const CHAT_STYLES = `
   }
 
   .ch-input-wrap:focus-within { 
-    border-color: #10b981; 
-    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12); 
-    background: white; 
+    border-color: var(--success); 
+    box-shadow: 0 0 0 4px rgba(var(--success-rgb), 0.12); 
+    background: var(--surface); 
   }
 
   .ch-input {
@@ -402,7 +402,7 @@ const CHAT_STYLES = `
     background: transparent;
     padding: 12px 0; 
     font-size: 0.95rem; 
-    color: #0c2340;
+    color: var(--ink);
     outline: none; 
     font-family: inherit; 
     resize: none;
@@ -412,29 +412,29 @@ const CHAT_STYLES = `
     line-height: 1.5;
   }
 
-  .ch-input::placeholder { color: #94a3b8; }
+  .ch-input::placeholder { color: var(--ink-3); }
   .ch-input:disabled { cursor: not-allowed; }
 
   .ch-send-btn {
     width: 48px; 
     height: 48px; 
-    border-radius: 16px; 
+    border-radius: var(--r-lg); 
     border: none;
-    background: #10b981;
-    color: white; 
+    background: var(--success);
+    color: var(--on-accent); 
     cursor: pointer; 
     flex-shrink: 0;
     display: flex; 
     align-items: center; 
     justify-content: center; 
     font-size: 1.2rem;
-    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    box-shadow: var(--shadow-md);
     transition: all 0.25s;
   }
 
   .ch-send-btn:hover:not(:disabled) { 
     transform: translateY(-1.5px); 
-    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35); 
+    box-shadow: var(--shadow-md); 
   }
 
   .ch-send-btn:disabled { 
@@ -447,11 +447,11 @@ const CHAT_STYLES = `
   /* Offline banner */
   .ch-offline-banner {
     background: #fffbe5; 
-    border-bottom: 1px solid #fef3c7;
+    border-bottom: 1px solid rgba(var(--warning-rgb), .3);
     padding: 8px 16px; 
     text-align: center;
     font-size: 0.8rem; 
-    color: #b45309; 
+    color: var(--warning-ink); 
     font-weight: 600;
     display: flex; 
     align-items: center; 
@@ -463,7 +463,7 @@ const CHAT_STYLES = `
   @media(max-width: 520px) {
     .ch-page-wrapper {
       padding: 0;
-      background: white;
+      background: var(--surface);
     }
     .ch-page {
       height: 100vh;
@@ -479,27 +479,27 @@ const CHAT_STYLES = `
   }
 
   @keyframes ch-rec-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
-    50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--danger-rgb),0.5); }
+    50% { box-shadow: 0 0 0 8px rgba(var(--danger-rgb),0); }
   }
   .ch-mic-btn {
-    background: #f1f5f9;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 16px;
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-lg);
     width: 44px; height: 44px;
     display: flex; align-items: center; justify-content: center;
-    cursor: pointer; color: #64748b; font-size: 1.2rem;
+    cursor: pointer; color: var(--ink-3); font-size: 1.2rem;
     transition: all 0.2s; flex-shrink: 0;
   }
-  .ch-mic-btn:hover:not(:disabled) { background: #e2e8f0; }
+  .ch-mic-btn:hover:not(:disabled) { background: var(--surface-3); }
   .ch-mic-btn.recording {
-    background: #fee2e2; border-color: #fca5a5; color: #ef4444;
+    background: var(--danger-soft); border-color: var(--danger); color: var(--danger);
     animation: ch-rec-pulse 1.2s infinite;
   }
   .ch-audio-preview {
     display: flex; align-items: center; gap: 10px;
-    background: #f0fdf4; border: 1px solid #bbf7d0;
-    border-radius: 14px; padding: 8px 14px; margin-bottom: 10px;
+    background: var(--success-soft); border: 1px solid rgba(var(--success-rgb), .3);
+    border-radius: var(--r-lg); padding: 8px 14px; margin-bottom: 10px;
   }
 `;
 const fmtTime = d => d ? new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -523,7 +523,7 @@ const renderText = (text) => {
   
   return text.split(urlRegex).map((part, i) => {
     if (urlRegex.test(part)) {
-      return <a key={i} href={part} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', textDecoration: 'underline', wordBreak: 'break-all' }}>{part}</a>;
+      return <a key={i} href={part} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline', wordBreak: 'break-all' }}>{part}</a>;
     }
     const boldParts = part.split(boldRegex);
     if (boldParts.length === 1) return part;
@@ -532,6 +532,7 @@ const renderText = (text) => {
 };
 
 export default function ChatPage() {
+  const { showMessage, showConfirm } = useNotification();
   const { id }   = useParams();
   const { user, loading: authLoading } = useAuth();
 
@@ -657,12 +658,12 @@ export default function ChatPage() {
   };
 
   const supprimerMessage = async (m) => {
-    if (!m.id || !window.confirm('Supprimer ce message pour tout le monde ?')) return;
+    if (!m.id || !(await showConfirm('Supprimer ce message pour tout le monde ?', 'Supprimer le message', { confirmLabel: 'Supprimer', danger: true }))) return;
     try {
       await api.post(`/reservations/${id}/messages/supprimer/`, { message_id: m.id });
       setMessages(prev => prev.map(x => x.id === m.id ? { ...x, supprime: true, message: '', contenu: '', image_url: null, audio_url: null } : x));
     } catch (err) {
-      window.alert(err.response?.data?.error || 'Suppression impossible.');
+      showMessage(err.response?.data?.error || 'Suppression impossible.', 'error');
     }
   };
 
@@ -1008,7 +1009,7 @@ export default function ChatPage() {
     <>
       <style>{`@keyframes ch-spin{to{transform:rotate(360deg)}}`}</style>
       <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: 'var(--bg-tertiary)' }}>
-        <div style={{ width: 44, height: 44, border: '4px solid #e2e8f0', borderTopColor: '#0284c7', borderRadius: '50%', animation: 'ch-spin .8s linear infinite' }}></div>
+        <div style={{ width: 44, height: 44, border: '4px solid var(--line)', borderTopColor: 'var(--accent)', borderRadius: '50%', animation: 'ch-spin .8s linear infinite' }}></div>
         <p style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.9rem' }}>Chargement de la messagerie…</p>
       </div>
     </>
@@ -1026,7 +1027,7 @@ export default function ChatPage() {
               <i className="bi bi-chevron-left" aria-hidden="true"></i>
             </Link>
 
-            <div className="ch-avatar" style={{ background: reservation?.bot_chat ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : undefined }}>
+            <div className="ch-avatar" style={{ background: reservation?.bot_chat ? 'var(--success)' : undefined }}>
               {reservation?.bot_chat ? <i className="bi bi-robot"></i> : otherInit?.toUpperCase()}
             </div>
 
@@ -1073,7 +1074,7 @@ export default function ChatPage() {
                 <p>Impossible de récupérer les messages. Vérifiez votre connexion et réessayez.</p>
                 <button
                   onClick={() => window.location.reload()}
-                  style={{ marginTop: 12, padding: '8px 18px', borderRadius: 20, border: 'none', background: '#0284c7', color: 'white', fontWeight: 700, cursor: 'pointer' }}
+                  style={{ marginTop: 12, padding: '8px 18px', borderRadius: 'var(--r-xl)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, cursor: 'pointer' }}
                 >
                   Réessayer
                 </button>
@@ -1096,7 +1097,7 @@ export default function ChatPage() {
                   {!m.is_me && (
                     <div className="ch-msg-mini-avatar">{otherInit?.toUpperCase()}</div>
                   )}
-                  <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`} style={m.status === 'failed' ? { opacity: 0.6, border: '1px solid #f87171' } : undefined}>
+                  <div className={`ch-bubble ${m.is_me ? 'me' : 'other'}`} style={m.status === 'failed' ? { opacity: 0.6, border: '1px solid var(--danger)' } : undefined}>
                     {!m.supprime && m.status === 'sent' && !isChatClosed && (
                       <div className="ch-actions" role="group" aria-label="Actions sur le message">
                         <button type="button" onClick={() => setReplyTo(m)} title="Répondre" aria-label="Répondre"><i className="bi bi-reply-fill" /></button>
@@ -1112,14 +1113,14 @@ export default function ChatPage() {
                     )}
                     {m.supprime && <span className="ch-deleted"><i className="bi bi-slash-circle" /> Ce message a été supprimé</span>}
                     {!m.supprime && m.image_url && (
-                      <div style={{ marginBottom: m.message ? 8 : 0, borderRadius: 12, overflow: 'hidden', maxWidth: '240px' }}>
+                      <div style={{ marginBottom: m.message ? 8 : 0, borderRadius: 'var(--r-md)', overflow: 'hidden', maxWidth: '240px' }}>
                         <img src={m.image_url} alt="Attachment" style={{ width: '100%', maxHeight: '200px', objectFit: 'cover', cursor: 'pointer' }} 
                           onClick={() => window.open(m.image_url, '_blank')} />
                       </div>
                     )}
                     {!m.supprime && m.audio_url && (
                       <div style={{ marginBottom: texteVisible(m.message) ? 8 : 0, marginTop: 4 }}>
-                        <audio controls src={m.audio_url} style={{ height: 34, outline: 'none', borderRadius: 8, maxWidth: '220px' }} />
+                        <audio controls src={m.audio_url} style={{ height: 34, outline: 'none', borderRadius: 'var(--r-sm)', maxWidth: '220px' }} />
                       </div>
                     )}
                     {!m.supprime && texteVisible(m.message) && <span>{renderText(m.message)}</span>}
@@ -1129,7 +1130,7 @@ export default function ChatPage() {
                       {m.is_me && m.status === 'sent' && (
                         <i className={`bi ${m.lu ? 'bi-check2-all ch-lu' : 'bi-check2'}`} style={{ marginLeft: 6 }} title={m.lu ? 'Lu' : 'Envoyé'} aria-label={m.lu ? 'Lu' : 'Envoyé'}></i>
                       )}
-                      {m.is_me && m.status === 'failed' && <i className="bi bi-exclamation-circle-fill" style={{ marginLeft: 6, color: '#f87171' }} title={m.error || 'Échec de l\'envoi'}></i>}
+                      {m.is_me && m.status === 'failed' && <i className="bi bi-exclamation-circle-fill" style={{ marginLeft: 6, color: 'var(--danger)' }} title={m.error || 'Échec de l\'envoi'}></i>}
                       {m.is_me && m.status === 'sent_no_broadcast' && <i className="bi bi-cloud-check" style={{ marginLeft: 6 }} title="Enregistré, diffusion en direct retardée"></i>}
                     </span>
                   </div>
@@ -1143,21 +1144,21 @@ export default function ChatPage() {
           <div className="ch-input-area">
             {audioBlob && (
               <div className="ch-audio-preview">
-                <i className="bi bi-soundwave" style={{ color: '#16a34a', fontSize: '1.1rem' }}></i>
+                <i className="bi bi-soundwave" style={{ color: 'var(--success)', fontSize: '1.1rem' }}></i>
                 <audio controls src={URL.createObjectURL(audioBlob)} style={{ height: 36, flex: 1, outline: 'none' }} />
                 <button onClick={() => sendAudio(audioBlob)} disabled={isSending}
-                  style={{ padding: '6px 14px', borderRadius: 10, border: 'none', background: '#16a34a', color: 'white', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--success)', color: 'var(--on-accent)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
                   <i className="bi bi-send-fill"></i> Envoyer
                 </button>
                 <button onClick={() => setAudioBlob(null)}
-                  style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--border-light)', background: 'transparent', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
+                  style={{ padding: '6px 10px', borderRadius: 'var(--r-md)', border: '1.5px solid var(--border-light)', background: 'transparent', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>✕</button>
               </div>
             )}
             {imagePreview && (
-              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: 'var(--bg-tertiary)', borderRadius: 12 }}>
-                <img src={imagePreview} alt="Preview" style={{ height: 80, borderRadius: 8, objectFit: 'cover' }} />
+              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 12, padding: 4, background: 'var(--bg-tertiary)', borderRadius: 'var(--r-md)' }}>
+                <img src={imagePreview} alt="Preview" style={{ height: 80, borderRadius: 'var(--r-sm)', objectFit: 'cover' }} />
                 <button onClick={() => { setSelectedImage(null); setImagePreview(null); }}
-                  style={{ position: 'absolute', top: -6, right: -6, background: '#ef4444', color: 'white', border: 'none', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 'bold' }}>✕</button>
+                  style={{ position: 'absolute', top: -6, right: -6, background: 'var(--danger)', color: 'var(--on-accent)', border: 'none', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 'bold' }}>✕</button>
               </div>
             )}
             {replyTo && (
@@ -1171,9 +1172,9 @@ export default function ChatPage() {
             )}
             <div className="ch-input-row">
               <button onClick={() => fileInputRef.current?.click()} disabled={isChatClosed}
-                style={{ background: 'var(--bg-tertiary)', border: '1.5px solid var(--border-light)', borderRadius: 16, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
-                onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
-                onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+                style={{ background: 'var(--bg-tertiary)', border: '1.5px solid var(--border-light)', borderRadius: 'var(--r-lg)', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.2rem', transition: 'all 0.2s', flexShrink: 0 }}
+                onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-3)'}
+                onMouseLeave={e => e.currentTarget.style.background = 'var(--surface-2)'}
                 title="Envoyer une image">
                 <i className="bi bi-image"></i>
               </button>
@@ -1214,7 +1215,7 @@ export default function ChatPage() {
                   onClick={toggleVoice}
                   disabled={isChatClosed || isSending}
                   title="Dictée vocale"
-                  style={{ borderRadius: '16px', width: 48, height: 48 }}
+                  style={{ borderRadius: 'var(--r-lg)', width: 48, height: 48 }}
                 >
                   <i className={`bi bi-${isListening ? 'mic-mute-fill' : 'mic-fill'}`}></i>
                 </button>
@@ -1222,7 +1223,7 @@ export default function ChatPage() {
 
               <button className="ch-send-btn" onClick={sendMessage} disabled={(!input.trim() && !selectedImage) || isChatClosed || isSending} title="Envoyer" aria-label="Envoyer le message">
                 {isSending ? (
-                  <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,.4)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'ch-spin .7s linear infinite', display: 'inline-block' }} />
+                  <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,.4)', borderTop: '2px solid var(--surface)', borderRadius: '50%', animation: 'ch-spin .7s linear infinite', display: 'inline-block' }} />
                 ) : (
                   <i className="bi bi-send-fill" aria-hidden="true"></i>
                 )}

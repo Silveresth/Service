@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback } from 'react';
 
 const NotificationContext = createContext();
 
@@ -6,135 +6,92 @@ export function useNotification() {
   return useContext(NotificationContext);
 }
 
+const TITRES = { success: 'C\'est fait', error: 'Une erreur est survenue', warning: 'Attention', info: 'Information' };
+const ICONES = {
+  success: 'bi-check-circle-fill',
+  error: 'bi-exclamation-triangle-fill',
+  warning: 'bi-exclamation-circle-fill',
+  info: 'bi-info-circle-fill',
+  confirm: 'bi-question-circle-fill',
+};
+
+/**
+ * Tous les messages passent par une fenêtre (pop-up) à valider : pas de messages
+ * flash qui disparaissent seuls. Les fenêtres sont mises en file : un message
+ * émis pendant qu'un autre est affiché s'ouvre à sa fermeture.
+ */
 export function NotificationProvider({ children }) {
-  const [toasts, setToasts] = useState([]);
-  const [popup, setPopup] = useState(null); // { type: 'alert'|'confirm', title, message, onConfirm, onCancel, resolve }
+  const [file, setFile] = useState([]);
 
-  // Function to show a toast message
-  const showToast = useCallback((message, type = 'success', duration = 4000) => {
-    const id = Date.now() + Math.random().toString(36).substr(2, 9);
-    setToasts(prev => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, duration);
-  }, []);
-
-  // Function to show a custom alert popup
-  const showAlert = useCallback((message, title = 'Notification') => {
-    return new Promise((resolve) => {
-      setPopup({
-        type: 'alert',
-        title,
-        message,
-        resolve: () => {
-          setPopup(null);
-          resolve();
-        }
-      });
-    });
-  }, []);
-
-  // Function to show a custom confirm popup
-  const showConfirm = useCallback((message, title = 'Confirmation') => {
-    return new Promise((resolve) => {
-      setPopup({
-        type: 'confirm',
-        title,
-        message,
-        onConfirm: () => {
-          setPopup(null);
-          resolve(true);
-        },
-        onCancel: () => {
-          setPopup(null);
-          resolve(false);
-        }
-      });
-    });
-  }, []);
-
-  // Override window.alert and window.confirm to use our premium system!
-  useEffect(() => {
-    window.alert = (message) => {
-      // Since window.alert is synchronous and returns nothing, we just trigger it and it doesn't block JS execution
-      showAlert(message);
+  const ouvrir = useCallback((fenetre) => new Promise((resolve) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const fermer = (valeur) => {
+      setFile(prev => prev.filter(f => f.id !== id));
+      resolve(valeur);
     };
+    setFile(prev => [...prev, { ...fenetre, id, fermer }]);
+  }), []);
 
-    // Note: window.confirm cannot be fully made async if callers rely on synchronous blocking return.
-    // However, we will override it to log a warning, and manually update the 6 window.confirm calls in the codebase.
-    const originalConfirm = window.confirm;
-    window.confirm = (message) => {
-      console.warn('window.confirm is deprecated. Use showConfirm() from useNotification() instead.');
-      return originalConfirm(message);
-    };
+  // Message d'information, de succès ou d'erreur (type : success | error | warning | info)
+  const showMessage = useCallback((message, type = 'info', title) =>
+    ouvrir({ kind: 'message', type, title: title || TITRES[type] || TITRES.info, message }), [ouvrir]);
 
-    return () => {
-      // Optional cleanup if needed
-    };
-  }, [showAlert]);
+  // Demande de confirmation : résout true (Confirmer) ou false (Annuler)
+  const showConfirm = useCallback((message, title = 'Confirmation', { confirmLabel = 'Confirmer', danger = false } = {}) =>
+    ouvrir({ kind: 'confirm', type: danger ? 'error' : 'confirm', title, message, confirmLabel, danger }), [ouvrir]);
+
+  const courante = file[0];
 
   return (
-    <NotificationContext.Provider value={{ showToast, showAlert, showConfirm }}>
+    <NotificationContext.Provider value={{ showMessage, showConfirm }}>
       {children}
-      
-      {/* ─── TOASTS CONTAINER ─── */}
-      <div className="custom-toast-container">
-        {toasts.map(toast => (
-          <div key={toast.id} className={`custom-toast custom-toast-${toast.type}`}>
-            <span className="custom-toast-icon">
-              {toast.type === 'success' && <i className="bi bi-check-circle-fill"></i>}
-              {toast.type === 'error' && <i className="bi bi-exclamation-triangle-fill"></i>}
-              {toast.type === 'warning' && <i className="bi bi-exclamation-circle-fill"></i>}
-              {toast.type === 'info' && <i className="bi bi-info-circle-fill"></i>}
-            </span>
-            <span className="custom-toast-message">{toast.message}</span>
-            <button 
-              className="custom-toast-close"
-              onClick={() => setToasts(prev => prev.filter(t => t.id !== toast.id))}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
 
-      {/* ─── POPUP DIALOG ─── */}
-      {popup && (
-        <div className="custom-popup-overlay" onClick={popup.type === 'alert' ? popup.resolve : popup.onCancel}>
-          <div className="custom-popup-box" onClick={e => e.stopPropagation()}>
+      {courante && (
+        <div
+          className="custom-popup-overlay"
+          onClick={() => courante.fermer(courante.kind === 'confirm' ? false : undefined)}
+        >
+          <div
+            className="custom-popup-box"
+            role={courante.kind === 'confirm' ? 'alertdialog' : 'dialog'}
+            aria-modal="true"
+            aria-labelledby={`popup-${courante.id}`}
+            onClick={e => e.stopPropagation()}
+          >
             <div className="custom-popup-header">
-              <h3 className="custom-popup-title">
-                <span className={`custom-popup-icon-wrap popup-icon-${popup.type === 'confirm' ? 'confirm' : 'alert'}`}>
-                  {popup.type === 'confirm' ? (
-                    <i className="bi bi-question-circle-fill"></i>
-                  ) : (
-                    <i className="bi bi-info-circle-fill"></i>
-                  )}
+              <h3 className="custom-popup-title" id={`popup-${courante.id}`}>
+                <span className={`custom-popup-icon-wrap popup-icon-${courante.type}`}>
+                  <i className={`bi ${ICONES[courante.type] || ICONES.info}`} />
                 </span>
-                {popup.title}
+                {courante.title}
               </h3>
-              <button 
+              <button
                 className="custom-popup-close-btn"
-                onClick={popup.type === 'alert' ? popup.resolve : popup.onCancel}
+                aria-label="Fermer"
+                onClick={() => courante.fermer(courante.kind === 'confirm' ? false : undefined)}
               >
-                ×
+                <i className="bi bi-x-lg" />
               </button>
             </div>
             <div className="custom-popup-body">
-              <p className="custom-popup-message">{popup.message}</p>
+              <p className="custom-popup-message">{courante.message}</p>
             </div>
             <div className="custom-popup-footer">
-              {popup.type === 'confirm' ? (
+              {courante.kind === 'confirm' ? (
                 <>
-                  <button className="custom-popup-btn btn-cancel" onClick={popup.onCancel}>
+                  <button className="custom-popup-btn btn-cancel" onClick={() => courante.fermer(false)}>
                     Annuler
                   </button>
-                  <button className="custom-popup-btn btn-confirm" onClick={popup.onConfirm}>
-                    Confirmer
+                  <button
+                    className={`custom-popup-btn ${courante.danger ? 'btn-danger' : 'btn-confirm'}`}
+                    onClick={() => courante.fermer(true)}
+                    autoFocus
+                  >
+                    {courante.confirmLabel}
                   </button>
                 </>
               ) : (
-                <button className="custom-popup-btn btn-ok" onClick={popup.resolve}>
+                <button className="custom-popup-btn btn-ok" onClick={() => courante.fermer()} autoFocus>
                   OK
                 </button>
               )}

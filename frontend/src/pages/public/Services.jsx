@@ -21,20 +21,13 @@ const TRIS = [
   { id: 'note_desc',  label: '★ Mieux notés' },
 ];
 
-const GRADIENTS = [
-  'linear-gradient(135deg, #0f172a 0%, #0284c7 100%)',
-  'linear-gradient(135deg, #0c2340 0%, #4f46e5 100%)',
-  'linear-gradient(135deg, #0f172a 0%, #059669 100%)',
-  'linear-gradient(135deg, #1e1b4b 0%, #db2777 100%)',
-  'linear-gradient(135deg, #1a0a2e 0%, #7c3aed 100%)',
-  'linear-gradient(135deg, #0c2340 0%, #d97706 100%)',
-];
+const GRADIENTS = ['var(--accent-soft)', 'var(--accent-2-soft)', 'var(--surface-3)', 'var(--warning-soft)', 'var(--success-soft)', 'var(--surface-2)'];
 
 
 
 function SkeletonCard() {
   return (
-    <div style={{ background: 'var(--bg-secondary)', borderRadius: 24, overflow: 'hidden', border: '1px solid var(--border-light)' }}>
+    <div style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--r-xl)', overflow: 'hidden', border: '1px solid var(--border-light)' }}>
       <div className="sv-skeleton" style={{ height: 190 }} />
       <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -44,9 +37,9 @@ function SkeletonCard() {
         <div className="sv-skeleton" style={{ width: '85%', height: 18 }} />
         <div className="sv-skeleton" style={{ width: '100%', height: 11 }} />
         <div className="sv-skeleton" style={{ width: '70%', height: 11 }} />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 12, borderTop: '1px solid #f1f5f9' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
           <div className="sv-skeleton" style={{ width: '30%', height: 20 }} />
-          <div className="sv-skeleton" style={{ width: '28%', height: 38, borderRadius: 14 }} />
+          <div className="sv-skeleton" style={{ width: '28%', height: 38, borderRadius: 'var(--r-lg)' }} />
         </div>
       </div>
     </div>
@@ -54,9 +47,9 @@ function SkeletonCard() {
 }
 
 const RANK_CFG = [
-  { emoji: '1er', label: 'Meilleur match', scoreColor: '#0284c7', scoreBg: '#dbeafe', cardBg: '#f8fbff', border: '#bfdbfe' },
-  { emoji: '2e', label: '2ᵉ choix',       scoreColor: '#7c3aed', scoreBg: '#ede9fe', cardBg: '#fafafa',  border: '#e5e7eb' },
-  { emoji: '3e', label: '3ᵉ choix',       scoreColor: '#b45309', scoreBg: '#fef3c7', cardBg: '#fafafa',  border: '#e5e7eb' },
+  { emoji: '1er', label: 'Meilleur match', scoreColor: 'var(--accent)', scoreBg: 'var(--on-inverse-2)', cardBg: '#f8fbff', border: 'var(--accent-line)' },
+  { emoji: '2e', label: '2ᵉ choix',       scoreColor: 'var(--accent-2)', scoreBg: 'var(--accent-2)', cardBg: 'var(--on-inverse)',  border: 'var(--line)' },
+  { emoji: '3e', label: '3ᵉ choix',       scoreColor: 'var(--warning-ink)', scoreBg: 'var(--warning)', cardBg: 'var(--on-inverse)',  border: 'var(--line)' },
 ];
 
 
@@ -346,10 +339,10 @@ export default function Services() {
         {/* head */}
         <div className="sv-modal-head">
           <div className="sv-modal-head-icon">
-            <i className="bi bi-stars" style={{ color: 'white' }} />
+            <i className="bi bi-stars" style={{ color: 'var(--on-inverse)' }} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h3 style={{ margin: 0, color: 'white', fontWeight: 800, fontSize: '1.08rem', lineHeight: 1.2 }}>
+            <h3 style={{ margin: 0, color: 'var(--on-inverse)', fontWeight: 800, fontSize: '1.08rem', lineHeight: 1.2 }}>
               {matches.length} recommandation{matches.length > 1 ? 's' : ''} IA
             </h3>
             <p style={{ margin: '3px 0 0', color: 'rgba(255,255,255,0.62)', fontSize: '0.77rem' }}>
@@ -366,35 +359,35 @@ export default function Services() {
           {parsedFilters && (
             <div style={{
               background: 'var(--bg-tertiary)',
-              border: '1.5px dashed #bae6fd',
-              borderRadius: '16px',
+              border: '1.5px dashed var(--accent-line)',
+              borderRadius: 'var(--r-lg)',
               padding: '12px 14px',
               marginBottom: '16px',
               fontSize: '0.8rem',
-              color: '#0369a1'
+              color: 'var(--accent-strong)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, marginBottom: 6 }}>
-                <i className="bi bi-stars" style={{ color: '#0284c7' }} />
+                <i className="bi bi-stars" style={{ color: 'var(--accent)' }} />
                 <span>Interprétation IA de votre recherche :</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                 {parsedFilters.categories && parsedFilters.categories.length > 0 && (
-                  <span className="sv-match-tag" style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                  <span className="sv-match-tag" style={{ background: 'var(--accent-soft)', color: 'var(--accent-strong)', border: '1px solid var(--accent-line)', padding: '2px 8px', borderRadius: 'var(--r-sm)', fontSize: '0.72rem', fontWeight: 600 }}>
                     {parsedFilters.categories.join(', ')}
                   </span>
                 )}
                 {parsedFilters.distance_max && (
-                  <span className="sv-match-tag" style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                  <span className="sv-match-tag" style={{ background: 'var(--accent-soft)', color: 'var(--accent-strong)', border: '1px solid var(--accent-line)', padding: '2px 8px', borderRadius: 'var(--r-sm)', fontSize: '0.72rem', fontWeight: 600 }}>
                     Rayon: {parsedFilters.distance_max} km
                   </span>
                 )}
                 {parsedFilters.mieux_note && (
-                  <span className="sv-match-tag" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                  <span className="sv-match-tag" style={{ background: 'var(--success-soft)', color: 'var(--success-ink)', border: '1px solid rgba(var(--success-rgb), .3)', padding: '2px 8px', borderRadius: 'var(--r-sm)', fontSize: '0.72rem', fontWeight: 600 }}>
                     Mieux notés
                   </span>
                 )}
                 {parsedFilters.disponibilite && (
-                  <span className="sv-match-tag" style={{ background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600 }}>
+                  <span className="sv-match-tag" style={{ background: 'var(--accent-2-soft)', color: 'var(--accent-2)', border: '1px solid #ddd6fe', padding: '2px 8px', borderRadius: 'var(--r-sm)', fontSize: '0.72rem', fontWeight: 600 }}>
                     Disponible
                   </span>
                 )}
@@ -404,7 +397,7 @@ export default function Services() {
 
           {matches.length === 0 ? (
             <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '30px 10px', fontSize: '0.85rem' }}>
-              <i className="bi bi-exclamation-circle" style={{ fontSize: '2rem', color: '#94a3b8', display: 'block', marginBottom: 8 }} />
+              <i className="bi bi-exclamation-circle" style={{ fontSize: '2rem', color: 'var(--ink-3)', display: 'block', marginBottom: 8 }} />
               Aucun prestataire ne correspond à ces critères dans notre base de données.
             </div>
           ) : (
@@ -434,7 +427,7 @@ export default function Services() {
                         <i className="bi bi-person" />
                         {match.prestataire}
                         {match.note_moyenne > 0 && (
-                          <span style={{ color: '#f59e0b', fontWeight: 700, marginLeft: 4 }}>
+                          <span style={{ color: 'var(--warning)', fontWeight: 700, marginLeft: 4 }}>
                             ★ {match.note_moyenne.toFixed(1)}
                           </span>
                         )}
@@ -453,7 +446,7 @@ export default function Services() {
                                 border: `1px solid ${b.border}`,
                                 color: b.color,
                                 padding: '1px 5px',
-                                borderRadius: '4px',
+                                borderRadius: 'var(--r-xs)',
                                 fontSize: '0.6rem',
                                 fontWeight: 800,
                                 textTransform: 'uppercase',
@@ -480,13 +473,13 @@ export default function Services() {
 
                   <div className="sv-match-footer">
                     {match.distance != null && (
-                      <span className="sv-match-tag" style={{ background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0' }}>
+                      <span className="sv-match-tag" style={{ background: 'var(--success-soft)', color: 'var(--success)', border: '1px solid rgba(var(--success-rgb), .3)' }}>
                         <i className="bi bi-geo-alt-fill" style={{ fontSize: '0.68rem' }} />
                         {match.distance.toFixed(1)} km
                       </span>
                     )}
                     {match.categorie && (
-                      <span className="sv-match-tag" style={{ background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe' }}>
+                      <span className="sv-match-tag" style={{ background: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-line)' }}>
                         {match.categorie}
                       </span>
                     )}
@@ -495,9 +488,9 @@ export default function Services() {
                       onClick={() => setShowModal(false)}
                       className="sv-match-btn"
                       style={{
-                        background: isTop ? 'linear-gradient(135deg,#0c2340,#0284c7)' : '#f1f5f9',
-                        color: isTop ? 'white' : '#475569',
-                        boxShadow: isTop ? '0 4px 14px rgba(2,132,199,0.3)' : 'none',
+                        background: isTop ? 'var(--inverse)' : 'var(--surface-2)',
+                        color: isTop ? 'white' : 'var(--ink-2)',
+                        boxShadow: isTop ? '0 4px 14px rgba(var(--accent-rgb),0.3)' : 'none',
                       }}
                     >
                       <i className="bi bi-calendar-plus" />
@@ -509,7 +502,7 @@ export default function Services() {
             })
           )}
 
-          <p style={{ textAlign: 'center', fontSize: '0.74rem', color: '#94a3b8', margin: '4px 0 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+          <p style={{ textAlign: 'center', fontSize: '0.74rem', color: 'var(--ink-3)', margin: '4px 0 0', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
             <i className="bi bi-info-circle" />
             Algorithme combinant distance et notations clients
           </p>
@@ -590,10 +583,10 @@ export default function Services() {
                       right: '12px',
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      background: 'linear-gradient(135deg, #7c3aed, #0284c7)',
-                      color: 'white',
+                      background: 'var(--accent-2)',
+                      color: 'var(--on-inverse)',
                       border: 'none',
-                      borderRadius: '8px',
+                      borderRadius: 'var(--r-sm)',
                       padding: '4px 10px',
                       fontSize: '0.75rem',
                       fontWeight: 700,
@@ -602,7 +595,7 @@ export default function Services() {
                       alignItems: 'center',
                       gap: '4px',
                       zIndex: 10,
-                      boxShadow: '0 2px 8px rgba(124, 58, 237, 0.3)',
+                      boxShadow: 'var(--shadow-md)',
                       transition: 'all 0.2s',
                       opacity: nlpLoading ? 0.7 : 1
                     }}
@@ -611,7 +604,7 @@ export default function Services() {
                       <span style={{
                         width: 10,
                         height: 10,
-                        border: '1.5px solid #fff',
+                        border: '1.5px solid var(--surface)',
                         borderTop: '1.5px solid transparent',
                         borderRadius: '50%',
                         display: 'inline-block',
@@ -628,7 +621,7 @@ export default function Services() {
                   <div className="sv-suggestions">
                     {suggestions.map((s, i) => (
                       <div key={i} className="sv-sugg-item" onClick={() => applySearch(s.label)}>
-                        <i className="bi bi-search" style={{ color: '#94a3b8', fontSize: '0.85rem', flexShrink: 0 }} />
+                        <i className="bi bi-search" style={{ color: 'var(--ink-3)', fontSize: '0.85rem', flexShrink: 0 }} />
                         <span style={{ fontWeight: 600, color: 'var(--text-dark)' }}>{s.label}</span>
                         {s.cat && <span className="sv-sugg-cat">{s.cat}</span>}
                       </div>
@@ -695,7 +688,7 @@ export default function Services() {
                 <strong>{servicesFiltres.length}</strong> service{servicesFiltres.length !== 1 ? 's' : ''} trouvé{servicesFiltres.length !== 1 ? 's' : ''}
                 {(query || hasActiveFilters) && (
                   <span
-                    style={{ marginLeft: 10, color: '#0284c7', cursor: 'pointer', fontWeight: 700 }}
+                    style={{ marginLeft: 10, color: 'var(--accent)', cursor: 'pointer', fontWeight: 700 }}
                     onClick={() => { applySearch(''); resetFilters(); }}
                   >
                     — Tout effacer
@@ -708,19 +701,19 @@ export default function Services() {
 
           {showWakeupBanner && (
             <div style={{
-              background: 'rgba(2, 132, 199, 0.08)',
-              border: '1.5px dashed rgba(2, 132, 199, 0.3)',
-              borderRadius: '16px',
+              background: 'rgba(var(--accent-rgb), 0.08)',
+              border: '1.5px dashed rgba(var(--accent-rgb), 0.3)',
+              borderRadius: 'var(--r-lg)',
               padding: '14px 20px',
               marginBottom: '20px',
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
-              color: '#0369a1',
+              color: 'var(--accent-strong)',
               fontSize: '0.88rem',
               fontWeight: 600,
             }}>
-              <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '1.1rem', height: '1.1rem', color: '#0284c7', border: '2px solid currentColor', borderRightColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.75s linear infinite' }}></span>
+              <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '1.1rem', height: '1.1rem', color: 'var(--accent)', border: '2px solid currentColor', borderRightColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.75s linear infinite' }}></span>
               <span>Connexion en cours : réveil du serveur sécurisé (veuillez patienter quelques secondes lors du premier chargement)...</span>
             </div>
           )}
@@ -728,8 +721,8 @@ export default function Services() {
           {/* Mobile horizontal showcase for PRO & Entreprise */}
           {!loading && services.filter(s => s.prestataire && (s.prestataire.type_abonnement === 'pro' || s.prestataire.type_abonnement === 'entreprise')).length > 0 && (
             <div className="sv-mobile-showcase">
-              <div style={{ color: '#fff', fontSize: '0.85rem', fontWeight: 800, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <i className="bi bi-patch-check-fill" style={{ color: '#38bdf8' }} />
+              <div style={{ color: 'var(--on-inverse)', fontSize: '0.85rem', fontWeight: 800, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <i className="bi bi-patch-check-fill" style={{ color: 'var(--accent)' }} />
                 <span>Artisans à la Une (Certifiés Partner)</span>
               </div>
               <div className="sv-mobile-scroll-row">
@@ -737,12 +730,12 @@ export default function Services() {
                   const isPres = svc.prestataire?.type_abonnement === 'entreprise';
                   return (
                     <Link key={`${svc.id}-mob-swipe`} to={`/services/${svc.id}`} style={{ textDecoration: 'none' }}>
-                      <div className="sv-mobile-scroll-card" style={{ borderColor: isPres ? '#fbbf24' : '#22c55e' }}>
-                        <img src={svc.image_url || "/SM.jpg"} alt={svc.nom} style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover' }} />
+                      <div className="sv-mobile-scroll-card" style={{ borderColor: isPres ? 'var(--warning)' : 'var(--success)' }}>
+                        <img src={svc.image_url || "/SM.jpg"} alt={svc.nom} style={{ width: 44, height: 44, borderRadius: 'var(--r-md)', objectFit: 'cover' }} />
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ color: '#fff', fontWeight: 800, fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
-                          <div style={{ color: '#94a3b8', fontSize: '0.68rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.prestataire_nom || svc.prestataire?.user?.username}</div>
-                          <div style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.75rem', marginTop: 1 }}>
+                          <div style={{ color: 'var(--on-inverse)', fontWeight: 800, fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
+                          <div style={{ color: 'var(--ink-3)', fontSize: '0.68rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.prestataire_nom || svc.prestataire?.user?.username}</div>
+                          <div style={{ color: 'var(--accent)', fontWeight: 800, fontSize: '0.75rem', marginTop: 1 }}>
                             {svc.tarif ? `${parseFloat(svc.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
                           </div>
                         </div>
@@ -766,7 +759,7 @@ export default function Services() {
                         <div className="sv-empty-icon">
                           <i className="bi bi-inbox" />
                         </div>
-                        <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.4rem', margin: '0 0 10px' }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.4rem', margin: '0 0 10px' }}>
                           Aucun service trouvé
                         </h3>
                         <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: 24 }}>
@@ -776,7 +769,7 @@ export default function Services() {
                           {query && (
                             <button
                               onClick={() => applySearch('')}
-                              style={{ padding: '11px 24px', background: 'linear-gradient(135deg,#0c2340,#0284c7)', color: 'white', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', boxShadow: '0 4px 14px rgba(2,132,199,0.2)', fontFamily: 'inherit' }}
+                              style={{ padding: '11px 24px', background: 'var(--inverse)', color: 'var(--on-inverse)', border: 'none', borderRadius: 'var(--r-lg)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', boxShadow: 'var(--shadow-md)', fontFamily: 'inherit' }}
                             >
                               Voir tout le catalogue
                             </button>
@@ -784,7 +777,7 @@ export default function Services() {
                           {hasActiveFilters && (
                             <button
                               onClick={resetFilters}
-                              style={{ padding: '11px 24px', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
+                              style={{ padding: '11px 24px', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', border: 'none', borderRadius: 'var(--r-lg)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'inherit' }}
                             >
                               Réinitialiser les filtres
                             </button>
@@ -803,8 +796,8 @@ export default function Services() {
                           className={`sv-card ${abonneTier !== 'gratuit' ? `sv-premium-${abonneTier}` : ''} ${isMatch ? 'sv-matched-highlight' : ''}`}
                           style={{ 
                             animationDelay: `${Math.min(idx, 8) * 0.045}s`,
-                            border: abonneTier === 'entreprise' ? '2px solid #fbbf24' : (abonneTier === 'pro' ? '2px solid #22c55e' : undefined),
-                            boxShadow: abonneTier === 'entreprise' ? '0 6px 20px rgba(251, 191, 36, 0.2)' : (abonneTier === 'pro' ? '0 6px 20px rgba(34, 197, 94, 0.15)' : undefined)
+                            border: abonneTier === 'entreprise' ? '2px solid var(--warning)' : (abonneTier === 'pro' ? '2px solid var(--success)' : undefined),
+                            boxShadow: abonneTier === 'entreprise' ? '0 6px 20px rgba(var(--warning-rgb), 0.2)' : (abonneTier === 'pro' ? '0 6px 20px rgba(var(--success-rgb), 0.15)' : undefined)
                           }}
                         >
                           {isMatch && (
@@ -829,10 +822,10 @@ export default function Services() {
 
                             {isPremium && (
                               <span className={`sv-tier-badge badge-${abonneTier}`} style={{
-                                background: abonneTier === 'entreprise' ? 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' : 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)',
-                                color: 'white',
+                                background: abonneTier === 'entreprise' ? 'var(--warning)' : 'var(--success)',
+                                color: 'var(--on-inverse)',
                                 padding: '4px 10px',
-                                borderRadius: '8px',
+                                borderRadius: 'var(--r-sm)',
                                 boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                                 fontWeight: 'bold'
                               }}>
@@ -892,7 +885,7 @@ export default function Services() {
                                       border: `1px solid ${b.border}`,
                                       color: b.color,
                                       padding: '2px 6px',
-                                      borderRadius: '6px',
+                                      borderRadius: 'var(--r-sm)',
                                       fontSize: '0.65rem',
                                       fontWeight: 800,
                                       textTransform: 'uppercase',
@@ -933,7 +926,7 @@ export default function Services() {
             {!loading && (
               <div className="sv-sidebar-showcase">
                 <div className="sv-sidebar-title">
-                  <i className="bi bi-patch-check-fill" style={{ color: '#0284c7' }} />
+                  <i className="bi bi-patch-check-fill" style={{ color: 'var(--accent)' }} />
                   <span>Artisans à la Une</span>
                 </div>
                 <div className="sv-sidebar-scroll-wrapper">
@@ -951,9 +944,9 @@ export default function Services() {
                         return (
                           <Link key={`${svc.id}-scroll-${idx}`} to={`/services/${svc.id}`} style={{ textDecoration: 'none' }}>
                             <div style={{
-                              background: '#1e293b',
-                              borderRadius: 16,
-                              border: `1.5px solid ${isPres ? '#fbbf24' : '#22c55e'}`,
+                              background: 'var(--inverse-2)',
+                              borderRadius: 'var(--r-lg)',
+                              border: `1.5px solid ${isPres ? 'var(--warning)' : 'var(--success)'}`,
                               padding: 12,
                               display: 'flex',
                               flexDirection: 'column',
@@ -961,16 +954,16 @@ export default function Services() {
                               transition: 'all 0.25s',
                               cursor: 'pointer'
                             }} className="pro-sidebar-card">
-                              <div style={{ height: 100, borderRadius: 10, overflow: 'hidden', position: 'relative' }}>
+                              <div style={{ height: 100, borderRadius: 'var(--r-md)', overflow: 'hidden', position: 'relative' }}>
                                 <img src={svc.image_url || "/SM.jpg"} alt={svc.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 <span style={{
                                   position: 'absolute',
                                   top: 6,
                                   left: 6,
-                                  background: isPres ? 'linear-gradient(135deg,#fbbf24,#d97706)' : 'linear-gradient(135deg,#22c55e,#15803d)',
-                                  color: '#fff',
+                                  background: isPres ? 'var(--warning)' : 'var(--success)',
+                                  color: 'var(--on-accent)',
                                   padding: '2px 8px',
-                                  borderRadius: 4,
+                                  borderRadius: 'var(--r-xs)',
                                   fontSize: '0.62rem',
                                   fontWeight: 800,
                                   textTransform: 'uppercase'
@@ -979,14 +972,14 @@ export default function Services() {
                                 </span>
                               </div>
                               <div>
-                                <div style={{ color: '#fff', fontWeight: 700, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
+                                <div style={{ color: 'var(--on-inverse)', fontWeight: 700, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svc.nom}</div>
                                 <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.72rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Par {svc.prestataire_nom || svc.prestataire?.user?.username}</div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                                  <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.82rem' }}>
+                                  <span style={{ color: 'var(--accent)', fontWeight: 800, fontSize: '0.82rem' }}>
                                     {svc.tarif ? `${parseFloat(svc.tarif).toLocaleString('fr-FR')} F` : 'Sur devis'}
                                   </span>
                                   {svc.note_avg && (
-                                    <span style={{ color: '#fbbf24', fontSize: '0.72rem', fontWeight: 700 }}>
+                                    <span style={{ color: 'var(--warning)', fontSize: '0.72rem', fontWeight: 700 }}>
                                       ★ {parseFloat(svc.note_avg).toFixed(1)}
                                     </span>
                                   )}
@@ -1017,12 +1010,12 @@ export default function Services() {
               position: fixed;
               top: 90px;
               right: 24px;
-              background: rgba(15, 23, 42, 0.95);
+              background: rgba(var(--shade-rgb), 0.95);
               backdrop-filter: blur(8px);
               border: 1.5px solid rgba(255, 255, 255, 0.1);
-              border-radius: 16px;
+              border-radius: var(--r-lg);
               padding: 12px 18px;
-              color: #fff;
+              color: var(--on-inverse);
               max-width: 340px;
               width: calc(100% - 48px);
               box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
@@ -1048,30 +1041,30 @@ export default function Services() {
           <div style={{
             width: 38,
             height: 38,
-            borderRadius: 10,
-            background: activeFomo.type === 'evaluation' ? 'rgba(245, 158, 11, 0.2)' 
-                       : activeFomo.type === 'reservation' ? 'rgba(56, 189, 248, 0.2)'
-                       : activeFomo.type === 'trend' ? 'rgba(239, 68, 68, 0.2)'
-                       : 'rgba(16, 185, 129, 0.2)',
+            borderRadius: 'var(--r-md)',
+            background: activeFomo.type === 'evaluation' ? 'rgba(var(--warning-rgb), 0.2)' 
+                       : activeFomo.type === 'reservation' ? 'rgba(var(--accent-rgb), 0.2)'
+                       : activeFomo.type === 'trend' ? 'rgba(var(--danger-rgb), 0.2)'
+                       : 'rgba(var(--success-rgb), 0.2)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0
           }}>
             <i className={`bi ${activeFomo.icon}`} style={{
-              color: activeFomo.type === 'evaluation' ? '#fbbf24' 
-                     : activeFomo.type === 'reservation' ? '#38bdf8'
-                     : activeFomo.type === 'trend' ? '#f87171'
-                     : '#34d399',
+              color: activeFomo.type === 'evaluation' ? 'var(--warning)' 
+                     : activeFomo.type === 'reservation' ? 'var(--accent)'
+                     : activeFomo.type === 'trend' ? 'var(--danger)'
+                     : 'var(--success)',
               fontSize: '1.1rem'
             }} />
           </div>
           
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#94a3b8', marginBottom: 2 }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)', marginBottom: 2 }}>
               Activité en direct Lomé
             </div>
-            <p style={{ margin: 0, fontSize: '0.8rem', color: '#e2e8f0', lineHeight: 1.3, fontWeight: 500 }}>
+            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--on-inverse-2)', lineHeight: 1.3, fontWeight: 500 }}>
               {activeFomo.msg}
             </p>
           </div>

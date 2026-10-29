@@ -4,34 +4,34 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 
 const STYLE = `
-.sc { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; min-height: 100vh; padding: 32px 16px 80px; }
-.sc-in { max-width: 560px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 24px; display: grid; gap: 14px; }
-.sc h1 { font-family: 'Outfit', sans-serif; font-size: 1.6rem; color: #b91c1c; margin: 0; }
-.sc ul { margin: 0; padding-left: 18px; color: #334155; display: grid; gap: 6px; }
-.sc input { padding: 11px 12px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 1rem; }
-.sc-btn { border: none; border-radius: 12px; padding: 12px 18px; font-weight: 800; cursor: pointer; }
+.sc { font-family: var(--font-body); background: var(--surface-2); min-height: 100vh; padding: 32px 16px 80px; }
+.sc-in { max-width: 560px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; display: grid; gap: 14px; }
+.sc h1 { font-family: var(--font-display); font-size: 1.6rem; color: var(--danger-ink); margin: 0; }
+.sc ul { margin: 0; padding-left: 18px; color: var(--ink-2); display: grid; gap: 6px; }
+.sc input { padding: 11px 12px; border: 1.5px solid var(--line); border-radius: var(--r-md); font-size: 1rem; }
+.sc-btn { border: none; border-radius: var(--r-md); padding: 12px 18px; font-weight: 800; cursor: pointer; }
 .sc-btn:disabled { opacity: .6; cursor: default; }
-.sc-rouge { background: #dc2626; color: #fff; }
-.sc-gris { background: #f1f5f9; color: #334155; }
+.sc-rouge { background: var(--danger); color: var(--on-accent); }
+.sc-gris { background: var(--surface-2); color: var(--ink-2); }
 .sc-msg { font-size: .92rem; }
 `;
 
 export default function SuppressionCompte() {
+  const { showConfirm, showMessage } = useNotification();
   const navigate = useNavigate();
   const [destination, setDestination] = useState('');
   const [code, setCode] = useState('');
-  const [message, setMessage] = useState({ texte: '', erreur: false });
   const [envoi, setEnvoi] = useState(false);
-  const erreur = (e) => setMessage({ texte: e.response?.data?.error || 'Erreur de communication avec le serveur.', erreur: true });
+  const erreur = (e) => showMessage(e.response?.data?.error || 'Erreur de communication avec le serveur.', 'error');
 
   const demanderCode = async () => {
     setEnvoi(true);
     try {
       const r = await api.post('/comptes/envoyer-code/', { objet: 'suppression' });
       setDestination(r.data.destination || 'votre contact');
-      setMessage({ texte: '', erreur: false });
     } catch (e) {
       erreur(e);
     } finally {
@@ -40,13 +40,13 @@ export default function SuppressionCompte() {
   };
 
   const supprimer = async () => {
-    if (!window.confirm('Supprimer définitivement votre compte ? Cette action est irréversible.')) return;
+    if (!(await showConfirm('Supprimer définitivement votre compte ? Cette action est irréversible.', 'Supprimer le compte', { confirmLabel: 'Supprimer', danger: true }))) return;
     setEnvoi(true);
     try {
       await api.post('/comptes/supprimer-mon-compte/', { code: code.trim() });
       localStorage.clear();
-      setMessage({ texte: 'Votre compte a été supprimé.', erreur: false });
-      setTimeout(() => navigate('/'), 2000);
+      await showMessage('Votre compte a été supprimé.', 'success');
+      navigate('/');
     } catch (e) {
       erreur(e);
     } finally {
@@ -74,7 +74,6 @@ export default function SuppressionCompte() {
             <button className="sc-btn sc-rouge" disabled={envoi || code.trim().length !== 6} onClick={supprimer}>Supprimer définitivement</button>
           </>
         )}
-        {message.texte && <div className="sc-msg" style={{ color: message.erreur ? '#dc2626' : '#15803d' }}>{message.texte}</div>}
       </div>
     </div>
   );

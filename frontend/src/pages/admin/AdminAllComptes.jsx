@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import ConfirmModal from '../../components/ConfirmModal';
 
 export default function AdminAllComptes() {
+  const { showMessage } = useNotification();
   const [comptes, setComptes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -33,7 +35,7 @@ export default function AdminAllComptes() {
       setComptes(prev => prev.filter(c => c.id !== deleteModal.id));
       setDeleteModal(null);
     } catch (err) {
-      alert(err.response?.data?.detail || err.response?.data?.error || 'Erreur lors de la suppression');
+      showMessage(err.response?.data?.detail || err.response?.data?.error || 'Erreur lors de la suppression', 'error');
     }
   };
 
@@ -135,7 +137,7 @@ export default function AdminAllComptes() {
                         <td>
                           <div className="table-actions">
                             {(c.is_staff || c.is_superuser) ? (
-                              <span title="Impossible de supprimer un administrateur" style={{ color: '#94a3b8', fontSize: '0.8rem' }}>
+                              <span title="Impossible de supprimer un administrateur" style={{ color: 'var(--ink-3)', fontSize: '0.8rem' }}>
                                 <i className="bi bi-lock"></i>
                               </span>
                             ) : (

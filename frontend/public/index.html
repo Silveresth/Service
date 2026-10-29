@@ -10,10 +10,31 @@
     <link rel="icon" type="image/png" sizes="192x192" href="%PUBLIC_URL%/logo192.png" />
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0284c7" />
+    <meta name="theme-color" content="#f5f1ea" />
     <meta name="description" content="Service Market - Marketplace de services au Togo" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json"/>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"> <!-- Temporarily disabled due to Tracking Prevention -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=Lora:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Cormorant+Garamond:wght@500;600;700&family=Mulish:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      /* Applique la palette avant le premier rendu (évite un flash de couleurs) */
+      (function () {
+        try {
+          var dark = { ebene: 1, minuit: 1 };
+          var q = /[?&]palette=(\w+)/.exec(location.search);
+          if (q && q[1] in { argile: 1, sauge: 1, marine: 1, ebene: 1, minuit: 1 }) localStorage.setItem('palette', q[1]);
+          var p = localStorage.getItem('palette');
+          if (!p) {
+            var legacy = localStorage.getItem('theme');
+            p = legacy === 'dark' ? 'ebene' : legacy === 'light' ? 'argile'
+              : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'ebene' : 'argile');
+          }
+          document.documentElement.setAttribute('data-palette', p);
+          document.documentElement.setAttribute('data-theme', dark[p] ? 'dark' : 'light');
+        } catch (e) {}
+      })();
+    </script>
     <title>Service Market</title>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>

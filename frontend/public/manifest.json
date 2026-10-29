@@ -9,7 +9,7 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#0284c7",
-  "background_color": "#ffffff",
+  "theme_color": "#f5f1ea",
+  "background_color": "#f5f1ea",
   "description": "Marketplace de services au Togo"
 }

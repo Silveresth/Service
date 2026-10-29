@@ -477,8 +477,8 @@ export default function Chatbot() {
             background: 'var(--bg-secondary)',
             borderTop: '1px solid var(--border-light)',
             padding: '12px 16px',
-            borderBottomLeftRadius: '24px',
-            borderBottomRightRadius: '24px',
+            borderBottomLeftRadius: 'var(--r-xl)',
+            borderBottomRightRadius: 'var(--r-xl)',
             boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.03)'
           }}>
             {/* Mood indicator */}
@@ -493,7 +493,7 @@ export default function Chatbot() {
               alignItems: 'center',
               gap: '10px',
               background: 'var(--bg-tertiary)',
-              borderRadius: '24px',
+              borderRadius: 'var(--r-xl)',
               padding: '6px 6px 6px 14px',
               border: '1px solid var(--border-light)',
               boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)',
@@ -508,8 +508,8 @@ export default function Chatbot() {
                   aria-label={isListening ? 'Arrêter la dictée' : 'Dicter un message'}
                   title="Dicter"
                   style={{
-                    background: isListening ? '#fee2e2' : 'transparent',
-                    color: isListening ? '#ef4444' : '#64748b',
+                    background: isListening ? 'var(--danger-soft)' : 'transparent',
+                    color: isListening ? 'var(--danger)' : 'var(--ink-3)',
                     border: 'none',
                     borderRadius: '50%',
                     width: '32px',
@@ -557,7 +557,7 @@ export default function Chatbot() {
                     right: 0,
                     bottom: '-18px',
                     fontSize: '0.65rem',
-                    color: charCount > 450 ? '#ef4444' : '#94a3b8',
+                    color: charCount > 450 ? 'var(--danger)' : 'var(--ink-3)',
                     fontWeight: 600
                   }}>
                     {charCount}/500
@@ -571,10 +571,10 @@ export default function Chatbot() {
                 disabled={loading || !message.trim()}
                 aria-label="Envoyer"
                 style={{
-                  background: message.trim() && !loading ? 'linear-gradient(135deg, #0ea5e9, #2563eb)' : '#e2e8f0',
-                  color: message.trim() && !loading ? 'white' : '#94a3b8',
+                  background: message.trim() && !loading ? 'var(--accent)' : 'var(--surface-3)',
+                  color: message.trim() && !loading ? 'white' : 'var(--ink-3)',
                   border: 'none',
-                  borderRadius: '20px',
+                  borderRadius: 'var(--r-xl)',
                   width: '40px',
                   height: '40px',
                   display: 'flex',
@@ -582,7 +582,7 @@ export default function Chatbot() {
                   justifyContent: 'center',
                   cursor: message.trim() && !loading ? 'pointer' : 'not-allowed',
                   transition: 'all 0.3s ease',
-                  boxShadow: message.trim() && !loading ? '0 4px 12px rgba(37, 99, 235, 0.3)' : 'none',
+                  boxShadow: message.trim() && !loading ? '0 4px 12px rgba(var(--accent-rgb), 0.3)' : 'none',
                   fontSize: '1.1rem'
                 }}
               >
@@ -600,7 +600,7 @@ export default function Chatbot() {
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: '0.7rem',
-              color: '#94a3b8',
+              color: 'var(--ink-3)',
               marginTop: '10px',
               padding: '0 4px',
               fontWeight: 500

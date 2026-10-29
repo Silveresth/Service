@@ -9,7 +9,7 @@ export default function AdminAllAteliers() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
-  const { showConfirm, showToast } = useNotification();
+  const { showConfirm, showMessage } = useNotification();
 
   useEffect(() => {
     api.get('/admin/all_ateliers/')
@@ -26,7 +26,7 @@ export default function AdminAllAteliers() {
     Promise.all(selectedIds.map(id => api.delete('/admin/delete-atelier/', { data: { id } })))
       .then(() => {
         setAteliers(ateliers.filter(a => !selectedIds.includes(a.id)));
-        showToast('Ateliers supprimés avec succès', 'success');
+        showMessage('Ateliers supprimés avec succès', 'success');
       })
       .finally(() => setSelectedIds([]));
   };
@@ -50,7 +50,7 @@ export default function AdminAllAteliers() {
             api.delete('/admin/delete-atelier/', { data: { id: a.id } })
               .then(() => {
                 setAteliers(ateliers.filter(item => item.id !== a.id));
-                showToast('Atelier supprimé', 'success');
+                showMessage('Atelier supprimé', 'success');
               });
           }
         }} className="table-action-btn delete" title="Supprimer">

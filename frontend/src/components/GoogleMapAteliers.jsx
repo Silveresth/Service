@@ -98,16 +98,16 @@ export default function GoogleMapAteliers({
           
           const markerEl = document.createElement('div');
           markerEl.style.cursor = 'pointer';
-          markerEl.innerHTML = `<div style="background:${isSelected ? '#dc2626' : '#0284c7'};width:32px;height:32px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center">
+          markerEl.innerHTML = `<div style="background:${isSelected ? '#9c2f22' : '#b4532a'};width:32px;height:32px;border-radius:50%;border:2.5px solid white;box-shadow:0 3px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center">
             <svg width="14" height="14" fill="white" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
           </div>`;
 
           const popupContent = `
             <div style="font-family: sans-serif; max-width:240px; padding: 4px">
-              <div style="font-weight:700; color:#0c2340; font-size:14px; margin-bottom:4px">${escapeHtml(a.nom || '')}</div>
-              <div style="color:#64748b; font-size:12px; margin-bottom:2px"><b>Adresse:</b> ${escapeHtml(a.adresse || '')}</div>
-              <div style="color:#64748b; font-size:12px; margin-bottom:4px"><b>Prestataire:</b> ${escapeHtml(a?.prestataire?.user?.username || '')}</div>
-              ${a?.prestataire?.specialite ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:20px;font-size:11px">${escapeHtml(a.prestataire.specialite)}</span>` : ''}
+              <div style="font-weight:700; color:#221c15; font-size:14px; margin-bottom:4px">${escapeHtml(a.nom || '')}</div>
+              <div style="color:#75695b; font-size:12px; margin-bottom:2px"><b>Adresse:</b> ${escapeHtml(a.adresse || '')}</div>
+              <div style="color:#75695b; font-size:12px; margin-bottom:4px"><b>Prestataire:</b> ${escapeHtml(a?.prestataire?.user?.username || '')}</div>
+              ${a?.prestataire?.specialite ? `<span style="background:#f6e5d9;color:#8e3c1a;padding:2px 8px;border-radius:20px;font-size:11px">${escapeHtml(a.prestataire.specialite)}</span>` : ''}
             </div>
           `;
 
@@ -161,7 +161,7 @@ export default function GoogleMapAteliers({
     <>
       <div ref={containerRef} style={{ width: '100%', height: '100%', ...(style || {}) }} />
       {err && (
-        <div style={{ padding: 10, color: '#dc2626', fontSize: 12, fontWeight: 600 }}>
+        <div style={{ padding: 10, color: '#9c2f22', fontSize: 12, fontWeight: 600 }}>
           {err}
         </div>
       )}

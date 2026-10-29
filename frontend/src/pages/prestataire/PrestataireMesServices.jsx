@@ -4,17 +4,17 @@ import api from '../../api/axios';
 import { useNotification } from '../../context/NotificationContext';
 
 const PMS_STYLES = `
-  .pms-page { background: #f0f8ff; min-height: 100vh; padding-bottom: 60px; }
+  .pms-page { background: var(--accent-soft); min-height: 100vh; padding-bottom: 60px; }
 
 
   /* Hero */
   .pms-hero {
-    background: linear-gradient(135deg, #0c2340 0%, #0a3d6b 50%, #0284c7 100%);
-    padding: 28px 0 48px; color: white; position: relative; overflow: hidden;
+    background: var(--inverse);
+    padding: 28px 0 48px; color: var(--on-accent); position: relative; overflow: hidden;
   }
   .pms-hero::after {
     content: ''; position: absolute; bottom: -2px; left: 0; right: 0;
-    height: 36px; background: #f0f8ff;
+    height: 36px; background: var(--accent-soft);
     clip-path: ellipse(55% 100% at 50% 100%);
   }
   .pms-hero-deco {
@@ -34,41 +34,41 @@ const PMS_STYLES = `
   .pms-hero-sub { font-size: 0.86rem; opacity: 0.75; margin: 0; }
   .pms-btn-add {
     display: inline-flex; align-items: center; gap: 8px;
-    background: white; color: #0284c7; border: none;
-    border-radius: 12px; padding: 11px 20px;
+    background: var(--surface); color: var(--accent); border: none;
+    border-radius: var(--r-md); padding: 11px 20px;
     font-weight: 800; font-size: 0.88rem; font-family: inherit;
     text-decoration: none; cursor: pointer; transition: all .2s;
     box-shadow: 0 4px 14px rgba(0,0,0,0.15);
   }
-  .pms-btn-add:hover { background: #e0f2fe; transform: translateY(-1px); color: #0284c7; }
+  .pms-btn-add:hover { background: var(--accent-soft); transform: translateY(-1px); color: var(--accent); }
 
   /* Search */
   .pms-search-wrap { max-width: 1100px; margin: -18px auto 0; padding: 0 24px; position: relative; z-index: 2; }
   .pms-search {
     display: flex; align-items: center;
-    background: white; border-radius: 14px;
-    border: 1.5px solid #bae6fd;
-    box-shadow: 0 4px 16px rgba(2,132,199,0.10);
+    background: var(--surface); border-radius: var(--r-lg);
+    border: 1.5px solid var(--accent-line);
+    box-shadow: var(--shadow-md);
     overflow: hidden;
   }
-  .pms-search-icon { padding: 0 14px; color: #0284c7; font-size: 1rem; }
+  .pms-search-icon { padding: 0 14px; color: var(--accent); font-size: 1rem; }
   .pms-search input {
     flex: 1; border: none; outline: none;
     padding: 13px 0; font-size: 0.9rem; background: transparent; font-family: inherit;
   }
   .pms-search-clear {
-    padding: 0 14px; color: #94a3b8; cursor: pointer; font-size: 0.85rem;
+    padding: 0 14px; color: var(--ink-3); cursor: pointer; font-size: 0.85rem;
     background: none; border: none;
   }
-  .pms-search-clear:hover { color: #ef4444; }
+  .pms-search-clear:hover { color: var(--danger); }
 
   /* Stats bar */
   .pms-stats { max-width: 1100px; margin: 16px auto 0; padding: 0 24px; display: flex; gap: 12px; flex-wrap: wrap; }
   .pms-stat {
-    background: white; border-radius: 12px; padding: 10px 18px;
-    border: 1.5px solid #e0f2fe; font-size: 0.83rem; font-weight: 700;
-    display: flex; align-items: center; gap: 8px; color: #374151;
-    box-shadow: 0 2px 8px rgba(2,132,199,0.07);
+    background: var(--surface); border-radius: var(--r-md); padding: 10px 18px;
+    border: 1.5px solid var(--accent-line); font-size: 0.83rem; font-weight: 700;
+    display: flex; align-items: center; gap: 8px; color: var(--ink-2);
+    box-shadow: var(--shadow-md);
   }
   .pms-stat i { font-size: 0.95rem; }
 
@@ -84,7 +84,7 @@ const PMS_STYLES = `
       padding: 0 10px !important;
     }
     .pms-card {
-      border-radius: 12px !important;
+      border-radius: var(--r-md) !important;
     }
     .pms-thumb {
       height: 90px !important;
@@ -93,7 +93,7 @@ const PMS_STYLES = `
       width: 44px !important;
       height: 44px !important;
       font-size: 1.8rem !important;
-      border-radius: 10px !important;
+      border-radius: var(--r-md) !important;
     }
     .pms-status-badge {
       font-size: 0.6rem !important;
@@ -127,25 +127,25 @@ const PMS_STYLES = `
     .pms-btn {
       padding: 6px !important;
       font-size: 0.68rem !important;
-      border-radius: 6px !important;
+      border-radius: var(--r-sm) !important;
       justify-content: center !important;
     }
   }
 
   /* Card */
   .pms-card {
-    background: white; border-radius: 18px;
-    border: 1.5px solid #e0f2fe;
-    box-shadow: 0 4px 16px rgba(2,132,199,0.08);
+    background: var(--surface); border-radius: var(--r-lg);
+    border: 1.5px solid var(--accent-line);
+    box-shadow: var(--shadow-md);
     overflow: hidden; display: flex; flex-direction: column;
     transition: all .22s;
   }
-  .pms-card:hover { transform: translateY(-4px); box-shadow: 0 10px 32px rgba(2,132,199,0.16); border-color: #7dd3fc; }
+  .pms-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); border-color: var(--accent); }
 
   /* Thumbnail */
   .pms-thumb {
     height: 160px;
-    background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+    background: var(--accent-soft);
     display: flex; align-items: center; justify-content: center;
     position: relative; overflow: hidden;
   }
@@ -153,13 +153,13 @@ const PMS_STYLES = `
   /* Make the placeholder icon more prominent/visible */
   .pms-thumb-icon {
     font-size: 3.2rem;
-    color: #0369a1;
-    text-shadow: 0 2px 10px rgba(2,132,199,.22);
+    color: var(--accent-strong);
+    text-shadow: 0 2px 10px rgba(var(--accent-rgb),.22);
     filter: drop-shadow(0 6px 18px rgba(0,0,0,.08));
     background: rgba(255,255,255,.55);
-    border: 1.5px solid rgba(186,230,253,.95);
+    border: 1.5px solid rgba(var(--accent-rgb),.95);
     width: 74px; height: 74px;
-    border-radius: 22px;
+    border-radius: var(--r-xl);
     display: flex; align-items: center; justify-content: center;
   }
 
@@ -170,70 +170,58 @@ const PMS_STYLES = `
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
-  .pms-status-badge.active   { background: rgba(240,253,244,0.92); color: #166534; }
-  .pms-status-badge.inactive { background: rgba(254,243,199,0.92); color: #92400e; }
+  .pms-status-badge.active   { background: rgba(240,253,244,0.92); color: var(--success-ink); }
+  .pms-status-badge.inactive { background: rgba(254,243,199,0.92); color: var(--warning-ink); }
 
   /* Body */
   .pms-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
-pms-name { font-family: inherit; font-weight: 800; color: #0c2340; font-size: 1rem; line-height: 1.3; }
+pms-name { font-family: inherit; font-weight: 800; color: var(--ink); font-size: 1rem; line-height: 1.3; }
   .pms-cat {
     display: inline-flex; align-items: center; gap: 5px;
-    background: #e0f2fe; color: #0369a1;
+    background: var(--accent-soft); color: var(--accent-strong);
     border-radius: 50px; padding: 3px 10px; font-size: 0.73rem; font-weight: 700;
     width: fit-content;
   }
   .pms-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
-.pms-price { font-family: inherit; font-weight: 800; color: #0284c7; font-size: 1.05rem; }
-  .pms-rating { font-size: 0.8rem; color: #64748b; display: flex; align-items: center; gap: 5px; }
-  .pms-rating i { color: #f59e0b; }
+.pms-price { font-family: inherit; font-weight: 800; color: var(--accent); font-size: 1.05rem; }
+  .pms-rating { font-size: 0.8rem; color: var(--ink-3); display: flex; align-items: center; gap: 5px; }
+  .pms-rating i { color: var(--warning); }
 
   /* Footer */
   .pms-footer {
-    padding: 12px 16px; border-top: 1px solid #f1f5f9;
+    padding: 12px 16px; border-top: 1px solid var(--line);
     display: flex; gap: 8px;
   }
   .pms-btn {
-    padding: 8px 12px; border-radius: 10px; border: none;
+    padding: 8px 12px; border-radius: var(--r-md); border: none;
     font-weight: 700; font-size: 0.8rem; cursor: pointer;
     font-family: inherit; display: flex; align-items: center; gap: 5px;
     text-decoration: none; transition: all .18s;
   }
   .pms-btn-toggle { flex: 1; justify-content: center; }
-  .pms-btn-toggle.on  { background: #fee2e2; color: #ef4444; }
-  .pms-btn-toggle.off { background: #f0fdf4; color: #166534; }
+  .pms-btn-toggle.on  { background: var(--danger-soft); color: var(--danger); }
+  .pms-btn-toggle.off { background: var(--success-soft); color: var(--success-ink); }
   .pms-btn-toggle:hover { filter: brightness(0.95); }
-  .pms-btn-edit { background: #e0f2fe; color: #0284c7; }
-  .pms-btn-edit:hover { background: #bae6fd; color: #0284c7; }
-  .pms-btn-del { background: #fee2e2; color: #ef4444; }
-  .pms-btn-del:hover { background: #fecaca; }
-  .pms-btn-view { background: #f1f5f9; color: #64748b; }
-  .pms-btn-view:hover { background: #e2e8f0; }
+  .pms-btn-edit { background: var(--accent-soft); color: var(--accent); }
+  .pms-btn-edit:hover { background: var(--accent-soft); color: var(--accent); }
+  .pms-btn-del { background: var(--danger-soft); color: var(--danger); }
+  .pms-btn-del:hover { background: var(--danger-soft); }
+  .pms-btn-view { background: var(--surface-2); color: var(--ink-3); }
+  .pms-btn-view:hover { background: var(--surface-3); }
 
   /* Empty */
   .pms-empty {
-    text-align: center; padding: 64px 24px; color: #94a3b8;
-    background: white; border-radius: 18px; border: 1.5px dashed #bae6fd;
+    text-align: center; padding: 64px 24px; color: var(--ink-3);
+    background: var(--surface); border-radius: var(--r-lg); border: 1.5px dashed var(--accent-line);
     grid-column: 1 / -1;
   }
-  .pms-empty i { font-size: 3rem; display: block; margin-bottom: 12px; color: #bae6fd; }
-  .pms-empty h5 { font-weight: 800; color: #64748b; margin-bottom: 6px; }
+  .pms-empty i { font-size: 3rem; display: block; margin-bottom: 12px; color: var(--on-inverse-2); }
+  .pms-empty h5 { font-weight: 800; color: var(--ink-3); margin-bottom: 6px; }
   .pms-empty p { font-size: 0.85rem; margin: 0 0 16px; }
 
-  /* Toast */
-  .pms-toast {
-    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
-    background: #0c2340; color: white; border-radius: 14px;
-    padding: 12px 22px; font-weight: 700; font-size: 0.86rem;
-    z-index: 9999; box-shadow: 0 8px 28px rgba(0,0,0,0.25);
-    display: flex; align-items: center; gap: 9px; white-space: nowrap;
-    animation: pms-toast-up .3s ease;
-  }
-  @keyframes pms-toast-up { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
-  .pms-toast.success { background: linear-gradient(135deg,#059669,#047857); }
-  .pms-toast.warn    { background: linear-gradient(135deg,#d97706,#b45309); }
 
   /* Spinner */
-  .pms-spin { width: 44px; height: 44px; border: 4px solid #e0f2fe; border-top-color: #0284c7; border-radius: 50%; animation: pms-s .8s linear infinite; margin: 0 auto; }
+  .pms-spin { width: 44px; height: 44px; border: 4px solid var(--accent-line); border-top-color: var(--accent); border-radius: 50%; animation: pms-s .8s linear infinite; margin: 0 auto; }
   @keyframes pms-s { to { transform: rotate(360deg); } }
 `;
 
@@ -241,7 +229,7 @@ export default function PrestataireMesServices() {
   const [services, setServices] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [search, setSearch]     = useState('');
-  const { showConfirm, showToast } = useNotification();
+  const { showConfirm, showMessage } = useNotification();
 
   useEffect(() => {
     api.get('/services/mes_services/')
@@ -254,7 +242,7 @@ export default function PrestataireMesServices() {
     api.patch(`/services/${id}/`, { disponibilite: !cur })
       .then(() => {
         setServices(prev => prev.map(s => s.id === id ? { ...s, disponibilite: !cur } : s));
-        showToast(cur ? 'Service désactivé.' : 'Service activé !', cur ? 'warning' : 'success');
+        showMessage(cur ? 'Service désactivé.' : 'Service activé !', cur ? 'warning' : 'success');
       })
       .catch(console.error);
   };
@@ -265,7 +253,7 @@ export default function PrestataireMesServices() {
     api.delete(`/services/${id}/`)
       .then(() => { 
         setServices(prev => prev.filter(s => s.id !== id)); 
-        showToast('Service supprimé.', 'warning'); 
+        showMessage('Service supprimé.', 'warning'); 
       })
       .catch(console.error);
   };
@@ -326,9 +314,9 @@ export default function PrestataireMesServices() {
 
         {/* Stats */}
         <div className="pms-stats">
-          <div className="pms-stat"><i className="bi bi-briefcase-fill" style={{ color: '#0284c7' }}></i> {services.length} total</div>
-          <div className="pms-stat"><i className="bi bi-check-circle-fill" style={{ color: '#22c55e' }}></i> {actifs} actifs</div>
-          {inactifs > 0 && <div className="pms-stat"><i className="bi bi-pause-circle-fill" style={{ color: '#d97706' }}></i> {inactifs} inactifs</div>}
+          <div className="pms-stat"><i className="bi bi-briefcase-fill" style={{ color: 'var(--accent)' }}></i> {services.length} total</div>
+          <div className="pms-stat"><i className="bi bi-check-circle-fill" style={{ color: 'var(--success)' }}></i> {actifs} actifs</div>
+          {inactifs > 0 && <div className="pms-stat"><i className="bi bi-pause-circle-fill" style={{ color: 'var(--warning)' }}></i> {inactifs} inactifs</div>}
         </div>
 
         {/* Grid */}
@@ -339,7 +327,7 @@ export default function PrestataireMesServices() {
               <h5>{search ? 'Aucun résultat' : 'Aucun service publié'}</h5>
               <p>{search ? 'Essayez d\'autres termes.' : 'Publiez votre premier service pour commencer.'}</p>
               {!search && (
-                <Link to="/prestataire-ajouter-service" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800, boxShadow: '0 4px 14px rgba(2,132,199,0.28)' }}>
+                <Link to="/prestataire-ajouter-service" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 24px', background: 'var(--accent)', color: 'var(--on-inverse)', borderRadius: 'var(--r-md)', textDecoration: 'none', fontWeight: 800, boxShadow: 'var(--shadow-md)' }}>
                   <i className="bi bi-plus-circle-fill"></i> Publier un service
                 </Link>
               )}
@@ -364,7 +352,7 @@ export default function PrestataireMesServices() {
                   {s.note_avg ? (
                     <span className="pms-rating"><i className="bi bi-star-fill"></i> {Number(s.note_avg).toFixed(1)} ({s.nb_notes})</span>
                   ) : (
-                    <span className="pms-rating" style={{ color: '#cbd5e1' }}>Aucun avis</span>
+                    <span className="pms-rating" style={{ color: 'var(--ink-4)' }}>Aucun avis</span>
                   )}
                 </div>
               </div>

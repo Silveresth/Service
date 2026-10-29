@@ -28,15 +28,10 @@ import ChatPage from './pages/shared/ChatPage';
 import RegisterPrestataire from './pages/public/RegisterPresataire';
 import Login from './pages/public/Login';
 import Register from './pages/public/Register';
+import MotDePasseOublie from './pages/public/MotDePasseOublie';
 import PrestataireDashboard from './pages/prestataire/PrestataireDashboard';
 import PrestataireAjouterService from './pages/prestataire/PrestataireAjouterService';
 import PrestataireMesServices from './pages/prestataire/PrestataireMesServices';
-import ServicesCRUD from './pages/admin/ServicesCRUD';
-import CategoriesCRUD from './pages/admin/CategoriesCRUD';
-import ReservationsCRUD from './pages/admin/ReservationsCRUD';
-import EvaluationsCRUD from './pages/admin/EvaluationsCRUD';
-import AteliersCRUD from './pages/admin/AteliersCRUD';
-import PrestatairesCRUD from './pages/admin/PrestatairesCRUD';
 import AdminAllAteliers from './pages/admin/AdminAllAteliers';
 import AdminAllReservations from './pages/admin/AdminAllReservations';
 import AdminAllComptes from './pages/admin/AdminAllComptes';
@@ -63,6 +58,8 @@ import './App.css';
 import './styles/global.css';
 import './styles/admin.css';
 import './styles/mobile.css';
+import './styles/theme.css';
+import './styles/shell.css';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -80,8 +77,19 @@ function AppContent() {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    // Pre-emptive background ping to wake up the Django backend on Render (avoid cold start latency)
-    api.get('/services/').catch(() => {});
+    // Réveille le serveur (mis en veille par l'hébergeur après inactivité) dès l'ouverture,
+    // puis au retour sur l'onglet après une longue absence. En dehors des visites, c'est la
+    // tâche planifiée externe (cron-job.org) qui appelle /api/ping/ toutes les 10 minutes.
+    let dernierPing = 0;
+    const reveiller = () => {
+      if (Date.now() - dernierPing < 10 * 60 * 1000) return;
+      dernierPing = Date.now();
+      api.get('/ping/').catch(() => {});
+    };
+    const auRetour = () => { if (document.visibilityState === 'visible') reveiller(); };
+    reveiller();
+    document.addEventListener('visibilitychange', auRetour);
+    return () => document.removeEventListener('visibilitychange', auRetour);
   }, []);
 
   // Listen for unread count updates from Navbar WebSocket
@@ -158,16 +166,11 @@ function AppContent() {
           <Route path="/register-prestataire" element={<RegisterPrestataire />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/mot-de-passe-oublie" element={<MotDePasseOublie />} />
           <Route path="/prestataire-dashboard" element={<PrivateRoute prestataireOnly><PrestataireDashboard /></PrivateRoute>} />
           <Route path="/prestataire/:id" element={<PrestataireProfile />} />
           <Route path="/prestataire-ajouter-service" element={<PrivateRoute prestataireOnly><PrestataireAjouterService /></PrivateRoute>} />
           <Route path="/prestataire-mes-services" element={<PrivateRoute prestataireOnly><PrestataireMesServices /></PrivateRoute>} />
-          <Route path="/admin/services" element={<PrivateRoute adminOnly><ServicesCRUD /></PrivateRoute>} />
-          <Route path="/admin/categories" element={<PrivateRoute adminOnly><CategoriesCRUD /></PrivateRoute>} />
-          <Route path="/admin/reservations" element={<PrivateRoute adminOnly><ReservationsCRUD /></PrivateRoute>} />
-          <Route path="/admin/crud-evaluations" element={<PrivateRoute adminOnly><EvaluationsCRUD /></PrivateRoute>} />
-          <Route path="/admin/ateliers" element={<PrivateRoute adminOnly><AteliersCRUD /></PrivateRoute>} />
-          <Route path="/admin/prestataires" element={<PrivateRoute adminOnly><PrestatairesCRUD /></PrivateRoute>} />
           <Route path="/admin/all-ateliers" element={<PrivateRoute adminOnly><AdminAllAteliers /></PrivateRoute>} />
           <Route path="/admin/all-reservations" element={<PrivateRoute adminOnly><AdminAllReservations /></PrivateRoute>} />
           <Route path="/admin/all-comptes" element={<PrivateRoute adminOnly><AdminAllComptes /></PrivateRoute>} />
