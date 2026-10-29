@@ -602,6 +602,17 @@ class CompteViewSet(viewsets.ModelViewSet):
         anonymiser_compte(request.user)
         return Response({'ok': True, 'message': 'Votre compte a été supprimé.'})
 
+    @action(detail=False, methods=['post'], url_path='supprimer-mon-compte-direct',
+            permission_classes=[permissions.IsAuthenticated])
+    def supprimer_mon_compte_direct(self, request):
+        """Suppression directe du compte sans code de confirmation."""
+        from ..comptes import refus_suppression, anonymiser_compte
+        refus = refus_suppression(request.user)
+        if refus:
+            return Response({'error': refus}, status=400)
+        anonymiser_compte(request.user)
+        return Response({'ok': True, 'message': 'Votre compte a été supprimé.'})
+
     @action(detail=False, methods=['get'], url_path='ticket-ws', permission_classes=[permissions.IsAuthenticated])
     def ticket_ws(self, request):
         """Ticket d'ouverture d'une connexion temps réel (WebSocket) : 60 s, usage unique ;
