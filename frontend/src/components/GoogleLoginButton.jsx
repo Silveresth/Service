@@ -135,10 +135,10 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           width: '100%',
           maxWidth: 320,
           height: 44,
-          borderRadius: 20,
+          borderRadius: 'var(--r-xl)',
           border: '1.5px solid var(--mb-border, rgba(0,0,0,0.1))',
-          background: 'var(--mb-card, #ffffff)',
-          color: 'var(--mb-text-main, #0f172a)',
+          background: 'var(--mb-card, var(--on-inverse))',
+          color: 'var(--mb-text-main, var(--ink))',
           fontWeight: 700,
           fontSize: '0.88rem',
           display: 'flex',
@@ -152,11 +152,11 @@ export default function GoogleLoginButton({ onSuccess, onError, typeCompte = 'cl
           boxShadow: '0 2px 8px var(--mb-shadow, rgba(0,0,0,0.06))'
         }}
         onMouseOver={e => {
-          e.currentTarget.style.background = 'var(--mb-card-hover, #f8fafc)';
+          e.currentTarget.style.background = 'var(--mb-card-hover, var(--on-inverse))';
           e.currentTarget.style.borderColor = 'var(--mb-border, rgba(0,0,0,0.15))';
         }}
         onMouseOut={e => {
-          e.currentTarget.style.background = 'var(--mb-card, #ffffff)';
+          e.currentTarget.style.background = 'var(--mb-card, var(--on-inverse))';
           e.currentTarget.style.borderColor = 'var(--mb-border, rgba(0,0,0,0.1))';
         }}
       >

@@ -6,10 +6,11 @@ import {
   ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell, BarChart, Bar
 } from 'recharts';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import '../../styles/admin.css';
 import { jsPDF } from 'jspdf';
 
-const COLORS = ['#0284c7','#10b981','#f59e0b','#8b5cf6','#ef4444'];
+const COLORS = ['#b4532a','#2e7a4c','#c98a1f','#4f6d8f','#b42318'];
 
 // ── Animated counter ──
 function AnimatedNumber({ value, duration = 1200 }) {
@@ -33,27 +34,27 @@ function AnimatedNumber({ value, duration = 1200 }) {
 const MOIS = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
 
 const QUICK_LINKS = [
-  { to:'/admin/all-comptes',       icon:'people-fill',      label:'Comptes',       desc:'Gérer les utilisateurs',    color:'#0284c7', bg:'#e0f2fe' },
-  { to:'/admin/all-services',     icon:'briefcase-fill',   label:'Services',      desc:'Tous les services',         color:'#10b981', bg:'#d1fae5' },
-  { to:'/admin/all-reservations', icon:'calendar-check',   label:'Réservations',  desc:'Historique complet',        color:'#f59e0b', bg:'#fef3c7' },
-  { to:'/admin/all-paiements',    icon:'credit-card-fill', label:'Paiements',     desc:'Toutes les transactions',   color:'#8b5cf6', bg:'#ede9fe' },
-  { to:'/admin/all-evaluations',  icon:'star-fill',        label:'Évaluations',   desc:'Avis et notes clients',     color:'#ec4899', bg:'#fce7f3' },
-  { to:'/admin/all-categories',   icon:'tags-fill',        label:'Catégories',    desc:'Types de services',         color:'#6366f1', bg:'#e0e7ff' },
+  { to:'/admin/all-comptes',       icon:'people-fill',      label:'Comptes',       desc:'Gérer les utilisateurs',    color:'var(--accent)', bg:'var(--accent-soft)' },
+  { to:'/admin/all-services',     icon:'briefcase-fill',   label:'Services',      desc:'Tous les services',         color:'var(--success)', bg:'var(--success-soft)' },
+  { to:'/admin/all-reservations', icon:'calendar-check',   label:'Réservations',  desc:'Historique complet',        color:'var(--warning)', bg:'var(--warning-soft)' },
+  { to:'/admin/all-paiements',    icon:'credit-card-fill', label:'Paiements',     desc:'Toutes les transactions',   color:'var(--accent-2)', bg:'var(--accent-2-soft)' },
+  { to:'/admin/all-evaluations',  icon:'star-fill',        label:'Évaluations',   desc:'Avis et notes clients',     color:'var(--accent-2)', bg:'var(--accent-2-soft)' },
+  { to:'/admin/all-categories',   icon:'tags-fill',        label:'Catégories',    desc:'Types de services',         color:'var(--accent-2)', bg:'var(--accent-2-soft)' },
   { to:'/admin/all-ateliers',     icon:'geo-alt-fill',     label:'Ateliers',      desc:'Localisations',             color:'#14b8a6', bg:'#ccfbf1' },
-  { to:'/admin/all-signalements', icon:'exclamation-octagon-fill', label:'Signalements', desc:'Signalements clients',    color:'#ef4444', bg:'#fee2e2' },
-  { to:'/admin/all-kyc',          icon:'patch-check-fill',  label:'Dossiers KYC',  desc:'Vérification prestataires', color:'#0ea5e9', bg:'#f0f9ff' },
-  { to:'/admin/livreurs',          icon:'bicycle',           label:'Livreurs',      desc:'Vérification des zémidjans', color:'#10b981', bg:'#f0fdf4' },
-  { to:'/admin/all-litiges',      icon:'shield-exclamation', label:'Litiges',       desc:'Arbitrage & remboursements', color:'#dc2626', bg:'#fef2f2' },
-  { to:'/admin/retraits',         icon:'cash-stack',          label:'Retraits',      desc:'Demandes de retrait',        color:'#10b981', bg:'#d1fae5' },
+  { to:'/admin/all-signalements', icon:'exclamation-octagon-fill', label:'Signalements', desc:'Signalements clients',    color:'var(--danger)', bg:'var(--danger-soft)' },
+  { to:'/admin/all-kyc',          icon:'patch-check-fill',  label:'Dossiers KYC',  desc:'Vérification prestataires', color:'var(--accent)', bg:'var(--accent-soft)' },
+  { to:'/admin/livreurs',          icon:'bicycle',           label:'Livreurs',      desc:'Vérification des zémidjans', color:'var(--success)', bg:'var(--success-soft)' },
+  { to:'/admin/all-litiges',      icon:'shield-exclamation', label:'Litiges',       desc:'Arbitrage & remboursements', color:'var(--danger)', bg:'var(--danger-soft)' },
+  { to:'/admin/retraits',         icon:'cash-stack',          label:'Retraits',      desc:'Demandes de retrait',        color:'var(--success)', bg:'var(--success-soft)' },
 ];
 
 
 export default function AdminDashboard() {
-  const [stats, setStats]   = useState({ services:[], comptes:[], total_comptes:0, total_services:0, total_reservations:0, total_prestataires:0 });
+  const { showMessage } = useNotification();
+  const [stats, setStats]  = useState({ services:[], comptes:[], total_comptes:0, total_services:0, total_reservations:0, total_prestataires:0 });
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState(null);
   const [pdfLoading, setPdfLoading] = useState(false);
-  const [pdfMsg, setPdfMsg]         = useState('');
   const [mois, setMois]     = useState(new Date().getMonth() + 1);
   const [annee, setAnnee]   = useState(new Date().getFullYear());
 
@@ -101,7 +102,7 @@ export default function AdminDashboard() {
 
 
   const downloadPDF = () => {
-    setPdfLoading(true); setPdfMsg('');
+    setPdfLoading(true);
     try {
       const MOIS_LABELS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
       const nomMois = MOIS_LABELS[mois - 1];
@@ -126,11 +127,11 @@ export default function AdminDashboard() {
       // ── PAGE 1 ── COVER ───────────────────────────────────────
 
       // Fond header dégradé (simulé par 2 rectangles)
-      setFill('#0c2340'); doc.rect(0, 0, W, 68, 'F');
-      setFill('#0284c7'); doc.rect(0, 52, W, 16, 'F');
+      setFill('#221c15'); doc.rect(0, 0, W, 68, 'F');
+      setFill('#b4532a'); doc.rect(0, 52, W, 16, 'F');
 
       // Ligne accent
-      setFill('#38bdf8'); doc.rect(0, 52, W, 2, 'F');
+      setFill('#b4532a'); doc.rect(0, 52, W, 2, 'F');
 
       // Logo / titre principal
       doc.setFont('helvetica', 'bold');
@@ -140,15 +141,15 @@ export default function AdminDashboard() {
 
       doc.setFontSize(11);
       doc.setFont('helvetica', 'normal');
-      setTextCol('#93c5fd');
+      setTextCol('#b4532a');
       doc.text('Plateforme de mise en relation prestataires & clients', margin, 36);
 
       // Badge "RAPPORT MENSUEL"
-      setFill('#38bdf8');
+      setFill('#b4532a');
       doc.roundedRect(margin, 43, 52, 8, 2, 2, 'F');
       doc.setFontSize(8);
       doc.setFont('helvetica', 'bold');
-      setTextCol('#0c2340');
+      setTextCol('#221c15');
       doc.text('RAPPORT MENSUEL', margin + 26, 48.2, { align: 'center' });
 
       // Mois / Année à droite
@@ -158,22 +159,22 @@ export default function AdminDashboard() {
       doc.text(`${nomMois} ${annee}`, W - margin, 28, { align: 'right' });
       doc.setFontSize(8.5);
       doc.setFont('helvetica', 'normal');
-      setTextCol('#93c5fd');
+      setTextCol('#b4532a');
       doc.text(`Généré le ${dateGen}`, W - margin, 35, { align: 'right' });
 
       // ── KPI cards ─────────────────────────────────────────────
       const kpis = [
-        { label: 'Utilisateurs',   value: stats.total_comptes, color: '#0284c7', bg: '#e0f2fe' },
-        { label: 'Services actifs', value: stats.total_services, color: '#10b981', bg: '#d1fae5' },
-        { label: 'Réservations',    value: stats.total_reservations, color: '#f59e0b', bg: '#fef3c7' },
-        { label: 'Prestataires',    value: stats.total_prestataires, color: '#8b5cf6', bg: '#ede9fe' },
+        { label: 'Utilisateurs',   value: stats.total_comptes, color: '#b4532a', bg: '#f6e5d9' },
+        { label: 'Services actifs', value: stats.total_services, color: '#2e7a4c', bg: '#e2efe5' },
+        { label: 'Réservations',    value: stats.total_reservations, color: '#c98a1f', bg: '#f9edd3' },
+        { label: 'Prestataires',    value: stats.total_prestataires, color: '#4f6d8f', bg: '#e3e9f0' },
       ];
       const cardW = (contentW - 12) / 4;
       const cardY = 76;
       kpis.forEach((k, i) => {
         const x = margin + i * (cardW + 4);
         // Card shadow (simulé)
-        setFill('#e2e8f0'); doc.roundedRect(x + 0.5, cardY + 0.5, cardW, 32, 3, 3, 'F');
+        setFill('#e4dbcc'); doc.roundedRect(x + 0.5, cardY + 0.5, cardW, 32, 3, 3, 'F');
         // Card bg
         setFill('#ffffff'); doc.roundedRect(x, cardY, cardW, 32, 3, 3, 'F');
         // Left accent bar
@@ -186,15 +187,15 @@ export default function AdminDashboard() {
         doc.text(k.label[0], x + 11, cardY + 15, { align: 'center' });
         // Value
         doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         doc.text(String(k.value ?? 0), x + cardW / 2 + 2, cardY + 14, { align: 'center' });
         // Label
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-        setTextCol('#64748b');
+        setTextCol('#75695b');
         doc.text(k.label, x + cardW / 2 + 2, cardY + 22, { align: 'center' });
         // Trend
         doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-        setTextCol('#22c55e');
+        setTextCol('#2e7a4c');
         doc.text('+12% ce mois', x + cardW / 2 + 2, cardY + 28, { align: 'center' });
       });
 
@@ -202,9 +203,9 @@ export default function AdminDashboard() {
       const secY1 = cardY + 42;
       // Titre de section
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#0284c7');
+      setTextCol('#b4532a');
       doc.text('ÉVOLUTION DES REVENUS (6 MOIS)', margin, secY1);
-      setStroke('#e0f2fe'); doc.setLineWidth(0.3);
+      setStroke('#f6e5d9'); doc.setLineWidth(0.3);
       doc.line(margin + 72, secY1 - 1, W - margin, secY1 - 1);
 
       // Graphique à barres manuel
@@ -218,12 +219,12 @@ export default function AdminDashboard() {
       const barW2 = (chartW2 - 20) / (revenueData2.length * 2 - 1);
 
       // Grille
-      setStroke('#f1f5f9'); doc.setLineWidth(0.2);
+      setStroke('#f0eadf'); doc.setLineWidth(0.2);
       [0.25, 0.5, 0.75, 1].forEach(ratio => {
         const y = chartY + chartH2 - ratio * chartH2;
         doc.line(margin + 14, y, margin + chartW2, y);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text(`${Math.round(maxRev * ratio / 1000)}k`, margin + 12, y + 1.5, { align: 'right' });
       });
 
@@ -232,26 +233,26 @@ export default function AdminDashboard() {
         const bX = margin + 14 + i * (barW2 * 2);
         const bY = chartY + chartH2 - bH;
         // Gradient simulé (2 teintes)
-        setFill('#7dd3fc'); doc.roundedRect(bX, bY, barW2, bH, 1.5, 1.5, 'F');
-        setFill('#0284c7'); doc.roundedRect(bX, bY, barW2, Math.min(bH, 4), 1.5, 1.5, 'F');
+        setFill('#b4532a'); doc.roundedRect(bX, bY, barW2, bH, 1.5, 1.5, 'F');
+        setFill('#b4532a'); doc.roundedRect(bX, bY, barW2, Math.min(bH, 4), 1.5, 1.5, 'F');
         // Valeur au-dessus si assez haute
         if (d.revenue > 0) {
           doc.setFont('helvetica', 'bold'); doc.setFontSize(5.5);
-          setTextCol('#0284c7');
+          setTextCol('#b4532a');
           doc.text(`${Math.round(d.revenue/1000)}k`, bX + barW2/2, bY - 1, { align: 'center' });
         }
         // Label mois
         doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
-        setTextCol('#64748b');
+        setTextCol('#75695b');
         doc.text(d.month, bX + barW2/2, chartY + chartH2 + 5, { align: 'center' });
       });
 
       // ── Section top services ──────────────────────────────────
       const secY2 = chartY + chartH2 + 14;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#0284c7');
+      setTextCol('#b4532a');
       doc.text('TOP SERVICES DE LA PLATEFORME', margin, secY2);
-      setStroke('#e0f2fe'); doc.setLineWidth(0.3);
+      setStroke('#f6e5d9'); doc.setLineWidth(0.3);
       doc.line(margin + 72, secY2 - 1, W - margin, secY2 - 1);
 
       const topServices = (stats.top_services || stats.services || []).slice(0, 5);
@@ -263,7 +264,7 @@ export default function AdminDashboard() {
         const barMaxW = contentW - 60;
 
         // Rang badge
-        const rankColors = ['#0284c7','#10b981','#f59e0b','#8b5cf6','#ec4899'];
+        const rankColors = ['#b4532a','#2e7a4c','#c98a1f','#4f6d8f','#a8466b'];
         setFill(rankColors[i % rankColors.length]);
         doc.roundedRect(margin, rowY - 3.5, 6, 6, 1, 1, 'F');
         doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
@@ -272,12 +273,12 @@ export default function AdminDashboard() {
 
         // Nom service
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         const nomTronc = (s.nom || `Service ${i+1}`).substring(0, 28);
         doc.text(nomTronc, margin + 9, rowY + 0.5);
 
         // Barre de progression
-        setFill('#f1f5f9');
+        setFill('#f0eadf');
         doc.roundedRect(margin + 70, rowY - 2.5, barMaxW, 4.5, 1, 1, 'F');
         setFill(rankColors[i % rankColors.length] + '88');
         // Fallback: inline rgb
@@ -292,23 +293,23 @@ export default function AdminDashboard() {
       });
       if (topServices.length === 0) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text('Aucun service enregistré pour cette période.', margin, secY2 + 12);
       }
 
       // ── Section répartition ───────────────────────────────────
       const secY3 = secY2 + 10 + Math.max(topServices.length, 1) * 9;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#0284c7');
+      setTextCol('#b4532a');
       doc.text('RÉPARTITION DE LA PLATEFORME', margin, secY3);
-      setStroke('#e0f2fe'); doc.setLineWidth(0.3);
+      setStroke('#f6e5d9'); doc.setLineWidth(0.3);
       doc.line(margin + 60, secY3 - 1, W - margin, secY3 - 1);
 
       const repart = [
-        { label: 'Clients',       value: Math.max((stats.total_comptes || 0) - (stats.total_prestataires || 0), 0), color: '#0284c7' },
-        { label: 'Prestataires',  value: stats.total_prestataires || 0,  color: '#10b981' },
-        { label: 'Services actifs', value: stats.total_services || 0,   color: '#f59e0b' },
-        { label: 'Réservations',  value: stats.total_reservations || 0, color: '#8b5cf6' },
+        { label: 'Clients',       value: Math.max((stats.total_comptes || 0) - (stats.total_prestataires || 0), 0), color: 'var(--accent)' },
+        { label: 'Prestataires',  value: stats.total_prestataires || 0,  color: 'var(--success)' },
+        { label: 'Services actifs', value: stats.total_services || 0,   color: 'var(--warning)' },
+        { label: 'Réservations',  value: stats.total_reservations || 0, color: 'var(--accent-2)' },
       ];
       const total3 = repart.reduce((s, d) => s + d.value, 0) || 1;
       const repartW = (contentW - 8) / repart.length;
@@ -317,7 +318,7 @@ export default function AdminDashboard() {
         const y = secY3 + 5;
         const pct2 = Math.round((r.value / total3) * 100);
         // Card
-        setFill('#f8fafc'); doc.roundedRect(x, y, repartW, 20, 2, 2, 'F');
+        setFill('#f7f3ec'); doc.roundedRect(x, y, repartW, 20, 2, 2, 'F');
         const [rr,gg,bb] = hex2rgb(r.color);
         doc.setFillColor(rr,gg,bb); doc.roundedRect(x, y, repartW, 2, 1, 1, 'F');
         // Pct
@@ -326,11 +327,11 @@ export default function AdminDashboard() {
         doc.text(`${pct2}%`, x + repartW/2, y + 11, { align: 'center' });
         // Label
         doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
-        setTextCol('#64748b');
+        setTextCol('#75695b');
         doc.text(r.label, x + repartW/2, y + 16.5, { align: 'center' });
         // Valeur brute
         doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         doc.text(String(r.value), x + repartW/2, y + 21, { align: 'center' });
       });
 
@@ -338,76 +339,76 @@ export default function AdminDashboard() {
       doc.addPage();
 
       // Header page 2 (compact)
-      setFill('#0c2340'); doc.rect(0, 0, W, 20, 'F');
+      setFill('#221c15'); doc.rect(0, 0, W, 20, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
       setTextCol('#ffffff');
       doc.text('SERVICE MARKET TOGO', margin, 13);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-      setTextCol('#93c5fd');
+      setTextCol('#b4532a');
       doc.text(`Rapport détaillé — ${nomMois} ${annee}`, W - margin, 13, { align: 'right' });
-      setFill('#0284c7'); doc.rect(0, 18, W, 2, 'F');
+      setFill('#b4532a'); doc.rect(0, 18, W, 2, 'F');
 
       let curY = 30;
 
       // ── Table comptes ─────────────────────────────────────────
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#0284c7');
+      setTextCol('#b4532a');
       doc.text('INSCRIPTIONS RÉCENTES', margin, curY);
-      setStroke('#e0f2fe'); doc.setLineWidth(0.3);
+      setStroke('#f6e5d9'); doc.setLineWidth(0.3);
       doc.line(margin + 55, curY - 1, W - margin, curY - 1);
       curY += 5;
 
       // En-têtes tableau
       const th1 = ['#', 'Utilisateur', 'Email', 'Type', 'Statut'];
       const tw1 = [8, 45, 55, 28, 28];
-      setFill('#f8fafc');
+      setFill('#f7f3ec');
       doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
-      setStroke('#e2e8f0'); doc.setLineWidth(0.2);
+      setStroke('#e4dbcc'); doc.setLineWidth(0.2);
       doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-      setTextCol('#64748b');
+      setTextCol('#75695b');
       let txX = margin + 3;
       th1.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += tw1[i]; });
       curY += 9;
 
       const comptes = (stats.comptes || []).slice(0, 8);
       comptes.forEach((c, i) => {
-        const rowBg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#f7f3ec';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         let cx = margin + 3;
         const nom = ((`${c.first_name||''} ${c.last_name||''}`).trim() || c.username || '—').substring(0, 22);
         const vals = [String(i+1), nom, (c.email||'—').substring(0,26), c.type_compte || 'client', c.is_active ? 'Actif' : 'Inactif'];
         vals.forEach((v, j) => {
           if (j === 3) {
-            const bc = c.type_compte === 'prestataire' ? '#d1fae5' : '#e0f2fe';
-            const tc = c.type_compte === 'prestataire' ? '#065f46' : '#0369a1';
+            const bc = c.type_compte === 'prestataire' ? '#e2efe5' : '#f6e5d9';
+            const tc = c.type_compte === 'prestataire' ? '#1e5434' : '#8e3c1a';
             setFill(bc); doc.roundedRect(cx - 1, curY + 1.5, tw1[j] - 2, 5, 1, 1, 'F');
             setTextCol(tc); doc.setFont('helvetica', 'bold');
             doc.text(v, cx + (tw1[j]-4)/2, curY + 5, { align: 'center' });
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('#221c15');
           } else if (j === 4) {
-            const dotCol = c.is_active ? '#22c55e' : '#ef4444';
+            const dotCol = c.is_active ? '#2e7a4c' : '#b42318';
             const [dr,dg,db] = hex2rgb(dotCol);
             doc.setFillColor(dr,dg,db); doc.circle(cx + 2, curY + 4, 1.5, 'F');
             setTextCol(dotCol); doc.setFont('helvetica', 'bold');
             doc.text(v, cx + 5.5, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('#221c15');
           } else {
             doc.text(v, cx, curY + 5.5);
           }
           cx += tw1[j];
         });
         // Séparateur léger
-        setStroke('#f1f5f9'); doc.setLineWidth(0.15);
+        setStroke('#f0eadf'); doc.setLineWidth(0.15);
         doc.line(margin, curY + 7.5, margin + contentW, curY + 7.5);
         curY += 7.5;
       });
       if (comptes.length === 0) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text('Aucun compte enregistré.', margin + contentW/2, curY + 6, { align: 'center' });
         curY += 12;
       }
@@ -415,29 +416,29 @@ export default function AdminDashboard() {
 
       // ── Table services ────────────────────────────────────────
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#10b981');
+      setTextCol('#2e7a4c');
       doc.text('SERVICES PUBLIÉS', margin, curY);
-      setStroke('#d1fae5'); doc.setLineWidth(0.3);
+      setStroke('#e2efe5'); doc.setLineWidth(0.3);
       doc.line(margin + 40, curY - 1, W - margin, curY - 1);
       curY += 5;
 
       const th2 = ['#', 'Service', 'Catégorie', 'Prix (FCFA)', 'Prestataire'];
       const tw2 = [8, 52, 38, 32, 44];
-      setFill('#f0fdf4'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
-      setStroke('#d1fae5'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
+      setFill('#e2efe5'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
+      setStroke('#e2efe5'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-      setTextCol('#047857');
+      setTextCol('#1e5434');
       txX = margin + 3;
       th2.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += tw2[i]; });
       curY += 9;
 
       const services2 = (stats.services || []).slice(0, 8);
       services2.forEach((s, i) => {
-        const rowBg = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#e2efe5';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         let sx = margin + 3;
         const prest = ((`${s.prestataire?.user?.first_name||''} ${s.prestataire?.user?.last_name||''}`).trim() || s.prestataire?.user?.username || '—').substring(0, 20);
         const vals2 = [
@@ -449,21 +450,21 @@ export default function AdminDashboard() {
         ];
         vals2.forEach((v, j) => {
           if (j === 3) {
-            doc.setFont('helvetica', 'bold'); setTextCol('#0284c7');
+            doc.setFont('helvetica', 'bold'); setTextCol('#b4532a');
             doc.text(v, sx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('#221c15');
           } else {
             doc.text(v, sx, curY + 5.5);
           }
           sx += tw2[j];
         });
-        setStroke('#f1f5f9'); doc.setLineWidth(0.15);
+        setStroke('#f0eadf'); doc.setLineWidth(0.15);
         doc.line(margin, curY + 7.5, margin + contentW, curY + 7.5);
         curY += 7.5;
       });
       if (services2.length === 0) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text('Aucun service enregistré.', margin + contentW/2, curY + 6, { align: 'center' });
         curY += 12;
       }
@@ -474,42 +475,42 @@ export default function AdminDashboard() {
       doc.addPage();
 
       // Header page 3 (compact)
-      setFill('#0c2340'); doc.rect(0, 0, W, 20, 'F');
+      setFill('#221c15'); doc.rect(0, 0, W, 20, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
       setTextCol('#ffffff');
       doc.text('SERVICE MARKET TOGO', margin, 13);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-      setTextCol('#93c5fd');
+      setTextCol('#b4532a');
       doc.text(`Rapport détaillé (suite) — ${nomMois} ${annee}`, W - margin, 13, { align: 'right' });
-      setFill('#0284c7'); doc.rect(0, 18, W, 2, 'F');
+      setFill('#b4532a'); doc.rect(0, 18, W, 2, 'F');
 
       curY = 30;
 
       // ── Table KYC ─────────────────────────────────────────────
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#0284c7');
+      setTextCol('#b4532a');
       doc.text('DOSSIERS DE VÉRIFICATION (KYC)', margin, curY);
-      setStroke('#e0f2fe'); doc.setLineWidth(0.3);
+      setStroke('#f6e5d9'); doc.setLineWidth(0.3);
       doc.line(margin + 58, curY - 1, W - margin, curY - 1);
       curY += 5;
 
       const thKyc = ['#', 'Prestataire', 'Spécialité', 'Téléphone', 'Statut'];
       const twKyc = [8, 52, 44, 34, 32];
-      setFill('#f0f9ff'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
-      setStroke('#bae6fd'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
+      setFill('#f6e5d9'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
+      setStroke('#f6e5d9'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-      setTextCol('#0369a1');
+      setTextCol('#8e3c1a');
       txX = margin + 3;
       thKyc.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += twKyc[i]; });
       curY += 9;
 
       const kycRows = (kycList || []).slice(0, 6);
       kycRows.forEach((k, i) => {
-        const rowBg = i % 2 === 0 ? '#ffffff' : '#f0f9ff';
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#f6e5d9';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         let kx = margin + 3;
         const name = ((k.user?.first_name || k.user?.username || '—')).substring(0, 24);
         const statusText = k.statut_verification === 'verifie' ? 'Vérifié' : k.statut_verification === 'rejete' ? 'Rejeté' : k.statut_verification === 'en_cours' ? 'À vérifier' : 'Non soumis';
@@ -522,22 +523,22 @@ export default function AdminDashboard() {
         ];
         vals.forEach((v, j) => {
           if (j === 4) {
-            const sc = k.statut_verification === 'verifie' ? '#065f46' : k.statut_verification === 'rejete' ? '#991b1b' : k.statut_verification === 'en_cours' ? '#b45309' : '#64748b';
+            const sc = k.statut_verification === 'verifie' ? '#1e5434' : k.statut_verification === 'rejete' ? '#861a11' : k.statut_verification === 'en_cours' ? '#774d0f' : '#75695b';
             setTextCol(sc); doc.setFont('helvetica', 'bold');
             doc.text(v, kx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('#221c15');
           } else {
             doc.text(v, kx, curY + 5.5);
           }
           kx += twKyc[j];
         });
-        setStroke('#f1f5f9'); doc.setLineWidth(0.15);
+        setStroke('#f0eadf'); doc.setLineWidth(0.15);
         doc.line(margin, curY + 7.5, margin + contentW, curY + 7.5);
         curY += 7.5;
       });
       if (kycRows.length === 0) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text('Aucun dossier de vérification.', margin + contentW/2, curY + 6, { align: 'center' });
         curY += 12;
       }
@@ -545,29 +546,29 @@ export default function AdminDashboard() {
 
       // ── Table Litiges ──────────────────────────────────────────
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#ef4444');
+      setTextCol('#b42318');
       doc.text('LITIGES & ARBITRAGES', margin, curY);
-      setStroke('#fee2e2'); doc.setLineWidth(0.3);
+      setStroke('#fae3df'); doc.setLineWidth(0.3);
       doc.line(margin + 42, curY - 1, W - margin, curY - 1);
       curY += 5;
 
       const thLit = ['#', 'Rés. #', 'Service', 'Client', 'Artisan', 'Motif'];
       const twLit = [8, 16, 44, 34, 34, 34];
-      setFill('#fef2f2'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
-      setStroke('#fecaca'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
+      setFill('#fae3df'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
+      setStroke('#fae3df'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-      setTextCol('#991b1b');
+      setTextCol('#861a11');
       txX = margin + 3;
       thLit.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += twLit[i]; });
       curY += 9;
 
       const litRows = (litigeList || []).slice(0, 6);
       litRows.forEach((l, i) => {
-        const rowBg = i % 2 === 0 ? '#ffffff' : '#fef2f2';
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#fae3df';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         let lx = margin + 3;
         const vals = [
           String(i+1),
@@ -587,13 +588,13 @@ export default function AdminDashboard() {
           }
           lx += twLit[j];
         });
-        setStroke('#f1f5f9'); doc.setLineWidth(0.15);
+        setStroke('#f0eadf'); doc.setLineWidth(0.15);
         doc.line(margin, curY + 7.5, margin + contentW, curY + 7.5);
         curY += 7.5;
       });
       if (litRows.length === 0) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text('Aucun litige actif.', margin + contentW/2, curY + 6, { align: 'center' });
         curY += 12;
       }
@@ -601,19 +602,19 @@ export default function AdminDashboard() {
 
       // ── Table Retraits ─────────────────────────────────────────
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      setTextCol('#10b981');
+      setTextCol('#2e7a4c');
       doc.text('DEMANDES DE RETRAIT', margin, curY);
-      setStroke('#d1fae5'); doc.setLineWidth(0.3);
+      setStroke('#e2efe5'); doc.setLineWidth(0.3);
       doc.line(margin + 42, curY - 1, W - margin, curY - 1);
       curY += 5;
 
       const th3 = ['#', 'Prestataire', 'Montant', 'Méthode', 'Numéro', 'Statut'];
       const tw3 = [8, 48, 30, 24, 34, 30];
-      setFill('#f0fdf4'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
-      setStroke('#a7f3d0'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
+      setFill('#e2efe5'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'F');
+      setStroke('#e2efe5'); doc.roundedRect(margin, curY, contentW, 8, 1.5, 1.5, 'S');
 
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-      setTextCol('#065f46');
+      setTextCol('#1e5434');
       txX = margin + 3;
       th3.forEach((h, i) => { doc.text(h, txX, curY + 5); txX += tw3[i]; });
       curY += 9;
@@ -625,10 +626,10 @@ export default function AdminDashboard() {
       }).slice(0, 6);
 
       monthRetraits.forEach((r, i) => {
-        const rowBg = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
+        const rowBg = i % 2 === 0 ? '#ffffff' : '#e2efe5';
         setFill(rowBg); doc.rect(margin, curY, contentW, 7.5, 'F');
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#0c2340');
+        setTextCol('#221c15');
         let rx = margin + 3;
         const statusText = r.statut === 'validee' ? 'Validé' : r.statut === 'rejetee' ? 'Rejeté' : 'En attente';
         const vals3 = [
@@ -641,26 +642,26 @@ export default function AdminDashboard() {
         ];
         vals3.forEach((v, j) => {
           if (j === 2) {
-            doc.setFont('helvetica', 'bold'); setTextCol('#0284c7');
+            doc.setFont('helvetica', 'bold'); setTextCol('#b4532a');
             doc.text(v, rx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('#221c15');
           } else if (j === 5) {
-            const sc = r.statut === 'validee' ? '#065f46' : r.statut === 'rejetee' ? '#991b1b' : '#b45309';
+            const sc = r.statut === 'validee' ? '#1e5434' : r.statut === 'rejetee' ? '#861a11' : '#774d0f';
             setTextCol(sc); doc.setFont('helvetica', 'bold');
             doc.text(v, rx, curY + 5.5);
-            doc.setFont('helvetica', 'normal'); setTextCol('#0c2340');
+            doc.setFont('helvetica', 'normal'); setTextCol('#221c15');
           } else {
             doc.text(v, rx, curY + 5.5);
           }
           rx += tw3[j];
         });
-        setStroke('#f1f5f9'); doc.setLineWidth(0.15);
+        setStroke('#f0eadf'); doc.setLineWidth(0.15);
         doc.line(margin, curY + 7.5, margin + contentW, curY + 7.5);
         curY += 7.5;
       });
       if (monthRetraits.length === 0) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text('Aucun retrait pour cette période.', margin + contentW/2, curY + 6, { align: 'center' });
         curY += 12;
       }
@@ -668,21 +669,21 @@ export default function AdminDashboard() {
       // ── Footer ────────────────────────────────────────────────
       [1, 2, 3].forEach(pNum => {
         doc.setPage(pNum);
-        setFill('#f8fafc'); doc.rect(0, H - 12, W, 12, 'F');
-        setStroke('#e2e8f0'); doc.setLineWidth(0.3);
+        setFill('#f7f3ec'); doc.rect(0, H - 12, W, 12, 'F');
+        setStroke('#e4dbcc'); doc.setLineWidth(0.3);
         doc.line(0, H - 12, W, H - 12);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-        setTextCol('#94a3b8');
+        setTextCol('#a2968a');
         doc.text('Service Market Togo — Plateforme de mise en relation', margin, H - 5);
         doc.text(`Rapport ${nomMois} ${annee} — Page ${pNum}/3`, W - margin, H - 5, { align: 'right' });
       });
 
       // ── Numérotation pages ────────────────────────────────────
       doc.save(`rapport_SM_${annee}_${String(mois).padStart(2,'0')}.pdf`);
-      setPdfMsg('Rapport téléchargé !');
+      showMessage('Rapport téléchargé.', 'success');
     } catch(e) {
       console.error(e);
-      setPdfMsg('Erreur lors de la génération du PDF.');
+      showMessage('Erreur lors de la génération du PDF.', 'error');
     } finally {
       setPdfLoading(false);
     }
@@ -743,7 +744,7 @@ export default function AdminDashboard() {
               <a href={getAdminUrl()} target="_blank" rel="noopener noreferrer" className="adash-btn-white">
                 <i className="bi bi-gear-fill"></i> Django Admin
               </a>
-              <Link to="/" className="adash-btn-white" style={{ background:'rgba(255,255,255,.15)', color:'#fff', border:'1px solid rgba(255,255,255,.25)' }}>
+              <Link to="/" className="adash-btn-white" style={{ background:'rgba(255,255,255,.15)', color:'var(--on-inverse)', border:'1px solid rgba(255,255,255,.25)' }}>
                 <i className="bi bi-house"></i> Site
               </Link>
             </div>
@@ -752,9 +753,9 @@ export default function AdminDashboard() {
 
         {error && (
           <div className="adash-section" style={{ marginTop:16, padding: '0 24px' }}>
-            <div style={{ background:'#fee2e2', color:'#991b1b', borderRadius:12, padding:'12px 16px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+            <div style={{ background:'var(--danger-soft)', color:'var(--danger-ink)', borderRadius:'var(--r-md)', padding:'12px 16px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
               <span><i className="bi bi-exclamation-triangle-fill me-2"></i>{error}</span>
-              <button onClick={fetchStats} style={{ background:'#ef4444', color:'#fff', border:'none', borderRadius:8, padding:'6px 14px', fontWeight:700, cursor:'pointer' }}>Réessayer</button>
+              <button onClick={fetchStats} style={{ background:'var(--danger)', color:'var(--on-accent)', border:'none', borderRadius:'var(--r-sm)', padding:'6px 14px', fontWeight:700, cursor:'pointer' }}>Réessayer</button>
             </div>
           </div>
         )}
@@ -771,13 +772,13 @@ export default function AdminDashboard() {
           zIndex:2 
         }}>
           {[
-            { label:'Utilisateurs',   value:stats.total_comptes,      icon:'people-fill',    bg:'#e0f2fe', ic:'#0284c7', trend:'+12%' },
-            { label:'Services actifs',value:stats.total_services,     icon:'briefcase-fill', bg:'#d1fae5', ic:'#10b981', trend:'+8%' },
-            { label:'Réservations',   value:stats.total_reservations, icon:'calendar-check-fill', bg:'#fef3c7', ic:'#d97706', trend:'+24%' },
-            { label:'Prestataires',   value:stats.total_prestataires, icon:'person-badge-fill',   bg:'#ede9fe', ic:'#8b5cf6', trend:'+5%' },
-            { label:'Litiges actifs', value:stats.total_litiges_actifs, icon:'shield-exclamation', bg:'#fee2e2', ic:'#dc2626', trend:'À arbitrer', urgent: true },
-            { label:'KYC en attente', value:stats.total_kyc_en_attente, icon:'patch-exclamation-fill', bg:'#fef3c7', ic:'#d97706', trend:'À valider', urgent: false, to:'/admin/all-kyc' },
-            { label:'Livreurs à vérifier', value:stats.total_livreurs_en_attente, icon:'bicycle', bg:'#dcfce7', ic:'#16a34a', trend:'À valider', urgent: false, to:'/admin/livreurs' },
+            { label:'Utilisateurs',   value:stats.total_comptes,      icon:'people-fill',    bg:'var(--accent-soft)', ic:'var(--accent)', trend:'+12%' },
+            { label:'Services actifs',value:stats.total_services,     icon:'briefcase-fill', bg:'var(--success-soft)', ic:'var(--success)', trend:'+8%' },
+            { label:'Réservations',   value:stats.total_reservations, icon:'calendar-check-fill', bg:'var(--warning-soft)', ic:'var(--warning)', trend:'+24%' },
+            { label:'Prestataires',   value:stats.total_prestataires, icon:'person-badge-fill',   bg:'var(--accent-2-soft)', ic:'var(--accent-2)', trend:'+5%' },
+            { label:'Litiges actifs', value:stats.total_litiges_actifs, icon:'shield-exclamation', bg:'var(--danger-soft)', ic:'var(--danger)', trend:'À arbitrer', urgent: true },
+            { label:'KYC en attente', value:stats.total_kyc_en_attente, icon:'patch-exclamation-fill', bg:'var(--warning-soft)', ic:'var(--warning)', trend:'À valider', urgent: false, to:'/admin/all-kyc' },
+            { label:'Livreurs à vérifier', value:stats.total_livreurs_en_attente, icon:'bicycle', bg:'var(--success-soft)', ic:'var(--success)', trend:'À valider', urgent: false, to:'/admin/livreurs' },
           ].map((s,i) => (
             <Link key={i} to={s.to || '#'} onClick={(e) => { if (!s.to) e.preventDefault(); }} className="adash-stat adash-fade" style={{ textDecoration: 'none', cursor: s.to ? 'pointer' : 'default', 
               display: 'flex', 
@@ -785,14 +786,14 @@ export default function AdminDashboard() {
               alignItems: 'center', 
               gap: '16px',
               padding: '20px',
-              borderRadius: '20px',
-              background: 'var(--bg-secondary, #fff)',
+              borderRadius: 'var(--r-xl)',
+              background: 'var(--bg-secondary, var(--surface))',
               border: s.urgent && (stats.total_litiges_actifs || 0) > 0
-                ? '2px solid #fca5a5'
-                : '1.5px solid var(--border-light, #e0f2fe)',
+                ? '2px solid #b42318'
+                : '1.5px solid var(--border-light, var(--accent-line))',
               boxShadow: s.urgent && (stats.total_litiges_actifs || 0) > 0
-                ? '0 4px 12px rgba(220,38,38,0.12)'
-                : '0 4px 12px rgba(2,132,199,0.05)',
+                ? '0 4px 12px rgba(var(--danger-rgb),0.12)'
+                : '0 4px 12px rgba(var(--accent-rgb),0.05)',
               transition: 'all 0.2s ease',
               animationDelay: `${i * 0.1}s`
             }}>
@@ -800,7 +801,7 @@ export default function AdminDashboard() {
                 background: s.bg, 
                 width: '56px', 
                 height: '56px', 
-                borderRadius: '16px',
+                borderRadius: 'var(--r-lg)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -810,16 +811,16 @@ export default function AdminDashboard() {
               }}>
                 <i className={`bi bi-${s.icon}`} style={{ color:s.ic }}></i>
                 {s.urgent && (stats.total_litiges_actifs || 0) > 0 && (
-                  <span style={{ position: 'absolute', top: -6, right: -6, width: 18, height: 18, background: '#dc2626', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.6rem', fontWeight: 900, color: 'white', border: '2px solid white', boxShadow: '0 2px 6px rgba(220,38,38,0.4)' }}>
+                  <span style={{ position: 'absolute', top: -6, right: -6, width: 18, height: 18, background: 'var(--danger)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.6rem', fontWeight: 900, color: 'var(--on-accent)', border: '2px solid white', boxShadow: 'var(--shadow-md)' }}>
                     {stats.total_litiges_actifs}
                   </span>
                 )}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="adash-stat-val" style={{ fontSize: '1.6rem', fontWeight: 800, color: s.urgent && (stats.total_litiges_actifs || 0) > 0 ? '#dc2626' : 'var(--text-dark, #0c2340)', lineHeight: 1.1 }}><AnimatedNumber value={s.value} /></div>
-                <div className="adash-stat-lbl" style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', fontWeight: 600, marginTop: 4 }}>{s.label}</div>
+                <div className="adash-stat-val" style={{ fontSize: '1.6rem', fontWeight: 800, color: s.urgent && (stats.total_litiges_actifs || 0) > 0 ? 'var(--danger)' : 'var(--text-dark, var(--ink))', lineHeight: 1.1 }}><AnimatedNumber value={s.value} /></div>
+                <div className="adash-stat-lbl" style={{ fontSize: '0.85rem', color: 'var(--text-muted, var(--ink-3))', fontWeight: 600, marginTop: 4 }}>{s.label}</div>
                 {s.value > 0 && (
-                  <div style={{ fontSize: '0.72rem', color: s.urgent ? '#dc2626' : '#d97706', fontWeight: 700, marginTop: 3 }}>{s.trend}</div>
+                  <div style={{ fontSize: '0.72rem', color: s.urgent ? 'var(--danger)' : 'var(--warning)', fontWeight: 700, marginTop: 3 }}>{s.trend}</div>
                 )}
               </div>
             </Link>
@@ -849,22 +850,22 @@ export default function AdminDashboard() {
             {/* Area chart revenus */}
             <div className="adash-chart-card">
               <div className="adash-chart-header">
-                <i className="bi bi-graph-up" style={{ color:'#0284c7' }}></i>
+                <i className="bi bi-graph-up" style={{ color:'var(--accent)' }}></i>
                 Évolution revenus (6 mois)
               </div>
               <ResponsiveContainer width="100%" height={260}>
                 <AreaChart data={revenueData} margin={{ top:10, right:20, left:0, bottom:0 }}>
                   <defs>
                     <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor="#0284c7" stopOpacity={0.15}/>
-                      <stop offset="95%" stopColor="#0284c7" stopOpacity={0}/>
+                      <stop offset="5%"  stopColor="var(--accent)" stopOpacity={0.15}/>
+                      <stop offset="95%" stopColor="var(--accent)" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9"/>
-                  <XAxis dataKey="month" fontSize={11} tick={{ fill:'#94a3b8' }} axisLine={false} tickLine={false}/>
-                  <YAxis fontSize={11} tick={{ fill:'#94a3b8' }} axisLine={false} tickLine={false}/>
-                  <Tooltip formatter={v => [`${Number(v).toLocaleString()} FCFA`,'Revenus']} contentStyle={{ borderRadius:10, border:'1px solid #e0f2fe', fontSize:'.82rem' }}/>
-                  <Area type="monotone" dataKey="revenue" stroke="#0284c7" strokeWidth={2.5} fill="url(#revGrad)" dot={{ fill:'#0284c7', r:3 }} activeDot={{ r:6 }}/>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)"/>
+                  <XAxis dataKey="month" fontSize={11} tick={{ fill:'var(--line-strong)' }} axisLine={false} tickLine={false}/>
+                  <YAxis fontSize={11} tick={{ fill:'var(--line-strong)' }} axisLine={false} tickLine={false}/>
+                  <Tooltip formatter={v => [`${Number(v).toLocaleString()} FCFA`,'Revenus']} contentStyle={{ borderRadius:'var(--r-md)', border:'1px solid var(--accent-line)', fontSize:'.82rem' }}/>
+                  <Area type="monotone" dataKey="revenue" stroke="var(--accent)" strokeWidth={2.5} fill="url(#revGrad)" dot={{ fill:'var(--accent)', r:3 }} activeDot={{ r:6 }}/>
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -872,7 +873,7 @@ export default function AdminDashboard() {
             {/* Pie top services */}
             <div className="adash-chart-card">
               <div className="adash-chart-header">
-                <i className="bi bi-pie-chart-fill" style={{ color:'#f59e0b' }}></i>
+                <i className="bi bi-pie-chart-fill" style={{ color:'var(--warning)' }}></i>
                 Top services
               </div>
               {pieData.length > 0 ? (
@@ -882,11 +883,11 @@ export default function AdminDashboard() {
                       label={({ percent }) => `${(percent*100).toFixed(0)}%`} labelLine={false}>
                       {pieData.map((e,i) => <Cell key={i} fill={e.fill}/>)}
                     </Pie>
-                    <Tooltip formatter={v => [`${Number(v).toLocaleString()} FCFA`]} contentStyle={{ borderRadius:10, fontSize:'.82rem' }}/>
+                    <Tooltip formatter={v => [`${Number(v).toLocaleString()} FCFA`]} contentStyle={{ borderRadius:'var(--r-md)', fontSize:'.82rem' }}/>
                   </PieChart>
                 </ResponsiveContainer>
               ) : (
-                <div style={{ padding:40, textAlign:'center', color:'#94a3b8' }}>
+                <div style={{ padding:40, textAlign:'center', color:'var(--ink-3)' }}>
                   <i className="bi bi-pie-chart" style={{ fontSize:'2.5rem', display:'block', marginBottom:8 }}></i>
                   Pas encore de données
                 </div>
@@ -897,15 +898,15 @@ export default function AdminDashboard() {
           {/* Bar chart global */}
           <div className="adash-chart-card" style={{ marginTop:16 }}>
             <div className="adash-chart-header">
-              <i className="bi bi-bar-chart-fill" style={{ color:'#10b981' }}></i>
+              <i className="bi bi-bar-chart-fill" style={{ color:'var(--success)' }}></i>
               Vue globale de la plateforme
             </div>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={barData} margin={{ top:10, right:20, left:0, bottom:0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9"/>
-                <XAxis dataKey="name" fontSize={11} tick={{ fill:'#94a3b8' }} axisLine={false} tickLine={false}/>
-                <YAxis fontSize={11} tick={{ fill:'#94a3b8' }} axisLine={false} tickLine={false}/>
-                <Tooltip contentStyle={{ borderRadius:10, border:'1px solid #e0f2fe', fontSize:'.82rem' }}/>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)"/>
+                <XAxis dataKey="name" fontSize={11} tick={{ fill:'var(--line-strong)' }} axisLine={false} tickLine={false}/>
+                <YAxis fontSize={11} tick={{ fill:'var(--line-strong)' }} axisLine={false} tickLine={false}/>
+                <Tooltip contentStyle={{ borderRadius:'var(--r-md)', border:'1px solid var(--accent-line)', fontSize:'.82rem' }}/>
                 <Bar dataKey="value" radius={[6,6,0,0]}>
                   {barData.map((e,i) => <Cell key={i} fill={COLORS[i % COLORS.length]}/>)}
                 </Bar>
@@ -936,7 +937,6 @@ export default function AdminDashboard() {
                     : <><i className="bi bi-download"></i> Télécharger PDF</>
                   }
                 </button>
-                {pdfMsg && <span style={{ fontSize:'.8rem', fontWeight:600, opacity:.9 }}>{pdfMsg}</span>}
               </div>
             </div>
           </div>
@@ -951,7 +951,7 @@ export default function AdminDashboard() {
             {/* Derniers comptes */}
             <div className="adash-table-card">
               <div className="adash-table-head">
-                <i className="bi bi-person-plus" style={{ color:'#0284c7' }}></i>
+                <i className="bi bi-person-plus" style={{ color:'var(--accent)' }}></i>
                 Inscriptions récentes
               </div>
               <div style={{ overflowX:'auto' }}>
@@ -962,25 +962,25 @@ export default function AdminDashboard() {
                       <tr key={c.id}>
                         <td>
                           <div style={{ fontWeight:700 }}>{(`${c.first_name||''} ${c.last_name||''}`).trim() || c.username}</div>
-                          <div style={{ fontSize:'.72rem', color:'#94a3b8' }}>@{c.username}</div>
+                          <div style={{ fontSize:'.72rem', color:'var(--ink-3)' }}>@{c.username}</div>
                         </td>
                         <td>
                           <span style={{
-                            background: c.type_compte==='prestataire' ? '#d1fae5' : '#e0f2fe',
-                            color: c.type_compte==='prestataire' ? '#065f46' : '#0369a1',
+                            background: c.type_compte==='prestataire' ? 'var(--success-soft)' : 'var(--accent-soft)',
+                            color: c.type_compte==='prestataire' ? 'var(--success-ink)' : 'var(--accent-strong)',
                             borderRadius:50, padding:'3px 10px', fontSize:'.72rem', fontWeight:700
                           }}>
                             {c.type_compte || 'client'}
                           </span>
                         </td>
                         <td>
-                          <i className={`bi bi-circle-fill`} style={{ fontSize:'.5rem', color: c.is_active ? '#22c55e' : '#ef4444', marginRight:5 }}></i>
+                          <i className={`bi bi-circle-fill`} style={{ fontSize:'.5rem', color: c.is_active ? 'var(--success)' : 'var(--danger)', marginRight:5 }}></i>
                           <span style={{ fontSize:'.8rem' }}>{c.is_active ? 'Actif' : 'Bloqué'}</span>
                         </td>
                       </tr>
                     ))}
                     {(!stats.comptes || stats.comptes.length === 0) && (
-                      <tr><td colSpan={3} style={{ textAlign:'center', color:'#94a3b8', padding:24 }}>Aucune donnée</td></tr>
+                      <tr><td colSpan={3} style={{ textAlign:'center', color:'var(--ink-3)', padding:24 }}>Aucune donnée</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -990,7 +990,7 @@ export default function AdminDashboard() {
             {/* Derniers services */}
             <div className="adash-table-card">
               <div className="adash-table-head">
-                <i className="bi bi-stars" style={{ color:'#f59e0b' }}></i>
+                <i className="bi bi-stars" style={{ color:'var(--warning)' }}></i>
                 Derniers services publiés
               </div>
               <div style={{ overflowX:'auto' }}>
@@ -1000,14 +1000,14 @@ export default function AdminDashboard() {
                     {(stats.services || []).slice(0,6).map(s => (
                       <tr key={s.id}>
                         <td style={{ fontWeight:700 }}>{s.nom}</td>
-                        <td style={{ color:'#0284c7', fontWeight:700 }}>{Number(s.prix).toLocaleString()} F</td>
+                        <td style={{ color:'var(--accent)', fontWeight:700 }}>{Number(s.prix).toLocaleString()} F</td>
                         <td style={{ fontSize:'.8rem', color: 'var(--text-muted)' }}>
                           {(`${s.prestataire?.user?.first_name||''} ${s.prestataire?.user?.last_name||''}`).trim() || s.prestataire?.user?.username || '—'}
                         </td>
                       </tr>
                     ))}
                     {(!stats.services || stats.services.length === 0) && (
-                      <tr><td colSpan={3} style={{ textAlign:'center', color:'#94a3b8', padding:24 }}>Aucun service</td></tr>
+                      <tr><td colSpan={3} style={{ textAlign:'center', color:'var(--ink-3)', padding:24 }}>Aucun service</td></tr>
                     )}
                   </tbody>
                 </table>

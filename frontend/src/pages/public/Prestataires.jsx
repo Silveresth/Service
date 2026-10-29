@@ -7,7 +7,7 @@ import api from '../../api/axios';
 
 function SkeletonCard() {
   return (
-    <div className="pr2-card-skeleton" style={{ background: 'var(--bg-secondary)', borderRadius: 24, border: '1px solid var(--border-light)', overflow: 'hidden' }}>
+    <div className="pr2-card-skeleton" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--r-xl)', border: '1px solid var(--border-light)', overflow: 'hidden' }}>
       <div className="pr2-skeleton" style={{ height: 72 }} />
       <div style={{ padding: '0 20px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: -28 }}>
         <div className="pr2-skeleton" style={{ width: 72, height: 72, borderRadius: '50%', border: '4px solid white' }} />
@@ -15,7 +15,7 @@ function SkeletonCard() {
         <div className="pr2-skeleton" style={{ width: 80, height: 12 }} />
         <div className="pr2-skeleton" style={{ width: '100%', height: 10 }} />
         <div className="pr2-skeleton" style={{ width: '80%', height: 10 }} />
-        <div className="pr2-skeleton" style={{ width: '100%', height: 40, borderRadius: 14, marginTop: 8 }} />
+        <div className="pr2-skeleton" style={{ width: '100%', height: 40, borderRadius: 'var(--r-lg)', marginTop: 8 }} />
       </div>
     </div>
   );
@@ -50,9 +50,9 @@ export default function Prestataires() {
 
   const getBadge = (p) => {
     const n = p.services_count || 0;
-    if (n >= 10) return { label: 'Platine', color: '#6366f1', bg: 'rgba(99,102,241,0.15)', icon: 'bi-gem' };
-    if (n >= 5)  return { label: 'Or',      color: '#d97706', bg: 'rgba(217,119,6,0.15)',  icon: 'bi-trophy-fill' };
-    return              { label: 'Bronze',  color: '#b45309', bg: 'rgba(180,83,9,0.22)',   icon: 'bi-award-fill' };
+    if (n >= 10) return { label: 'Platine', color: 'var(--accent-2)', bg: 'rgba(var(--accent-2-rgb),0.15)', icon: 'bi-gem' };
+    if (n >= 5)  return { label: 'Or',      color: 'var(--warning)', bg: 'rgba(var(--warning-rgb),0.15)',  icon: 'bi-trophy-fill' };
+    return              { label: 'Bronze',  color: 'var(--warning-ink)', bg: 'rgba(var(--warning-rgb),0.22)',   icon: 'bi-award-fill' };
   };
 
   const getNom = (p) =>
@@ -130,7 +130,7 @@ export default function Prestataires() {
               <p className="pr2-results-count">
                 <strong>{filtres.length}</strong> prestataire{filtres.length !== 1 ? 's' : ''} trouvé{filtres.length !== 1 ? 's' : ''}
                 {(search || specialiteFiltre !== 'all') && (
-                  <span style={{ marginLeft: 8, color: '#0284c7', cursor: 'pointer', fontWeight: 700 }}
+                  <span style={{ marginLeft: 8, color: 'var(--accent)', cursor: 'pointer', fontWeight: 700 }}
                     onClick={() => { setSearch(''); setSpecialiteFiltre('all'); }}>
                     — Effacer les filtres
                   </span>
@@ -146,10 +146,10 @@ export default function Prestataires() {
               : filtres.length === 0
                 ? (
                   <div className="pr2-empty">
-                    <div style={{ width: 72, height: 72, borderRadius: 20, background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: '2rem', color: '#0284c7' }}>
+                    <div style={{ width: 72, height: 72, borderRadius: 'var(--r-xl)', background: 'var(--accent-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: '2rem', color: 'var(--accent)' }}>
                       <i className="bi bi-people" />
                     </div>
-                    <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.3rem', marginBottom: 8 }}>
+                    <h5 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.3rem', marginBottom: 8 }}>
                       Aucun prestataire trouvé
                     </h5>
                     <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: 20 }}>
@@ -158,7 +158,7 @@ export default function Prestataires() {
                     {(search || specialiteFiltre !== 'all') && (
                       <button
                         onClick={() => { setSearch(''); setSpecialiteFiltre('all'); }}
-                        style={{ padding: '11px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', border: 'none', borderRadius: 14, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}
+                        style={{ padding: '11px 24px', background: 'var(--accent)', color: 'var(--on-inverse)', border: 'none', borderRadius: 'var(--r-lg)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}
                       >
                         Réinitialiser les filtres
                       </button>
@@ -179,7 +179,7 @@ export default function Prestataires() {
                       <div className="pr2-card-banner">
                         <span
                           className="pr2-badge-level"
-                          style={{ color: badge.color, background: badge.bg, border: `1px solid ${badge.color}40` }}
+                          style={{ color: badge.color, background: badge.bg, border: `1px solid color-mix(in srgb, ${badge.color} 25%, transparent)` }}
                         >
                           <i className={`bi ${badge.icon}`} /> {badge.label}
                         </span>
@@ -193,8 +193,8 @@ export default function Prestataires() {
                             : nom[0].toUpperCase()
                           }
                           <span className="pr2-online-dot" style={{
-                            background: p.statut_activite === 'occupe' ? '#f59e0b' : p.statut_activite === 'hors_ligne' ? '#94a3b8' : '#22c55e',
-                            boxShadow: p.statut_activite === 'occupe' ? '0 0 0 2px white, 0 0 8px #f59e0b' : p.statut_activite === 'hors_ligne' ? '0 0 0 2px white' : '0 0 0 2px white, 0 0 8px #22c55e'
+                            background: p.statut_activite === 'occupe' ? 'var(--warning)' : p.statut_activite === 'hors_ligne' ? 'var(--line-strong)' : 'var(--success)',
+                            boxShadow: p.statut_activite === 'occupe' ? '0 0 0 2px white, 0 0 8px var(--warning)' : p.statut_activite === 'hors_ligne' ? '0 0 0 2px white' : '0 0 0 2px white, 0 0 8px var(--success)'
                           }} title={p.statut_activite === 'occupe' ? 'Occupé' : p.statut_activite === 'hors_ligne' ? 'Hors ligne' : 'Disponible immédiatement'} />
                         </div>
                       </div>
@@ -204,17 +204,17 @@ export default function Prestataires() {
                         <h4 className="pr2-name" style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
                           {nom}
                           {p.type_abonnement === 'pro' && (
-                            <i className="bi bi-patch-check-fill" style={{ color: '#22c55e', fontSize: '0.98rem' }} title="Prestataire PRO" />
+                            <i className="bi bi-patch-check-fill" style={{ color: 'var(--success)', fontSize: '0.98rem' }} title="Prestataire PRO" />
                           )}
                           {p.type_abonnement === 'entreprise' && (
-                            <i className="bi bi-building-check" style={{ color: '#fbbf24', fontSize: '0.98rem' }} title="Prestataire ENTREPRISE" />
+                            <i className="bi bi-building-check" style={{ color: 'var(--warning)', fontSize: '0.98rem' }} title="Prestataire ENTREPRISE" />
                           )}
                         </h4>
                         <span className="pr2-handle">@{p.user?.username || 'artisan'}</span>
 
                         {p.statut_verification === 'verifie' && (
                           <span className="pr2-verified">
-                            <i className="bi bi-shield-check-fill" style={{ color: '#10b981' }} />
+                            <i className="bi bi-shield-check-fill" style={{ color: 'var(--success)' }} />
                             Identité vérifiée
                           </span>
                         )}
@@ -229,21 +229,21 @@ export default function Prestataires() {
                           {p.bio || "Aucune description de profil pour le moment. Contactez cet artisan pour discuter de vos besoins."}
                         </p>
 
-                        <div className="pr2-stats" style={{ display: 'flex', width: '100%', background: 'var(--bg-tertiary)', borderRadius: '16px', padding: '8px 0', marginBottom: '16px' }}>
+                        <div className="pr2-stats" style={{ display: 'flex', width: '100%', background: 'var(--bg-tertiary)', borderRadius: 'var(--r-lg)', padding: '8px 0', marginBottom: '16px' }}>
                           <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0' }}>
-                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>{p.services_count || 0}</span>
-                            <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Services</span>
+                            <span className="pr2-stat-val" style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>{p.services_count || 0}</span>
+                            <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Services</span>
                           </div>
-                          <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0', borderLeft: '1.5px solid #e2e8f0', borderRight: '1.5px solid #e2e8f0' }}>
-                            <span className="pr2-stat-val" style={{ display: 'flex', alignItems: 'center', gap: 3, fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>
-                              <i className="bi bi-star-fill" style={{ color: '#f59e0b', fontSize: '0.8rem' }} />
+                          <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0', borderLeft: '1.5px solid var(--line)', borderRight: '1.5px solid var(--line)' }}>
+                            <span className="pr2-stat-val" style={{ display: 'flex', alignItems: 'center', gap: 3, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>
+                              <i className="bi bi-star-fill" style={{ color: 'var(--warning)', fontSize: '0.8rem' }} />
                               {p.note_moyenne ? p.note_moyenne.toFixed(1) : '—'}
                             </span>
-                            <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Note</span>
+                            <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>Note</span>
                           </div>
                           <div className="pr2-stat" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 0' }}>
-                            <span className="pr2-stat-val" style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>{p.reservations_count || 0}</span>
-                            <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>RDV</span>
+                            <span className="pr2-stat-val" style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-dark)' }}>{p.reservations_count || 0}</span>
+                            <span className="pr2-stat-lbl" style={{ fontSize: '0.65rem', color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginTop: '2px' }}>RDV</span>
                           </div>
                         </div>
                       </div>

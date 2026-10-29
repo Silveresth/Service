@@ -30,7 +30,7 @@ services:
       # de préférence le « Session pooler » ou « Transaction pooler » (port 6543)
       - key: DATABASE_URL
         sync: false
-      # URL du frontend pour les liens dans les emails (reset password, etc.)
+      # Adresse du site web (ajoutée aux origines CORS et CSRF autorisées)
       - key: FRONTEND_URL
         value: "https://apk-back.onrender.com"
       # Compte administrateur initial (créé uniquement s'il n'existe pas)

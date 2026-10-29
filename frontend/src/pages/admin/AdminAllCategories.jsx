@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import ConfirmModal from '../../components/ConfirmModal';
 
 const ICONE_SUGGESTIONS = [
@@ -10,6 +11,7 @@ const ICONE_SUGGESTIONS = [
 ];
 
 export default function AdminAllCategories() {
+  const { showMessage } = useNotification();
   const [categories, setCategories]   = useState([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState(null);
@@ -52,7 +54,7 @@ export default function AdminAllCategories() {
       setCategories(prev => prev.filter(c => c.id !== deleteModal.id));
       setDeleteModal(null);
     } catch (err) {
-      alert(err.response?.data?.detail || 'Erreur lors de la suppression');
+      showMessage(err.response?.data?.detail || 'Erreur lors de la suppression', 'error');
     }
   };
 
@@ -115,7 +117,7 @@ export default function AdminAllCategories() {
 
                 <div>
                   <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: '0.88rem' }}>
-                    Nom <span style={{ color: '#ef4444' }}>*</span>
+                    Nom <span style={{ color: 'var(--danger)' }}>*</span>
                   </label>
                   <input
                     type="text"
@@ -123,13 +125,13 @@ export default function AdminAllCategories() {
                     placeholder="Ex: Plomberie, Électricité…"
                     value={form.nom}
                     onChange={e => setForm(f => ({ ...f, nom: e.target.value }))}
-                    style={{ borderRadius: 10, border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
+                    style={{ borderRadius: 'var(--r-md)', border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
                   />
                 </div>
 
                 <div>
                   <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: '0.88rem' }}>
-                    Icône Bootstrap <span style={{ color: '#ef4444' }}>*</span>
+                    Icône Bootstrap <span style={{ color: 'var(--danger)' }}>*</span>
                   </label>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input
@@ -138,7 +140,7 @@ export default function AdminAllCategories() {
                       placeholder="Ex: bi-tools"
                       value={form.icone}
                       onChange={e => setForm(f => ({ ...f, icone: e.target.value }))}
-                      style={{ borderRadius: 10, border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
+                      style={{ borderRadius: 'var(--r-md)', border: '1.5px solid var(--border-light)', padding: '10px 14px' }}
                     />
                     {form.icone && (
                       <i className={`bi ${form.icone}`} style={{ fontSize: '1.4rem', color: 'var(--primary-color)', flexShrink: 0 }}></i>
@@ -160,14 +162,14 @@ export default function AdminAllCategories() {
                       onClick={() => setForm(f => ({ ...f, icone: ic }))}
                       title={ic}
                       style={{
-                        width: 40, height: 40, borderRadius: 8, border: '1.5px solid',
-                        borderColor: form.icone === ic ? 'var(--primary-color)' : '#e2e8f0',
-                        background: form.icone === ic ? '#e0f2fe' : 'white',
+                        width: 40, height: 40, borderRadius: 'var(--r-sm)', border: '1.5px solid',
+                        borderColor: form.icone === ic ? 'var(--primary-color)' : 'var(--on-inverse-2)',
+                        background: form.icone === ic ? 'var(--accent-soft)' : 'var(--on-accent)',
                         cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                         transition: 'all 0.15s',
                       }}
                     >
-                      <i className={`bi ${ic}`} style={{ fontSize: '1.1rem', color: form.icone === ic ? 'var(--primary-color)' : '#64748b' }}></i>
+                      <i className={`bi ${ic}`} style={{ fontSize: '1.1rem', color: form.icone === ic ? 'var(--primary-color)' : 'var(--ink-3)' }}></i>
                     </button>
                   ))}
                 </div>
@@ -233,15 +235,15 @@ export default function AdminAllCategories() {
                         <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>#{c.id}</td>
                         <td>
                           <div style={{
-                            width: 38, height: 38, borderRadius: 10,
-                            background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            width: 38, height: 38, borderRadius: 'var(--r-md)',
+                            background: 'var(--accent-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                           }}>
                             <i className={`bi ${c.icone}`} style={{ fontSize: '1.1rem', color: 'var(--primary-color)' }}></i>
                           </div>
                         </td>
                         <td><strong>{c.nom}</strong></td>
                         <td>
-                          <code style={{ background: 'var(--bg-tertiary)', padding: '2px 8px', borderRadius: 6, fontSize: '0.8rem' }}>
+                          <code style={{ background: 'var(--bg-tertiary)', padding: '2px 8px', borderRadius: 'var(--r-sm)', fontSize: '0.8rem' }}>
                             {c.icone}
                           </code>
                         </td>

@@ -8,14 +8,14 @@ function AuthLoader() {
     <div style={{
       position: 'fixed', inset: 0,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'var(--bg-primary, #f0f8ff)',
+      background: 'var(--bg-primary, var(--accent-soft))',
       zIndex: 9999
     }}>
       <style>{`@keyframes _pr_spin{to{transform:rotate(360deg)}}`}</style>
       <div style={{
         width: 44, height: 44, borderRadius: '50%',
-        border: '4px solid #e0f2fe',
-        borderTopColor: '#0284c7',
+        border: '4px solid var(--accent-line)',
+        borderTopColor: 'var(--accent)',
         animation: '_pr_spin .8s linear infinite'
       }} />
     </div>

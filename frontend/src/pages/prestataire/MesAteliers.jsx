@@ -1,14 +1,14 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import GoogleMapAteliers from '../../components/GoogleMapAteliers';
 
 const STYLE = `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
 
 .ma-container {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  background: #f8fafc;
+  font-family: var(--font-body);
+  background: var(--surface-2);
   min-height: 100vh;
   padding: 40px 0 80px;
 }
@@ -27,10 +27,10 @@ const STYLE = `
 }
 
 .ma-title-box h2 {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 2.2rem;
-  color: #0c2340;
+  color: var(--ink);
   margin: 0;
   display: flex;
   align-items: center;
@@ -38,7 +38,7 @@ const STYLE = `
 }
 
 .ma-title-box p {
-  color: #64748b;
+  color: var(--ink-3);
   margin: 6px 0 0;
   font-size: 0.95rem;
 }
@@ -48,20 +48,20 @@ const STYLE = `
   align-items: center;
   gap: 8px;
   padding: 12px 24px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: white;
+  border-radius: var(--r-lg);
+  background: var(--accent);
+  color: var(--on-inverse);
   font-weight: 700;
   font-size: 0.92rem;
   text-decoration: none;
-  box-shadow: 0 10px 20px rgba(2, 132, 199, 0.2);
+  box-shadow: var(--shadow-md);
   transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .ma-btn-add:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(2, 132, 199, 0.3);
-  color: white;
+  box-shadow: var(--shadow-md);
+  color: var(--on-inverse);
 }
 
 /* KPI CARD ROW */
@@ -73,14 +73,14 @@ const STYLE = `
 }
 
 .ma-kpi-card {
-  background: white;
-  border-radius: 20px;
-  border: 1.5px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1.5px solid var(--line);
   padding: 22px;
   display: flex;
   align-items: center;
   gap: 18px;
-  box-shadow: 0 4px 12px rgba(12, 35, 64, 0.02);
+  box-shadow: 0 4px 12px rgba(var(--shade-rgb), 0.02);
   transition: transform 0.2s;
 }
 
@@ -91,7 +91,7 @@ const STYLE = `
 .ma-kpi-icon {
   width: 52px;
   height: 52px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -100,15 +100,15 @@ const STYLE = `
 }
 
 .ma-kpi-val {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.8rem;
-  color: #0c2340;
+  color: var(--ink);
   line-height: 1.1;
 }
 
 .ma-kpi-lbl {
-  color: #64748b;
+  color: var(--ink-3);
   font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -118,9 +118,9 @@ const STYLE = `
 
 /* SEARCH ROW */
 .ma-search-row {
-  background: white;
-  border-radius: 18px;
-  border: 1.5px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--line);
   padding: 16px;
   margin-bottom: 24px;
   display: flex;
@@ -140,44 +140,44 @@ const STYLE = `
   left: 16px;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--ink-3);
   font-size: 1.05rem;
 }
 
 .ma-search-input {
   width: 100%;
   padding: 11px 16px 11px 44px;
-  border-radius: 12px;
-  border: 1.5px solid #e2e8f0;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line);
   outline: none;
   font-family: inherit;
   font-size: 0.9rem;
-  background: #f8fafc;
+  background: var(--surface-2);
   transition: all 0.2s;
 }
 
 .ma-search-input:focus {
-  border-color: #0284c7;
-  background: white;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.1);
 }
 
 .ma-filter-select {
   padding: 11px 16px;
-  border-radius: 12px;
-  border: 1.5px solid #e2e8f0;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line);
   outline: none;
   font-family: inherit;
   font-size: 0.88rem;
-  background: #f8fafc;
+  background: var(--surface-2);
   font-weight: 600;
-  color: #475569;
+  color: var(--ink-2);
   cursor: pointer;
   min-width: 160px;
 }
 
 .ma-filter-select:focus {
-  border-color: #0284c7;
+  border-color: var(--accent);
 }
 
 /* CARDS GRID */
@@ -189,9 +189,9 @@ const STYLE = `
 }
 
 .ma-card {
-  background: white;
-  border-radius: 22px;
-  border: 1.5px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1.5px solid var(--line);
   padding: 24px;
   position: relative;
   display: flex;
@@ -201,9 +201,9 @@ const STYLE = `
 }
 
 .ma-card:hover {
-  border-color: #0284c7;
+  border-color: var(--accent);
   transform: translateY(-4px);
-  box-shadow: 0 12px 28px rgba(2, 132, 199, 0.06);
+  box-shadow: var(--shadow-md);
 }
 
 .ma-card-header {
@@ -217,7 +217,7 @@ const STYLE = `
 .ma-card-icon {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -226,10 +226,10 @@ const STYLE = `
 }
 
 .ma-card-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.15rem;
-  color: #0c2340;
+  color: var(--ink);
   margin: 0;
   line-height: 1.3;
 }
@@ -239,7 +239,7 @@ const STYLE = `
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  border-radius: 30px;
+  border-radius: var(--r-xl);
   font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -253,7 +253,7 @@ const STYLE = `
 }
 
 .ma-card-desc {
-  color: #64748b;
+  color: var(--ink-3);
   font-size: 0.84rem;
   line-height: 1.6;
   margin: 0 0 18px;
@@ -261,7 +261,7 @@ const STYLE = `
 }
 
 .ma-card-details {
-  border-top: 1.5px solid #f1f5f9;
+  border-top: 1.5px solid var(--line);
   padding-top: 16px;
   margin-bottom: 20px;
   display: flex;
@@ -274,11 +274,11 @@ const STYLE = `
   align-items: center;
   gap: 10px;
   font-size: 0.82rem;
-  color: #475569;
+  color: var(--ink-2);
 }
 
 .ma-detail-item i {
-  color: #0284c7;
+  color: var(--accent);
   font-size: 0.95rem;
 }
 
@@ -290,7 +290,7 @@ const STYLE = `
 }
 
 .ma-detail-link:hover {
-  color: #0284c7;
+  color: var(--accent);
   text-decoration: underline;
 }
 
@@ -307,49 +307,49 @@ const STYLE = `
   justify-content: center;
   gap: 6px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   font-weight: 700;
   font-size: 0.8rem;
   text-decoration: none;
-  border: 1.5px solid #e2e8f0;
-  background: white;
-  color: #475569;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .ma-btn-action:hover {
-  border-color: #0284c7;
-  color: #0284c7;
-  background: #f0f9ff;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .ma-btn-action-delete {
-  border-color: #fca5a5;
-  color: #dc2626;
+  border-color: var(--danger);
+  color: var(--danger);
   background: #fff5f5;
 }
 
 .ma-btn-action-delete:hover {
-  background: #fee2e2;
-  border-color: #ef4444;
-  color: #b91c1c;
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger-ink);
 }
 
 /* MAP PREVIEW CARD */
 .ma-map-card {
-  background: white;
-  border-radius: 24px;
-  border: 1.5px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1.5px solid var(--line);
   padding: 24px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
 }
 
 .ma-map-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.25rem;
-  color: #0c2340;
+  color: var(--ink);
   margin: 0 0 16px;
   display: flex;
   align-items: center;
@@ -360,17 +360,17 @@ const STYLE = `
 .ma-empty {
   text-align: center;
   padding: 60px 24px;
-  background: white;
-  border-radius: 24px;
-  border: 2px dashed #cbd5e1;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 2px dashed var(--line-strong);
 }
 
 .ma-empty-icon {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #f0f9ff;
-  color: #0284c7;
+  background: var(--accent-soft);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -379,15 +379,15 @@ const STYLE = `
 }
 
 .ma-empty h4 {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.3rem;
-  color: #0c2340;
+  color: var(--ink);
   margin: 0 0 8px;
 }
 
 .ma-empty p {
-  color: #64748b;
+  color: var(--ink-3);
   max-width: 380px;
   margin: 0 auto 24px;
   font-size: 0.9rem;
@@ -398,7 +398,7 @@ const STYLE = `
 .ma-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(12, 35, 64, 0.4);
+  background: rgba(var(--shade-rgb), 0.4);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   z-index: 999;
@@ -410,11 +410,11 @@ const STYLE = `
 }
 
 .ma-modal-box {
-  background: white;
-  border-radius: 24px;
+  background: var(--surface);
+  border-radius: var(--r-xl);
   width: 100%;
   max-width: 480px;
-  box-shadow: 0 25px 50px -12px rgba(12, 35, 64, 0.25);
+  box-shadow: 0 25px 50px -12px rgba(var(--shade-rgb), 0.25);
   border: 1px solid rgba(255,255,255,0.8);
   overflow: hidden;
   animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -422,22 +422,22 @@ const STYLE = `
 
 .ma-modal-header {
   padding: 20px 24px;
-  border-bottom: 1.5px solid #f1f5f9;
+  border-bottom: 1.5px solid var(--line);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
 .ma-modal-header h5 {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.15rem;
-  color: #0c2340;
+  color: var(--ink);
   margin: 0;
 }
 
 .ma-modal-close {
-  background: #f1f5f9;
+  background: var(--surface-2);
   border: none;
   border-radius: 50%;
   width: 32px;
@@ -446,14 +446,14 @@ const STYLE = `
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #64748b;
+  color: var(--ink-3);
   font-size: 1.1rem;
   transition: all 0.15s;
 }
 
 .ma-modal-close:hover {
-  background: #e2e8f0;
-  color: #0c2340;
+  background: var(--surface-3);
+  color: var(--ink);
 }
 
 .ma-modal-body {
@@ -462,17 +462,17 @@ const STYLE = `
 
 .ma-modal-body p {
   margin: 0 0 16px;
-  color: #475569;
+  color: var(--ink-2);
   font-size: 0.92rem;
   line-height: 1.6;
 }
 
 .ma-modal-alert {
   padding: 12px 16px;
-  border-radius: 12px;
-  background: #fffbeb;
-  border: 1.5px solid #fef3c7;
-  color: #b45309;
+  border-radius: var(--r-md);
+  background: var(--warning-soft);
+  border: 1.5px solid rgba(var(--warning-rgb), .3);
+  color: var(--warning-ink);
   font-size: 0.8rem;
   font-weight: 700;
   display: flex;
@@ -482,8 +482,8 @@ const STYLE = `
 
 .ma-modal-footer {
   padding: 16px 24px;
-  background: #f8fafc;
-  border-top: 1.5px solid #f1f5f9;
+  background: var(--surface-2);
+  border-top: 1.5px solid var(--line);
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -491,10 +491,10 @@ const STYLE = `
 
 .ma-btn-modal-cancel {
   padding: 10px 18px;
-  border-radius: 10px;
-  border: 1.5px solid #cbd5e1;
-  background: white;
-  color: #475569;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-2);
   font-weight: 700;
   font-size: 0.84rem;
   cursor: pointer;
@@ -502,26 +502,26 @@ const STYLE = `
 }
 
 .ma-btn-modal-cancel:hover {
-  background: #f1f5f9;
-  color: #0c2340;
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .ma-btn-modal-delete {
   padding: 10px 18px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: none;
-  background: #dc2626;
-  color: white;
+  background: var(--danger);
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 0.84rem;
   cursor: pointer;
   transition: all 0.15s;
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
+  box-shadow: var(--shadow-md);
 }
 
 .ma-btn-modal-delete:hover {
-  background: #b91c1c;
-  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.3);
+  background: var(--danger);
+  box-shadow: var(--shadow-md);
 }
 
 @keyframes fadeIn {
@@ -532,25 +532,6 @@ const STYLE = `
 @keyframes slideUp {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
-}
-
-/* Toast message */
-.ma-toast {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  background: #0c2340;
-  color: white;
-  padding: 12px 24px;
-  border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
-  font-weight: 700;
-  font-size: 0.85rem;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
 }
 
 @media (max-width: 576px) {
@@ -568,12 +549,7 @@ export default function MesAteliers() {
   const [deleteModal, setDeleteModal] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [toastMessage, setToastMessage] = useState('');
-
-  const triggerToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 3000);
-  };
+  const { showMessage } = useNotification();
 
   useEffect(() => {
     api.get('/ateliers/mes_ateliers/')
@@ -587,15 +563,15 @@ export default function MesAteliers() {
       await api.delete(`/ateliers/${id}/`);
       setAteliers(p => p.filter(a => a.id !== id));
       setDeleteModal(null);
-      triggerToast('Atelier supprimé avec succès.');
+      showMessage('Atelier supprimé avec succès.', 'success');
     } catch {
-      triggerToast('Erreur lors de la suppression.');
+      showMessage('Erreur lors de la suppression.', 'error');
     }
   };
 
   const copyToClipboard = (lat, lng) => {
     navigator.clipboard.writeText(`${lat}, ${lng}`);
-    triggerToast('Coordonnées copiées dans le presse-papiers.');
+    showMessage('Coordonnées copiées dans le presse-papiers.', 'success');
   };
 
   // Real-time search and filter logic
@@ -619,7 +595,7 @@ export default function MesAteliers() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--bg-tertiary)' }}>
-        <i className="bi bi-hourglass-split" style={{ fontSize: '3rem', color: '#0284c7', animation: 'spinRing 1.5s linear infinite' }} />
+        <i className="bi bi-hourglass-split" style={{ fontSize: '3rem', color: 'var(--accent)', animation: 'spinRing 1.5s linear infinite' }} />
       </div>
     );
   }
@@ -643,7 +619,7 @@ export default function MesAteliers() {
                 <Link to="/ajouter-atelier" className="ma-btn-add">
                   <i className="bi bi-plus-circle-fill" /> Ajouter un atelier
                 </Link>
-                <Link to="/ateliers" className="ma-btn-add" style={{ background: '#0c2340', boxShadow: '0 10px 20px rgba(12,35,64,0.15)' }}>
+                <Link to="/ateliers" className="ma-btn-add" style={{ background: 'var(--inverse)', boxShadow: '0 10px 20px rgba(var(--shade-rgb),0.15)' }}>
                   <i className="bi bi-map-fill" /> Carte publique
                 </Link>
               </div>
@@ -662,7 +638,7 @@ export default function MesAteliers() {
               </div>
             </div>
             <div className="ma-kpi-card">
-              <div className="ma-kpi-icon" style={{ background: '#f0fdf4', color: '#16a34a' }}>
+              <div className="ma-kpi-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
                 <i className="bi bi-check-circle" />
               </div>
               <div>
@@ -715,10 +691,10 @@ export default function MesAteliers() {
                       <h5 className="ma-card-title">{a.nom}</h5>
                     </div>
                     <span className="ma-status-badge" style={{ 
-                      background: a.est_actif ? '#f0fdf4' : '#f1f5f9', 
-                      color: a.est_actif ? '#16a34a' : '#475569' 
+                      background: a.est_actif ? 'var(--success-soft)' : 'var(--surface-2)', 
+                      color: a.est_actif ? 'var(--success)' : 'var(--ink-2)' 
                     }}>
-                      <span className="ma-status-dot" style={{ background: a.est_actif ? '#16a34a' : '#94a3b8' }} />
+                      <span className="ma-status-dot" style={{ background: a.est_actif ? 'var(--success)' : 'var(--line-strong)' }} />
                       {a.est_actif ? 'Actif' : 'Inactif'}
                     </span>
                   </div>
@@ -729,7 +705,7 @@ export default function MesAteliers() {
                       {a.description.split(' ').length > 16 ? '...' : ''}
                     </p>
                   ) : (
-                    <p className="ma-card-desc" style={{ fontStyle: 'italic', color: '#94a3b8' }}>
+                    <p className="ma-card-desc" style={{ fontStyle: 'italic', color: 'var(--ink-3)' }}>
                       Aucune description spécifiée.
                     </p>
                   )}
@@ -753,7 +729,7 @@ export default function MesAteliers() {
                         title="Copier les coordonnées GPS"
                       >
                         {a.latitude.slice(0, 8)}, {a.longitude.slice(0, 8)}
-                        <i className="bi bi-clipboard" style={{ fontSize: '0.8rem', color: '#94a3b8' }} />
+                        <i className="bi bi-clipboard" style={{ fontSize: '0.8rem', color: 'var(--ink-3)' }} />
                       </button>
                     </div>
                   </div>
@@ -768,7 +744,7 @@ export default function MesAteliers() {
                       rel="noreferrer"
                       className="ma-btn-action"
                     >
-                      <i className="bi bi-navigation-fill" style={{ color: '#16a34a' }} /> GPS
+                      <i className="bi bi-navigation-fill" style={{ color: 'var(--success)' }} /> GPS
                     </a>
                     <button 
                       onClick={() => setDeleteModal(a)} 
@@ -802,9 +778,9 @@ export default function MesAteliers() {
           {filteredAteliers.length > 0 && (
             <div className="ma-map-card">
               <h5 className="ma-map-title">
-                <i className="bi bi-map-fill" style={{ color: '#0284c7' }} /> Vos ateliers sur la carte
+                <i className="bi bi-map-fill" style={{ color: 'var(--accent)' }} /> Vos ateliers sur la carte
               </h5>
-              <div style={{ height: 360, borderRadius: 16, overflow: 'hidden', border: '1.5px solid var(--border-light)' }}>
+              <div style={{ height: 360, borderRadius: 'var(--r-lg)', overflow: 'hidden', border: '1.5px solid var(--border-light)' }}>
                 <GoogleMapAteliers 
                   ateliers={filteredAteliers} 
                   selectedAtelier={null} 
@@ -819,14 +795,6 @@ export default function MesAteliers() {
 
         </div>
       </div>
-
-      {/* TOAST MESSAGE */}
-      {toastMessage && (
-        <div className="ma-toast">
-          <i className="bi bi-info-circle-fill" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
 
       {/* DELETE MODAL */}
       {deleteModal && (

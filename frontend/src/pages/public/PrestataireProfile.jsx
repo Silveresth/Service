@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 
 const STYLES = `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
 
 @keyframes pp-up   { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
 @keyframes pp-fade { from { opacity:0; } to { opacity:1; } }
@@ -14,15 +14,15 @@ const STYLES = `
 }
 
 .pp-page {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  background: #f8fafc;
+  font-family: var(--font-body);
+  background: var(--surface-2);
   min-height: 100vh;
   padding-bottom: 80px;
 }
 
 /* ── HERO BANNER ── */
 .pp-hero {
-  background: linear-gradient(135deg, #0c2340 0%, #0a3060 55%, #0284c7 100%);
+  background: var(--inverse);
   padding: 48px 0 80px;
   position: relative;
   overflow: hidden;
@@ -34,7 +34,7 @@ const STYLES = `
   top: -100px; right: -60px;
   width: 440px; height: 440px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(56,189,248,0.18) 0%, transparent 70%);
+  background: none;
   filter: blur(60px);
   pointer-events: none;
 }
@@ -45,7 +45,7 @@ const STYLES = `
   bottom: -80px; left: -40px;
   width: 320px; height: 320px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%);
+  background: none;
   filter: blur(60px);
   pointer-events: none;
 }
@@ -71,16 +71,16 @@ const STYLES = `
   margin-bottom: 20px;
   transition: color 0.2s;
 }
-.pp-back-btn:hover { color: white; }
+.pp-back-btn:hover { color: var(--on-inverse); }
 
 .pp-avatar-hero {
   width: 100px;
   height: 100px;
-  border-radius: 24px;
+  border-radius: var(--r-xl);
   border: 4px solid rgba(255,255,255,0.25);
-  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  background: var(--accent);
   display: flex; align-items: center; justify-content: center;
-  font-size: 2.2rem; font-weight: 800; color: white;
+  font-size: 2.2rem; font-weight: 800; color: var(--on-inverse);
   flex-shrink: 0;
   overflow: hidden;
   box-shadow: 0 12px 32px rgba(0,0,0,0.25);
@@ -91,10 +91,10 @@ const STYLES = `
 .pp-hero-meta { flex: 1; min-width: 200px; }
 
 .pp-hero-name {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: clamp(1.4rem, 3vw, 2rem);
-  color: white;
+  color: var(--on-inverse);
   margin: 0 0 4px;
   letter-spacing: -0.02em;
 }
@@ -118,7 +118,7 @@ const STYLES = `
   align-items: center;
   gap: 6px;
   padding: 5px 12px;
-  border-radius: 20px;
+  border-radius: var(--r-xl);
   font-size: 0.75rem;
   font-weight: 700;
   -webkit-backdrop-filter: blur(8px);
@@ -126,15 +126,15 @@ const STYLES = `
 }
 
 .pp-hero-tag.spec {
-  background: rgba(56,189,248,0.15);
-  border: 1px solid rgba(56,189,248,0.25);
-  color: #7dd3fc;
+  background: rgba(var(--accent-rgb),0.15);
+  border: 1px solid rgba(var(--accent-rgb),0.25);
+  color: var(--accent);
 }
 
 .pp-hero-tag.verified {
-  background: rgba(16,185,129,0.12);
-  border: 1px solid rgba(16,185,129,0.2);
-  color: #6ee7b7;
+  background: rgba(var(--success-rgb),0.12);
+  border: 1px solid rgba(var(--success-rgb),0.2);
+  color: var(--success);
 }
 
 .pp-hero-stats {
@@ -149,10 +149,10 @@ const STYLES = `
 }
 
 .pp-hero-stat-val {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.25rem;
-  color: white;
+  color: var(--on-inverse);
   line-height: 1;
 }
 
@@ -178,8 +178,8 @@ const STYLES = `
   gap: 8px;
   padding: 11px 20px;
   background: #25d366;
-  color: white;
-  border-radius: 12px;
+  color: var(--on-inverse);
+  border-radius: var(--r-md);
   border: none;
   font-weight: 700;
   font-size: 0.88rem;
@@ -190,7 +190,7 @@ const STYLES = `
 }
 
 .pp-btn-wa:hover {
-  color: white;
+  color: var(--on-inverse);
   background: #1da851;
   transform: translateY(-1px);
   box-shadow: 0 8px 20px rgba(37,211,102,0.35);
@@ -205,20 +205,20 @@ const STYLES = `
 
 /* ── BIO CARD ── */
 .pp-bio-card {
-  background: white;
-  border-radius: 24px;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line);
   padding: 24px;
-  box-shadow: 0 8px 30px rgba(12,35,64,0.06);
+  box-shadow: 0 8px 30px rgba(var(--shade-rgb),0.06);
   margin-bottom: 28px;
   animation: pp-up 0.5s cubic-bezier(0.22,1,0.36,1) 0.1s both;
 }
 
 .pp-bio-card h3 {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1rem;
-  color: #0c2340;
+  color: var(--ink);
   margin: 0 0 10px;
   display: flex;
   align-items: center;
@@ -226,7 +226,7 @@ const STYLES = `
 }
 
 .pp-bio-text {
-  color: #64748b;
+  color: var(--ink-3);
   font-size: 0.92rem;
   line-height: 1.75;
   margin: 0;
@@ -243,10 +243,10 @@ const STYLES = `
 }
 
 .pp-services-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.25rem;
-  color: #0c2340;
+  color: var(--ink);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -254,9 +254,9 @@ const STYLES = `
 }
 
 .pp-services-badge {
-  background: #e0f2fe;
-  color: #0369a1;
-  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-radius: var(--r-xl);
   padding: 3px 12px;
   font-size: 0.78rem;
   font-weight: 800;
@@ -271,27 +271,27 @@ const STYLES = `
   left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--ink-3);
   font-size: 0.95rem;
   pointer-events: none;
 }
 
 .pp-search-input {
   padding: 10px 38px 10px 38px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
   font-size: 0.87rem;
-  background: white;
+  background: var(--surface);
   outline: none;
   transition: all 0.2s;
-  color: #0c2340;
+  color: var(--ink);
   font-family: inherit;
   min-width: 220px;
 }
 
 .pp-search-input:focus {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 3px rgba(2,132,199,0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb),0.1);
 }
 
 /* ── SERVICE CARDS GRID ── */
@@ -306,9 +306,9 @@ const STYLES = `
 }
 
 .pp-service-card {
-  background: white;
-  border-radius: 20px;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line);
   overflow: hidden;
   transition: all 0.3s cubic-bezier(0.25,0.8,0.25,1);
   display: flex;
@@ -318,13 +318,13 @@ const STYLES = `
 
 .pp-service-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 20px 40px rgba(2,132,199,0.12);
-  border-color: #bae6fd;
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent-line);
 }
 
 .pp-svc-img {
   height: 160px;
-  background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  background: var(--accent-soft);
   overflow: hidden;
   position: relative;
 }
@@ -340,9 +340,9 @@ const STYLES = `
 .pp-svc-img-placeholder {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #e0f2fe 0%, #c7d2fe 100%);
+  background: linear-gradient(135deg, var(--accent-soft) 0%, #c7d2fe 100%);
   font-size: 2.5rem;
-  color: #0284c7;
+  color: var(--accent);
 }
 
 .pp-svc-cat-badge {
@@ -351,11 +351,11 @@ const STYLES = `
   background: rgba(255,255,255,0.9);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
-  border-radius: 20px;
+  border-radius: var(--r-xl);
   padding: 3px 10px;
   font-size: 0.7rem;
   font-weight: 700;
-  color: #0369a1;
+  color: var(--accent-strong);
 }
 
 .pp-svc-body {
@@ -367,10 +367,10 @@ const STYLES = `
 }
 
 .pp-svc-name {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1rem;
-  color: #0c2340;
+  color: var(--ink);
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -379,7 +379,7 @@ const STYLES = `
 }
 
 .pp-svc-desc {
-  color: #64748b;
+  color: var(--ink-3);
   font-size: 0.83rem;
   line-height: 1.6;
   display: -webkit-box;
@@ -394,21 +394,21 @@ const STYLES = `
   align-items: center;
   justify-content: space-between;
   padding-top: 8px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--line);
 }
 
 .pp-svc-price {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.05rem;
-  color: #0c2340;
+  color: var(--ink);
 }
 
 .pp-svc-price span {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: var(--ink-3);
   font-weight: 600;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-body);
 }
 
 .pp-svc-rating {
@@ -417,7 +417,7 @@ const STYLES = `
   gap: 4px;
   font-size: 0.82rem;
   font-weight: 700;
-  color: #d97706;
+  color: var(--warning);
 }
 
 .pp-svc-footer {
@@ -431,31 +431,31 @@ const STYLES = `
   gap: 8px;
   width: 100%;
   padding: 11px;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: white;
-  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-inverse);
+  border-radius: var(--r-md);
   border: none;
   font-weight: 700;
   font-size: 0.88rem;
   text-decoration: none;
   transition: all 0.2s;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(2,132,199,0.2);
+  box-shadow: var(--shadow-md);
   font-family: inherit;
 }
 
 .pp-btn-reserver:hover {
-  color: white;
+  color: var(--on-inverse);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(2,132,199,0.35);
+  box-shadow: var(--shadow-md);
 }
 
 /* ── SKELETON ── */
 .pp-skeleton {
-  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background: var(--surface-2);
   background-size: 200% 100%;
   animation: pp-shimmer 1.4s infinite;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
 }
 
 /* ── EMPTY ── */
@@ -463,9 +463,9 @@ const STYLES = `
   grid-column: 1/-1;
   text-align: center;
   padding: 60px 24px;
-  background: white;
-  border-radius: 20px;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line);
 }
 
 /* ── AVIS SECTION ── */
@@ -475,34 +475,34 @@ const STYLES = `
 }
 
 .pp-review-card {
-  background: white;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
   padding: 18px;
   transition: all 0.2s;
 }
 
 .pp-review-card:hover {
   box-shadow: 0 8px 24px rgba(0,0,0,0.05);
-  border-color: #bae6fd;
+  border-color: var(--accent-line);
 }
 
 .pp-review-stars {
-  color: #f59e0b;
+  color: var(--warning);
   font-size: 0.9rem;
   letter-spacing: 1px;
 }
 
 .pp-review-text {
   font-size: 0.88rem;
-  color: #475569;
+  color: var(--ink-2);
   line-height: 1.65;
   margin: 8px 0;
 }
 
 .pp-review-author {
   font-size: 0.78rem;
-  color: #94a3b8;
+  color: var(--ink-3);
   font-weight: 600;
 }
 
@@ -510,7 +510,7 @@ const STYLES = `
 @media (max-width: 768px) {
   .pp-hero { padding: 36px 0 64px; }
   .pp-hero-inner { flex-direction: column; gap: 16px; }
-  .pp-avatar-hero { width: 80px; height: 80px; border-radius: 20px; font-size: 1.8rem; }
+  .pp-avatar-hero { width: 80px; height: 80px; border-radius: var(--r-xl); font-size: 1.8rem; }
   .pp-hero-actions { flex-direction: row; align-self: flex-start; }
   .pp-bio-card { padding: 18px; }
   .pp-services-header { flex-direction: column; align-items: flex-start; }
@@ -521,13 +521,13 @@ const STYLES = `
 
 function SkeletonServiceCard() {
   return (
-    <div style={{ background: 'var(--bg-secondary)', borderRadius: 20, border: '1px solid var(--border-light)', overflow: 'hidden' }}>
+    <div style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--r-xl)', border: '1px solid var(--border-light)', overflow: 'hidden' }}>
       <div className="pp-skeleton" style={{ height: 160 }} />
       <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="pp-skeleton" style={{ width: '70%', height: 16 }} />
         <div className="pp-skeleton" style={{ width: '100%', height: 10 }} />
         <div className="pp-skeleton" style={{ width: '85%', height: 10 }} />
-        <div className="pp-skeleton" style={{ width: '100%', height: 40, borderRadius: 12, marginTop: 6 }} />
+        <div className="pp-skeleton" style={{ width: '100%', height: 40, borderRadius: 'var(--r-md)', marginTop: 6 }} />
       </div>
     </div>
   );
@@ -536,7 +536,8 @@ function SkeletonServiceCard() {
 export default function PrestataireProfile() {
   const { id } = useParams();
   const { user } = useAuth();
-  
+  const { showMessage } = useNotification();
+
   const [prestataire, setPrestataire] = useState(null);
   const [services, setServices] = useState([]);
   const [avis, setAvis] = useState([]);
@@ -549,7 +550,6 @@ export default function PrestataireProfile() {
   const [reportMotif, setReportMotif] = useState('Qualité de service décevante');
   const [reportJustification, setReportJustification] = useState('');
   const [submittingReport, setSubmittingReport] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
     if (user && user.type_compte === 'client' && prestataire) {
@@ -567,17 +567,16 @@ export default function PrestataireProfile() {
     try {
       const res = await api.post('/favoris/toggle/', { prestataire: prestataire.id });
       setIsFavori(res.data.status === 'added');
-      setToastMessage(res.data.message);
-      setTimeout(() => setToastMessage(''), 3000);
+      showMessage(res.data.message, 'success');
     } catch (err) {
-      alert("Erreur lors de la mise à jour des favoris.");
+      showMessage("Erreur lors de la mise à jour des favoris.", 'error');
     }
   };
 
   const handleReport = async (e) => {
     e.preventDefault();
     if (!reportJustification.trim()) {
-      alert("Veuillez fournir une justification.");
+      showMessage("Veuillez fournir une justification.", 'warning');
       return;
     }
     setSubmittingReport(true);
@@ -589,10 +588,9 @@ export default function PrestataireProfile() {
       });
       setShowReportModal(false);
       setReportJustification('');
-      setToastMessage("Signalement envoyé avec succès !");
-      setTimeout(() => setToastMessage(''), 3000);
+      showMessage("Signalement envoyé avec succès !", 'success');
     } catch (err) {
-      alert(err.response?.data?.error || "Erreur lors de l'envoi du signalement.");
+      showMessage(err.response?.data?.error || "Erreur lors de l'envoi du signalement.", 'error');
     } finally {
       setSubmittingReport(false);
     }
@@ -647,9 +645,9 @@ export default function PrestataireProfile() {
         <div className="pp-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
           <div style={{ textAlign: 'center', padding: 40 }}>
             <div style={{ fontSize: '3rem', marginBottom: 16 }}></div>
-            <h3 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 8 }}>Prestataire introuvable</h3>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-dark)', marginBottom: 8 }}>Prestataire introuvable</h3>
             <p style={{ color: 'var(--text-muted)', marginBottom: 20 }}>Ce profil n'existe pas ou a été supprimé.</p>
-            <Link to="/prestataires" style={{ padding: '11px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', borderRadius: 14, textDecoration: 'none', fontWeight: 700, fontSize: '0.9rem' }}>
+            <Link to="/prestataires" style={{ padding: '11px 24px', background: 'var(--accent)', color: 'var(--on-inverse)', borderRadius: 'var(--r-lg)', textDecoration: 'none', fontWeight: 700, fontSize: '0.9rem' }}>
               Retour aux prestataires
             </Link>
           </div>
@@ -661,9 +659,9 @@ export default function PrestataireProfile() {
   const nom = getNom(prestataire);
   const badge = (() => {
     const n = prestataire.services_count || services.length;
-    if (n >= 10) return { label: 'Platine', color: '#6366f1', icon: 'bi-gem' };
-    if (n >= 5)  return { label: 'Or',      color: '#d97706', icon: 'bi-trophy-fill' };
-    return              { label: 'Bronze',  color: '#b45309', icon: 'bi-award-fill' };
+    if (n >= 10) return { label: 'Platine', color: 'var(--accent-2)', icon: 'bi-gem' };
+    if (n >= 5)  return { label: 'Or',      color: 'var(--warning)', icon: 'bi-trophy-fill' };
+    return              { label: 'Bronze',  color: 'var(--warning-ink)', icon: 'bi-award-fill' };
   })();
 
   const TABS = [
@@ -706,8 +704,8 @@ export default function PrestataireProfile() {
                     </span>
                   )}
                   {prestataire.statut_verification === 'verifie' && (
-                    <span className="pp-hero-tag verified" style={{ background: '#dbeafe', color: '#1d4ed8', border: '1px solid #93c5fd', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 20, fontSize: '0.78rem', fontWeight: 700 }}>
-                      <i className="bi bi-patch-check-fill" style={{ color: '#1d4ed8' }} /> Artisan Vérifié
+                    <span className="pp-hero-tag verified" style={{ background: 'var(--accent-soft)', color: 'var(--accent-strong)', border: '1px solid var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 'var(--r-xl)', fontSize: '0.78rem', fontWeight: 700 }}>
+                      <i className="bi bi-patch-check-fill" style={{ color: 'var(--accent-strong)' }} /> Artisan Vérifié
                     </span>
                   )}
                   {prestataire.badges && prestataire.badges.map(b => (
@@ -727,7 +725,7 @@ export default function PrestataireProfile() {
                       <i className={`bi ${b.icon}`} /> {b.label}
                     </span>
                   ))}
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700, background: `rgba(255,255,255,0.1)`, border: '1px solid rgba(255,255,255,0.2)', color: 'white', backdropFilter: 'blur(8px)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 'var(--r-xl)', fontSize: '0.75rem', fontWeight: 700, background: `rgba(255,255,255,0.1)`, border: '1px solid rgba(255,255,255,0.2)', color: 'var(--on-inverse)', backdropFilter: 'blur(8px)' }}>
                     <i className={`bi ${badge.icon}`} style={{ color: badge.color }} /> Niveau : {badge.label}
                   </span>
                 </div>
@@ -770,11 +768,11 @@ export default function PrestataireProfile() {
                     <button
                       onClick={toggleFavori}
                       style={{
-                        background: isFavori ? '#f43f5e' : 'rgba(255, 255, 255, 0.1)',
+                        background: isFavori ? 'var(--danger)' : 'rgba(255, 255, 255, 0.1)',
                         border: isFavori ? 'none' : '1px solid rgba(255,255,255,0.3)',
-                        color: 'white',
+                        color: 'var(--on-accent)',
                         padding: '12px 20px',
-                        borderRadius: 14,
+                        borderRadius: 'var(--r-lg)',
                         fontWeight: 800,
                         cursor: 'pointer',
                         display: 'flex',
@@ -790,11 +788,11 @@ export default function PrestataireProfile() {
                     <button
                       onClick={() => setShowReportModal(true)}
                       style={{
-                        background: 'rgba(239, 68, 68, 0.15)',
-                        border: '1px solid rgba(239, 68, 68, 0.3)',
-                        color: '#f87171',
+                        background: 'rgba(var(--danger-rgb), 0.15)',
+                        border: '1px solid rgba(var(--danger-rgb), 0.3)',
+                        color: 'var(--danger)',
                         padding: '12px 20px',
-                        borderRadius: 14,
+                        borderRadius: 'var(--r-lg)',
                         fontWeight: 800,
                         cursor: 'pointer',
                         display: 'flex',
@@ -819,19 +817,19 @@ export default function PrestataireProfile() {
           <div className="container">
 
             {/* TABS */}
-            <div className="pp-tabs-bar" style={{ background: 'var(--bg-secondary)', borderRadius: 24, border: '1px solid var(--border-light)', padding: '6px', display: 'inline-flex', gap: 4, marginBottom: 24, boxShadow: '0 4px 16px rgba(12,35,64,0.06)', flexWrap: 'wrap' }}>
+            <div className="pp-tabs-bar" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--r-xl)', border: '1px solid var(--border-light)', padding: '6px', display: 'inline-flex', gap: 4, marginBottom: 24, boxShadow: '0 4px 16px rgba(var(--shade-rgb),0.06)', flexWrap: 'wrap' }}>
               {TABS.map(tab => (
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
                   style={{
                     padding: '10px 20px',
-                    borderRadius: 18,
+                    borderRadius: 'var(--r-lg)',
                     border: 'none',
                     background: activeTab === tab.key
-                      ? 'linear-gradient(135deg, #0284c7, #0369a1)'
+                      ? 'var(--accent)'
                       : 'transparent',
-                    color: activeTab === tab.key ? 'white' : '#64748b',
+                    color: activeTab === tab.key ? 'white' : 'var(--ink-3)',
                     fontWeight: 700,
                     fontSize: '0.87rem',
                     cursor: 'pointer',
@@ -839,7 +837,7 @@ export default function PrestataireProfile() {
                     alignItems: 'center',
                     gap: 8,
                     transition: 'all 0.2s',
-                    boxShadow: activeTab === tab.key ? '0 4px 12px rgba(2,132,199,0.25)' : 'none',
+                    boxShadow: activeTab === tab.key ? '0 4px 12px rgba(var(--accent-rgb),0.25)' : 'none',
                     fontFamily: 'inherit',
                     whiteSpace: 'nowrap',
                   }}
@@ -876,7 +874,7 @@ export default function PrestataireProfile() {
                   {filteredServices.length === 0 ? (
                     <div className="pp-empty">
                       <div style={{ fontSize: '2.5rem', marginBottom: 12 }}></div>
-                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>
+                      <h4 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>
                         {search ? 'Aucun service correspondant' : 'Aucun service publié'}
                       </h4>
                       <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
@@ -908,7 +906,7 @@ export default function PrestataireProfile() {
                         <p className="pp-svc-desc">{s.description || 'Aucune description.'}</p>
                         <div className="pp-svc-meta">
                           <div className="pp-svc-price">
-                            <span style={{ color: '#0284c7', fontWeight: 800, fontSize: '0.88rem' }}>Sur devis</span>
+                            <span style={{ color: 'var(--accent)', fontWeight: 800, fontSize: '0.88rem' }}>Sur devis</span>
                           </div>
                           {s.note_moyenne ? (
                             <div className="pp-svc-rating">
@@ -935,18 +933,18 @@ export default function PrestataireProfile() {
               <div style={{ animation: 'pp-up 0.4s cubic-bezier(0.22,1,0.36,1) both' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
                   {(!prestataire.portfolio || prestataire.portfolio.length === 0) ? (
-                    <div className="pp-empty" style={{ gridColumn: '1 / -1', padding: '40px 20px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: 24, border: '1px solid var(--border-light)' }}>
+                    <div className="pp-empty" style={{ gridColumn: '1 / -1', padding: '40px 20px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: 'var(--r-xl)', border: '1px solid var(--border-light)' }}>
                       <div style={{ fontSize: '2.5rem', marginBottom: 12 }}></div>
-                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>Aucune réalisation</h4>
+                      <h4 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>Aucune réalisation</h4>
                       <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Ce prestataire n'a pas encore ajouté de photos à son portfolio.</p>
                     </div>
                   ) : prestataire.portfolio.map((item, idx) => (
-                    <div key={item.id} className="pp-portfolio-card" style={{ background: 'var(--bg-secondary)', borderRadius: 20, border: '1px solid var(--border-light)', overflow: 'hidden', boxShadow: '0 4px 16px rgba(12,35,64,0.04)', display: 'flex', flexDirection: 'column' }}>
+                    <div key={item.id} className="pp-portfolio-card" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--r-xl)', border: '1px solid var(--border-light)', overflow: 'hidden', boxShadow: '0 4px 16px rgba(var(--shade-rgb),0.04)', display: 'flex', flexDirection: 'column' }}>
                       <div style={{ width: '100%', height: 160, overflow: 'hidden', background: 'var(--bg-tertiary)' }}>
                         <img src={item.image_url} alt={item.description} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       </div>
                       {item.description && (
-                        <div style={{ padding: '12px 14px', fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600, borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ padding: '12px 14px', fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600, borderTop: '1px solid var(--line)' }}>
                           {item.description}
                         </div>
                       )}
@@ -960,11 +958,11 @@ export default function PrestataireProfile() {
             {activeTab === 'avis' && (
               <div className="pp-reviews-section">
                 {noteGlobale && (
-                  <div className="pp-review-summary-card" style={{ background: 'var(--bg-secondary)', borderRadius: 20, border: '1px solid var(--border-light)', padding: '20px 24px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', boxShadow: '0 4px 16px rgba(12,35,64,0.05)' }}>
+                  <div className="pp-review-summary-card" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--r-xl)', border: '1px solid var(--border-light)', padding: '20px 24px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', boxShadow: '0 4px 16px rgba(var(--shade-rgb),0.05)' }}>
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, fontSize: '3rem', color: 'var(--text-dark)', lineHeight: 1 }}>{noteGlobale}</div>
-                      <div style={{ color: '#f59e0b', fontSize: '1.1rem', margin: '4px 0' }}>{'★'.repeat(Math.round(noteGlobale))}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>{avis.length} avis</div>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '3rem', color: 'var(--text-dark)', lineHeight: 1 }}>{noteGlobale}</div>
+                      <div style={{ color: 'var(--warning)', fontSize: '1.1rem', margin: '4px 0' }}>{'★'.repeat(Math.round(noteGlobale))}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--ink-3)', fontWeight: 600 }}>{avis.length} avis</div>
                     </div>
                     <div style={{ flex: 1, minWidth: 160 }}>
                       {[5, 4, 3, 2, 1].map(n => {
@@ -973,11 +971,11 @@ export default function PrestataireProfile() {
                         return (
                           <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 5 }}>
                             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', width: 16, textAlign: 'right' }}>{n}</span>
-                            <i className="bi bi-star-fill" style={{ fontSize: '0.7rem', color: '#f59e0b' }} />
-                            <div style={{ flex: 1, height: 8, background: 'var(--bg-tertiary)', borderRadius: 4, overflow: 'hidden' }}>
-                              <div style={{ width: `${pct}%`, height: '100%', background: '#f59e0b', borderRadius: 4, transition: 'width 0.6s ease' }} />
+                            <i className="bi bi-star-fill" style={{ fontSize: '0.7rem', color: 'var(--warning)' }} />
+                            <div style={{ flex: 1, height: 8, background: 'var(--bg-tertiary)', borderRadius: 'var(--r-xs)', overflow: 'hidden' }}>
+                              <div style={{ width: `${pct}%`, height: '100%', background: 'var(--warning)', borderRadius: 'var(--r-xs)', transition: 'width 0.6s ease' }} />
                             </div>
-                            <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, width: 20 }}>{count}</span>
+                            <span style={{ fontSize: '0.72rem', color: 'var(--ink-3)', fontWeight: 600, width: 20 }}>{count}</span>
                           </div>
                         );
                       })}
@@ -989,7 +987,7 @@ export default function PrestataireProfile() {
                   {avis.length === 0 ? (
                     <div className="pp-empty" style={{ gridColumn: 'unset' }}>
                       <div style={{ fontSize: '2.5rem', marginBottom: 12 }}></div>
-                      <h4 style={{ fontFamily: "'Outfit',sans-serif", fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>Aucun avis pour l'instant</h4>
+                      <h4 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-dark)', marginBottom: 6 }}>Aucun avis pour l'instant</h4>
                       <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Soyez le premier à donner votre avis après votre réservation.</p>
                     </div>
                   ) : avis.map((a, idx) => (
@@ -999,14 +997,14 @@ export default function PrestataireProfile() {
                       style={{ animationDelay: `${idx * 0.04}s`, animation: 'pp-up 0.4s cubic-bezier(0.22,1,0.36,1) both' }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 12, background: 'linear-gradient(135deg,#0284c7,#4f46e5)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, fontSize: '0.9rem', flexShrink: 0 }}>
+                        <div style={{ width: 40, height: 40, borderRadius: 'var(--r-md)', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-inverse)', fontWeight: 800, fontSize: '0.9rem', flexShrink: 0 }}>
                           {typeof a.client === 'string' ? a.client[0].toUpperCase() : (a.client?.username?.[0]?.toUpperCase() || 'C')}
                         </div>
                         <div>
                           <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-dark)' }}>{typeof a.client === 'string' ? a.client : (a.client?.username || 'Client')}</div>
                           <div className="pp-review-stars">{'★'.repeat(a.note || 0)}{'☆'.repeat(5 - (a.note || 0))}</div>
                         </div>
-                        <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: '#94a3b8' }}>
+                        <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--ink-3)' }}>
                           {new Date(a.created_at || a.date_creation).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                         </span>
                       </div>
@@ -1021,7 +1019,7 @@ export default function PrestataireProfile() {
             {activeTab === 'infos' && (
               <div style={{ animation: 'pp-up 0.4s cubic-bezier(0.22,1,0.36,1) both' }}>
                 <div className="pp-bio-card">
-                  <h3><i className="bi bi-person-lines-fill" style={{ color: '#0284c7' }} /> À propos</h3>
+                  <h3><i className="bi bi-person-lines-fill" style={{ color: 'var(--accent)' }} /> À propos</h3>
                   <p className="pp-bio-text">
                     {prestataire.bio || "Ce prestataire n'a pas encore rédigé de présentation."}
                   </p>
@@ -1036,12 +1034,12 @@ export default function PrestataireProfile() {
                     { icon: 'bi-star-fill', label: 'Note globale', value: noteGlobale ? `${noteGlobale}/5` : 'Pas encore noté' },
                     { icon: 'bi-grid-3x3-gap', label: 'Services publiés', value: services.length },
                   ].map((item, i) => (
-                    <div key={i} className="pp-review-card" style={{ background: 'var(--bg-secondary)', borderRadius: 16, border: '1px solid var(--border-light)', padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'center' }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', fontSize: '1rem', flexShrink: 0 }}>
+                    <div key={i} className="pp-review-card" style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--r-lg)', border: '1px solid var(--border-light)', padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'center' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 'var(--r-md)', background: 'var(--accent-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)', fontSize: '1rem', flexShrink: 0 }}>
                         <i className={item.icon} />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>{item.label}</div>
+                        <div style={{ fontSize: '0.7rem', color: 'var(--ink-3)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>{item.label}</div>
                         <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-dark)' }}>{item.value}</div>
                       </div>
                     </div>
@@ -1054,36 +1052,12 @@ export default function PrestataireProfile() {
         </div>
       </div>
 
-      {/* TOAST MESSAGE */}
-      {toastMessage && (
-        <div style={{
-          position: 'fixed',
-          bottom: 24,
-          right: 24,
-          background: '#0c2340',
-          color: 'white',
-          padding: '12px 24px',
-          borderRadius: 12,
-          boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
-          fontWeight: 700,
-          fontSize: '0.85rem',
-          zIndex: 1000,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          animation: 'pp-up 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) both'
-        }}>
-          <i className="bi bi-info-circle-fill" style={{ color: '#0284c7' }} />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* REPORT MODAL */}
       {showReportModal && (
         <div style={{
           position: 'fixed',
           inset: 0,
-          background: 'rgba(12, 35, 64, 0.4)',
+          background: 'rgba(var(--shade-rgb), 0.4)',
           backdropFilter: 'blur(8px)',
           zIndex: 999,
           display: 'flex',
@@ -1093,16 +1067,16 @@ export default function PrestataireProfile() {
         }} onClick={() => setShowReportModal(false)}>
           <div style={{
             background: 'var(--bg-secondary)',
-            borderRadius: 24,
+            borderRadius: 'var(--r-xl)',
             width: '100%',
             maxWidth: 460,
-            boxShadow: '0 25px 50px -12px rgba(12, 35, 64, 0.25)',
+            boxShadow: '0 25px 50px -12px rgba(var(--shade-rgb), 0.25)',
             border: '1px solid rgba(255,255,255,0.8)',
             overflow: 'hidden'
           }} onClick={e => e.stopPropagation()}>
             
-            <div style={{ padding: '20px 24px', borderBottom: '1.5px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h5 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '1.15rem', color: 'var(--text-dark)', margin: 0 }}>
+            <div style={{ padding: '20px 24px', borderBottom: '1.5px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h5 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.15rem', color: 'var(--text-dark)', margin: 0 }}>
                 Signaler ce prestataire
               </h5>
               <button style={{ background: 'var(--bg-tertiary)', border: 'none', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '1.1rem' }} onClick={() => setShowReportModal(false)}>×</button>
@@ -1121,7 +1095,7 @@ export default function PrestataireProfile() {
                   <select
                     value={reportMotif}
                     onChange={e => setReportMotif(e.target.value)}
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', background: 'var(--bg-secondary)' }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: 'var(--r-md)', border: '1.5px solid var(--line-strong)', fontSize: '0.9rem', outline: 'none', background: 'var(--bg-secondary)' }}
                   >
                     <option value="Qualité de service décevante">Qualité de service décevante</option>
                     <option value="Comportement inapproprié">Comportement inapproprié</option>
@@ -1140,14 +1114,14 @@ export default function PrestataireProfile() {
                     placeholder="Veuillez décrire précisément les faits et ajouter toute précision utile..."
                     value={reportJustification}
                     onChange={e => setReportJustification(e.target.value)}
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', resize: 'vertical' }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: 'var(--r-md)', border: '1.5px solid var(--line-strong)', fontSize: '0.9rem', outline: 'none', resize: 'vertical' }}
                     required
                   />
                 </div>
               </div>
 
-              <div style={{ padding: '16px 24px', background: 'var(--bg-tertiary)', borderTop: '1.5px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                <button type="button" style={{ padding: '10px 18px', borderRadius: 10, border: '1.5px solid #cbd5e1', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }} onClick={() => setShowReportModal(false)} disabled={submittingReport}>
+              <div style={{ padding: '16px 24px', background: 'var(--bg-tertiary)', borderTop: '1.5px solid var(--line)', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                <button type="button" style={{ padding: '10px 18px', borderRadius: 'var(--r-md)', border: '1.5px solid var(--line-strong)', background: 'var(--bg-secondary)', color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }} onClick={() => setShowReportModal(false)} disabled={submittingReport}>
                   Annuler
                 </button>
                 <button 
@@ -1155,10 +1129,10 @@ export default function PrestataireProfile() {
                   disabled={submittingReport || !reportJustification.trim()}
                   style={{
                     padding: '10px 18px',
-                    borderRadius: 10,
+                    borderRadius: 'var(--r-md)',
                     border: 'none',
-                    background: '#ef4444',
-                    color: 'white',
+                    background: 'var(--danger)',
+                    color: 'var(--on-accent)',
                     fontWeight: 700,
                     fontSize: '0.84rem',
                     cursor: 'pointer',

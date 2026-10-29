@@ -2,11 +2,11 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import GoogleMapAtelierPicker from '../../components/GoogleMapAtelierPicker';
 import LeafletGPSInterne from '../../components/LeafletGPSInterne';
 
 const STYLES = `
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
 
 @keyframes at-up   { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
 @keyframes at-fade { from { opacity:0; } to { opacity:1; } }
@@ -17,17 +17,17 @@ const STYLES = `
 @keyframes at-spin { to { transform: rotate(360deg); } }
 
 .at-page {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  background: #f8fafc;
+  font-family: var(--font-body);
+  background: var(--surface-2);
   min-height: 100vh;
   padding-bottom: 80px;
 }
 
 /* ── COMPACT HEADER ── */
 .at-compact-header {
-  background: linear-gradient(135deg, #0c2340 0%, #0a3060 50%, #0369a1 100%);
+  background: var(--inverse);
   padding: 36px 0 28px;
-  color: white;
+  color: var(--on-inverse);
   position: relative;
   overflow: hidden;
 }
@@ -36,7 +36,7 @@ const STYLES = `
   top: -120px; right: -80px;
   width: 450px; height: 450px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(56,189,248,0.15) 0%, transparent 70%);
+  background: none;
   filter: blur(50px);
   pointer-events: none;
 }
@@ -46,7 +46,7 @@ const STYLES = `
   animation: at-up 0.5s cubic-bezier(0.22,1,0.36,1) both;
 }
 .at-compact-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 2.2rem;
   margin: 0 0 6px;
@@ -54,7 +54,7 @@ const STYLES = `
   line-height: 1.2;
 }
 .at-compact-title .highlight {
-  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  background: var(--accent);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -74,16 +74,16 @@ const STYLES = `
   flex-direction: column;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   padding: 6px 14px;
   min-width: 90px;
   align-items: center;
 }
 .at-compact-kpi-val {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.2rem;
-  color: #38bdf8;
+  color: var(--accent);
   line-height: 1;
 }
 .at-compact-kpi-lbl {
@@ -97,10 +97,10 @@ const STYLES = `
 
 /* ── FILTER CARD ── */
 .at-filter-card {
-  background: white;
-  border-radius: 20px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 12px 36px rgba(12,35,64,0.05);
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 36px rgba(var(--shade-rgb),0.05);
   padding: 12px;
   margin-top: 14px;
   margin-bottom: 14px;
@@ -118,41 +118,41 @@ const STYLES = `
   position: absolute;
   left: 16px; top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8; font-size: 0.95rem;
+  color: var(--ink-3); font-size: 0.95rem;
   pointer-events: none;
 }
 
 .at-search-input {
   width: 100%;
   padding: 10px 44px 10px 40px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
   font-size: 0.88rem;
-  background: #f8fafc;
+  background: var(--surface-2);
   outline: none;
   transition: all 0.2s;
-  color: #0c2340;
+  color: var(--ink);
   font-family: inherit;
 }
 
 .at-search-input:focus {
-  border-color: #0284c7;
-  background: white;
-  box-shadow: 0 0 0 4px rgba(2,132,199,0.1);
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.1);
 }
 
 .at-search-clear {
   position: absolute;
   right: 14px; top: 50%;
   transform: translateY(-50%);
-  background: #e2e8f0; border: none;
-  border-radius: 8px; width: 26px; height: 26px;
+  background: var(--surface-3); border: none;
+  border-radius: var(--r-sm); width: 26px; height: 26px;
   display: flex; align-items: center; justify-content: center;
-  cursor: pointer; color: #64748b; font-size: 0.8rem;
+  cursor: pointer; color: var(--ink-3); font-size: 0.8rem;
   transition: all 0.15s;
 }
 
-.at-search-clear:hover { background: #cbd5e1; color: #0c2340; }
+.at-search-clear:hover { background: var(--line-strong); color: var(--ink); }
 
 /* chips */
 .at-chips {
@@ -171,10 +171,10 @@ const STYLES = `
   align-items: center;
   gap: 6px;
   padding: 5px 12px;
-  border-radius: 30px;
-  border: 1.5px solid #e2e8f0;
-  background: white;
-  color: #64748b;
+  border-radius: var(--r-xl);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-3);
   font-weight: 600;
   font-size: 0.8rem;
   cursor: pointer;
@@ -183,13 +183,13 @@ const STYLES = `
   font-family: inherit;
 }
 
-.at-chip:hover { border-color: #0284c7; color: #0284c7; transform: translateY(-1px); }
+.at-chip:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
 
 .at-chip.active {
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  border-color: #0284c7;
-  color: white;
-  box-shadow: 0 6px 16px rgba(2,132,199,0.25);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-inverse);
+  box-shadow: var(--shadow-md);
 }
 
 /* secondary filters row */
@@ -202,11 +202,11 @@ const STYLES = `
 
 .at-select {
   padding: 6px 12px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
   font-size: 0.8rem;
-  background: #f8fafc;
-  color: #374151;
+  background: var(--surface-2);
+  color: var(--ink-2);
   cursor: pointer;
   outline: none;
   font-family: inherit;
@@ -214,7 +214,7 @@ const STYLES = `
   transition: border-color 0.15s;
 }
 
-.at-select:focus { border-color: #0284c7; }
+.at-select:focus { border-color: var(--accent); }
 
 .at-toggle-label {
   display: flex;
@@ -223,13 +223,13 @@ const STYLES = `
   cursor: pointer;
   user-select: none;
   font-size: 0.8rem;
-  color: #374151;
+  color: var(--ink-2);
   font-weight: 600;
 }
 
 .at-toggle-track {
   width: 44px; height: 24px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   position: relative;
   transition: background 0.2s;
   flex-shrink: 0;
@@ -240,7 +240,7 @@ const STYLES = `
   top: 3px;
   width: 18px; height: 18px;
   border-radius: 50%;
-  background: white;
+  background: var(--surface);
   transition: left 0.2s;
   box-shadow: 0 1px 4px rgba(0,0,0,0.2);
 }
@@ -250,10 +250,10 @@ const STYLES = `
   align-items: center;
   gap: 7px;
   padding: 8px 16px;
-  border: 1.5px solid #bae6fd;
-  background: #f0f9ff;
-  color: #0284c7;
-  border-radius: 12px;
+  border: 1.5px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: var(--r-md);
   font-weight: 700;
   font-size: 0.83rem;
   cursor: pointer;
@@ -262,9 +262,9 @@ const STYLES = `
 }
 
 .at-btn-locate:hover {
-  background: #e0f2fe;
-  border-color: #0284c7;
-  box-shadow: 0 4px 12px rgba(2,132,199,0.12);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
 }
 
 .at-btn-reset {
@@ -272,21 +272,21 @@ const STYLES = `
   align-items: center;
   gap: 5px;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--ink-3);
   background: none; border: none;
   cursor: pointer;
   font-family: inherit;
   font-weight: 600;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   transition: all 0.15s;
 }
-.at-btn-reset:hover { color: #ef4444; background: #fef2f2; }
+.at-btn-reset:hover { color: var(--danger); background: var(--danger-soft); }
 
 .at-count-badge {
-  background: #e0f2fe;
-  color: #0284c7;
-  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: var(--r-xl);
   padding: 4px 12px;
   font-size: 0.8rem;
   font-weight: 800;
@@ -308,9 +308,9 @@ const STYLES = `
 
 .at-map-wrap {
   flex: 2;
-  border-radius: 20px;
+  border-radius: var(--r-xl);
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   box-shadow: 0 4px 20px rgba(0,0,0,0.05);
   height: min(460px, 52vh);
   position: sticky;
@@ -327,31 +327,31 @@ const STYLES = `
   flex-direction: column;
   gap: 10px;
   scrollbar-width: thin;
-  scrollbar-color: #e2e8f0 transparent;
+  scrollbar-color: var(--on-inverse-2) transparent;
 }
 
 .at-list-wrap::-webkit-scrollbar { width: 4px; }
-.at-list-wrap::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 2px; }
+.at-list-wrap::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: var(--r-xs); }
 
 /* ── ATELIER LIST CARD ── */
 .at-item {
-  background: white;
-  border-radius: 16px;
+  background: var(--surface);
+  border-radius: var(--r-lg);
   padding: 14px;
   cursor: pointer;
-  border: 2px solid #e2e8f0;
+  border: 2px solid var(--line);
   transition: all 0.2s;
 }
 
 .at-item:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 6px 20px rgba(2,132,199,0.08);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
 }
 
 .at-item.selected {
-  border-color: #0284c7;
-  box-shadow: 0 6px 20px rgba(2,132,199,0.12);
-  background: #f0f9ff;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+  background: var(--accent-soft);
 }
 
 .at-item-header {
@@ -363,16 +363,16 @@ const STYLES = `
 
 .at-item-icon {
   width: 40px; height: 40px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-radius: var(--r-md);
+  background: var(--accent);
   display: flex; align-items: center; justify-content: center;
-  color: white; font-size: 1rem;
+  color: var(--on-accent); font-size: 1rem;
   flex-shrink: 0;
-  box-shadow: 0 4px 8px rgba(2,132,199,0.2);
+  box-shadow: var(--shadow-md);
 }
 
 .at-item-icon.inactive {
-  background: linear-gradient(135deg, #94a3b8, #64748b);
+  background: var(--line-strong);
   box-shadow: none;
 }
 
@@ -381,7 +381,7 @@ const STYLES = `
 .at-item-name {
   font-weight: 800;
   font-size: 0.9rem;
-  color: #0c2340;
+  color: var(--ink);
   margin-bottom: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -390,7 +390,7 @@ const STYLES = `
 
 .at-item-addr {
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -403,16 +403,16 @@ const STYLES = `
   font-size: 0.68rem;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: var(--r-xl);
   flex-shrink: 0;
 }
 
-.at-item-status.active { background: #ecfdf5; color: #047857; }
-.at-item-status.inactive { background: #fef2f2; color: #b91c1c; }
+.at-item-status.active { background: var(--success-soft); color: var(--success-ink); }
+.at-item-status.inactive { background: var(--danger-soft); color: var(--danger-ink); }
 
 .at-item-desc {
   font-size: 0.77rem;
-  color: #94a3b8;
+  color: var(--ink-3);
   margin-bottom: 10px;
   white-space: nowrap;
   overflow: hidden;
@@ -429,9 +429,9 @@ const STYLES = `
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  border-radius: 8px;
-  background: #f0fdf4;
-  color: #16a34a;
+  border-radius: var(--r-sm);
+  background: var(--success-soft);
+  color: var(--success);
   font-size: 0.72rem;
   font-weight: 700;
   text-decoration: none;
@@ -439,16 +439,16 @@ const STYLES = `
   transition: all 0.15s;
 }
 
-.at-btn-call:hover { background: #dcfce7; color: #15803d; }
+.at-btn-call:hover { background: var(--success-soft); color: var(--success-ink); }
 
 .at-btn-gps {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: white;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 0.72rem;
   font-weight: 700;
   border: none;
@@ -456,25 +456,25 @@ const STYLES = `
   margin-left: auto;
   transition: all 0.15s;
   font-family: inherit;
-  box-shadow: 0 2px 6px rgba(2,132,199,0.2);
+  box-shadow: var(--shadow-md);
 }
 
-.at-btn-gps:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(2,132,199,0.3); }
+.at-btn-gps:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
 
 /* ── EMPTY STATE ── */
 .at-empty {
   text-align: center;
   padding: 40px 20px;
-  background: white;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
 }
 
 /* ── LOADING ── */
 .at-spinner {
   width: 44px; height: 44px;
-  border: 4px solid #e2e8f0;
-  border-top-color: #0284c7;
+  border: 4px solid var(--line);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: at-spin 0.8s linear infinite;
 }
@@ -483,11 +483,11 @@ const STYLES = `
 @media (max-width: 640px) {
   .at-hero { padding: 24px 0 16px !important; }
   .at-hero-sub, .at-hero-eyebrow, .at-hero-kpis { display: none !important; }
-  .at-filter-card { padding: 12px; border-radius: 18px; margin-bottom: 16px; }
+  .at-filter-card { padding: 12px; border-radius: var(--r-lg); margin-bottom: 16px; }
   .at-search-input {
     padding: 10px 36px 10px 38px !important;
     font-size: 0.82rem !important;
-    border-radius: 12px !important;
+    border-radius: var(--r-md) !important;
   }
   .at-search-icon {
     left: 14px !important;
@@ -505,7 +505,7 @@ const STYLES = `
   .at-select {
     padding: 8px 10px !important;
     font-size: 0.78rem !important;
-    border-radius: 10px !important;
+    border-radius: var(--r-md) !important;
   }
   .at-filters-row {
     gap: 8px !important;
@@ -516,13 +516,14 @@ const STYLES = `
   .at-btn-locate {
     padding: 8px 10px !important;
     font-size: 0.78rem !important;
-    border-radius: 10px !important;
+    border-radius: var(--r-md) !important;
   }
 }
 `;
 
 // ─── CarteAteliers ─────────────────────────────────────────────
 export function CarteAteliers() {
+  const { showMessage } = useNotification();
   const [ateliers, setAteliers] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -675,7 +676,7 @@ export function CarteAteliers() {
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           pos => { setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGoogleZoom(13); setSelectedAtelier(null); },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => showMessage('Erreur de localisation : ' + err.message, 'error')
         );
       }
     }
@@ -695,7 +696,7 @@ export function CarteAteliers() {
       <style>{STYLES}</style>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 360, gap: 16 }}>
         <div className="at-spinner" />
-        <p style={{ color: '#94a3b8', fontSize: '0.9rem', fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 600 }}>
+        <p style={{ color: 'var(--ink-3)', fontSize: '0.9rem', fontFamily: 'var(--font-body)', fontWeight: 600 }}>
           Chargement des ateliers…
         </p>
       </div>
@@ -789,7 +790,7 @@ export function CarteAteliers() {
                 <div
                   className="at-toggle-track"
                   onClick={() => setFiltreActif(v => !v)}
-                  style={{ background: filtreActif ? '#0284c7' : '#cbd5e1', cursor: 'pointer' }}
+                  style={{ background: filtreActif ? 'var(--accent)' : 'var(--line-strong)', cursor: 'pointer' }}
                 >
                   <div
                     className="at-toggle-thumb"
@@ -834,10 +835,10 @@ export function CarteAteliers() {
               {ateliersFiltres.length === 0 ? (
                 <div className="at-empty">
                   <div style={{ fontSize: '2rem', marginBottom: 10 }}></div>
-                  <p style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.9rem', margin: '0 0 6px', fontFamily: "'Outfit',sans-serif" }}>
+                  <p style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.9rem', margin: '0 0 6px', fontFamily: 'var(--font-display)' }}>
                     Aucun atelier trouvé
                   </p>
-                  <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0 }}>
+                  <p style={{ color: 'var(--ink-3)', fontSize: '0.8rem', margin: 0 }}>
                     Essayez de modifier vos filtres.
                   </p>
                 </div>
@@ -899,16 +900,16 @@ export function CarteAteliers() {
 // ─── AjouterAtelier ────────────────────────────────────────────
 const FORM_STYLES = `
 .atf-page {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  background: #f8fafc;
+  font-family: var(--font-body);
+  background: var(--surface-2);
   min-height: 100vh;
   padding-bottom: 80px;
 }
 
 .atf-hero {
-  background: linear-gradient(135deg, #0c2340 0%, #0369a1 100%);
+  background: var(--inverse);
   padding: 40px 0 56px;
-  color: white;
+  color: var(--on-inverse);
   position: relative;
   overflow: hidden;
   margin-bottom: -36px;
@@ -920,7 +921,7 @@ const FORM_STYLES = `
   top: -80px; right: -60px;
   width: 360px; height: 360px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(56,189,248,0.15) 0%, transparent 70%);
+  background: none;
   filter: blur(60px);
   pointer-events: none;
 }
@@ -936,7 +937,7 @@ const FORM_STYLES = `
 
 .atf-hero-icon {
   width: 52px; height: 52px;
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   background: rgba(255,255,255,0.12);
   border: 1px solid rgba(255,255,255,0.2);
   display: flex; align-items: center; justify-content: center;
@@ -945,11 +946,11 @@ const FORM_STYLES = `
 }
 
 .atf-hero-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.6rem;
   margin: 0 0 4px;
-  color: white;
+  color: var(--on-inverse);
   letter-spacing: -0.01em;
 }
 
@@ -960,11 +961,11 @@ const FORM_STYLES = `
 }
 
 .atf-form-card {
-  background: white;
-  border-radius: 24px;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line);
   padding: 28px;
-  box-shadow: 0 8px 30px rgba(12,35,64,0.06);
+  box-shadow: 0 8px 30px rgba(var(--shade-rgb),0.06);
   position: relative;
   z-index: 5;
   animation: at-up 0.5s cubic-bezier(0.22,1,0.36,1) 0.1s both;
@@ -973,7 +974,7 @@ const FORM_STYLES = `
 .atf-field-label {
   font-weight: 700;
   font-size: 0.83rem;
-  color: #374151;
+  color: var(--ink-2);
   margin-bottom: 6px;
   display: block;
   letter-spacing: 0.01em;
@@ -982,24 +983,24 @@ const FORM_STYLES = `
 .atf-input {
   width: 100%;
   padding: 12px 16px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-lg);
   font-size: 0.9rem;
-  background: #f8fafc;
+  background: var(--surface-2);
   outline: none;
   transition: all 0.2s;
-  color: #0c2340;
+  color: var(--ink);
   font-family: inherit;
 }
 
 .atf-input:focus {
-  border-color: #0284c7;
-  background: white;
-  box-shadow: 0 0 0 4px rgba(2,132,199,0.1);
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.1);
 }
 
 .atf-error {
-  color: #ef4444;
+  color: var(--danger);
   font-size: 0.78rem;
   margin-top: 5px;
   display: flex;
@@ -1008,9 +1009,9 @@ const FORM_STYLES = `
 }
 
 .atf-info-card {
-  background: #f0f9ff;
-  border-radius: 20px;
-  border: 1px solid #bae6fd;
+  background: var(--accent-soft);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--accent-line);
   padding: 22px;
   position: sticky;
   top: 80px;
@@ -1019,7 +1020,7 @@ const FORM_STYLES = `
 
 .atf-info-title {
   font-weight: 800;
-  color: #0c2340;
+  color: var(--ink);
   margin-bottom: 14px;
   display: flex;
   align-items: center;
@@ -1032,10 +1033,10 @@ const FORM_STYLES = `
   align-items: center;
   gap: 8px;
   padding: 11px 20px;
-  background: #f1f5f9;
-  border: 1.5px solid #e2e8f0;
-  color: #475569;
-  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  color: var(--ink-2);
+  border-radius: var(--r-lg);
   font-weight: 700;
   font-size: 0.9rem;
   cursor: pointer;
@@ -1043,28 +1044,28 @@ const FORM_STYLES = `
   font-family: inherit;
 }
 
-.atf-btn-back:hover { background: #e2e8f0; color: #0c2340; }
+.atf-btn-back:hover { background: var(--surface-3); color: var(--ink); }
 
 .atf-btn-submit {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 11px 28px;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: white;
-  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-inverse);
+  border-radius: var(--r-lg);
   border: none;
   font-weight: 700;
   font-size: 0.9rem;
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: 0 4px 12px rgba(2,132,199,0.25);
+  box-shadow: var(--shadow-md);
   font-family: inherit;
 }
 
 .atf-btn-submit:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(2,132,199,0.35);
+  box-shadow: var(--shadow-md);
 }
 
 .atf-btn-submit:disabled {
@@ -1112,6 +1113,7 @@ function ensureStyle(href, id) {
 }
 
 export function AjouterAtelier() {
+  const { showMessage } = useNotification();
   const [form, setForm] = useState({
     nom: '', adresse: '', latitude: '', longitude: '',
     telephone: '', description: '', est_actif: true,
@@ -1152,11 +1154,11 @@ export function AjouterAtelier() {
               }
             }
           },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => showMessage('Erreur de localisation : ' + err.message, 'error')
         );
         return;
       } else {
-        alert("La géolocalisation n'est pas supportée par votre appareil.");
+        showMessage("La géolocalisation n'est pas supportée par votre appareil.", 'warning');
         return;
       }
     }
@@ -1287,10 +1289,10 @@ export function AjouterAtelier() {
                       style={{
                         width: '100%',
                         padding: '12px',
-                        borderRadius: '12px',
-                        border: '1.5px solid #bae6fd',
-                        background: '#f0f9ff',
-                        color: '#0284c7',
+                        borderRadius: 'var(--r-md)',
+                        border: '1.5px solid var(--accent-line)',
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent)',
                         fontWeight: '800',
                         fontSize: '0.88rem',
                         display: 'flex',
@@ -1302,8 +1304,8 @@ export function AjouterAtelier() {
                         marginBottom: '14px',
                         fontFamily: 'inherit'
                       }}
-                      onMouseOver={e => e.currentTarget.style.background = '#e0f2fe'}
-                      onMouseOut={e => e.currentTarget.style.background = '#f0f9ff'}
+                      onMouseOver={e => e.currentTarget.style.background = 'var(--accent-soft)'}
+                      onMouseOut={e => e.currentTarget.style.background = 'var(--accent-soft)'}
                     >
                       <i className="bi bi-geo-alt-fill" /> Utiliser ma position actuelle
                     </button>
@@ -1322,11 +1324,11 @@ export function AjouterAtelier() {
                   {/* Map */}
                   <div style={{ marginBottom: 18 }}>
                     <label className="atf-field-label">
-                      <i className="bi bi-map" style={{ color: '#0284c7' }} /> Cliquez sur la carte pour positionner l'atelier
+                      <i className="bi bi-map" style={{ color: 'var(--accent)' }} /> Cliquez sur la carte pour positionner l'atelier
                     </label>
-                    <div id="map-ajouter" style={{ height: 280, borderRadius: 16, overflow: 'hidden', border: '1.5px solid var(--border-light)' }} />
+                    <div id="map-ajouter" style={{ height: 280, borderRadius: 'var(--r-lg)', overflow: 'hidden', border: '1.5px solid var(--border-light)' }} />
                     {form.latitude && form.longitude && (
-                      <div style={{ marginTop: 8, fontSize: '0.8rem', color: '#16a34a', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                      <div style={{ marginTop: 8, fontSize: '0.8rem', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                         <i className="bi bi-check-circle-fill" /> Position sélectionnée : {form.latitude}, {form.longitude}
                       </div>
                     )}
@@ -1345,15 +1347,15 @@ export function AjouterAtelier() {
                   </div>
 
                   {/* Toggle actif */}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', marginBottom: 24, padding: '14px 16px', background: form.est_actif ? '#f0fdf4' : '#f8fafc', border: `1.5px solid ${form.est_actif ? '#bbf7d0' : '#e2e8f0'}`, borderRadius: 14, transition: 'all 0.2s' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', marginBottom: 24, padding: '14px 16px', background: form.est_actif ? 'var(--success-soft)' : 'var(--surface-2)', border: `1.5px solid ${form.est_actif ? 'rgba(var(--success-rgb), .3)' : 'var(--line)'}`, borderRadius: 'var(--r-lg)', transition: 'all 0.2s' }}>
                     <div
                       onClick={() => setForm(p => ({ ...p, est_actif: !p.est_actif }))}
-                      style={{ width: 44, height: 24, borderRadius: 12, background: form.est_actif ? '#16a34a' : '#cbd5e1', position: 'relative', flexShrink: 0, cursor: 'pointer', transition: 'background 0.2s' }}
+                      style={{ width: 44, height: 24, borderRadius: 'var(--r-md)', background: form.est_actif ? 'var(--success)' : 'var(--line-strong)', position: 'relative', flexShrink: 0, cursor: 'pointer', transition: 'background 0.2s' }}
                     >
                       <div style={{ position: 'absolute', top: 3, left: form.est_actif ? 22 : 3, width: 18, height: 18, borderRadius: '50%', background: 'var(--bg-secondary)', transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.2)' }} />
                     </div>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: form.est_actif ? '#15803d' : '#374151' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: form.est_actif ? 'var(--success-ink)' : 'var(--ink-2)' }}>
                         {form.est_actif ? '✓ Atelier actif' : 'Atelier inactif'}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
@@ -1382,7 +1384,7 @@ export function AjouterAtelier() {
             <div style={{ flex: 1, minWidth: 220 }}>
               <div className="atf-info-card">
                 <div className="atf-info-title">
-                  <i className="bi bi-info-circle-fill" style={{ color: '#0284c7' }} />
+                  <i className="bi bi-info-circle-fill" style={{ color: 'var(--accent)' }} />
                   Trouver les coordonnées GPS
                 </div>
                 <ol style={{ paddingLeft: 18, lineHeight: 2.1, fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 20 }}>
@@ -1395,7 +1397,7 @@ export function AjouterAtelier() {
                 {VILLES.map(([v, c]) => (
                   <div
                     key={v}
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #e0f2fe' }}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 0', borderBottom: '1px solid var(--accent-line)' }}
                     onClick={() => {
                       const [lat, lng] = c.split(',').map(s => s.trim());
                       setForm(p => ({ ...p, latitude: lat, longitude: lng }));
@@ -1405,7 +1407,7 @@ export function AjouterAtelier() {
                     <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '0.75rem' }}>{c}</span>
                   </div>
                 ))}
-                <div style={{ marginTop: 12, fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                <div style={{ marginTop: 12, fontSize: '0.75rem', color: 'var(--ink-3)', fontStyle: 'italic' }}>
                   Cliquez sur une ville pour préremplir les coordonnées.
                 </div>
               </div>

@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import ConfirmModal from '../../components/ConfirmModal';
 
 export default function AdminAllSignalements() {
+  const { showMessage } = useNotification();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -34,7 +36,7 @@ export default function AdminAllSignalements() {
       setReports(prev => prev.filter(r => r.id !== deleteModal.id));
       setDeleteModal(null);
     } catch (err) {
-      alert(err.response?.data?.detail || err.response?.data?.error || 'Erreur lors de la suppression');
+      showMessage(err.response?.data?.detail || err.response?.data?.error || 'Erreur lors de la suppression', 'error');
     }
   };
 
@@ -57,7 +59,7 @@ export default function AdminAllSignalements() {
         <div className="admin-container">
           <div className="admin-header">
             <h1>
-              <i className="bi bi-exclamation-octagon-fill" style={{ color: '#ef4444' }}></i>
+              <i className="bi bi-exclamation-octagon-fill" style={{ color: 'var(--danger)' }}></i>
               Signalements clients
             </h1>
             <p>Gérez les plaintes et signalements d'abus envers les prestataires</p>
@@ -81,7 +83,7 @@ export default function AdminAllSignalements() {
         <div className="admin-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <h1>
-              <i className="bi bi-exclamation-octagon-fill" style={{ color: '#ef4444', marginRight: 10 }}></i>
+              <i className="bi bi-exclamation-octagon-fill" style={{ color: 'var(--danger)', marginRight: 10 }}></i>
               Signalements clients
             </h1>
             <p>Historique des signalements et des justificatifs d'abus sur la plateforme</p>
@@ -100,7 +102,7 @@ export default function AdminAllSignalements() {
           <div className="admin-card-body">
             {reports.length === 0 ? (
               <div className="admin-empty">
-                <div className="admin-empty-icon" style={{ background: '#f0fdf4', color: '#16a34a' }}>
+                <div className="admin-empty-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
                   <i className="bi bi-shield-check"></i>
                 </div>
                 <p className="admin-empty-title">Aucun signalement</p>
@@ -129,7 +131,7 @@ export default function AdminAllSignalements() {
                           <strong>{r.client_username}</strong>
                         </td>
                         <td>
-                          <Link to={`/prestataire/${r.prestataire}`} style={{ textDecoration: 'none', color: '#0284c7', fontWeight: 700 }}>
+                          <Link to={`/prestataire/${r.prestataire}`} style={{ textDecoration: 'none', color: 'var(--accent)', fontWeight: 700 }}>
                             {r.prestataire_nom} (@{r.prestataire_username})
                           </Link>
                         </td>
@@ -147,7 +149,7 @@ export default function AdminAllSignalements() {
                               onClick={() => setDeleteModal(r)}
                               className="btn btn-icon btn-outline-danger"
                               title="Archiver / Supprimer le signalement"
-                              style={{ padding: '4px 8px', borderRadius: 8 }}
+                              style={{ padding: '4px 8px', borderRadius: 'var(--r-sm)' }}
                             >
                               <i className="bi bi-trash"></i>
                             </button>

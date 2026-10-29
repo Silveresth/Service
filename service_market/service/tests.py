@@ -542,3 +542,32 @@ class SecuritePaiementTests(APITestCase):
         self.assertEqual(r.status_code, 401)
         r = self.client.post('/api/auth/biometrie/connexion/', {'cle': 'n-importe-quoi'}, format='json')
         self.assertEqual(r.status_code, 401)
+
+
+class MaintienEnEveilTests(APITestCase):
+    """Point d'appel des tâches planifiées (cron-job.org) et des applications."""
+
+    def test_ping_public_et_sans_cache(self):
+        r = self.client.get('/api/ping/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['status'], 'ok')
+        self.assertEqual(r.json()['base'], 'ok')
+        self.assertIn('no-cache', r['Cache-Control'])
+
+    def test_ping_accepte_head_refuse_post(self):
+        self.assertEqual(self.client.head('/api/ping/').status_code, 200)
+        self.assertEqual(self.client.post('/api/ping/').status_code, 405)
+
+    def test_accueil_ne_divulgue_aucun_lien(self):
+        r = self.client.get('/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {'service': 'Service Market API'})
+
+class MotDePasseOublieEnumerationTests(APITestCase):
+    def test_confirmation_meme_reponse_compte_inconnu_ou_sans_code(self):
+        Compte.objects.create_user(username='reel', email='reel@example.com', password='Ancien-Mot2Passe')
+        donnees = {'code': '123456', 'password': 'Nouveau-Mot2Passe'}
+        r1 = self.client.post('/api/auth/reset-code/confirmer/', {**donnees, 'identifiant': 'inconnu@example.com'}, format='json')
+        r2 = self.client.post('/api/auth/reset-code/confirmer/', {**donnees, 'identifiant': 'reel@example.com'}, format='json')
+        self.assertEqual(r1.status_code, r2.status_code)
+        self.assertEqual(r1.data, r2.data)

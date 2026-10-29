@@ -28,7 +28,6 @@ function InputField({ label, name, type = 'text', placeholder, icon, value, onCh
 }
 
 const RF_STYLES = `
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;800&display=swap');
 
   @keyframes rf-glowMove {
     0%, 100% { transform: translate(0, 0) scale(1); }
@@ -41,9 +40,9 @@ const RF_STYLES = `
   }
 
   .rf-page {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--font-body);
     min-height: 100vh;
-    background: #060d19;
+    background: var(--surface);
     display: flex; 
     align-items: center; 
     justify-content: center;
@@ -59,8 +58,8 @@ const RF_STYLES = `
     width: 500px;
     height: 500px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(2, 132, 199, 0.2) 0%, transparent 70%);
-    filter: blur(80px);
+    background: none;
+    display: none;
     animation: rf-glowMove 15s ease-in-out infinite;
     pointer-events: none;
   }
@@ -72,18 +71,18 @@ const RF_STYLES = `
     width: 550px;
     height: 550px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, transparent 70%);
-    filter: blur(90px);
+    background: none;
+    display: none;
     animation: rf-glowMove2 18s ease-in-out infinite;
     pointer-events: none;
   }
 
   .rf-card {
-    background: rgba(255, 255, 255, 0.02); 
+    background: rgba(var(--ink-rgb), 0.02); 
     -webkit-backdrop-filter: blur(24px);
     backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 32px;
+    border: 1px solid rgba(var(--ink-rgb), 0.06);
+    border-radius: var(--r-xl);
     box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45);
     width: 100%; 
     max-width: 560px;
@@ -100,10 +99,10 @@ const RF_STYLES = `
 
   /* Header */
   .rf-header {
-    background: linear-gradient(135deg, rgba(9, 19, 34, 0.8), rgba(2, 132, 199, 0.4));
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(var(--surface-rgb), 0.8);
+    border-bottom: 1px solid rgba(var(--ink-rgb), 0.05);
     padding: 36px 40px 28px; 
-    color: white; 
+    color: var(--ink); 
     text-align: center;
     position: relative; 
   }
@@ -111,19 +110,19 @@ const RF_STYLES = `
   .rf-header-icon {
     width: 68px; 
     height: 68px; 
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(2, 132, 199, 0.2) 0%, rgba(99, 102, 241, 0.2) 100%);
-    border: 1.5px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--r-xl);
+    background: rgba(var(--accent-rgb), 0.2);
+    border: 1.5px solid rgba(var(--ink-rgb), 0.1);
     display: flex; 
     align-items: center; 
     justify-content: center;
     margin: 0 auto 16px; 
     font-size: 1.8rem;
-    color: #38bdf8;
+    color: var(--accent);
   }
 
   .rf-header h2 {
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.6rem; 
     font-weight: 800; 
     margin: 0 0 6px;
@@ -132,15 +131,15 @@ const RF_STYLES = `
 
   .rf-header p { 
     margin: 0; 
-    color: #94a3b8; 
+    color: var(--ink-3); 
     font-size: 0.88rem; 
   }
 
   /* Type tabs */
   .rf-type-tabs { 
     display: flex; 
-    background: rgba(0, 0, 0, 0.2);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(var(--ink-rgb), 0.024);
+    border-bottom: 1px solid rgba(var(--ink-rgb), 0.05);
   }
 
   .rf-type-tab {
@@ -151,7 +150,7 @@ const RF_STYLES = `
     font-size: 0.85rem;
     border: none; 
     background: none;
-    color: #475569; 
+    color: var(--ink-2); 
     transition: all 0.25s;
     text-decoration: none;
     display: flex; 
@@ -162,14 +161,14 @@ const RF_STYLES = `
   }
 
   .rf-type-tab.active { 
-    color: #38bdf8; 
-    background: rgba(255, 255, 255, 0.02); 
-    border-bottom: 3px solid #0284c7; 
+    color: var(--accent); 
+    background: rgba(var(--ink-rgb), 0.02); 
+    border-bottom: 3px solid var(--accent); 
   }
 
   .rf-type-tab:hover:not(.active) { 
-    background: rgba(255, 255, 255, 0.04); 
-    color: #94a3b8; 
+    background: rgba(var(--ink-rgb), 0.04); 
+    color: var(--ink-3); 
   }
 
   /* Progress bar */
@@ -177,22 +176,22 @@ const RF_STYLES = `
   
   .rf-progress-track {
     height: 6px; 
-    background: #1e293b; 
-    border-radius: 3px; 
+    background: var(--surface-2); 
+    border-radius: var(--r-xs); 
     overflow: hidden; 
     margin-bottom: 8px;
   }
 
   .rf-progress-fill {
     height: 100%; 
-    border-radius: 3px;
-    background: linear-gradient(90deg, #0284c7, #818cf8);
+    border-radius: var(--r-xs);
+    background: var(--accent);
     transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .rf-progress-label { 
     font-size: 0.75rem; 
-    color: #64748b; 
+    color: var(--ink-3); 
     font-weight: 700; 
     text-align: right; 
     text-transform: uppercase;
@@ -204,10 +203,10 @@ const RF_STYLES = `
 
   /* Step header */
   .rf-step-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.05rem; 
     font-weight: 700; 
-    color: #fff;
+    color: var(--ink);
     margin: 0 0 24px; 
     display: flex; 
     align-items: center; 
@@ -215,7 +214,7 @@ const RF_STYLES = `
   }
 
   .rf-step-title i { 
-    color: #38bdf8; 
+    color: var(--accent); 
     font-size: 1.2rem; 
   }
 
@@ -226,7 +225,7 @@ const RF_STYLES = `
     display: block; 
     font-size: 0.75rem; 
     font-weight: 700;
-    color: #94a3b8; 
+    color: var(--ink-3); 
     margin-bottom: 8px; 
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -235,30 +234,30 @@ const RF_STYLES = `
   .rf-input-wrap {
     display: flex; 
     align-items: center;
-    border: 1.5px solid #1e293b; 
-    border-radius: 16px;
-    background: #0b1329;
+    border: 1.5px solid var(--line); 
+    border-radius: var(--r-lg);
+    background: var(--surface);
     transition: all 0.25s ease;
   }
 
   .rf-input-wrap:focus-within {
-    border-color: #0284c7;
-    box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.15);
-    background: #0f172a;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.15);
+    background: var(--surface);
   }
 
-  .rf-input-wrap.error { border-color: #ef4444; }
-  .rf-input-wrap.error:focus-within { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.15); }
+  .rf-input-wrap.error { border-color: var(--danger); }
+  .rf-input-wrap.error:focus-within { box-shadow: 0 0 0 4px rgba(var(--danger-rgb), 0.15); }
   
   .rf-icon {
     padding: 0 0 0 16px; 
-    color: #475569; 
+    color: var(--ink-2); 
     font-size: 1.05rem;
     flex-shrink: 0; 
     transition: color 0.25s;
   }
 
-  .rf-input-wrap:focus-within .rf-icon { color: #38bdf8; }
+  .rf-input-wrap:focus-within .rf-icon { color: var(--accent); }
 
   .rf-input {
     flex: 1; 
@@ -266,32 +265,32 @@ const RF_STYLES = `
     background: transparent;
     padding: 14px 16px; 
     font-size: 0.95rem; 
-    color: #f1f5f9;
+    color: var(--ink);
     outline: none; 
     min-width: 0; 
     font-family: inherit;
   }
 
-  .rf-input::placeholder { color: #475569; }
+  .rf-input::placeholder { color: var(--ink-2); }
 
   .rf-eye {
     background: none; 
     border: none; 
     cursor: pointer;
     padding: 0 16px; 
-    color: #475569; 
+    color: var(--ink-2); 
     font-size: 1.05rem;
     transition: color 0.2s; 
     flex-shrink: 0;
   }
 
-  .rf-eye:hover { color: #38bdf8; }
+  .rf-eye:hover { color: var(--accent); }
 
   .rf-err {
     display: flex; 
     align-items: center; 
     gap: 6px;
-    color: #fca5a5; 
+    color: var(--danger); 
     font-size: 0.78rem; 
     margin-top: 6px; 
     font-weight: 600;
@@ -302,11 +301,11 @@ const RF_STYLES = `
 
   /* Global error */
   .rf-global-error {
-    background: rgba(239, 68, 68, 0.1); 
-    border: 1px solid rgba(239, 68, 68, 0.2); 
-    border-radius: 16px;
+    background: rgba(var(--danger-rgb), 0.1); 
+    border: 1px solid rgba(var(--danger-rgb), 0.2); 
+    border-radius: var(--r-lg);
     padding: 14px 18px; 
-    color: #fca5a5; 
+    color: var(--danger); 
     font-size: 0.9rem;
     display: flex; 
     align-items: center; 
@@ -328,7 +327,7 @@ const RF_STYLES = `
     gap: 12px;
     margin: 8px 0 20px; 
     font-size: 0.88rem; 
-    color: #94a3b8; 
+    color: var(--ink-3); 
     line-height: 1.6;
   }
 
@@ -336,12 +335,12 @@ const RF_STYLES = `
     margin-top: 4px; 
     width: 18px; 
     height: 18px;
-    accent-color: #0284c7; 
+    accent-color: var(--accent); 
     cursor: pointer; 
     flex-shrink: 0;
   }
 
-  .rf-terms a { color: #38bdf8; font-weight: 700; text-decoration: none; }
+  .rf-terms a { color: var(--accent); font-weight: 700; text-decoration: none; }
   .rf-terms a:hover { text-decoration: underline; }
 
   /* Nav buttons */
@@ -349,10 +348,10 @@ const RF_STYLES = `
   
   .rf-btn-back {
     padding: 14px 24px; 
-    border-radius: 16px;
-    border: 1.5px solid #1e293b; 
+    border-radius: var(--r-lg);
+    border: 1.5px solid var(--line); 
     background: transparent;
-    color: #94a3b8; 
+    color: var(--ink-3); 
     font-weight: 700; 
     font-size: 0.95rem;
     cursor: pointer; 
@@ -364,17 +363,17 @@ const RF_STYLES = `
   }
 
   .rf-btn-back:hover { 
-    border-color: #0284c7; 
-    color: #38bdf8; 
-    background: rgba(2, 132, 199, 0.05); 
+    border-color: var(--accent); 
+    color: var(--accent); 
+    background: rgba(var(--accent-rgb), 0.05); 
   }
 
   .rf-btn-next {
     flex: 1; 
     padding: 15px 24px; 
-    border-radius: 16px;
-    background: linear-gradient(135deg, #0284c7, #4f46e5);
-    color: white; 
+    border-radius: var(--r-lg);
+    background: var(--accent);
+    color: var(--ink); 
     border: none; 
     font-weight: 700; 
     font-size: 0.95rem;
@@ -384,13 +383,13 @@ const RF_STYLES = `
     align-items: center; 
     justify-content: center; 
     gap: 8px;
-    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25);
+    box-shadow: var(--shadow-md);
     transition: all 0.25s;
   }
 
   .rf-btn-next:hover:not(:disabled) { 
     transform: translateY(-1.5px); 
-    box-shadow: 0 10px 25px rgba(2, 132, 199, 0.4); 
+    box-shadow: var(--shadow-md); 
   }
 
   .rf-btn-next:disabled { 
@@ -404,19 +403,19 @@ const RF_STYLES = `
     text-align: center; 
     margin-top: 24px; 
     padding-top: 20px;
-    border-top: 1px solid #1e293b;
+    border-top: 1px solid var(--line);
     font-size: 0.88rem; 
-    color: #64748b;
+    color: var(--ink-3);
   }
 
-  .rf-footer a { color: #38bdf8; font-weight: 700; text-decoration: none; }
+  .rf-footer a { color: var(--accent); font-weight: 700; text-decoration: none; }
   .rf-footer a:hover { text-decoration: underline; }
 
   /* Spinner */
   .rf-spinner {
     width: 18px; 
     height: 18px;
-    border: 2px solid rgba(255, 255, 255, 0.3);
+    border: 2px solid rgba(var(--ink-rgb), 0.3);
     border-top-color: white; 
     border-radius: 50%;
     animation: rf-spin 0.7s linear infinite; 
@@ -682,7 +681,7 @@ export default function Register() {
                   <input type="checkbox" id="rf-terms" checked={terms}
                     onChange={e => { setTerms(e.target.checked); setErrors(p => ({ ...p, terms: null })); }} />
                   <label htmlFor="rf-terms">
-                    J'accepte les conditions d'utilisation et la <Link to="/politique-confidentialite" target="_blank" style={{ textDecoration: 'underline', color: '#0284c7' }}>politique de confidentialité</Link>.
+                    J'accepte les conditions d'utilisation et la <Link to="/politique-confidentialite" target="_blank" style={{ textDecoration: 'underline', color: 'var(--accent)' }}>politique de confidentialité</Link>.
                   </label>
                 </div>
                 {errors.terms && <span className="rf-err" style={{ marginBottom: 12, display: 'flex' }}><i className="bi bi-exclamation-circle-fill"></i> {errors.terms}</span>}

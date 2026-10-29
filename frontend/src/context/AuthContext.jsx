@@ -66,13 +66,13 @@ export function AuthGuard({ children }) {
     <div style={{
       position: 'fixed', inset: 0,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: '#f0f8ff', zIndex: 9999
+      background: 'var(--accent-soft)', zIndex: 9999
     }}>
       <style>{`@keyframes _ag_spin{to{transform:rotate(360deg)}}`}</style>
       <div style={{
         width: 44, height: 44, borderRadius: '50%',
-        border: '4px solid #e0f2fe',
-        borderTopColor: '#0284c7',
+        border: '4px solid var(--accent-line)',
+        borderTopColor: 'var(--accent)',
         animation: '_ag_spin .8s linear infinite'
       }} />
     </div>

@@ -3,8 +3,8 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 
 const LABELS     = ['', 'Très mauvais ', 'Mauvais ', 'Correct ', 'Bien ', 'Excellent '];
-const NOTE_COLORS = ['', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#d97706'];
-const NOTE_BGS    = ['', '#fef2f2', '#fff7ed', '#fefce8', '#f0fdf4', '#fffbeb'];
+const NOTE_COLORS = ['', '#9c2f22', '#b45a1e', '#a8841a', '#4c7a3a', '#b5761b'];
+const NOTE_BGS    = ['', 'var(--danger-soft)', 'var(--warning-soft)', '#fefce8', 'var(--success-soft)', 'var(--warning-soft)'];
 
 const EV_STYLES = `
   /* IMPORTANT: garder la police globale (ne pas importer Syne ici)
@@ -12,7 +12,7 @@ const EV_STYLES = `
 
   .ev-page {
 
-    background: #f0f8ff; min-height: 100vh;
+    background: var(--accent-soft); min-height: 100vh;
     display: flex; flex-direction: column; align-items: center;
     padding: 0 0 60px;
   }
@@ -20,13 +20,13 @@ const EV_STYLES = `
   /* Hero band */
   .ev-hero {
     width: 100%;
-    background: linear-gradient(135deg, #0c2340 0%, #0a3d6b 50%, #0284c7 100%);
-    padding: 32px 24px 56px; text-align: center; color: white;
+    background: var(--inverse);
+    padding: 32px 24px 56px; text-align: center; color: var(--on-accent);
     position: relative; overflow: hidden;
   }
   .ev-hero::after {
     content: ''; position: absolute; bottom: -2px; left: 0; right: 0;
-    height: 36px; background: #f0f8ff;
+    height: 36px; background: var(--accent-soft);
     clip-path: ellipse(55% 100% at 50% 100%);
   }
   .ev-hero-deco {
@@ -53,9 +53,9 @@ const EV_STYLES = `
 
   /* Card */
   .ev-card {
-    background: white; border-radius: 20px;
-    border: 1.5px solid #e0f2fe;
-    box-shadow: 0 4px 24px rgba(2,132,199,0.10);
+    background: var(--surface); border-radius: var(--r-xl);
+    border: 1.5px solid var(--accent-line);
+    box-shadow: var(--shadow-md);
     overflow: hidden; margin-bottom: 14px;
     animation: ev-in .35s ease;
   }
@@ -64,23 +64,23 @@ const EV_STYLES = `
   /* Service info */
   .ev-service {
     display: flex; align-items: center; gap: 16px; padding: 18px 22px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--line);
   }
   .ev-service-icon {
-    width: 54px; height: 54px; border-radius: 14px; flex-shrink: 0;
-    background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+    width: 54px; height: 54px; border-radius: var(--r-lg); flex-shrink: 0;
+    background: var(--accent-soft);
     display: flex; align-items: center; justify-content: center;
-    font-size: 1.4rem; color: #0284c7;
+    font-size: 1.4rem; color: var(--accent);
   }
-  .ev-service-name { font-weight: 800; color: #0c2340; font-size: 0.95rem; margin-bottom: 3px; font-family: inherit; }
-  .ev-service-meta { font-size: 0.78rem; color: #64748b; display: flex; gap: 12px; }
+  .ev-service-name { font-weight: 800; color: var(--ink); font-size: 0.95rem; margin-bottom: 3px; font-family: inherit; }
+  .ev-service-meta { font-size: 0.78rem; color: var(--ink-3); display: flex; gap: 12px; }
 
   /* Star section */
   .ev-stars-section { padding: 24px 22px 20px; }
-  .ev-stars-label { font-weight: 800; font-size: 0.92rem; color: #0c2340; margin-bottom: 16px; display: block; }
+  .ev-stars-label { font-weight: 800; font-size: 0.92rem; color: var(--ink); margin-bottom: 16px; display: block; }
   .ev-stars-row {
     display: flex; justify-content: center; gap: 10px;
-    padding: 18px 12px; border-radius: 16px;
+    padding: 18px 12px; border-radius: var(--r-lg);
     transition: background .3s, border-color .3s;
     border: 2px solid;
   }
@@ -97,21 +97,21 @@ const EV_STYLES = `
 
   /* Comment */
   .ev-comment-section { padding: 0 22px 22px; }
-  .ev-comment-label { font-weight: 800; font-size: 0.92rem; color: #0c2340; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
-  .ev-comment-req { font-size: 0.72rem; color: #ef4444; font-weight: 700; }
+  .ev-comment-label { font-weight: 800; font-size: 0.92rem; color: var(--ink); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .ev-comment-req { font-size: 0.72rem; color: var(--danger); font-weight: 700; }
   .ev-textarea {
-    width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
-    padding: 12px 14px; font-size: 0.9rem; color: #0c2340;
-    background: #fafbfc; outline: none; resize: vertical; font-family: inherit;
+    width: 100%; border: 1.5px solid var(--line); border-radius: var(--r-md);
+    padding: 12px 14px; font-size: 0.9rem; color: var(--ink);
+    background: var(--surface-2); outline: none; resize: vertical; font-family: inherit;
     transition: border-color .2s, box-shadow .2s;
   }
-  .ev-textarea:focus { border-color: #0284c7; box-shadow: 0 0 0 4px rgba(2,132,199,0.10); background: white; }
-  .ev-char-count { font-size: 0.72rem; color: #94a3b8; text-align: right; margin-top: 5px; }
+  .ev-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.10); background: var(--surface); }
+  .ev-char-count { font-size: 0.72rem; color: var(--ink-3); text-align: right; margin-top: 5px; }
 
   /* Error */
   .ev-error {
-    margin: 0 22px 16px; background: #fef2f2; border: 1px solid #fecaca;
-    border-radius: 12px; padding: 11px 15px; color: #dc2626;
+    margin: 0 22px 16px; background: var(--danger-soft); border: 1px solid rgba(var(--danger-rgb), .3);
+    border-radius: var(--r-md); padding: 11px 15px; color: var(--danger);
     font-size: 0.85rem; display: flex; gap: 8px; align-items: center;
     animation: ev-shake .35s ease;
   }
@@ -120,20 +120,20 @@ const EV_STYLES = `
   /* Actions */
   .ev-actions { padding: 0 22px 22px; display: flex; flex-direction: column; gap: 10px; }
   .ev-btn-submit {
-    width: 100%; padding: 14px; border-radius: 14px; border: none;
+    width: 100%; padding: 14px; border-radius: var(--r-lg); border: none;
     font-weight: 800; font-size: 0.95rem; font-family: inherit;
     display: flex; align-items: center; justify-content: center; gap: 8px;
     cursor: pointer; transition: all .2s;
-    box-shadow: 0 5px 18px rgba(2,132,199,0.3);
+    box-shadow: var(--shadow-md);
   }
   .ev-btn-submit:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
   .ev-btn-cancel {
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 12px; border-radius: 12px; border: 1.5px solid #e2e8f0;
-    background: white; color: #64748b; font-weight: 700; font-size: 0.88rem;
+    padding: 12px; border-radius: var(--r-md); border: 1.5px solid var(--line);
+    background: var(--surface); color: var(--ink-3); font-weight: 700; font-size: 0.88rem;
     text-decoration: none; transition: all .2s;
   }
-  .ev-btn-cancel:hover { border-color: #94a3b8; color: #374151; }
+  .ev-btn-cancel:hover { border-color: var(--line-strong); color: var(--ink-2); }
 
   /* Success */
   .ev-success {
@@ -142,10 +142,10 @@ const EV_STYLES = `
   }
   .ev-success-icon {
     width: 88px; height: 88px; border-radius: 50%;
-    background: linear-gradient(135deg,#22c55e,#16a34a); color: white;
+    background: var(--success); color: var(--on-inverse);
     display: flex; align-items: center; justify-content: center;
     font-size: 2.5rem; margin: 40px auto 20px;
-    box-shadow: 0 8px 28px rgba(34,197,94,0.35);
+    box-shadow: var(--shadow-md);
     animation: ev-pop .4s cubic-bezier(0.34,1.56,0.64,1);
   }
   @keyframes ev-pop { from{transform:scale(0.5);opacity:0} to{transform:scale(1);opacity:1} }
@@ -205,15 +205,15 @@ export default function Evaluer() {
   };
 
   const displayNote = hovered || note;
-  const noteColor   = displayNote ? NOTE_COLORS[displayNote] : '#cbd5e1';
-  const noteBg      = displayNote ? NOTE_BGS[displayNote]    : '#f8fafc';
-  const noteBorder  = displayNote ? NOTE_COLORS[displayNote] + '30' : '#e2e8f0';
+  const noteColor   = displayNote ? NOTE_COLORS[displayNote] : 'var(--ink-4)';
+  const noteBg      = displayNote ? NOTE_BGS[displayNote]    : 'var(--surface-2)';
+  const noteBorder  = displayNote ? NOTE_COLORS[displayNote] + '30' : 'var(--line)';
 
   if (loading) return (
     <>
       <style>{`@keyframes ev-spin{to{transform:rotate(360deg)}}`}</style>
       <div style={{ minHeight: '70vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14 }}>
-        <div style={{ width: 44, height: 44, border: '4px solid #e0f2fe', borderTopColor: '#0284c7', borderRadius: '50%', animation: 'ev-spin .8s linear infinite' }}></div>
+        <div style={{ width: 44, height: 44, border: '4px solid var(--accent-line)', borderTopColor: 'var(--accent)', borderRadius: '50%', animation: 'ev-spin .8s linear infinite' }}></div>
       </div>
     </>
   );
@@ -224,7 +224,7 @@ export default function Evaluer() {
       <div className="ev-page">
         <div className="ev-hero"></div>
         <div className="ev-content">
-          <div className="ev-card" style={{ padding: 32, textAlign: 'center', color: '#ef4444' }}>
+          <div className="ev-card" style={{ padding: 32, textAlign: 'center', color: 'var(--danger)' }}>
             <i className="bi bi-exclamation-triangle-fill" style={{ fontSize: '2rem', display: 'block', marginBottom: 10 }}></i>
             Réservation introuvable.
           </div>
@@ -247,10 +247,10 @@ export default function Evaluer() {
             Merci pour votre retour. Votre avis aide d'autres clients à choisir les meilleurs services.
           </p>
           <div style={{ display: 'flex', gap: 10, flexDirection: 'column' }}>
-            <Link to="/services" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'linear-gradient(135deg,#0284c7,#0369a1)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800 }}>
+            <Link to="/services" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'var(--accent)', color: 'var(--on-inverse)', borderRadius: 'var(--r-md)', textDecoration: 'none', fontWeight: 800 }}>
               <i className="bi bi-search"></i> Découvrir d'autres services
             </Link>
-            <Link to="/mes-reservations" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'var(--bg-secondary)', color: 'var(--text-muted)', borderRadius: 12, textDecoration: 'none', fontWeight: 700, border: '1.5px solid var(--border-light)' }}>
+            <Link to="/mes-reservations" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 24px', background: 'var(--bg-secondary)', color: 'var(--text-muted)', borderRadius: 'var(--r-md)', textDecoration: 'none', fontWeight: 700, border: '1.5px solid var(--border-light)' }}>
               <i className="bi bi-arrow-left"></i> Mes réservations
             </Link>
           </div>
@@ -268,7 +268,7 @@ export default function Evaluer() {
         <div className="ev-hero">
           <div className="ev-hero-deco" style={{ width: 260, height: 260, top: -80, right: -60 }}></div>
           <div className="ev-hero-deco" style={{ width: 160, height: 160, bottom: -40, left: '25%' }}></div>
-          <div className="ev-hero-icon"><i className="bi bi-star-fill" style={{ color: '#fbbf24' }}></i></div>
+          <div className="ev-hero-icon"><i className="bi bi-star-fill" style={{ color: 'var(--warning)' }}></i></div>
           <h1 className="ev-hero-title">Évaluer ce service</h1>
           <p className="ev-hero-sub">Votre avis aide toute la communauté</p>
         </div>
@@ -293,7 +293,7 @@ export default function Evaluer() {
 
               {/* Stars */}
               <div className="ev-stars-section">
-                <span className="ev-stars-label">Quelle note donnez-vous ? <span style={{ color: '#ef4444' }}>*</span></span>
+                <span className="ev-stars-label">Quelle note donnez-vous ? <span style={{ color: 'var(--danger)' }}>*</span></span>
                 <div className="ev-stars-row" style={{ background: noteBg, borderColor: noteBorder }}>
                   {[1, 2, 3, 4, 5].map(s => (
                     <button key={s} type="button" className="ev-star-btn"
@@ -302,13 +302,13 @@ export default function Evaluer() {
                       onMouseLeave={() => setHovered(0)}>
                       <i className={`bi bi-star${s <= displayNote ? '-fill' : ''}`}
                         style={{
-                          color: s <= displayNote ? noteColor : '#e2e8f0',
+                          color: s <= displayNote ? noteColor : 'var(--on-inverse-2)',
                           filter: s <= displayNote ? `drop-shadow(0 2px 4px ${noteColor}60)` : 'none',
                         }}></i>
                     </button>
                   ))}
                 </div>
-                <div className="ev-note-label" style={{ color: noteColor || '#94a3b8' }}>
+                <div className="ev-note-label" style={{ color: noteColor || 'var(--ink-3)' }}>
                   {displayNote ? LABELS[displayNote] : 'Cliquez sur une étoile pour noter'}
                 </div>
               </div>
@@ -346,8 +346,8 @@ export default function Evaluer() {
               <div className="ev-actions">
                 <button type="submit" className="ev-btn-submit" disabled={submitting || !note || !commentaire.trim()}
                   style={{
-                    background: note ? `linear-gradient(135deg, ${NOTE_COLORS[note]}, ${NOTE_COLORS[note]}cc)` : '#e2e8f0',
-                    color: note ? 'white' : '#94a3b8',
+                    background: note ? `linear-gradient(135deg, ${NOTE_COLORS[note]}, ${NOTE_COLORS[note]}cc)` : 'var(--surface-3)',
+                    color: note ? 'white' : 'var(--ink-3)',
                   }}>
                   {submitting
                     ? <><span className="ev-spinner"></span> Envoi en cours…</>

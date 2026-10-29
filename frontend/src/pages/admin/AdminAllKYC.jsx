@@ -12,7 +12,7 @@ export default function AdminAllKYC() {
   const [rejectionModal, setRejectionModal] = useState(null); // Prestataire object
   const [rejectionReason, setRejectionReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const { showConfirm, showToast } = useNotification();
+  const { showConfirm, showMessage } = useNotification();
 
   useEffect(() => {
     loadKycs();
@@ -37,27 +37,27 @@ export default function AdminAllKYC() {
     if (!confirmed) return;
     try {
       await api.post(`/admin/${id}/valider-kyc/`);
-      showToast('KYC validé avec succès !', 'success');
+      showMessage('KYC validé avec succès !', 'success');
       loadKycs();
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur lors de la validation', 'error');
+      showMessage(err.response?.data?.error || 'Erreur lors de la validation', 'error');
     }
   };
 
   const handleRejectSubmit = async () => {
     if (!rejectionReason.trim()) {
-      showToast('Veuillez spécifier le motif du rejet.', 'warning');
+      showMessage('Veuillez spécifier le motif du rejet.', 'warning');
       return;
     }
     setSubmitting(true);
     try {
       await api.post(`/admin/${rejectionModal.id}/rejeter-kyc/`, { motif: rejectionReason });
-      showToast('Dossier KYC rejeté.', 'success');
+      showMessage('Dossier KYC rejeté.', 'success');
       setRejectionModal(null);
       setRejectionReason('');
       loadKycs();
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur lors du rejet', 'error');
+      showMessage(err.response?.data?.error || 'Erreur lors du rejet', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -101,13 +101,13 @@ export default function AdminAllKYC() {
         <div className="admin-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <h1>
-              <i className="bi bi-patch-check-fill" style={{ color: '#0284c7', marginRight: 10 }}></i>
+              <i className="bi bi-patch-check-fill" style={{ color: 'var(--accent)', marginRight: 10 }}></i>
               Vérification des Prestataires (KYC)
             </h1>
             <p>Validez ou rejetez les justificatifs d'identité et de qualifications professionnelles des artisans</p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Link to="/admin/all-litiges" className="btn-primary-custom btn-sm-custom" style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f59e0b', color: 'white', border: 'none' }}>
+            <Link to="/admin/all-litiges" className="btn-primary-custom btn-sm-custom" style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--warning)', color: 'var(--on-accent)', border: 'none' }}>
               <i className="bi bi-shield-exclamation" /> Litiges &amp; Arbitrage
             </Link>
             <Link to="/admin-dashboard" className="btn-outline-primary-custom btn-sm-custom" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -129,28 +129,28 @@ export default function AdminAllKYC() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button 
               className={filter === 'en_cours' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'en_cours' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' } : {}}
+              style={filter !== 'en_cours' ? { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('en_cours')}
             >
               À vérifier ({kycs.filter(k => k.statut_verification === 'en_cours').length})
             </button>
             <button 
               className={filter === 'verifie' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter === 'verifie' ? { background: '#10b981' } : { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' }}
+              style={filter === 'verifie' ? { background: 'var(--success)' } : { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' }}
               onClick={() => setFilter('verifie')}
             >
               Vérifiés ({kycs.filter(k => k.statut_verification === 'verifie').length})
             </button>
             <button 
               className={filter === 'rejete' ? 'btn-danger-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'rejete' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' } : {}}
+              style={filter !== 'rejete' ? { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('rejete')}
             >
               Rejetés ({kycs.filter(k => k.statut_verification === 'rejete').length})
             </button>
             <button 
               className={filter === 'all' ? 'btn-secondary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'all' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' } : {}}
+              style={filter !== 'all' ? { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('all')}
             >
               Tous ({kycs.length})
@@ -162,7 +162,7 @@ export default function AdminAllKYC() {
           <div className="admin-card-body">
             {filteredKycs.length === 0 ? (
               <div className="admin-empty">
-                <div className="admin-empty-icon" style={{ background: '#f0fdf4', color: '#16a34a' }}>
+                <div className="admin-empty-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
                   <i className="bi bi-patch-check"></i>
                 </div>
                 <p className="admin-empty-title">Aucun dossier trouvé</p>
@@ -189,7 +189,7 @@ export default function AdminAllKYC() {
                             {k.photo_url ? (
                               <img src={k.photo_url} alt="" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
                             ) : (
-                              <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                 <i className="bi bi-person"></i>
                               </div>
                             )}
@@ -224,7 +224,7 @@ export default function AdminAllKYC() {
                             )}
                           </div>
                           {k.motif_rejet_kyc && (
-                            <div style={{ fontSize: '0.75rem', color: '#ef4444', marginTop: 4 }}>Motif : {k.motif_rejet_kyc}</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: 4 }}>Motif : {k.motif_rejet_kyc}</div>
                           )}
                         </td>
                         <td>
@@ -248,7 +248,7 @@ export default function AdminAllKYC() {
                                 title={!k.document_identite_url || !k.document_identite_verso_url || !k.selfie_url ? 'Recto, verso et selfie requis' : ''}
                                 onClick={() => handleApprove(k.id)}
                                 className="btn-primary-custom btn-sm-custom"
-                                style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#10b981', border: 'none' }}
+                                style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'var(--success)', border: 'none' }}
                               >
                                 <i className="bi bi-check-lg"></i> Valider
                               </button>
@@ -277,11 +277,11 @@ export default function AdminAllKYC() {
 
       {/* Modal Visualiseur Documents */}
       {selectedKyc && (
-        <div className="modal-overlay" onClick={() => setSelectedKyc(null)} style={{ background: 'rgba(12,35,64,0.6)' }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px', borderRadius: '16px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="modal-header-custom" style={{ backgroundColor: '#0c2340', color: 'white' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>{selectedKyc.type}</h3>
-              <button onClick={() => setSelectedKyc(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
+        <div className="modal-overlay" onClick={() => setSelectedKyc(null)} style={{ background: 'rgba(var(--shade-rgb),0.6)' }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px', borderRadius: 'var(--r-lg)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="modal-header-custom" style={{ backgroundColor: 'var(--inverse)', color: 'var(--on-inverse)' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--on-inverse)' }}>{selectedKyc.type}</h3>
+              <button onClick={() => setSelectedKyc(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--on-inverse)' }}>×</button>
             </div>
             <div className="modal-body-custom" style={{ background: 'var(--bg-tertiary)', padding: 20, textAlign: 'center' }}>
               {selectedKyc.defi && (
@@ -292,10 +292,10 @@ export default function AdminAllKYC() {
               {selectedKyc.url.match(/\.(pdf)$/i) ? (
                 <iframe src={selectedKyc.url} title="Document" style={{ width: '100%', height: '500px', border: 'none' }}></iframe>
               ) : (
-                <img src={selectedKyc.url} alt="KYC Document" style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                <img src={selectedKyc.url} alt="KYC Document" style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 'var(--r-sm)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
               )}
             </div>
-            <div className="modal-footer-custom" style={{ background: 'var(--bg-tertiary)', display: 'flex', gap: '12px', justifyContent: 'flex-end', padding: '16px 20px', borderTop: '1px solid #e2e8f0' }}>
+            <div className="modal-footer-custom" style={{ background: 'var(--bg-tertiary)', display: 'flex', gap: '12px', justifyContent: 'flex-end', padding: '16px 20px', borderTop: '1px solid var(--line)' }}>
               <a href={selectedKyc.url} target="_blank" rel="noreferrer" className="btn-primary-custom" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <i className="bi bi-box-arrow-up-right"></i> Ouvrir dans un nouvel onglet
               </a>
@@ -307,11 +307,11 @@ export default function AdminAllKYC() {
 
       {/* Modal Rejet */}
       {rejectionModal && (
-        <div className="modal-overlay" onClick={() => setRejectionModal(null)} style={{ background: 'rgba(12,35,64,0.6)' }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', borderRadius: '16px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="modal-header-custom" style={{ backgroundColor: '#ef4444', color: 'white' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>Rejeter le dossier de {rejectionModal.user?.first_name || rejectionModal.user?.username}</h3>
-              <button onClick={() => setRejectionModal(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
+        <div className="modal-overlay" onClick={() => setRejectionModal(null)} style={{ background: 'rgba(var(--shade-rgb),0.6)' }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', borderRadius: 'var(--r-lg)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="modal-header-custom" style={{ backgroundColor: 'var(--danger)', color: 'var(--on-accent)' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--on-accent)' }}>Rejeter le dossier de {rejectionModal.user?.first_name || rejectionModal.user?.username}</h3>
+              <button onClick={() => setRejectionModal(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--on-accent)' }}>×</button>
             </div>
             <div className="modal-body-custom" style={{ padding: 20 }}>
               <label className="form-label" style={{ fontWeight: 600, display: 'block', marginBottom: 8, fontSize: '0.9rem' }}>Motif du rejet (Sera envoyé par notification au prestataire) :</label>
@@ -321,10 +321,10 @@ export default function AdminAllKYC() {
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="Ex : La pièce d'identité est expirée ou floue. Veuillez uploader une photo nette."
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1.5px solid #cbd5e1', outline: 'none', boxSizing: 'border-box' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 'var(--r-sm)', border: '1.5px solid var(--line-strong)', outline: 'none', boxSizing: 'border-box' }}
               ></textarea>
             </div>
-            <div className="modal-footer-custom" style={{ padding: '16px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+            <div className="modal-footer-custom" style={{ padding: '16px 20px', borderTop: '1px solid var(--line)', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
               <button type="button" className="btn-secondary-custom" onClick={() => setRejectionModal(null)}>Annuler</button>
               <button 
                 type="button" 

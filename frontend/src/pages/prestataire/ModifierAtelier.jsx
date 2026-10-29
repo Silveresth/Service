@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Geolocation } from '@capacitor/geolocation';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 
 function ensureScript(src, id) {
   return new Promise((resolve, reject) => {
@@ -37,6 +38,7 @@ function ensureStyle(href, id) {
 }
 
 export default function ModifierAtelier() {
+  const { showMessage } = useNotification();
   const { id } = useParams();
   const [form, setForm] = useState({ nom:'', adresse:'', latitude:'', longitude:'', telephone:'', description:'', est_actif:true });
   const [errors, setErrors] = useState({});
@@ -62,10 +64,10 @@ export default function ModifierAtelier() {
       });
     }).catch(err => {
       console.error(err);
-      alert('Erreur lors du chargement de l\'atelier');
+      showMessage('Erreur lors du chargement de l\'atelier', 'error');
       navigate('/mes-ateliers');
     }).finally(() => setFetchLoading(false));
-  }, [id, navigate]);
+  }, [id, navigate, showMessage]);
 
   const handleUseCurrentPosition = async () => {
     let lat = null;
@@ -93,11 +95,11 @@ export default function ModifierAtelier() {
               }
             }
           },
-          err => alert('Erreur de localisation : ' + err.message)
+          err => showMessage('Erreur de localisation : ' + err.message, 'error')
         );
         return;
       } else {
-        alert("La géolocalisation n'est pas supportée par votre appareil.");
+        showMessage("La géolocalisation n'est pas supportée par votre appareil.", 'warning');
         return;
       }
     }
@@ -208,10 +210,10 @@ export default function ModifierAtelier() {
                       style={{
                         width: '100%',
                         padding: '10px',
-                        borderRadius: '10px',
-                        border: '1.5px solid #bae6fd',
-                        background: '#f0f9ff',
-                        color: '#0284c7',
+                        borderRadius: 'var(--r-md)',
+                        border: '1.5px solid var(--accent-line)',
+                        background: 'var(--accent-soft)',
+                        color: 'var(--accent)',
                         fontWeight: '800',
                         fontSize: '0.85rem',
                         display: 'flex',
@@ -238,7 +240,7 @@ export default function ModifierAtelier() {
                     </div>
                   </div>
                   <div className="mb-3"><label className="form-label">Sélectionner sur la carte</label>
-                    <div id="map-modifier" style={{ height:280, borderRadius:8 }}></div>
+                    <div id="map-modifier" style={{ height:280, borderRadius:'var(--r-sm)' }}></div>
                     <small>Cliquez sur la carte pour modifier la position</small>
                   </div>
                   <div className="mb-3"><label className="form-label">Téléphone</label>

@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
+import { useNotification } from '../../context/NotificationContext';
 import ConfirmModal from '../../components/ConfirmModal';
 
 export default function AdminAllReservations() {
+  const { showMessage } = useNotification();
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -33,7 +35,7 @@ const handleDelete = async () => {
       setReservations(prev => prev.filter(r => r.id !== deleteModal.id));
       setDeleteModal(null);
     } catch (err) {
-      alert(err.response?.data?.detail || 'Erreur lors de la suppression');
+      showMessage(err.response?.data?.detail || 'Erreur lors de la suppression', 'error');
     }
   };
 

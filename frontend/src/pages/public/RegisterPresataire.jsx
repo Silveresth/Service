@@ -21,7 +21,6 @@ function InputField({ label, name, type = 'text', placeholder, icon, value, onCh
 }
 
 const RP_STYLES = `
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;800&display=swap');
 
   @keyframes rp-glowMove {
     0%, 100% { transform: translate(0, 0) scale(1); }
@@ -34,9 +33,9 @@ const RP_STYLES = `
   }
 
   .rp-page {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--font-body);
     min-height: 100vh;
-    background: #040d12;
+    background: var(--surface);
     display: flex; 
     align-items: center; 
     justify-content: center;
@@ -52,8 +51,8 @@ const RP_STYLES = `
     width: 500px;
     height: 500px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 70%);
-    filter: blur(80px);
+    background: none;
+    display: none;
     animation: rp-glowMove 15s ease-in-out infinite;
     pointer-events: none;
   }
@@ -65,18 +64,18 @@ const RP_STYLES = `
     width: 550px;
     height: 550px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(5, 150, 105, 0.12) 0%, transparent 70%);
-    filter: blur(90px);
+    background: none;
+    display: none;
     animation: rp-glowMove2 18s ease-in-out infinite;
     pointer-events: none;
   }
 
   .rp-card {
-    background: rgba(255, 255, 255, 0.02); 
+    background: rgba(var(--ink-rgb), 0.02); 
     -webkit-backdrop-filter: blur(24px);
     backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 32px;
+    border: 1px solid rgba(var(--ink-rgb), 0.05);
+    border-radius: var(--r-xl);
     box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
     width: 100%; 
     max-width: 580px;
@@ -93,10 +92,10 @@ const RP_STYLES = `
 
   /* Header */
   .rp-header {
-    background: linear-gradient(135deg, rgba(4, 13, 18, 0.85), rgba(5, 150, 105, 0.35));
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(var(--shade-rgb), 0.85);
+    border-bottom: 1px solid rgba(var(--ink-rgb), 0.05);
     padding: 36px 40px 28px; 
-    color: white; 
+    color: var(--ink); 
     text-align: center;
     position: relative; 
   }
@@ -104,19 +103,19 @@ const RP_STYLES = `
   .rp-header-icon {
     width: 68px; 
     height: 68px; 
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.2) 100%);
-    border: 1.5px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--r-xl);
+    background: rgba(var(--success-rgb), 0.2);
+    border: 1.5px solid rgba(var(--ink-rgb), 0.1);
     display: flex; 
     align-items: center; 
     justify-content: center;
     margin: 0 auto 16px; 
     font-size: 1.8rem;
-    color: #34d399;
+    color: var(--success);
   }
 
   .rp-header h2 {
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.6rem; 
     font-weight: 800; 
     margin: 0 0 6px;
@@ -125,15 +124,15 @@ const RP_STYLES = `
 
   .rp-header p { 
     margin: 0; 
-    color: #94a3b8; 
+    color: var(--ink-3); 
     font-size: 0.88rem; 
   }
 
   /* Type tabs */
   .rp-type-tabs { 
     display: flex; 
-    background: rgba(0, 0, 0, 0.2);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(var(--ink-rgb), 0.024);
+    border-bottom: 1px solid rgba(var(--ink-rgb), 0.05);
   }
 
   .rp-type-tab {
@@ -145,7 +144,7 @@ const RP_STYLES = `
     cursor: pointer;
     border: none; 
     background: none; 
-    color: #475569;
+    color: var(--ink-2);
     transition: all 0.25s; 
     text-decoration: none;
     display: flex; 
@@ -156,14 +155,14 @@ const RP_STYLES = `
   }
 
   .rp-type-tab.active { 
-    color: #34d399; 
-    background: rgba(255, 255, 255, 0.02); 
-    border-bottom: 3px solid #10b981; 
+    color: var(--success); 
+    background: rgba(var(--ink-rgb), 0.02); 
+    border-bottom: 3px solid var(--success); 
   }
 
   .rp-type-tab:hover:not(.active) { 
-    background: rgba(255, 255, 255, 0.04); 
-    color: #94a3b8; 
+    background: rgba(var(--ink-rgb), 0.04); 
+    color: var(--ink-3); 
   }
 
   /* Progress */
@@ -174,21 +173,21 @@ const RP_STYLES = `
   .rp-progress-seg {
     flex: 1; 
     height: 6px; 
-    border-radius: 3px;
-    background: #1e293b; 
+    border-radius: var(--r-xs);
+    background: var(--surface-2); 
     transition: background 0.35s ease;
   }
 
-  .rp-progress-seg.done { background: #10b981; }
+  .rp-progress-seg.done { background: var(--success); }
   
   .rp-progress-seg.active { 
-    background: linear-gradient(90deg, #10b981, #34d399); 
-    box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
+    background: var(--success); 
+    box-shadow: var(--shadow-md);
   }
 
   .rp-progress-label { 
     font-size: 0.75rem; 
-    color: #64748b; 
+    color: var(--ink-3); 
     font-weight: 700; 
     text-align: right; 
     text-transform: uppercase;
@@ -199,10 +198,10 @@ const RP_STYLES = `
   .rp-body { padding: 24px 40px 36px; }
 
   .rp-step-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.05rem; 
     font-weight: 700; 
-    color: #fff;
+    color: var(--ink);
     margin: 0 0 24px; 
     display: flex; 
     align-items: center; 
@@ -210,7 +209,7 @@ const RP_STYLES = `
   }
 
   .rp-step-title i { 
-    color: #34d399; 
+    color: var(--success); 
     font-size: 1.2rem; 
   }
 
@@ -221,7 +220,7 @@ const RP_STYLES = `
     display: block; 
     font-size: 0.75rem; 
     font-weight: 700;
-    color: #94a3b8; 
+    color: var(--ink-3); 
     margin-bottom: 8px; 
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -230,30 +229,30 @@ const RP_STYLES = `
   .rp-input-wrap {
     display: flex; 
     align-items: center;
-    border: 1.5px solid #1e293b; 
-    border-radius: 16px;
-    background: #0b1219; 
+    border: 1.5px solid var(--line); 
+    border-radius: var(--r-lg);
+    background: var(--surface); 
     transition: all 0.25s ease;
   }
 
   .rp-input-wrap:focus-within {
-    border-color: #10b981;
-    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15);
-    background: #0f1c16;
+    border-color: var(--success);
+    box-shadow: 0 0 0 4px rgba(var(--success-rgb), 0.15);
+    background: var(--surface);
   }
 
-  .rp-input-wrap.error { border-color: #ef4444; }
-  .rp-input-wrap.error:focus-within { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.15); }
+  .rp-input-wrap.error { border-color: var(--danger); }
+  .rp-input-wrap.error:focus-within { box-shadow: 0 0 0 4px rgba(var(--danger-rgb), 0.15); }
 
   .rp-icon { 
     padding: 0 0 0 16px; 
-    color: #475569; 
+    color: var(--ink-2); 
     font-size: 1.05rem; 
     flex-shrink: 0; 
     transition: color 0.25s; 
   }
 
-  .rp-input-wrap:focus-within .rp-icon { color: #34d399; }
+  .rp-input-wrap:focus-within .rp-icon { color: var(--success); }
 
   .rp-input {
     flex: 1; 
@@ -261,32 +260,32 @@ const RP_STYLES = `
     background: transparent;
     padding: 14px 16px; 
     font-size: 0.95rem; 
-    color: #f1f5f9;
+    color: var(--ink);
     outline: none; 
     min-width: 0; 
     font-family: inherit;
   }
 
-  .rp-input::placeholder { color: #475569; }
+  .rp-input::placeholder { color: var(--ink-2); }
 
   .rp-eye {
     background: none; 
     border: none; 
     cursor: pointer;
     padding: 0 16px; 
-    color: #475569; 
+    color: var(--ink-2); 
     font-size: 1.05rem;
     transition: color 0.2s; 
     flex-shrink: 0;
   }
 
-  .rp-eye:hover { color: #34d399; }
+  .rp-eye:hover { color: var(--success); }
 
   .rp-err {
     display: flex; 
     align-items: center; 
     gap: 6px;
-    color: #fca5a5; 
+    color: var(--danger); 
     font-size: 0.78rem; 
     margin-top: 6px; 
     font-weight: 600;
@@ -297,11 +296,11 @@ const RP_STYLES = `
 
   /* Global error */
   .rp-global-error {
-    background: rgba(239, 68, 68, 0.1); 
-    border: 1px solid rgba(239, 68, 68, 0.2); 
-    border-radius: 16px;
+    background: rgba(var(--danger-rgb), 0.1); 
+    border: 1px solid rgba(var(--danger-rgb), 0.2); 
+    border-radius: var(--r-lg);
     padding: 14px 18px; 
-    color: #fca5a5; 
+    color: var(--danger); 
     font-size: 0.9rem;
     display: flex; 
     align-items: center; 
@@ -318,12 +317,12 @@ const RP_STYLES = `
 
   /* Info box */
   .rp-info-box {
-    background: rgba(16, 185, 129, 0.08); 
-    border: 1px solid rgba(16, 185, 129, 0.2); 
-    border-radius: 16px;
+    background: rgba(var(--success-rgb), 0.08); 
+    border: 1px solid rgba(var(--success-rgb), 0.2); 
+    border-radius: var(--r-lg);
     padding: 14px 18px; 
     font-size: 0.85rem; 
-    color: #a7f3d0;
+    color: var(--success);
     display: flex; 
     align-items: flex-start; 
     gap: 10px; 
@@ -331,32 +330,32 @@ const RP_STYLES = `
     line-height: 1.5;
   }
 
-  .rp-info-box i { color: #34d399; margin-top: 1px; flex-shrink: 0; font-size: 1.1rem; }
+  .rp-info-box i { color: var(--success); margin-top: 1px; flex-shrink: 0; font-size: 1.1rem; }
 
   /* Payment selector */
   .rp-pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 8px; }
   
   .rp-pay-card {
-    border: 1.5px solid #1e293b; 
-    border-radius: 16px;
+    border: 1.5px solid var(--line); 
+    border-radius: var(--r-lg);
     padding: 18px 14px; 
     text-align: center; 
-    background: rgba(255, 255, 255, 0.01);
+    background: rgba(var(--ink-rgb), 0.01);
     transition: all 0.25s ease;
   }
 
   .rp-pay-card.active-flooz {
-    border-color: #10b981;
-    background: rgba(16, 185, 129, 0.05);
+    border-color: var(--success);
+    background: rgba(var(--success-rgb), 0.05);
   }
 
   .rp-pay-card.active-tmoney {
-    border-color: #3b82f6;
-    background: rgba(59, 130, 246, 0.05);
+    border-color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.05);
   }
 
   .rp-pay-card i { font-size: 1.8rem; display: block; margin-bottom: 8px; }
-  .rp-pay-card span { font-size: 0.85rem; font-weight: 700; color: #f1f5f9; }
+  .rp-pay-card span { font-size: 0.85rem; font-weight: 700; color: var(--ink); }
 
   /* Terms */
   .rp-terms {
@@ -365,7 +364,7 @@ const RP_STYLES = `
     gap: 12px;
     margin: 8px 0 20px; 
     font-size: 0.88rem; 
-    color: #94a3b8; 
+    color: var(--ink-3); 
     line-height: 1.6;
   }
 
@@ -373,12 +372,12 @@ const RP_STYLES = `
     margin-top: 4px; 
     width: 18px; 
     height: 18px;
-    accent-color: #10b981; 
+    accent-color: var(--success); 
     cursor: pointer; 
     flex-shrink: 0;
   }
 
-  .rp-terms a { color: #34d399; font-weight: 700; text-decoration: none; }
+  .rp-terms a { color: var(--success); font-weight: 700; text-decoration: none; }
   .rp-terms a:hover { text-decoration: underline; }
 
   /* Nav */
@@ -386,10 +385,10 @@ const RP_STYLES = `
   
   .rp-btn-back {
     padding: 14px 24px; 
-    border-radius: 16px;
-    border: 1.5px solid #1e293b; 
+    border-radius: var(--r-lg);
+    border: 1.5px solid var(--line); 
     background: transparent;
-    color: #94a3b8; 
+    color: var(--ink-3); 
     font-weight: 700; 
     font-size: 0.95rem;
     cursor: pointer; 
@@ -401,17 +400,17 @@ const RP_STYLES = `
   }
 
   .rp-btn-back:hover { 
-    border-color: #10b981; 
-    color: #34d399; 
-    background: rgba(16, 185, 129, 0.05); 
+    border-color: var(--success); 
+    color: var(--success); 
+    background: rgba(var(--success-rgb), 0.05); 
   }
 
   .rp-btn-next {
     flex: 1; 
     padding: 15px 24px; 
-    border-radius: 16px;
-    background: linear-gradient(135deg, #10b981, #059669);
-    color: white; 
+    border-radius: var(--r-lg);
+    background: var(--success);
+    color: var(--ink); 
     border: none; 
     font-weight: 700; 
     font-size: 0.95rem;
@@ -421,13 +420,13 @@ const RP_STYLES = `
     align-items: center; 
     justify-content: center; 
     gap: 8px;
-    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25); 
+    box-shadow: var(--shadow-md); 
     transition: all 0.25s;
   }
 
   .rp-btn-next:hover:not(:disabled) { 
     transform: translateY(-1.5px); 
-    box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4); 
+    box-shadow: var(--shadow-md); 
   }
 
   .rp-btn-next:disabled { 
@@ -440,18 +439,18 @@ const RP_STYLES = `
     text-align: center; 
     margin-top: 24px; 
     padding-top: 20px;
-    border-top: 1px solid #1e293b; 
+    border-top: 1px solid var(--line); 
     font-size: 0.88rem; 
-    color: #64748b;
+    color: var(--ink-3);
   }
 
-  .rp-footer a { color: #34d399; font-weight: 700; text-decoration: none; }
+  .rp-footer a { color: var(--success); font-weight: 700; text-decoration: none; }
   .rp-footer a:hover { text-decoration: underline; }
 
   .rp-spinner {
     width: 18px; 
     height: 18px;
-    border: 2px solid rgba(255, 255, 255, 0.3);
+    border: 2px solid rgba(var(--ink-rgb), 0.3);
     border-top-color: white; 
     border-radius: 50%;
     animation: rp-spin 0.7s linear infinite; 
@@ -671,17 +670,17 @@ export default function RegisterPrestataire() {
                       className="rp-input"
                       value={form.specialite}
                       onChange={set('specialite')}
-                      style={{ background: 'transparent', color: '#f1f5f9' }}
+                      style={{ background: 'transparent', color: 'var(--on-inverse)' }}
                     >
-                      <option value="" style={{ background: '#0b1219', color: 'var(--text-muted)' }}>
+                      <option value="" style={{ background: 'var(--inverse)', color: 'var(--text-muted)' }}>
                         {categoriesLoading ? 'Chargement...' : 'Choisir une spécialité...'}
                       </option>
                       {(categories || []).map(c => (
-                        <option key={c.id ?? c.nom} value={c.nom} style={{ background: '#0b1219', color: '#f1f5f9' }}>
+                        <option key={c.id ?? c.nom} value={c.nom} style={{ background: 'var(--inverse)', color: 'var(--on-inverse)' }}>
                           {c.nom}
                         </option>
                       ))}
-                      <option value="autre" style={{ background: '#0b1219', color: '#f1f5f9' }}>Autre</option>
+                      <option value="autre" style={{ background: 'var(--inverse)', color: 'var(--on-inverse)' }}>Autre</option>
                     </select>
                   </div>
                   {errors.specialite && (
@@ -694,14 +693,14 @@ export default function RegisterPrestataire() {
                   <textarea 
                     className="rp-input" 
                     style={{ 
-                      border: '1.5px solid #1e293b', 
-                      borderRadius: 16, 
+                      border: '1.5px solid var(--line)', 
+                      borderRadius: 'var(--r-lg)', 
                       padding: '14px 16px', 
                       width: '100%', 
                       resize: 'vertical', 
-                      background: '#0b1219', 
+                      background: 'var(--inverse)', 
                       fontFamily: 'inherit',
-                      color: '#f1f5f9',
+                      color: 'var(--on-inverse)',
                       outline: 'none',
                       transition: 'all 0.25s ease'
                     }}
@@ -710,14 +709,14 @@ export default function RegisterPrestataire() {
                     value={form.bio} 
                     onChange={e => setForm(p => ({ ...p, bio: e.target.value }))}
                     onFocus={e => { 
-                      e.target.style.borderColor = '#10b981'; 
-                      e.target.style.boxShadow = '0 0 0 4px rgba(16, 185, 129, 0.15)'; 
+                      e.target.style.borderColor = 'var(--success)'; 
+                      e.target.style.boxShadow = '0 0 0 4px rgba(var(--success-rgb), 0.15)'; 
                       e.target.style.background = '#0f1c16'; 
                     }}
                     onBlur={e => { 
-                      e.target.style.borderColor = '#1e293b'; 
+                      e.target.style.borderColor = 'var(--line)'; 
                       e.target.style.boxShadow = 'none'; 
-                      e.target.style.background = '#0b1219'; 
+                      e.target.style.background = 'var(--inverse)'; 
                     }} 
                   />
                 </div>
@@ -740,11 +739,11 @@ export default function RegisterPrestataire() {
 
                 <div className="rp-pay-grid">
                   <div className={`rp-pay-card ${form.numero_flooz ? 'active-flooz' : ''}`}>
-                    <i className="bi bi-phone-fill" style={{ color: '#10b981' }}></i>
+                    <i className="bi bi-phone-fill" style={{ color: 'var(--success)' }}></i>
                     <span>Flooz (Moov)</span>
                   </div>
                   <div className={`rp-pay-card ${form.numero_mix ? 'active-tmoney' : ''}`}>
-                    <i className="bi bi-phone-fill" style={{ color: '#3b82f6' }}></i>
+                    <i className="bi bi-phone-fill" style={{ color: 'var(--accent)' }}></i>
                     <span>TMoney (Togocel)</span>
                   </div>
                 </div>
@@ -795,7 +794,7 @@ export default function RegisterPrestataire() {
                   <input type="checkbox" id="rp-terms" checked={terms}
                     onChange={e => { setTerms(e.target.checked); setErrors(p => ({ ...p, terms: null })); }} />
                   <label htmlFor="rp-terms">
-                    J'accepte les conditions d'utilisation et la <Link to="/politique-confidentialite" target="_blank" style={{ textDecoration: 'underline', color: '#0284c7' }}>politique de confidentialité</Link> de Service Market.
+                    J'accepte les conditions d'utilisation et la <Link to="/politique-confidentialite" target="_blank" style={{ textDecoration: 'underline', color: 'var(--accent)' }}>politique de confidentialité</Link> de Service Market.
                   </label>
                 </div>
                 {errors.terms && <span className="rp-err" style={{ marginBottom: 12, display: 'flex' }}><i className="bi bi-exclamation-circle-fill"></i> {errors.terms}</span>}

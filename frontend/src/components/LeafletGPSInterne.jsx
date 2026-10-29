@@ -111,13 +111,13 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
             if (atelier.client_se_deplace) {
               // Destination is Prestataire (Atelier)
-              destIcon.style.background = '#0284c7';
-              destIcon.style.boxShadow = '0 4px 12px rgba(2,132,199,0.45)';
+              destIcon.style.background = '#b4532a';
+              destIcon.style.boxShadow = '0 4px 12px rgba(180, 83, 42,0.45)';
               destIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M2.97 1.35A1 1 0 0 1 3.73 1h8.54a1 1 0 0 1 .76.35l2.609 3.044A1.5 1.5 0 0 1 16 5.37v.855a2.5 2.5 0 0 1-2.5 2.5h-.05a2.5 2.5 0 0 1-2.45-2h-2a2.5 2.5 0 0 1-2.45 2h-.05A2.5 2.5 0 0 1 4 6.225v-.855a1.5 1.5 0 0 1 .378-.976L2.97 1.35zM2 7.375h.002a3.5 3.5 0 0 0 3.498 3.5h.05a3.5 3.5 0 0 0 3.447-3h.006a3.5 3.5 0 0 0 3.447 3h.05A3.5 3.5 0 0 0 16 7.375v4.25a2.375 2.375 0 0 1-2.375 2.375H2.375A2.375 2.375 0 0 1 0 11.625v-4.25h2z"/></svg>`;
             } else {
               // Destination is Client (pin / home)
-              destIcon.style.background = '#dc2626';
-              destIcon.style.boxShadow = '0 4px 12px rgba(220,38,38,0.45)';
+              destIcon.style.background = '#9c2f22';
+              destIcon.style.boxShadow = '0 4px 12px rgba(180, 35, 24,0.45)';
               destIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M8.354 1.146a.5.5 0 0 0-.708 0l-6 6A.5.5 0 0 0 1.5 7.5v7a.5.5 0 0 0 .5.5h4.5a.5.5 0 0 0 .5-.5v-4h2v4a.5.5 0 0 0 .5.5H14a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.146-.354L8.354 1.146z"/></svg>`;
             }
             destMarkerRef.current = new window.maplibregl.Marker({ element: destIcon })
@@ -126,7 +126,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                 // Texte fourni par les prestataires : inséré via textContent (jamais en HTML) → pas de XSS
                 const box = document.createElement('div');
                 const titre = document.createElement('strong');
-                titre.style.color = '#0c2340';
+                titre.style.color = '#221c15';
                 titre.textContent = atelier?.nom || '';
                 const adresse = document.createElement('small');
                 adresse.textContent = atelier?.adresse || '';
@@ -202,13 +202,13 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
       if (atelier.client_se_deplace) {
         // Client is moving -> Client icon
-        movingIcon.style.background = '#ef4444';
-        movingIcon.style.boxShadow = '0 4px 12px rgba(239,68,68,0.45)';
+        movingIcon.style.background = '#b42318';
+        movingIcon.style.boxShadow = '0 4px 12px rgba(180, 35, 24,0.45)';
         movingIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M3 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1zm5-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>`;
       } else {
         // Prestataire is moving -> Motorcycle icon
-        movingIcon.style.background = '#f97316';
-        movingIcon.style.boxShadow = '0 4px 12px rgba(249,115,22,0.45)';
+        movingIcon.style.background = '#c98a1f';
+        movingIcon.style.boxShadow = '0 4px 12px rgba(181, 118, 27,0.45)';
         movingIcon.innerHTML = `<svg width="18" height="18" fill="white" viewBox="0 0 16 16"><path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2zm3.11 3.05a2.5 2.5 0 0 0-3.61-.1L4.72 6.55a.5.5 0 0 0 .36.85h5.84a.5.5 0 0 0 .36-.85l-2.17-2.5zM5.002 9.5a1.5 1.5 0 0 1 2.92-.49L8 9.5h3v1h-3a1.5 1.5 0 1 1-2.998 0H4v-1h1.002z"/></svg>`;
       }
       userMarkerRef.current = new window.maplibregl.Marker({ element: movingIcon })
@@ -257,7 +257,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                   'line-cap': 'round'
                 },
                 paint: {
-                  'line-color': '#0284c7',
+                  'line-color': '#b4532a',
                   'line-width': 5,
                   'line-opacity': 0.8
                 }
@@ -375,7 +375,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
   return (
     <div style={{
       position: 'fixed', inset: 0,
-      background: 'rgba(12,35,64,0.75)',
+      background: 'rgba(34, 28, 21,0.75)',
       backdropFilter: 'blur(4px)',
       zIndex: 9999, display: 'flex',
       alignItems: 'center', justifyContent: 'center',
@@ -394,7 +394,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
 
         {/* ── Header ── */}
         <div style={{
-          background: 'linear-gradient(135deg, #0c2340 0%, #0284c7 100%)',
+          background: 'linear-gradient(135deg, #221c15 0%, #b4532a 100%)',
           padding: '16px 20px',
           color: 'white',
           display: 'flex',
@@ -439,28 +439,28 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
           <div style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid #e4dbcc',
           }}>
             {[
               {
                 icon: 'bi-arrows-expand',
                 label: 'Distance',
                 val: routeSummary?.distanceKm != null ? `${routeSummary.distanceKm.toFixed(1)} km` : '…',
-                color: '#0284c7',
-                bg: '#f0f9ff',
+                color: '#b4532a',
+                bg: '#f6e5d9',
               },
               {
                 icon: 'bi-clock',
                 label: 'Durée estimée',
                 val: routeSummary?.durationMin != null ? `${Math.round(routeSummary.durationMin)} min` : '…',
-                color: '#7c3aed',
+                color: '#4f6d8f',
                 bg: '#faf5ff',
               },
             ].map((item, i) => (
               <div key={i} style={{
                 padding: '12px 16px',
                 background: item.bg,
-                borderRight: i === 0 ? '1px solid #e2e8f0' : 'none',
+                borderRight: i === 0 ? '1px solid #e4dbcc' : 'none',
                 display: 'flex', alignItems: 'center', gap: 12,
               }}>
                 <div style={{
@@ -473,7 +473,7 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                 </div>
                 <div>
                   <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-dark)', lineHeight: 1.1 }}>{item.val}</div>
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginTop: 2 }}>{item.label}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#a2968a', fontWeight: 600, marginTop: 2 }}>{item.label}</div>
                 </div>
               </div>
             ))}
@@ -492,11 +492,11 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
             }}>
               <div style={{
                 width: 44, height: 44, borderRadius: '50%',
-                border: '3px solid #e2e8f0',
-                borderTopColor: '#0284c7',
+                border: '3px solid #e4dbcc',
+                borderTopColor: '#b4532a',
                 animation: 'spin 0.8s linear infinite',
               }} />
-              <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Chargement de la carte…</span>
+              <span style={{ fontSize: '0.85rem', color: '#a2968a' }}>Chargement de la carte…</span>
               <style>{`
                 @keyframes spin { to { transform: rotate(360deg) } }
                 @keyframes ping {
@@ -511,11 +511,11 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
         </div>
  
         {/* ── Bas : erreur + actions ── */}
-        <div style={{ padding: '14px 16px', borderTop: '1px solid #e2e8f0', background: '#fafafa' }}>
+        <div style={{ padding: '14px 16px', borderTop: '1px solid #e4dbcc', background: '#f7f3ec' }}>
           {leafletErr && (
             <div style={{
               marginBottom: 10, padding: '9px 12px',
-              background: '#fff1f2', border: '1px solid #fecdd3',
+              background: '#fae3df', border: '1px solid #fecdd3',
               borderRadius: 10, fontSize: '0.82rem', color: '#be123c',
               display: 'flex', alignItems: 'center', gap: 8,
             }}>
@@ -530,15 +530,15 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
               !navStarted ? (
                 <button onClick={startNavigation} style={{
                   flex: 1, padding: '11px 16px',
-                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                  background: 'linear-gradient(135deg, #b4532a, #8e3c1a)',
                   color: 'white', border: 'none', borderRadius: 12,
                   fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  boxShadow: '0 4px 12px rgba(2,132,199,0.3)',
+                  boxShadow: '0 4px 12px rgba(180, 83, 42,0.3)',
                   transition: 'transform 0.15s, box-shadow 0.15s',
                 }}
-                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(2,132,199,0.4)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 4px 12px rgba(2,132,199,0.3)'; }}
+                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(180, 83, 42,0.4)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 4px 12px rgba(180, 83, 42,0.3)'; }}
                 >
                   <i className="bi bi-compass-fill" />
                   Démarrer la navigation
@@ -552,16 +552,16 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   transition: 'background 0.15s',
                 }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#e2e8f0'}
-                  onMouseLeave={e => e.currentTarget.style.background = '#f1f5f9'}
+                  onMouseEnter={e => e.currentTarget.style.background = '#e4dbcc'}
+                  onMouseLeave={e => e.currentTarget.style.background = '#f0eadf'}
                 >
-                  <i className="bi bi-stop-circle-fill" style={{ color: '#ef4444' }} />
+                  <i className="bi bi-stop-circle-fill" style={{ color: '#b42318' }} />
                   Arrêter le GPS
                 </button>
               )
             ) : (
-              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, color: '#0284c7', fontWeight: 700, fontSize: '0.88rem' }}>
-                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#0284c7', animation: 'ping 1.5s infinite', display: 'inline-block' }} />
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, color: '#b4532a', fontWeight: 700, fontSize: '0.88rem' }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#b4532a', animation: 'ping 1.5s infinite', display: 'inline-block' }} />
                 Suivi GPS en temps réel activé...
               </div>
             )}
@@ -576,8 +576,8 @@ export default function LeafletGPSInterne({ atelier, onClose }) {
                 }}
                 style={{
                   width: 46, height: 46, borderRadius: 12, flexShrink: 0,
-                  background: 'rgba(2,132,199,0.1)', border: '1.5px solid rgba(2,132,199,0.2)',
-                  color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'rgba(180, 83, 42,0.1)', border: '1.5px solid rgba(180, 83, 42,0.2)',
+                  color: '#b4532a', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: '1.1rem', cursor: 'pointer'
                 }}
                 title="Appel Interne"

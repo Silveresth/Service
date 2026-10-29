@@ -94,13 +94,13 @@ export default function AdminAllRetraits() {
         <div className="admin-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <h1>
-              <i className="bi bi-cash-stack" style={{ color: '#10b981', marginRight: 10 }}></i>
+              <i className="bi bi-cash-stack" style={{ color: 'var(--success)', marginRight: 10 }}></i>
               Demandes de Retrait
             </h1>
             <p>Validez ou rejetez les demandes de retrait des prestataires du site</p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Link to="/admin/all-kyc" className="btn-primary-custom btn-sm-custom" style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0ea5e9', color: 'white', border: 'none' }}>
+            <Link to="/admin/all-kyc" className="btn-primary-custom btn-sm-custom" style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--accent)', color: 'var(--on-accent)', border: 'none' }}>
               <i className="bi bi-patch-check-fill" /> Dossiers KYC
             </Link>
             <Link to="/admin-dashboard" className="btn-outline-primary-custom btn-sm-custom" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -122,28 +122,28 @@ export default function AdminAllRetraits() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button 
               className={filter === 'en_attente' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'en_attente' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' } : {}}
+              style={filter !== 'en_attente' ? { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('en_attente')}
             >
               En attente ({retraits.filter(r => r.statut === 'en_attente').length})
             </button>
             <button 
               className={filter === 'validee' ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter === 'validee' ? { background: '#10b981' } : { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' }}
+              style={filter === 'validee' ? { background: 'var(--success)' } : { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' }}
               onClick={() => setFilter('validee')}
             >
               Validées ({retraits.filter(r => r.statut === 'validee').length})
             </button>
             <button 
               className={filter === 'rejetee' ? 'btn-danger-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'rejetee' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' } : {}}
+              style={filter !== 'rejetee' ? { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('rejetee')}
             >
               Rejetées ({retraits.filter(r => r.statut === 'rejetee').length})
             </button>
             <button 
               className={filter === 'all' ? 'btn-secondary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-              style={filter !== 'all' ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' } : {}}
+              style={filter !== 'all' ? { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' } : {}}
               onClick={() => setFilter('all')}
             >
               Tous ({retraits.length})
@@ -155,7 +155,7 @@ export default function AdminAllRetraits() {
           <div className="admin-card-body">
             {filteredRetraits.length === 0 ? (
               <div className="admin-empty">
-                <div className="admin-empty-icon" style={{ background: '#f0fdf4', color: '#16a34a' }}>
+                <div className="admin-empty-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
                   <i className="bi bi-wallet2"></i>
                 </div>
                 <p className="admin-empty-title">Aucune demande trouvée</p>
@@ -182,7 +182,7 @@ export default function AdminAllRetraits() {
                           <strong>{r.prestataire_nom}</strong>
                         </td>
                         <td>
-                          <strong style={{ color: '#0284c7', fontSize: '1rem' }}>
+                          <strong style={{ color: 'var(--accent)', fontSize: '1rem' }}>
                             {Number(r.montant).toLocaleString()} F
                           </strong>
                         </td>
@@ -206,7 +206,7 @@ export default function AdminAllRetraits() {
                               <button
                                 onClick={() => handleOpenActionModal(r.id, 'valider')}
                                 className="btn-primary-custom btn-sm-custom"
-                                style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#10b981', border: 'none' }}
+                                style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'var(--success)', border: 'none' }}
                               >
                                 <i className="bi bi-check-lg"></i> Valider
                               </button>
@@ -234,19 +234,19 @@ export default function AdminAllRetraits() {
 
       {/* Modal Valider / Rejeter Retrait */}
       {actionModal && (
-        <div className="modal-overlay" onClick={() => setActionModal(null)} style={{ background: 'rgba(12,35,64,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999 }}>
-          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '100%', borderRadius: '16px', background: 'var(--bg-secondary)', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.15)', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="modal-header-custom" style={{ backgroundColor: actionModal.action === 'valider' ? '#10b981' : '#dc2626', color: 'white', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'white', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="modal-overlay" onClick={() => setActionModal(null)} style={{ background: 'rgba(var(--shade-rgb),0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999 }}>
+          <div className="modal-box" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '100%', borderRadius: 'var(--r-lg)', background: 'var(--bg-secondary)', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.15)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="modal-header-custom" style={{ backgroundColor: actionModal.action === 'valider' ? 'var(--success)' : 'var(--danger)', color: 'var(--on-accent)', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--on-accent)', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <i className={`bi bi-${actionModal.action === 'valider' ? 'check-circle-fill' : 'x-circle-fill'}`}></i>
                 {actionModal.action === 'valider' ? 'Valider la demande de retrait' : 'Rejeter la demande de retrait'}
               </h3>
-              <button onClick={() => setActionModal(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white', lineHeight: 1 }}>×</button>
+              <button onClick={() => setActionModal(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--on-accent)', lineHeight: 1 }}>×</button>
             </div>
             <form onSubmit={handleActionSubmit}>
               <div className="modal-body-custom" style={{ padding: 20 }}>
                 {actionError && (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: 10, marginBottom: 14, fontSize: '0.8rem', color: '#991b1b' }}>
+                  <div style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger)', borderRadius: 'var(--r-sm)', padding: 10, marginBottom: 14, fontSize: '0.8rem', color: 'var(--danger-ink)' }}>
                     {actionError}
                   </div>
                 )}
@@ -260,25 +260,25 @@ export default function AdminAllRetraits() {
                     value={notesAdmin}
                     onChange={(e) => setNotesAdmin(e.target.value)}
                     placeholder={actionModal.action === 'valider' ? "Ex: Retrait Flooz envoyé avec succès. Réf transaction: #832791" : "Veuillez saisir le motif du rejet de cette demande..."}
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: 'var(--r-md)', border: '1.5px solid var(--line-strong)', fontSize: '0.85rem', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }}
                   />
                   {actionModal.action === 'rejeter' && (
-                    <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: 4 }}>Le motif sera communiqué au prestataire.</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: 4 }}>Le motif sera communiqué au prestataire.</div>
                   )}
                 </div>
               </div>
-              <div className="modal-footer-custom" style={{ padding: '16px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                <button type="button" className="btn-secondary-custom" onClick={() => setActionModal(null)} style={{ padding: '8px 16px', borderRadius: 10, border: 'none', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontWeight: 700, cursor: 'pointer' }}>Annuler</button>
+              <div className="modal-footer-custom" style={{ padding: '16px 20px', borderTop: '1px solid var(--line)', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn-secondary-custom" onClick={() => setActionModal(null)} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontWeight: 700, cursor: 'pointer' }}>Annuler</button>
                 <button 
                   type="submit" 
                   disabled={submitting}
                   className="btn-primary-custom"
                   style={{ 
                     padding: '8px 18px', 
-                    borderRadius: 10, 
+                    borderRadius: 'var(--r-md)', 
                     border: 'none', 
-                    background: actionModal.action === 'valider' ? '#10b981' : '#dc2626', 
-                    color: 'white', 
+                    background: actionModal.action === 'valider' ? 'var(--success)' : 'var(--danger)', 
+                    color: 'var(--on-accent)', 
                     fontWeight: 700, 
                     cursor: 'pointer',
                     display: 'flex', 

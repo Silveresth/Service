@@ -69,9 +69,9 @@ export default function AdminEvaluations() {
     <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
       {[1,2,3,4,5].map(s => (
         <i key={s} className={`bi bi-star${s <= note ? '-fill' : ''}`}
-          style={{ color: s <= note ? '#f59e0b' : '#d1d5db', fontSize: '0.85rem' }} />
+          style={{ color: s <= note ? 'var(--warning)' : 'var(--ink-4)', fontSize: '0.85rem' }} />
       ))}
-      <span style={{ fontWeight: 700, color: '#f59e0b', fontSize: '0.82rem', marginLeft: 4 }}>{note}/5</span>
+      <span style={{ fontWeight: 700, color: 'var(--warning)', fontSize: '0.82rem', marginLeft: 4 }}>{note}/5</span>
     </div>
   );
 
@@ -105,24 +105,24 @@ export default function AdminEvaluations() {
       <div className="admin-container">
 
         <div className="admin-header">
-          <h1><i className="bi bi-star-fill" style={{ color: '#f59e0b' }}></i> Toutes les Évaluations</h1>
+          <h1><i className="bi bi-star-fill" style={{ color: 'var(--warning)' }}></i> Toutes les Évaluations</h1>
           <p>{evaluations.length} évaluation{evaluations.length !== 1 ? 's' : ''} au total</p>
         </div>
 
         {evaluations.length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 24 }}>
             {[
-              { label: 'Total', value: evaluations.length, icon: 'bi-list-ul', color: '#0284c7' },
-              { label: 'Note moyenne', value: avgNote ? `${avgNote}/5` : '—', icon: 'bi-star-half', color: '#f59e0b' },
-              { label: 'Avec commentaire', value: withComment, icon: 'bi-chat-text', color: '#16a34a' },
+              { label: 'Total', value: evaluations.length, icon: 'bi-list-ul', color: 'var(--accent)' },
+              { label: 'Note moyenne', value: avgNote ? `${avgNote}/5` : '—', icon: 'bi-star-half', color: 'var(--warning)' },
+              { label: 'Avec commentaire', value: withComment, icon: 'bi-chat-text', color: 'var(--success)' },
             ].map(s => (
               <div key={s.label} className="admin-card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div style={{ width: 44, height: 44, borderRadius: 12, background: `${s.color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <div style={{ width: 44, height: 44, borderRadius: 'var(--r-md)', background: `color-mix(in srgb, ${s.color} 9%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <i className={`bi ${s.icon}`} style={{ color: s.color, fontSize: '1.2rem' }}></i>
                 </div>
                 <div>
                   <div style={{ fontSize: '1.5rem', fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.value}</div>
-                  <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: 2 }}>{s.label}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-3)', marginTop: 2 }}>{s.label}</div>
                 </div>
               </div>
             ))}
@@ -165,11 +165,11 @@ export default function AdminEvaluations() {
 
                       return (
                         <tr key={e.id}>
-                          <td style={{ color: '#9ca3af', fontSize: '0.8rem' }}>{idx + 1}</td>
-                          <td><strong style={{ color: 'var(--text-dark, #0c2340)' }}>{serviceNom}</strong></td>
+                          <td style={{ color: 'var(--ink-3)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                          <td><strong style={{ color: 'var(--text-dark, var(--ink))' }}>{serviceNom}</strong></td>
                           <td>
                             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span style={{ width:28, height:28, borderRadius:'50%', background:'#e0f2fe', color:'#0284c7',
+                              <span style={{ width:28, height:28, borderRadius:'50%', background:'var(--accent-soft)', color:'var(--accent)',
                                 display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontSize:'0.75rem', flexShrink:0 }}>
                                 {prestataireNom !== '-' ? prestataireNom[0].toUpperCase() : 'P'}
                               </span>
@@ -178,7 +178,7 @@ export default function AdminEvaluations() {
                           </td>
                           <td>
                             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span style={{ width:28, height:28, borderRadius:'50%', background:'#f0fdf4', color:'#16a34a',
+                              <span style={{ width:28, height:28, borderRadius:'50%', background:'var(--success-soft)', color:'var(--success)',
                                 display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontSize:'0.75rem', flexShrink:0 }}>
                                 {clientNom !== '-' ? clientNom[0].toUpperCase() : 'C'}
                               </span>
@@ -187,14 +187,14 @@ export default function AdminEvaluations() {
                           </td>
                           <td>{renderStars(e.note || 0)}</td>
                           <td>
-                            <span style={{ color: e.commentaire ? '#374151' : '#9ca3af',
+                            <span style={{ color: e.commentaire ? 'var(--ink-2)' : 'var(--ink-3)',
                               fontStyle: e.commentaire ? 'normal' : 'italic', fontSize: '0.85rem',
                               display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                               overflow: 'hidden', maxWidth: 220 }}>
                               {e.commentaire || 'Aucun commentaire'}
                             </span>
                           </td>
-                          <td style={{ fontSize: '0.8rem', color: '#6b7280', whiteSpace: 'nowrap' }}>
+                          <td style={{ fontSize: '0.8rem', color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
                             {(e.date_eval || e.created_at)
                               ? new Date(e.date_eval || e.created_at).toLocaleDateString('fr-FR',
                                   { day: '2-digit', month: 'short', year: 'numeric' })

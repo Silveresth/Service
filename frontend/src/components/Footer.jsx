@@ -1,88 +1,77 @@
 import { Link } from 'react-router-dom';
 
+const LIENS = [
+  ['/', 'Accueil'],
+  ['/services', 'Services'],
+  ['/prestataires', 'Prestataires'],
+  ['/ateliers', 'Ateliers'],
+];
+
+const LEGAL = [
+  ['/conditions-generales', 'Conditions générales (CGU)'],
+  ['/remboursements', 'Remboursements & réclamations'],
+  ['/politique-confidentialite', 'Politique de confidentialité'],
+];
+
+const METIERS = ['Plomberie', 'Électricité', 'Ménage', 'Jardinage', 'Dépannage'];
+
+const RESEAUX = [
+  { icon: 'facebook', label: 'Facebook' },
+  { icon: 'instagram', label: 'Instagram' },
+  { icon: 'linkedin', label: 'LinkedIn' },
+  { icon: 'twitter-x', label: 'X (Twitter)' },
+];
+
 export default function Footer() {
   return (
-    <footer className="footer-custom">
-      <div className="container">
-        <div className="footer-grid">
-
-          {/* About */}
-          <div>
-            <h5><i className="bi bi-briefcase-fill me-2"></i>Service Market</h5>
-            <p style={{ color: 'rgba(255,255,255,0.5)', lineHeight: 1.7, marginBottom: 16 }}>
-              Votre marketplace de confiance pour trouver les meilleurs prestataires
-              de services au Togo. Qualité, fiabilité et satisfaction garantis.
+    <footer className="footer-custom ft-root">
+      <div className="ft-inner">
+        <div className="ft-top">
+          <div className="ft-brand">
+            <p className="ft-wordmark">Service<em>Market</em></p>
+            <p className="ft-pitch">
+              Les artisans et prestataires de Lomé, vérifiés et notés par leurs clients.
+              Réservez, échangez et payez au même endroit.
             </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {[
-                { icon: 'facebook', color: '#1877f2', label: 'Facebook' },
-                { icon: 'instagram', color: '#e4405f', label: 'Instagram' },
-                { icon: 'linkedin', color: '#0a66c2', label: 'LinkedIn' },
-                { icon: 'twitter-x', color: '#000000', label: 'X (Twitter)' }
-              ].map(social => (
-                <button
-                  key={social.icon}
-                  className="social-icon"
-                  style={{ background: 'rgba(255,255,255,0.1)', color: social.color, border: 'none', cursor: 'pointer' }}
-                  title={social.label}
-                  aria-label={`Suivez-nous sur ${social.label}`}
-                >
-                  <i className={`bi bi-${social.icon}`} aria-hidden="true"></i>
+            <div className="ft-social">
+              {RESEAUX.map(r => (
+                <button key={r.icon} className="ft-social-btn" title={r.label} aria-label={`Suivez-nous sur ${r.label}`}>
+                  <i className={`bi bi-${r.icon}`} aria-hidden="true" />
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Quick Links */}
-          <div>
-            <h5>Liens rapides</h5>
+          <div className="ft-col">
+            <h5>Explorer</h5>
             <ul>
-              {[
-                ['/', 'Accueil'],
-                ['/services', 'Services'],
-                ['/prestataires', 'Prestataires'],
-                ['/conditions-generales', 'Conditions Générales (CGU)'],
-                ['/remboursements', 'Remboursements & Réclamations'],
-                ['/politique-confidentialite', 'Politique de Confidentialité'],
-              ].map(([to, label]) => (
-                <li key={to}>
-                  <Link to={to}><i className="bi bi-chevron-right" style={{ fontSize: '0.7rem', marginRight: 6 }}></i>{label}</Link>
-                </li>
-              ))}
+              {LIENS.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}
             </ul>
           </div>
 
-          {/* Services */}
-          <div>
-            <h5>Nos services</h5>
+          <div className="ft-col">
+            <h5>Métiers</h5>
             <ul>
-              {['Plomberie', 'Électricité', 'Ménage', 'Jardinage', 'Dépannage'].map(s => (
-                <li key={s}><Link to="/services"><i className="bi bi-chevron-right" style={{ fontSize: '0.7rem', marginRight: 6 }}></i>{s}</Link></li>
-              ))}
+              {METIERS.map(s => <li key={s}><Link to="/services">{s}</Link></li>)}
             </ul>
           </div>
 
-          {/* Contact */}
-          <div>
+          <div className="ft-col">
             <h5>Contact</h5>
-            <ul>
-              {[
-                { icon: 'geo-alt-fill', text: 'Lomé, Togo', color: '#ef4444' },
-                { icon: 'telephone-fill', text: '+228 90 00 00 00', color: '#10b981' },
-                { icon: 'envelope-fill', text: 'contact@servicemarket.tg', color: '#0284c7' },
-                { icon: 'whatsapp', text: '+228 90 00 00 00', color: '#25D366' },
-              ].map(item => (
-                <li key={item.icon} style={{ color: 'rgba(255,255,255,0.5)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <i className={`bi bi-${item.icon}`} style={{ flexShrink: 0, color: item.color }}></i> {item.text}
-                </li>
-              ))}
+            <ul className="ft-contact">
+              <li><i className="bi bi-geo-alt" /> Lomé, Togo</li>
+              <li><i className="bi bi-telephone" /> +228 90 00 00 00</li>
+              <li><i className="bi bi-envelope" /> contact@servicemarket.tg</li>
+              <li><i className="bi bi-whatsapp" /> +228 90 00 00 00</li>
             </ul>
           </div>
-
         </div>
 
-        <div className="footer-bottom">
-          <p>© 2024 Service Market. Tous droits réservés. Créé avec <i className="bi bi-heart-fill" style={{ color: '#e74c3c', margin: '0 4px' }}></i> au Togo</p>
+        <div className="ft-bottom footer-bottom">
+          <p>© {new Date().getFullYear()} Service Market · Lomé</p>
+          <ul>
+            {LEGAL.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}
+          </ul>
         </div>
       </div>
     </footer>

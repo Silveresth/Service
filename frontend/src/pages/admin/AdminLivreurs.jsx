@@ -28,7 +28,7 @@ export default function AdminLivreurs() {
   const [refus, setRefus] = useState(null); // { livreur, suspendre }
   const [motif, setMotif] = useState('');
   const [envoi, setEnvoi] = useState(false);
-  const { showConfirm, showToast } = useNotification();
+  const { showConfirm, showMessage } = useNotification();
 
   const charger = async () => {
     setChargement(true);
@@ -51,27 +51,27 @@ export default function AdminLivreurs() {
     if (!(await showConfirm(`Valider le livreur ${l.nom} ? Il pourra recevoir des courses.`))) return;
     try {
       await api.post(`/admin/${l.id}/valider-livreur/`);
-      showToast('Livreur validé.', 'success');
+      showMessage('Livreur validé.', 'success');
       charger();
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur lors de la validation', 'error');
+      showMessage(err.response?.data?.error || 'Erreur lors de la validation', 'error');
     }
   };
 
   const confirmerRefus = async () => {
     if (!motif.trim()) {
-      showToast('Indiquez le motif (il est envoyé au livreur).', 'warning');
+      showMessage('Indiquez le motif (il est envoyé au livreur).', 'warning');
       return;
     }
     setEnvoi(true);
     try {
       await api.post(`/admin/${refus.livreur.id}/rejeter-livreur/`, { motif, suspendre: refus.suspendre });
-      showToast(refus.suspendre ? 'Livreur suspendu.' : 'Inscription refusée.', 'success');
+      showMessage(refus.suspendre ? 'Livreur suspendu.' : 'Inscription refusée.', 'success');
       setRefus(null);
       setMotif('');
       charger();
     } catch (err) {
-      showToast(err.response?.data?.error || 'Erreur', 'error');
+      showMessage(err.response?.data?.error || 'Erreur', 'error');
     } finally {
       setEnvoi(false);
     }
@@ -83,7 +83,7 @@ export default function AdminLivreurs() {
         <div className="admin-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <h1>
-              <i className="bi bi-bicycle" style={{ color: '#10b981', marginRight: 10 }}></i>
+              <i className="bi bi-bicycle" style={{ color: 'var(--success)', marginRight: 10 }}></i>
               Vérification des livreurs
             </h1>
             <p>Contrôlez la pièce d'identité (recto et verso), le selfie (même visage, geste demandé), le permis, le véhicule et sa plaque avant d'autoriser les courses</p>
@@ -99,7 +99,7 @@ export default function AdminLivreurs() {
               <button
                 key={f.valeur || 'tous'}
                 className={filtre === f.valeur ? 'btn-primary-custom btn-sm-custom' : 'btn-secondary-custom btn-sm-custom'}
-                style={filtre !== f.valeur ? { background: 'transparent', border: '2px solid #64748b', color: 'var(--text-muted)' } : {}}
+                style={filtre !== f.valeur ? { background: 'transparent', border: '2px solid var(--line-strong)', color: 'var(--text-muted)' } : {}}
                 onClick={() => setFiltre(f.valeur)}
               >
                 {f.label}
@@ -125,7 +125,7 @@ export default function AdminLivreurs() {
               </div>
             ) : livreurs.length === 0 ? (
               <div className="admin-empty">
-                <div className="admin-empty-icon" style={{ background: '#f0fdf4', color: '#16a34a' }}>
+                <div className="admin-empty-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
                   <i className="bi bi-bicycle"></i>
                 </div>
                 <p className="admin-empty-title">Aucun livreur</p>
@@ -160,7 +160,7 @@ export default function AdminLivreurs() {
                         </td>
                         <td>
                           {BADGES[l.statut] || l.statut}
-                          {l.motif_refus && <div style={{ fontSize: '0.75rem', color: '#ef4444', marginTop: 4 }}>Motif : {l.motif_refus}</div>}
+                          {l.motif_refus && <div style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: 4 }}>Motif : {l.motif_refus}</div>}
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -175,7 +175,7 @@ export default function AdminLivreurs() {
                                   <i className="bi bi-eye"></i> {d.libelle}
                                 </button>
                               ) : (
-                                <span key={d.champ} style={{ fontSize: '0.8rem', color: '#ef4444' }}>{d.libelle} : manquant</span>
+                                <span key={d.champ} style={{ fontSize: '0.8rem', color: 'var(--danger)' }}>{d.libelle} : manquant</span>
                               )
                             )}
                           </div>
@@ -193,7 +193,7 @@ export default function AdminLivreurs() {
                                 disabled={!l.documents_envoyes}
                                 title={l.documents_envoyes ? '' : 'Dossier incomplet'}
                                 className="btn-primary-custom btn-sm-custom"
-                                style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#10b981', border: 'none' }}
+                                style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'var(--success)', border: 'none' }}
                               >
                                 <i className="bi bi-check-lg"></i> Valider
                               </button>
@@ -221,11 +221,11 @@ export default function AdminLivreurs() {
       </div>
 
       {document && (
-        <div className="modal-overlay" onClick={() => setDocument(null)} style={{ background: 'rgba(12,35,64,0.6)' }}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '800px', borderRadius: '16px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="modal-header-custom" style={{ backgroundColor: '#0c2340', color: 'white' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>{document.titre}</h3>
-              <button onClick={() => setDocument(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
+        <div className="modal-overlay" onClick={() => setDocument(null)} style={{ background: 'rgba(var(--shade-rgb),0.6)' }}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '800px', borderRadius: 'var(--r-lg)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="modal-header-custom" style={{ backgroundColor: 'var(--inverse)', color: 'var(--on-inverse)' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--on-inverse)' }}>{document.titre}</h3>
+              <button onClick={() => setDocument(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--on-inverse)' }}>×</button>
             </div>
             <div className="modal-body-custom" style={{ background: 'var(--bg-tertiary)', padding: 20, textAlign: 'center' }}>
               {document.defi && (
@@ -233,7 +233,7 @@ export default function AdminLivreurs() {
                   Vérifiez que le visage correspond à la pièce d'identité et que la personne fait : « {document.defi} »
                 </p>
               )}
-              <img src={document.url} alt="Document" style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 8 }} />
+              <img src={document.url} alt="Document" style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 'var(--r-sm)' }} />
             </div>
             <div className="modal-footer-custom" style={{ background: 'var(--bg-tertiary)', display: 'flex', gap: '12px', justifyContent: 'flex-end', padding: '16px 20px' }}>
               <a href={document.url} target="_blank" rel="noreferrer" className="btn-primary-custom" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -246,13 +246,13 @@ export default function AdminLivreurs() {
       )}
 
       {refus && (
-        <div className="modal-overlay" onClick={() => setRefus(null)} style={{ background: 'rgba(12,35,64,0.6)' }}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '480px', borderRadius: '16px' }}>
-            <div className="modal-header-custom" style={{ backgroundColor: '#ef4444', color: 'white' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'white' }}>
+        <div className="modal-overlay" onClick={() => setRefus(null)} style={{ background: 'rgba(var(--shade-rgb),0.6)' }}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '480px', borderRadius: 'var(--r-lg)' }}>
+            <div className="modal-header-custom" style={{ backgroundColor: 'var(--danger)', color: 'var(--on-accent)' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--on-accent)' }}>
                 {refus.suspendre ? 'Suspendre' : 'Refuser'} {refus.livreur.nom}
               </h3>
-              <button onClick={() => setRefus(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'white' }}>×</button>
+              <button onClick={() => setRefus(null)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--on-accent)' }}>×</button>
             </div>
             <div className="modal-body-custom" style={{ padding: 20 }}>
               <label className="form-label" style={{ fontWeight: 600, display: 'block', marginBottom: 8, fontSize: '0.9rem' }}>
@@ -264,7 +264,7 @@ export default function AdminLivreurs() {
                 value={motif}
                 onChange={(e) => setMotif(e.target.value)}
                 placeholder="Ex : Photo du verso floue, merci de la reprendre."
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 'var(--r-sm)', border: '1.5px solid var(--line-strong)', boxSizing: 'border-box' }}
               ></textarea>
             </div>
             <div className="modal-footer-custom" style={{ padding: '16px 20px', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
