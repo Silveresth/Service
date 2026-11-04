@@ -201,8 +201,8 @@ export function GrandChoix({ icone, titre, sous, choisi, onPress, couleur, role 
   );
 }
 
-/** Numéro de l'aide humaine (appel). Vide = bouton masqué. */
-export const NUMERO_AIDE = process.env.EXPO_PUBLIC_NUMERO_AIDE || '';
+/** Numéro de l'aide humaine (appel), remplaçable par EXPO_PUBLIC_NUMERO_AIDE. */
+export const NUMERO_AIDE = process.env.EXPO_PUBLIC_NUMERO_AIDE || '+22893354922';
 
 /**
  * Grande tuile carrée : une icône (ou une image) très visible et un mot court dessous.
