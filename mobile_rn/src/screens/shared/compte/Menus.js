@@ -7,6 +7,8 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { useLangue, LANGUES, tr } from '../../../i18n';
 import { useVisite } from '../../../components/Visite';
+import Fenetre from '../../../components/Fenetre';
+import { ChoixThemes } from '../../../components/BoutonTheme';
 import { capaciteBiometrique, compteBiometrique, activerBiometrie, desactiverBiometrie } from '../../../services/biometrie';
 import { ESPACE, ETAT, TEXTE } from '../../../theme/mesures';
 import { apiError } from '../../../utils/reservation';
@@ -21,10 +23,10 @@ export function CarteBascule({ isPrestataire, onPress }) {
   return (
     <LigneMenu
       style={[s.bascule, { backgroundColor: theme.card, borderColor: theme.border }]}
-      icone={<Ionicons name="swap-horizontal" size={20} color={ETAT.ciel} />}
+      icone={<Ionicons name={isPrestataire ? 'person' : 'construct'} size={26} color={ETAT.bleu} />}
       fond="rgba(2, 132, 199, 0.15)"
-      titre={isPrestataire ? tr('Basculer en mode Client') : tr('Basculer en mode Artisan')}
-      sous={isPrestataire ? tr('Commander des prestations') : tr('Gérer mes devis et services')}
+      titre={isPrestataire ? tr('Je cherche aussi un artisan') : tr('Je suis aussi artisan')}
+      sous={isPrestataire ? tr('Passer côté client') : tr('Passer côté artisan pour trouver des clients')}
       onPress={onPress}
     />
   );
@@ -110,20 +112,85 @@ function LigneBiometrie({ user }) {
   );
 }
 
-/** ouvrir(nom) affiche une fenêtre : langue, favoris, avis, transactions, legal (le thème est dans l'en-tête). */
-export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephone }) {
+// Apparence : clair ou sombre
+function LigneTheme() {
+  const { theme } = useTheme();
+  const [ouvert, setOuvert] = useState(false);
+  return (
+    <>
+      <LigneMenu icone="contrast" couleur={ETAT.violet} titre={tr('Apparence')} sous={tr(theme.label)} onPress={() => setOuvert(true)} />
+      {ouvert && (
+        <Fenetre visible titre={tr('Apparence')} onFermer={() => setOuvert(false)} position="centre">
+          <ChoixThemes onChoisi={() => setOuvert(false)} />
+        </Fenetre>
+      )}
+    </>
+  );
+}
+
+/** Langue : grande carte en haut de « Moi » (le réglage le plus utile pour beaucoup). */
+export function CarteLangue({ onPress }) {
   const { theme } = useTheme();
   const { t, langue } = useLangue();
+  return (
+    <TouchableOpacity
+      style={[s.langue, { backgroundColor: theme.card, borderColor: theme.primary }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+    >
+      <View style={[s.langueIcone, { backgroundColor: theme.primaryGlow }]}>
+        <Ionicons name="language" size={32} color={theme.primary} />
+      </View>
+      <View style={commun.flex}>
+        <Text style={[s.langueTitre, { color: theme.textMuted }]}>{t('langue.titre')}</Text>
+        <Text style={[s.langueNom, { color: theme.textMain }]}>{LANGUES.find((l) => l.code === langue)?.nom}</Text>
+      </View>
+      <View style={[s.changer, { backgroundColor: theme.primary }]}>
+        <Text style={s.changerTexte}>{tr('Changer')}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+/** Numéro pas encore vérifié : carte bien visible en haut de « Moi ». Sans email, c'est
+    le seul moyen de recevoir un code si le mot de passe est oublié. */
+export function CarteVerifierNumero({ user, telephone }) {
+  const { theme } = useTheme();
+  if (!user || user.telephone_verifie || !user.telephone) return null;
+  const occupe = telephone.occupe && !telephone.fenetre;
+  return (
+    <View style={[s.verifier, { backgroundColor: theme.card, borderColor: ETAT.attention }]}>
+      <View style={s.verifierHaut}>
+        <Ionicons name="shield-checkmark" size={34} color="#b45309" />
+        <View style={commun.flex}>
+          <Text style={[s.verifierTitre, { color: theme.textMain }]}>{tr('Protégez votre compte')}</Text>
+          <Text style={[s.verifierTexte, { color: theme.textMuted }]}>
+            {tr('Si vous oubliez votre mot de passe, un code arrivera sur votre téléphone.')}
+          </Text>
+        </View>
+      </View>
+      <TouchableOpacity
+        style={s.verifierBouton}
+        onPress={telephone.envoyer}
+        disabled={telephone.occupe}
+        accessibilityRole="button"
+      >
+        {occupe ? <ActivityIndicator color="#ffffff" /> : <Ionicons name="logo-whatsapp" size={26} color="#ffffff" />}
+        <Text style={s.verifierBoutonTexte}>{tr('Vérifier mon numéro')}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+/** ouvrir(nom) affiche une fenêtre : favoris, avis, transactions, legal, suppression. */
+export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephone }) {
+  const { theme } = useTheme();
+  const { t } = useLangue();
   const visite = useVisite();
   return (
     <View style={[commun.carte, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <LigneMenu
-        icone="language"
-        couleur={ETAT.succes}
-        titre={t('langue.titre')}
-        sous={LANGUES.find((l) => l.code === langue)?.nom}
-        onPress={() => ouvrir('langue')}
-      />
+      <LigneTheme />
       <LigneMenu
         icone="compass-outline"
         couleur={ETAT.bleu}
@@ -136,46 +203,27 @@ export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephon
       />
       {user && (
         <>
-          <LigneMenu icone="heart" couleur={ETAT.danger} titre={tr('Mes Favoris')} sous={tr('Artisans enregistrés')} onPress={() => ouvrir('favoris')} />
+          <LigneMenu icone="heart" couleur={ETAT.danger} titre={tr('Mes artisans préférés')} onPress={() => ouvrir('favoris')} />
           <LigneMenu
             icone="star"
             couleur={ETAT.attention}
             titre={isPrestataire ? tr('Avis reçus') : tr('Mes avis')}
-            sous={tr('Évaluations des prestations')}
             onPress={() => ouvrir('avis')}
           />
-          <LigneMenu icone="receipt" couleur={ETAT.succes} titre={tr('Mes transactions')} sous={tr('Historique des paiements')} onPress={() => ouvrir('transactions')} />
+          <LigneMenu icone="receipt" couleur="#047857" titre={tr('Mes paiements')} onPress={() => ouvrir('transactions')} />
         </>
       )}
       <LigneMenu
         icone="notifications"
         couleur={ETAT.ciel}
         titre={tr('Notifications')}
-        sous={tr('Alertes et messages récents')}
         onPress={() => navigation.navigate('Notifications')}
       />
       {user && <LigneBiometrie user={user} />}
-      {user && !user.telephone_verifie && !!user.telephone && (
-        <LigneMenu
-          icone={
-            telephone.occupe && !telephone.fenetre ? (
-              <ActivityIndicator size="small" color={ETAT.attention} />
-            ) : (
-              <Ionicons name="shield-checkmark-outline" size={18} color={ETAT.attention} />
-            )
-          }
-          couleur={ETAT.attention}
-          titre={tr('Vérifier mon numéro')}
-          sous={`${tr('Recevez un code sur WhatsApp au')} ${user.telephone}`}
-          onPress={telephone.envoyer}
-          disabled={telephone.occupe}
-        />
-      )}
       <LigneMenu
         icone="shield-checkmark"
         couleur={ETAT.succes}
-        titre={tr('Informations Légales & CGU')}
-        sous={tr('Confidentialité, mentions & conformité')}
+        titre={tr('Règles et vie privée')}
         onPress={() => ouvrir('legal')}
       />
       {user && (
@@ -183,7 +231,7 @@ export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephon
           icone="trash-outline"
           couleur={ETAT.danger}
           titre={tr('Supprimer mon compte')}
-          sous={tr('Effacer définitivement mes données')}
+          sous={tr('Tout effacer, pour toujours')}
           onPress={() => ouvrir('suppression')}
         />
       )}
@@ -193,20 +241,32 @@ export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephon
 
 export function BoutonDeconnexion({ onPress }) {
   return (
-    <TouchableOpacity style={s.deconnexion} onPress={onPress}>
-      <Ionicons name="log-out-outline" size={20} color={ETAT.danger} />
+    <TouchableOpacity style={s.deconnexion} onPress={onPress} accessibilityRole="button">
+      <Ionicons name="log-out-outline" size={28} color={ETAT.danger} />
       <Text style={s.deconnexionTexte}>{tr('Se déconnecter')}</Text>
     </TouchableOpacity>
   );
 }
 
 const s = StyleSheet.create({
-  bascule: { padding: 14, borderRadius: 18, borderWidth: 1, marginTop: 14 },
+  bascule: { paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5, marginTop: 14 },
+  verifier: { borderWidth: 2, borderRadius: 22, padding: 14, marginTop: 14, gap: 12 },
+  verifierHaut: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  verifierTitre: { fontSize: 19, fontWeight: '900' },
+  verifierTexte: { fontSize: TEXTE.normal, lineHeight: 22, marginTop: 2 },
+  verifierBouton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 58, borderRadius: 18, backgroundColor: '#b45309' },
+  verifierBoutonTexte: { color: '#ffffff', fontWeight: '900', fontSize: TEXTE.corps },
+  langue: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22, borderWidth: 2, marginTop: 14 },
+  langueIcone: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  langueTitre: { fontSize: TEXTE.normal, fontWeight: '700' },
+  langueNom: { fontSize: 21, fontWeight: '900', marginTop: 2 },
+  changer: { minHeight: 48, paddingHorizontal: 16, borderRadius: 24, justifyContent: 'center' },
+  changerTexte: { color: '#ffffff', fontWeight: '900', fontSize: TEXTE.normal },
   deconnexion: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    minHeight: 62,
     borderRadius: 18,
     borderWidth: 1.5,
     borderColor: 'rgba(239, 68, 68, 0.3)',

@@ -1,6 +1,6 @@
 /* Boutique : les produits publiés par les boutiques proches, du plus proche au plus loin. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Ecran, Carte, Bouton, Champ, Puces, Vide, Chargement, Ligne, fcfa, erreurApi } from '../../components/ui';
@@ -20,7 +20,7 @@ function CarteProduit({ produit: p, onPress }) {
         <Image source={{ uri: p.photo_url }} style={s.photoProduit} />
       ) : (
         <View style={[s.photoProduit, s.centre, { backgroundColor: theme.surface }]}>
-          <Ionicons name="cube-outline" size={26} color={theme.textSub} />
+          <Ionicons name="cube-outline" size={36} color={theme.textSub} />
         </View>
       )}
       <View style={s.infosProduit}>
@@ -33,6 +33,7 @@ function CarteProduit({ produit: p, onPress }) {
           {p.distance_km != null ? ` · ${formatDistance(p.distance_km)}` : ''}
         </Ligne>
       </View>
+      <Ionicons name="chevron-forward" size={28} color={theme.textSub} />
     </Carte>
   );
 }
@@ -46,7 +47,7 @@ function CarteBoutique({ boutique: b, onPress }) {
           <Image source={{ uri: b.photo_url }} style={s.photoBoutique} />
         ) : (
           <View style={[s.photoBoutique, s.centre, { backgroundColor: theme.surface }]}>
-            <Ionicons name="storefront" size={24} color={theme.primary} />
+            <Ionicons name="storefront" size={32} color={theme.primary} />
           </View>
         )}
         <View style={s.flex}>
@@ -56,17 +57,31 @@ function CarteBoutique({ boutique: b, onPress }) {
             {b.distance_km != null ? ` · ${formatDistance(b.distance_km)}` : ''}
           </Text>
         </View>
-        {b.livraison_possible && <Ionicons name="bicycle" size={20} color={theme.primary} accessibilityLabel={tr('Livraison possible')} />}
+        <Ionicons name="chevron-forward" size={28} color={theme.textSub} />
       </View>
       <Ligne icone="location-outline">
         {b.adresse}
         {b.ville ? `, ${b.ville}` : ''}
       </Ligne>
+      {b.livraison_possible && <Ligne icone="bicycle">{tr('Livraison possible')}</Ligne>}
     </Carte>
   );
 }
 
+/** Lien discret pour les vendeurs : la plupart des gens viennent acheter. */
+function LienVendeur({ onPress }) {
+  const { theme } = useTheme();
+  return (
+    <TouchableOpacity onPress={onPress} style={[s.vendeur, { borderColor: theme.border }]} accessibilityRole="button">
+      <Ionicons name="storefront-outline" size={26} color={theme.primary} />
+      <Text style={[s.vendeurTexte, { color: theme.textMain }]}>{tr('Vous vendez du matériel ? Ma boutique')}</Text>
+      <Ionicons name="chevron-forward" size={24} color={theme.textSub} />
+    </TouchableOpacity>
+  );
+}
+
 export default function MateriauxScreen({ navigation }) {
+  const { theme } = useTheme();
   const { showToast } = useNotification();
   const [vue, setVue] = useState('produits');
   const [categorie, setCategorie] = useState(null);
@@ -111,11 +126,11 @@ export default function MateriauxScreen({ navigation }) {
 
   return (
     <Ecran navigation={navigation} titre={tr('Boutique')}>
-      <View style={s.boutons}>
-        <Bouton titre={tr('Mes commandes')} icone="receipt-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('Commandes')} />
-        <Bouton titre={tr('Ma boutique')} icone="storefront-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('MaBoutique')} />
+      <Bouton titre={tr('Mes achats')} icone="receipt-outline" variante="clair" onPress={() => navigation.navigate('Commandes')} />
+      <View style={s.recherche}>
+        <Ionicons name="search" size={26} color={theme.textSub} style={s.loupe} />
+        <Champ value={recherche} onChangeText={setRecherche} placeholder={tr('Chercher : ciment, robinet…')} returnKeyType="search" style={s.champRecherche} />
       </View>
-      <Champ value={recherche} onChangeText={setRecherche} placeholder={tr('Rechercher un produit…')} returnKeyType="search" />
       <Puces
         options={[
           { valeur: 'produits', label: tr('Produits'), icone: 'pricetag' },
@@ -127,7 +142,7 @@ export default function MateriauxScreen({ navigation }) {
 
       {vue === 'produits' && (
         <>
-          {categories.length > 0 && <Puces options={[{ valeur: null, label: tr('Tout') }, ...categories]} valeur={categorie} onChange={setCategorie} />}
+          {categories.length > 0 && <Puces options={[{ valeur: null, label: tr('Tout'), icone: 'apps' }, ...categories]} valeur={categorie} onChange={setCategorie} />}
           {produits === null ? (
             <Chargement />
           ) : !produits.length ? (
@@ -146,6 +161,8 @@ export default function MateriauxScreen({ navigation }) {
         ) : (
           boutiques.map((b) => <CarteBoutique key={b.id} boutique={b} onPress={() => navigation.navigate('Boutique', { id: b.id })} />)
         ))}
+
+      <LienVendeur onPress={() => navigation.navigate('MaBoutique')} />
     </Ecran>
   );
 }
@@ -154,14 +171,17 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   centre: { alignItems: 'center', justifyContent: 'center' },
   centreVertical: { alignItems: 'center' },
-  rangee: { flexDirection: 'row', gap: ESPACE.m },
-  boutons: { flexDirection: 'row', gap: ESPACE.s },
-  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
-  photoProduit: { width: 70, height: 70, borderRadius: RAYON.moyen },
-  photoBoutique: { width: 52, height: 52, borderRadius: RAYON.champ },
-  infosProduit: { flex: 1, gap: 3 },
-  nom: { fontWeight: '800' },
-  prix: { fontWeight: '900' },
-  unite: { fontWeight: '600', fontSize: TEXTE.secondaire },
-  petit: { fontSize: TEXTE.secondaire },
+  rangee: { flexDirection: 'row', gap: ESPACE.m, alignItems: 'center' },
+  recherche: { justifyContent: 'center' },
+  loupe: { position: 'absolute', left: 14, zIndex: 1 },
+  champRecherche: { paddingLeft: 50 },
+  photoProduit: { width: 84, height: 84, borderRadius: RAYON.moyen },
+  photoBoutique: { width: 64, height: 64, borderRadius: RAYON.champ },
+  infosProduit: { flex: 1, gap: 4 },
+  nom: { fontWeight: '800', fontSize: TEXTE.corps },
+  prix: { fontWeight: '900', fontSize: 20 },
+  unite: { fontWeight: '600', fontSize: TEXTE.normal },
+  petit: { fontSize: TEXTE.normal },
+  vendeur: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAYON.carte, paddingHorizontal: 14, marginTop: 8 },
+  vendeurTexte: { flex: 1, fontSize: TEXTE.normal, fontWeight: '700' },
 });

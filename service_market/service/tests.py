@@ -386,6 +386,22 @@ class SecuritePaiementTests(APITestCase):
         self.assertEqual(self._inscription(telephone='90000002').status_code, 400)  # numéro déjà pris
         self.assertEqual(self._inscription().status_code, 201)
 
+    def test_inscription_minimale(self):
+        # Prénom, téléphone et mot de passe suffisent : identifiant généré, email vide → NULL
+        for telephone in ('93000001', '93000002'):
+            r = self.client.post('/api/auth/register/', {
+                'first_name': 'Ama', 'telephone': telephone, 'password': 'Un-Mot2Passe-Solide', 'email': '',
+            }, format='json')
+            self.assertEqual(r.status_code, 201, r.data)
+            self.assertTrue(r.data['username'].startswith('ama'))
+            self.assertIsNone(r.data['email'])
+        # Connexion avec le numéro écrit autrement ; même numéro refusé à l'inscription
+        r = self.client.post('/api/auth/login/', {'username': '+228 93 00 00 01', 'password': 'Un-Mot2Passe-Solide'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post('/api/auth/register/', {'first_name': 'Kofi', 'telephone': '+228 93 00 00 02', 'password': 'Un-Mot2Passe-Solide'}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('telephone', r.data)
+
     def test_chat_ne_divulgue_pas_les_coordonnees(self):
         from service.models import Message
         self.resa.statut = 'confirmee'

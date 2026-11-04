@@ -57,7 +57,7 @@ function CarteCommande({ c, role, onAction, onItineraire }) {
         </View>
       )}
       {role === 'boutique' && c.client_telephone ? (
-        <Bouton titre={tr('Appeler le client')} icone="call" variante="clair" style={s.boutonCompact} onPress={() => Linking.openURL(`tel:${c.client_telephone}`)} />
+        <Bouton titre={tr('Appeler le client')} icone="call" variante="clair" onPress={() => Linking.openURL(`tel:${c.client_telephone}`)} />
       ) : null}
 
       {course && (
@@ -77,14 +77,14 @@ function CarteCommande({ c, role, onAction, onItineraire }) {
         <CodeRemise libelle={tr('Code à donner au livreur à l’arrivée')} code={course.code_livraison} type={TYPES_CODE.LIVRAISON} reference={course.reference} />
       )}
       {role === 'client' && c.statut === 'en_attente' && (
-        <Bouton titre={tr('Annuler la commande')} variante="danger" style={s.boutonCompact} onPress={() => onAction(c, 'annuler')} />
+        <Bouton titre={tr('Annuler la commande')} icone="close-circle" variante="danger" onPress={() => onAction(c, 'annuler')} />
       )}
 
       {/* Boutique : étapes */}
       {role === 'boutique' && c.statut === 'en_attente' && (
         <View style={s.rangee}>
-          <Bouton titre={tr('Refuser')} variante="danger" style={s.boutonMoitie} onPress={() => onAction(c, 'refuser')} />
-          <Bouton titre={tr('Accepter')} style={s.boutonMoitie} onPress={() => onAction(c, 'confirmer')} />
+          <Bouton titre={tr('Refuser')} icone="close-circle" variante="danger" style={s.boutonMoitie} onPress={() => onAction(c, 'refuser')} />
+          <Bouton titre={tr('Accepter')} icone="checkmark-circle" style={s.boutonMoitie} onPress={() => onAction(c, 'confirmer')} />
         </View>
       )}
       {role === 'boutique' && c.statut === 'confirmee' && (
@@ -119,9 +119,10 @@ function CarteCommande({ c, role, onAction, onItineraire }) {
   );
 }
 
-export default function CommandesScreen({ navigation }) {
+export default function CommandesScreen({ navigation, route }) {
   const { showToast, showConfirm } = useNotification();
-  const [role, setRole] = useState('client');
+  // Depuis « Ma boutique » : on ouvre directement les commandes reçues
+  const [role, setRole] = useState(route?.params?.role === 'boutique' ? 'boutique' : 'client');
   const [commandes, setCommandes] = useState(null);
   // Listes déjà chargées par onglet : le changement d'onglet s'affiche aussitôt
   const [parRole, setParRole] = useState({});
@@ -159,9 +160,9 @@ export default function CommandesScreen({ navigation }) {
   };
 
   return (
-    <Ecran navigation={navigation} titre={tr('Mes commandes')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
+    <Ecran navigation={navigation} titre={role === 'client' ? tr('Mes achats') : tr('Ma boutique')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
       <Puces
-        options={[{ valeur: 'client', label: tr('Mes achats'), icone: 'cart' }, { valeur: 'boutique', label: tr('Reçues (ma boutique)'), icone: 'storefront' }]}
+        options={[{ valeur: 'client', label: tr('Mes achats'), icone: 'cart' }, { valeur: 'boutique', label: tr('Ma boutique'), icone: 'storefront' }]}
         valeur={role}
         onChange={(r) => { setCommandes(parRole[r] || null); setRole(r); }}
       />
@@ -170,8 +171,8 @@ export default function CommandesScreen({ navigation }) {
       ) : !commandes.length ? (
         <Vide
           icone="receipt-outline"
-          texte={role === 'client' ? tr('Aucune commande pour le moment.') : tr('Aucune commande reçue. Publiez vos prix dans « Ma boutique ».')}
-          action={role === 'client' ? <Bouton titre={tr('Voir la boutique')} variante="clair" onPress={() => navigation.navigate('Materiaux')} /> : null}
+          texte={role === 'client' ? tr('Vous n’avez encore rien acheté.') : tr('Aucune commande reçue. Publiez vos prix dans « Ma boutique ».')}
+          action={role === 'client' ? <Bouton titre={tr('Voir la boutique')} icone="storefront" variante="clair" onPress={() => navigation.navigate('Materiaux')} /> : null}
         />
       ) : (
         commandes.map((c) => (
@@ -191,14 +192,14 @@ export default function CommandesScreen({ navigation }) {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  // Titre puis état en dessous : un long nom n'est jamais coupé
+  ligneEntre: { gap: 8, alignItems: 'flex-start' },
   rangee: { flexDirection: 'row', gap: ESPACE.s },
   pile4: { gap: ESPACE.xs },
   pile8: { gap: ESPACE.s },
-  titre: { fontWeight: '800' },
-  total: { fontWeight: '900' },
+  titre: { fontWeight: '800', fontSize: TEXTE.corps },
+  total: { fontWeight: '900', fontSize: 19 },
   mini: { fontSize: TEXTE.petit },
   normal: { fontSize: TEXTE.normal },
-  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
-  boutonCompact: { paddingVertical: ESPACE.s + 2 },
+  boutonMoitie: { flex: 1 },
 });

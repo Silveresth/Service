@@ -3,14 +3,14 @@ import { tr, langueCourante } from '../i18n';
 
 /* ── Statuts de réservation (mêmes libellés que la version Capacitor) ── */
 export const STATUS_CONFIG = {
-  en_attente:          { label: 'En attente',      color: '#f59e0b', icon: 'hourglass-outline',     desc: 'En attente de confirmation du prestataire.' },
-  en_attente_paiement: { label: 'Paiement requis', color: '#3b82f6', icon: 'card',                  desc: 'En attente de votre paiement Mobile Money.' },
-  confirmee:           { label: 'Confirmée',       color: '#38bdf8', icon: 'checkmark-circle',      desc: 'Le prestataire a accepté votre demande.' },
-  en_cours:            { label: 'En cours',        color: '#a855f7', icon: 'construct',             desc: "L'intervention est en cours." },
-  terminee:            { label: 'Terminée',        color: '#10b981', icon: 'ribbon',                desc: 'Intervention terminée avec succès.' },
+  en_attente:          { label: 'En attente',      color: '#f59e0b', icon: 'hourglass-outline',     desc: 'L’artisan n’a pas encore répondu. Vous serez prévenu.' },
+  en_attente_paiement: { label: 'Paiement requis', color: '#3b82f6', icon: 'card',                  desc: 'L’artisan a accepté. Il reste à payer.' },
+  confirmee:           { label: 'Confirmée',       color: '#0284c7', icon: 'checkmark-circle',      desc: 'L’artisan a accepté votre demande.' },
+  en_cours:            { label: 'En cours',        color: '#a855f7', icon: 'construct',             desc: 'L’artisan est en train de travailler.' },
+  terminee:            { label: 'Terminée',        color: '#059669', icon: 'ribbon',                desc: 'Le travail est terminé.' },
   annulee:             { label: 'Annulée',         color: '#ef4444', icon: 'close-circle',          desc: 'La réservation a été annulée.' },
-  refusee:             { label: 'Refusée',         color: '#ef4444', icon: 'ban',                   desc: "Le prestataire n'est pas disponible." },
-  en_litige:           { label: 'En litige',       color: '#b45309', icon: 'warning',               desc: "Litige déclaré. En attente de l'administrateur." },
+  refusee:             { label: 'Refusée',         color: '#ef4444', icon: 'ban',                   desc: 'L’artisan n’est pas disponible. Choisissez-en un autre.' },
+  en_litige:           { label: 'En litige',       color: '#b45309', icon: 'warning',               desc: 'Problème signalé. Notre équipe va vous contacter.' },
 };
 
 /* Ordre des étapes pour la barre de progression */

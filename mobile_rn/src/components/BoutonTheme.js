@@ -1,4 +1,4 @@
-/* Bouton « Thème » de l'en-tête (à côté de « Écouter ») : ouvre le choix des thèmes.
+/* Choix du thème (clair / sombre), proposé dans les réglages du compte.
    Le changement est animé par ThemeContext. */
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
@@ -8,7 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { ESPACE, RAYON, TEXTE } from '../theme/mesures';
 import { tr } from '../i18n';
 
-function ChoixThemes({ onChoisi }) {
+export function ChoixThemes({ onChoisi }) {
   const { theme, themeId, setTheme, themes } = useTheme();
   return (
     <View style={s.options}>

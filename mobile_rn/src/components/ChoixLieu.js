@@ -82,12 +82,12 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
         style={[s.gps, { backgroundColor: theme.primaryGlow, borderColor: theme.primary }]}
         accessibilityRole="button"
       >
-        {localisation ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="locate" size={18} color={theme.primary} />}
+        {localisation ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="locate" size={26} color={theme.primary} />}
         <Text style={[s.maPosition, { color: theme.primary }]}>{tr('Utiliser ma position actuelle')}</Text>
       </TouchableOpacity>
 
       <View style={[s.champ, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>
-        <Ionicons name="search" size={16} color={theme.textSub} />
+        <Ionicons name="search" size={24} color={theme.textSub} />
         <TextInput
           value={texte}
           onChangeText={saisir}
@@ -106,8 +106,8 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
               onPress={() => choisir(lieu)}
               style={[s.suggestion, i > 0 && [s.separee, { borderTopColor: theme.border }]]}
             >
-              <Ionicons name="location-outline" size={16} color={theme.primary} />
-              <Text style={[s.flex, { color: theme.textMain }]} numberOfLines={2}>{lieu.adresse}</Text>
+              <Ionicons name="location-outline" size={24} color={theme.primary} />
+              <Text style={[s.flex, s.suggestionTexte, { color: theme.textMain }]} numberOfLines={2}>{lieu.adresse}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -116,7 +116,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
       {erreur ? <Text style={s.erreur}>{tr(erreur)}</Text> : null}
       {valeur?.lat ? (
         <View style={s.etat}>
-          <Ionicons name="checkmark-circle" size={15} color="#10b981" />
+          <Ionicons name="checkmark-circle" size={22} color="#059669" />
           <Text style={[s.petit, s.flex, { color: theme.textSub }]}>
             {valeur.gps
               ? tr('Position réelle enregistrée{0}', [valeur.precision ? ` (± ${Math.round(valeur.precision)} m)` : ''])
@@ -132,16 +132,17 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  pile: { gap: 8 },
-  maPosition: { fontWeight: '800', flex: 1 },
-  saisie: { flex: 1, fontSize: 15, paddingVertical: 10 },
+  pile: { gap: 10 },
+  maPosition: { fontWeight: '800', flex: 1, fontSize: 18 },
+  saisie: { flex: 1, fontSize: 18, paddingVertical: 12 },
   separee: { borderTopWidth: 1 },
-  erreur: { color: '#ef4444', fontSize: 12 },
-  petit: { fontSize: 12 },
-  label: { fontSize: 12, fontWeight: '700' },
-  gps: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12 },
-  champ: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 },
-  liste: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 },
+  erreur: { color: '#ef4444', fontSize: 16, fontWeight: '700' },
+  petit: { fontSize: 15 },
+  label: { fontSize: 18, fontWeight: '800' },
+  gps: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderRadius: 16, minHeight: 58, paddingHorizontal: 14 },
+  champ: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderRadius: 16, minHeight: 58, paddingHorizontal: 14 },
+  liste: { borderWidth: 1.5, borderRadius: 16, overflow: 'hidden' },
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, padding: 12 },
+  suggestionTexte: { fontSize: 17 },
   etat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

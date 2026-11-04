@@ -1,12 +1,12 @@
 /* Espace livreur (zémidjan) : inscription vérifiée (pièce d'identité recto / verso),
    disponibilité, courses proches, courses en cours avec itinéraire et codes de remise. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, Switch, Linking, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Linking, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { Ecran, Carte, Titre, Bouton, Champ, GrandChoix, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { CodeRemise, SaisieCode, TYPES_CODE } from '../../components/CodeRemise';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
 import SelfieVerification from '../../components/SelfieVerification';
@@ -43,12 +43,12 @@ function PhotoPiece({ libelle, uri, onChange }) {
         </TouchableOpacity>
       ) : (
         <TouchableOpacity onPress={() => prendre(true)} style={[s.piece, s.vide, { borderColor: theme.border }]}>
-          <Ionicons name="card-outline" size={28} color={theme.primary} />
+          <Ionicons name="camera" size={36} color={theme.primary} />
           <Text style={[s.mini, { color: theme.textSub }]}>{tr('Photographier')}</Text>
         </TouchableOpacity>
       )}
-      <TouchableOpacity onPress={() => prendre(false)}>
-        <Text style={[s.lienGalerie, { color: theme.primary }]}>{tr('Choisir dans la galerie')}</Text>
+      <TouchableOpacity onPress={() => prendre(false)} style={s.boutonGalerie}>
+        <Text style={[s.lienGalerie, { color: theme.primary }]}>{tr('Galerie')}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -128,7 +128,9 @@ function Inscription({ onInscrit }) {
         </Text>
       </Carte>
       <Titre>{tr('Votre véhicule')}</Titre>
-      <Puces options={VEHICULES} valeur={vehicule} onChange={setVehicule} />
+      {VEHICULES.map((v) => (
+        <GrandChoix key={v.valeur} icone={v.icone} titre={tr(v.label)} choisi={vehicule === v.valeur} onPress={() => setVehicule(v.valeur)} />
+      ))}
       <Champ label={tr('Immatriculation')} value={immatriculation} onChangeText={setImmatriculation} autoCapitalize="characters" placeholder={tr('TG-1234-AB')} />
       <Champ label={tr('Quartiers où vous travaillez')} value={zone} onChangeText={setZone} placeholder={tr('Bè, Tokoin, Adidogomé…')} />
       <DossierLivreur photos={photos} setPhoto={setPhoto} />
@@ -180,9 +182,7 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
       <View style={s.ligneEntre}>
         <View>
           <Text style={[s.prix, { color: theme.primary }]}>{fcfa(c.gain_livreur ?? c.prix)}</Text>
-          <Text style={[s.mini, { color: theme.textSub }]}>
-            {tr('pour vous')} · {c.reference}
-          </Text>
+          <Text style={[s.petit, { color: theme.textSub }]}>{tr('pour vous')}</Text>
         </View>
         {disponible ? (
           <Text style={[s.petit, { color: theme.textSub }]}>{c.distance_livreur_km != null ? tr('à {0} km de vous', [c.distance_livreur_km]) : ''}</Text>
@@ -191,12 +191,12 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
         )}
       </View>
       <Text style={[s.gras, { color: theme.textMain }]}>{c.description}</Text>
-      <Ligne icone="storefront-outline">
+      <Ligne icone="arrow-up-circle-outline">
         {tr('Récupérer :')} {estCommande && c.depart?.nom ? `${c.depart.nom} — ` : ''}{c.adresse_depart}
       </Ligne>
-      <Ligne icone="home-outline">{tr('Livrer :')} {c.adresse_arrivee} ({c.distance_km} {tr('km)')}</Ligne>
+      <Ligne icone="arrow-down-circle-outline">{tr('Livrer :')} {c.adresse_arrivee} ({c.distance_km} {tr('km)')}</Ligne>
       <Ligne icone="cash-outline">
-        {tr('À encaisser auprès du destinataire : {0}', [fcfa(c.a_payer ?? c.prix)])}
+        {tr('Le client vous paie : {0}', [fcfa(c.a_payer ?? c.prix)])}
         {c.remise_fidelite ? ` ${tr('(bon fidélité de {0} remboursé sur votre portefeuille)', [fcfa(c.remise_fidelite)])}` : ''}
       </Ligne>
 
@@ -224,14 +224,14 @@ function CarteCourse({ c, onAction, onItineraire, disponible }) {
         </View>
       )}
 
-      {disponible && <Bouton titre={tr('Accepter la course')} icone="checkmark" onPress={() => onAction(c, 'accepter')} />}
+      {disponible && <Bouton titre={tr('Accepter la course')} icone="checkmark-circle" onPress={() => onAction(c, 'accepter')} />}
 
       {/* Récupération : commande en boutique → la boutique vérifie le code du livreur */}
       {!disponible && versDepart && estCommande && c.code_recuperation && (
         <CodeRemise libelle={tr('Montrez ce code à la boutique pour récupérer la commande')} code={c.code_recuperation} type={TYPES_CODE.RECUPERATION} reference={c.reference} />
       )}
       {!disponible && versDepart && !estCommande && (
-        <Bouton titre={tr('J’ai récupéré l’objet')} onPress={() => onAction(c, 'recuperer')} />
+        <Bouton titre={tr('J’ai récupéré l’objet')} icone="cube" onPress={() => onAction(c, 'recuperer')} />
       )}
 
       {/* Livraison : code du destinataire, tapé ou scanné */}
@@ -261,7 +261,6 @@ const memoriser = (compte, cle, valeur) => {
 const enCours = (data) => (Array.isArray(data) ? data : data?.results || []).filter((c) => ['acceptee', 'recuperee'].includes(c.statut));
 
 export default function EspaceLivreurScreen({ navigation }) {
-  const { theme } = useTheme();
   const { showToast } = useNotification();
   const compte = useAuth().user?.id;
   const [livreur, setLivreurEtat] = useState(() => lireCache(compte).livreur);
@@ -357,13 +356,21 @@ export default function EspaceLivreurScreen({ navigation }) {
   } else {
     contenu = (
       <>
-        <Carte style={s.ligne}>
-          <View style={s.flex}>
-            <Text style={[s.titreDispo, { color: theme.textMain }]}>{livreur.disponible ? tr('Disponible') : tr('Indisponible')}</Text>
-            <Text style={[s.petit, { color: theme.textSub }]}>{livreur.disponible ? tr('Vous voyez les courses à moins de 15 km.') : tr('Activez pour recevoir des courses.')}</Text>
-          </View>
-          <Switch value={livreur.disponible} onValueChange={basculer} trackColor={{ true: theme.primary }} />
-        </Carte>
+        <GrandChoix
+          icone="bicycle"
+          titre={tr('Je travaille')}
+          sous={tr('Je vois les courses à moins de 15 km')}
+          choisi={livreur.disponible}
+          onPress={() => !livreur.disponible && basculer(true)}
+        />
+        <GrandChoix
+          icone="moon"
+          titre={tr('Je me repose')}
+          sous={tr('Je ne reçois pas de courses')}
+          couleur="#64748b"
+          choisi={!livreur.disponible}
+          onPress={() => livreur.disponible && basculer(false)}
+        />
         <CartePortefeuille navigation={navigation} texte={tr('Vous gardez 85 % de chaque course ; 15 % sont pris sur ce portefeuille.')} />
 
         {miennes.length > 0 && <Titre>{tr('Mes courses en cours')}</Titre>}
@@ -392,22 +399,20 @@ export default function EspaceLivreurScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
-  flex: { flex: 1 },
-  ligne: { flexDirection: 'row', alignItems: 'center' },
-  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   rangee: { flexDirection: 'row', gap: ESPACE.s },
-  mini: { fontSize: TEXTE.petit },
-  petit: { fontSize: TEXTE.secondaire },
+  mini: { fontSize: TEXTE.normal, fontWeight: '700' },
+  petit: { fontSize: TEXTE.normal },
   normal: { fontSize: TEXTE.normal },
-  gras: { fontWeight: '700' },
+  gras: { fontWeight: '800', fontSize: TEXTE.corps },
   photoPiece: { flex: 1, gap: 6 },
-  libellePiece: { fontSize: TEXTE.secondaire, fontWeight: '700' },
-  lienGalerie: { fontSize: TEXTE.secondaire, fontWeight: '700', textAlign: 'center' },
+  libellePiece: { fontSize: TEXTE.normal, fontWeight: '700' },
+  boutonGalerie: { minHeight: 44, justifyContent: 'center' },
+  lienGalerie: { fontSize: TEXTE.normal, fontWeight: '800', textAlign: 'center' },
   grillePhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACE.m },
   casePhoto: { width: '47%' },
-  prix: { fontWeight: '900', fontSize: TEXTE.titre },
-  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
-  titreDispo: { fontWeight: '800' },
+  prix: { fontWeight: '900', fontSize: 28 },
+  boutonMoitie: { flex: 1 },
   piece: { width: '100%', aspectRatio: 1.58, borderRadius: 12 },
-  vide: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  vide: { borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
 });

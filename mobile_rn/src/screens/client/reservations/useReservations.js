@@ -7,15 +7,13 @@ import api from '../../../api/axios';
 import { on } from '../../../utils/events';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
-import { useVisite } from '../../../components/Visite';
 import { apiError, extractList } from '../../../utils/reservation';
 import { tr } from '../../../i18n';
-import { PREFIXE_CACHE_RESERVATIONS, cleCache, ETAPES_RESERVATIONS } from './constantes';
+import { PREFIXE_CACHE_RESERVATIONS, cleCache } from './constantes';
 
 export default function useReservations() {
   const { user } = useAuth();
   const { showToast, showConfirm, showAlert } = useNotification();
-  const { active: visiteActive, dejaVue, demarrer } = useVisite();
 
   const isClient = user?.type_compte !== 'prestataire';
   const listUrl = isClient ? '/reservations/' : '/reservations/?role=prestataire';
@@ -89,19 +87,6 @@ export default function useReservations() {
       cancelled = true;
     };
   }, [user, charger]);
-
-  // Guide de découverte de la page (première visite, une fois les données chargées)
-  useEffect(() => {
-    if (loading || visiteActive || !user) return undefined;
-    const role = `reservations_${isClient ? 'client' : 'prestataire'}`;
-    let annule = false;
-    dejaVue(role).then((vue) => {
-      if (!vue && !annule) setTimeout(() => !annule && demarrer(role, ETAPES_RESERVATIONS), 500);
-    });
-    return () => {
-      annule = true;
-    };
-  }, [loading, visiteActive, user, isClient, dejaVue, demarrer]);
 
   // Filet de sécurité (le temps réel passe par le WebSocket) : toutes les 60 s, app au premier plan
   useEffect(() => {

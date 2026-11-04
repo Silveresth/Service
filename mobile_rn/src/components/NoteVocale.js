@@ -80,11 +80,11 @@ export default function NoteVocale({ uri, onChange }) {
     return (
       <View style={[s.boite, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <TouchableOpacity onPress={ecouter} style={[s.rond, { backgroundColor: theme.primary }]} accessibilityLabel={tr('Écouter la note vocale')}>
-          <Ionicons name={lecture.playing ? 'pause' : 'play'} size={20} color="#fff" />
+          <Ionicons name={lecture.playing ? 'pause' : 'play'} size={30} color="#fff" />
         </TouchableOpacity>
         <Text style={[s.flex, s.gras, { color: theme.textMain }]}>{tr('Note vocale ·')} {duree || 1} {tr('s')}</Text>
         <TouchableOpacity onPress={() => onChange(null)} accessibilityLabel={tr('Supprimer la note vocale')} hitSlop={10}>
-          <Ionicons name="trash-outline" size={20} color="#ef4444" />
+          <Ionicons name="trash-outline" size={28} color="#ef4444" />
         </TouchableOpacity>
       </View>
     );
@@ -97,7 +97,7 @@ export default function NoteVocale({ uri, onChange }) {
       accessibilityRole="button"
     >
       <View style={[s.rond, etat.isRecording ? s.rondEnregistre : { backgroundColor: theme.primary }]}>
-        <Ionicons name={etat.isRecording ? 'stop' : 'mic'} size={20} color="#fff" />
+        <Ionicons name={etat.isRecording ? 'stop' : 'mic'} size={30} color="#fff" />
       </View>
       <View style={s.flex}>
         <Text style={[s.titre, { color: theme.textMain }]}>
@@ -115,9 +115,9 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   gras: { fontWeight: '700' },
   titre: { fontWeight: '800' },
-  petit: { fontSize: 12 },
+  petit: { fontSize: 16 },
   boiteEnregistre: { backgroundColor: 'rgba(239,68,68,0.1)', borderColor: '#ef4444' },
   rondEnregistre: { backgroundColor: '#ef4444' },
-  boite: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, padding: 12 },
-  rond: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  boite: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 2, borderRadius: 18, padding: 14 },
+  rond: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });

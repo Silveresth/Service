@@ -1,19 +1,13 @@
 // Données fixes de l'accueil client
 import { ETAT, teinte } from '../../../theme/mesures';
 
-// Guide de découverte côté client (clés de traduction, dans l'ordre de présentation)
+// Guide de découverte côté client, proposé sur demande depuis « Moi » (court : l'accueil
+// doit se comprendre sans lui ; chaque écran a son bouton « Écouter »)
 export const ETAPES_CLIENT = [
-  { cible: 'proximite', titre: 'guide.proximite.titre', texte: 'guide.proximite.texte' },
+  { cible: 'metiers', titre: 'guide.metiers.titre', texte: 'guide.metiers.texte' },
   { cible: 'trouver', titre: 'guide.trouver.titre', texte: 'guide.trouver.texte' },
-  { cible: 'modules', titre: 'guide.modules.titre', texte: 'guide.modules.texte' },
-  { cible: 'cloche', titre: 'guide.notifications.titre', texte: 'guide.notifications.texte' },
-  { cible: 'categories', titre: 'guide.categories.titre', texte: 'guide.categories.texte' },
-  { cible: 'assistant', titre: 'guide.assistant.titre', texte: 'guide.assistant.texte' },
-  { cible: 'onglet.accueil', titre: 'guide.accueil.titre', texte: 'guide.accueil.texte' },
-  { cible: 'onglet.explorer', titre: 'guide.explorer.titre', texte: 'guide.explorer.texte' },
   { cible: 'onglet.reservations', titre: 'guide.reservations.titre', texte: 'guide.reservations.texte' },
   { cible: 'onglet.messages', titre: 'guide.messages.titre', texte: 'guide.messages.texte' },
-  { cible: 'onglet.profil', titre: 'guide.profil.titre', texte: 'guide.profil.texte' },
 ];
 
 // Modules accessibles depuis l'accueil (titres : clés de traduction)

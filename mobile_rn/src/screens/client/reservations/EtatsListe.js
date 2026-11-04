@@ -1,20 +1,20 @@
 // Autour de la liste des réservations : filtres par statut, erreur, liste vide, visiteur.
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { ESPACE, ETAT, RAYON, TEXTE, teinte } from '../../../theme/mesures';
-import { TABS } from './constantes';
+import { TABS, dansFiltre } from './constantes';
 import commun from './styles';
 import { tr } from '../../../i18n';
 
 export function Filtres({ reservations, actif, onChoisir }) {
   const { theme } = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtres} contentContainerStyle={s.filtresContenu}>
+    <View style={s.filtres}>
       {TABS.map((tab) => {
         const choisi = actif === tab.id;
-        const nombre = tab.id === 'TOUT' ? 0 : reservations.filter((r) => r.statut === tab.id).length;
+        const nombre = tab.id === 'TOUT' ? 0 : reservations.filter((r) => dansFiltre(tab.id, r)).length;
         return (
           <TouchableOpacity
             key={tab.id}
@@ -23,7 +23,10 @@ export function Filtres({ reservations, actif, onChoisir }) {
               { backgroundColor: choisi ? theme.primary : theme.card, borderColor: choisi ? theme.primary : theme.border },
             ]}
             onPress={() => onChoisir(tab.id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: choisi }}
           >
+            <Ionicons name={tab.icone} size={24} color={choisi ? '#ffffff' : theme.primary} />
             <Text style={[s.filtreTexte, choisi ? s.filtreTexteChoisi : { color: theme.textMain }]}>{tr(tab.label)}</Text>
             {nombre > 0 && (
               <View style={[s.compteur, choisi ? s.compteurChoisi : s.compteurNormal]}>
@@ -33,7 +36,7 @@ export function Filtres({ reservations, actif, onChoisir }) {
           </TouchableOpacity>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -56,14 +59,14 @@ export function ListeVide({ filtre, isClient, onChercher }) {
     <View style={[commun.vide, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <Ionicons name="file-tray-outline" size={48} color={theme.textSub} />
       <Text style={[commun.videTitre, { color: theme.textMain }]}>
-        {tr('Aucune réservation')} {tout ? '' : `« ${tr(TABS.find((t) => t.id === filtre)?.label || '')} »`}
+        {tr('Aucune demande')} {tout ? '' : `« ${tr(TABS.find((t) => t.id === filtre)?.label || '')} »`}
       </Text>
       <Text style={[commun.videTexte, { color: theme.textMuted }]}>
-        {tout ? tr('Commencez par trouver un prestataire !') : tr('Modifiez le filtre pour voir d\'autres demandes.')}
+        {tout ? tr('Touchez le bouton pour trouver un artisan.') : tr('Touchez « Toutes » pour voir toutes vos demandes.')}
       </Text>
       {tout && isClient && (
         <TouchableOpacity style={[commun.boutonPrincipal, s.espaceHaut, { backgroundColor: theme.primary }]} onPress={onChercher}>
-          <Ionicons name="search" size={16} color="#ffffff" />
+          <Ionicons name="search" size={24} color="#ffffff" />
           <Text style={commun.boutonPrincipalTexte}>{tr('Trouver un artisan')}</Text>
         </TouchableOpacity>
       )}
@@ -86,12 +89,11 @@ export function ConnexionRequise({ onConnexion }) {
 }
 
 const s = StyleSheet.create({
-  filtres: { marginBottom: ESPACE.l },
-  filtresContenu: { gap: ESPACE.s },
-  filtre: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: ESPACE.s, borderRadius: RAYON.champ, borderWidth: 1 },
-  filtreTexte: { fontSize: TEXTE.secondaire, fontWeight: '600' },
+  filtres: { flexDirection: 'row', gap: ESPACE.s, marginBottom: ESPACE.l },
+  filtre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 72, paddingHorizontal: 6, borderRadius: RAYON.carte, borderWidth: 2 },
+  filtreTexte: { fontSize: TEXTE.normal, fontWeight: '700' },
   filtreTexteChoisi: { color: '#ffffff', fontWeight: '800' },
-  compteur: { borderRadius: RAYON.moyen, paddingHorizontal: 6, paddingVertical: 1 },
+  compteur: { position: 'absolute', top: 6, right: 6, borderRadius: RAYON.moyen, paddingHorizontal: 7, paddingVertical: 1 },
   compteurChoisi: { backgroundColor: 'rgba(255,255,255,0.25)' },
   compteurNormal: { backgroundColor: teinte(ETAT.succes, 0.2) },
   compteurTexte: { fontSize: TEXTE.mini, fontWeight: '800' },
@@ -108,8 +110,8 @@ const s = StyleSheet.create({
     backgroundColor: teinte(ETAT.danger, 0.1),
     marginBottom: 14,
   },
-  erreurTexte: { color: '#fca5a5', fontSize: TEXTE.normal, flex: 1 },
-  reessayer: { backgroundColor: ETAT.danger, borderRadius: RAYON.petit, paddingHorizontal: ESPACE.s + 2, paddingVertical: 6 },
+  erreurTexte: { color: ETAT.danger, fontSize: TEXTE.normal, fontWeight: '700', flex: 1 },
+  reessayer: { backgroundColor: ETAT.danger, borderRadius: RAYON.champ, paddingHorizontal: ESPACE.m, minHeight: 44, justifyContent: 'center' },
   reessayerTexte: { color: '#ffffff', fontWeight: '800', fontSize: TEXTE.secondaire },
   espaceHaut: { marginTop: ESPACE.l },
   marge: { margin: ESPACE.l },

@@ -18,6 +18,8 @@ function LigneConversation({ reservation: r, nom, couleur, onOuvrir }) {
       style={[s.ligne, !autorise && s.attenue, { backgroundColor: theme.card, borderColor: theme.border }]}
       onPress={onOuvrir}
       activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={`${nom}, ${r.service?.nom || ''}`}
     >
       <View style={[s.avatar, { backgroundColor: `${couleur}20`, borderColor: `${couleur}40` }]}>
         <Text style={[s.initiales, { color: couleur }]}>{getInitials(nom)}</Text>
@@ -31,12 +33,13 @@ function LigneConversation({ reservation: r, nom, couleur, onOuvrir }) {
         <View style={[s.entre, s.espace]}>
           <Text style={[s.service, { color: theme.textMuted }]} numberOfLines={1}>{r.service?.nom || tr('Réservation')}</Text>
           <View style={[s.statut, { backgroundColor: `${cfg.color}18` }]}>
-            <Ionicons name={cfg.icon} size={11} color={cfg.color} />
+            <Ionicons name={cfg.icon} size={18} color={cfg.color} />
             <Text style={[s.statutTexte, { color: cfg.color }]}>{tr(cfg.label)}</Text>
           </View>
         </View>
         {!autorise && <Text style={[s.date, s.espace, s.attente]}>{tr('Chat disponible après confirmation')}</Text>}
       </View>
+      <Ionicons name="chevron-forward" size={26} color={theme.textSub} />
     </TouchableOpacity>
   );
 }
@@ -45,7 +48,7 @@ export function Vide({ icone, titre, texte, bouton, onBouton, style }) {
   const { theme } = useTheme();
   return (
     <View style={[s.vide, style, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Ionicons name={icone} size={46} color={theme.textSub} />
+      <Ionicons name={icone} size={56} color={theme.textSub} />
       <Text style={[s.videTitre, { color: theme.textMain }]}>{titre}</Text>
       <Text style={[s.videTexte, { color: theme.textMuted }]}>{texte}</Text>
       {!!bouton && (
@@ -64,11 +67,6 @@ export default function ListeConversations({ conversations, nomDe, isPrestataire
     <>
       <View style={s.entete}>
         <Text style={[s.titre, { color: theme.textMain }]}>{tr('Messages')}</Text>
-        <View style={[s.compteur, { backgroundColor: theme.surface }]}>
-          <Text style={[s.compteurTexte, { color: theme.primary }]}>
-            {reservations.length} {tr('réservation(s) active(s)')}
-          </Text>
-        </View>
       </View>
 
       {chargement ? (
@@ -101,26 +99,24 @@ export default function ListeConversations({ conversations, nomDe, isPrestataire
 const s = StyleSheet.create({
   flex: { flex: 1 },
   entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  titre: { fontSize: TEXTE.titre, fontWeight: '800' },
-  compteur: { paddingHorizontal: ESPACE.s, paddingVertical: ESPACE.xs, borderRadius: RAYON.petit },
-  compteurTexte: { fontSize: TEXTE.petit, fontWeight: '800' },
-  liste: { gap: ESPACE.s + 2 },
-  ligne: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: RAYON.carte, borderWidth: 1, gap: ESPACE.m },
-  attenue: { opacity: 0.65 },
-  avatar: { width: 48, height: 48, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  initiales: { fontWeight: '800', fontSize: TEXTE.corps },
-  enLigne: { width: 11, height: 11, borderRadius: 6, backgroundColor: ETAT.succes, position: 'absolute', bottom: -2, right: -2, borderWidth: 2 },
-  entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  espace: { marginTop: 3 },
-  nom: { fontSize: 14, fontWeight: '800', flex: 1, marginRight: ESPACE.s },
-  date: { fontSize: TEXTE.petit },
-  attente: { color: ETAT.attention },
-  service: { fontSize: TEXTE.secondaire, flex: 1, marginRight: ESPACE.s },
-  statut: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  statutTexte: { fontSize: TEXTE.mini, fontWeight: '700' },
+  titre: { fontSize: 28, fontWeight: '900' },
+  liste: { gap: 12 },
+  ligne: { flexDirection: 'row', alignItems: 'center', padding: 14, minHeight: 92, borderRadius: RAYON.grand, borderWidth: 1.5, gap: ESPACE.m },
+  attenue: { opacity: 0.7 },
+  avatar: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  initiales: { fontWeight: '900', fontSize: 22 },
+  enLigne: { width: 16, height: 16, borderRadius: 8, backgroundColor: ETAT.succes, position: 'absolute', bottom: -1, right: -1, borderWidth: 2 },
+  entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  espace: { marginTop: 4 },
+  nom: { fontSize: 19, fontWeight: '900', flex: 1, marginRight: ESPACE.s },
+  date: { fontSize: TEXTE.normal },
+  attente: { color: '#b45309', fontWeight: '700' },
+  service: { fontSize: TEXTE.normal, flexShrink: 1 },
+  statut: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  statutTexte: { fontSize: TEXTE.petit, fontWeight: '800' },
   vide: { borderRadius: RAYON.grand, borderWidth: 1, padding: 30, alignItems: 'center', marginTop: ESPACE.xl },
-  videTitre: { fontSize: 16, fontWeight: '800', marginTop: ESPACE.s + 2 },
-  videTexte: { fontSize: TEXTE.normal, textAlign: 'center', marginTop: ESPACE.xs },
-  bouton: { paddingHorizontal: ESPACE.xl, paddingVertical: ESPACE.s + 2, borderRadius: RAYON.champ, marginTop: ESPACE.l },
-  boutonTexte: { color: '#ffffff', fontWeight: '800' },
+  videTitre: { fontSize: 21, fontWeight: '900', marginTop: ESPACE.s + 2 },
+  videTexte: { fontSize: TEXTE.corps, lineHeight: 25, textAlign: 'center', marginTop: ESPACE.xs },
+  bouton: { paddingHorizontal: ESPACE.xl, minHeight: 58, justifyContent: 'center', borderRadius: RAYON.carte, marginTop: ESPACE.l },
+  boutonTexte: { color: '#ffffff', fontWeight: '900', fontSize: TEXTE.corps },
 });

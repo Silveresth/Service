@@ -60,6 +60,10 @@ class AuthViewSet(viewsets.ViewSet):
             comptes = list(Compte.objects.filter(username__iexact=login_input).values_list('username', flat=True)[:2])
             if not comptes:
                 comptes = list(Compte.objects.filter(telephone=login_input).values_list('username', flat=True)[:2])
+            if not comptes:
+                # Même numéro écrit autrement (espaces, indicatif +228)
+                from ..utils import comptes_par_telephone
+                comptes = list(comptes_par_telephone(login_input).values_list('username', flat=True)[:2])
             if len(comptes) == 1:
                 username = comptes[0]
 
@@ -146,7 +150,8 @@ class AuthViewSet(viewsets.ViewSet):
             clean_phone = re.sub(r'[^\d+]', '', value)
             if len(clean_phone) < 8:
                 return Response({'valid': False, 'error': "Le numéro de téléphone doit contenir au moins 8 chiffres."}, status=200)
-            if Compte.objects.filter(telephone=value).exists():
+            from ..utils import comptes_par_telephone
+            if comptes_par_telephone(value).exists():
                 return Response({'valid': False, 'error': "Ce numéro de téléphone est déjà utilisé par un autre compte."}, status=200)
             return Response({'valid': True}, status=200)
             

@@ -13,19 +13,20 @@ export default function LigneMenu({ icone, couleur, fond, titre, sous, onPress, 
   return (
     <Conteneur style={[s.ligne, style]} onPress={onPress} disabled={disabled} accessibilityRole={onPress ? 'button' : undefined}>
       <View style={[s.icone, { backgroundColor: fond || teinte(couleur, 0.15) }]}>
-        {typeof icone === 'string' ? <Ionicons name={icone} size={18} color={couleur} /> : icone}
+        {typeof icone === 'string' ? <Ionicons name={icone} size={24} color={couleur} /> : icone}
       </View>
       <View style={commun.flex}>
         <Text style={[s.titre, { color: theme.textMain }]}>{titre}</Text>
-        {!!sous && <Text style={[commun.texteSecondaire, { color: theme.textMuted }]}>{sous}</Text>}
+        {!!sous && <Text style={[s.sous, { color: theme.textMuted }]}>{sous}</Text>}
       </View>
-      {droite || <Ionicons name="chevron-forward" size={18} color={theme.textSub} />}
+      {droite || <Ionicons name="chevron-forward" size={24} color={theme.textSub} />}
     </Conteneur>
   );
 }
 
 const s = StyleSheet.create({
-  ligne: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.m, paddingVertical: ESPACE.s + 2 },
-  icone: { width: 38, height: 38, borderRadius: RAYON.champ, alignItems: 'center', justifyContent: 'center' },
-  titre: { fontSize: 14, fontWeight: '700' },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.m + 2, minHeight: 64, paddingVertical: ESPACE.m },
+  icone: { width: 48, height: 48, borderRadius: RAYON.champ, alignItems: 'center', justifyContent: 'center' },
+  titre: { fontSize: 18, fontWeight: '700' },
+  sous: { fontSize: 15, marginTop: 2 },
 });

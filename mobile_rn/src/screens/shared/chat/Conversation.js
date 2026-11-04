@@ -16,6 +16,7 @@ import MenuMessage from './MenuMessage';
 import ZoneSaisie from './ZoneSaisie';
 import { APPEL_STATUTS, CHAT_CLOSED_STATUTS, CHAT_COLORS, getInitials, isChatAllowed, memeGroupe, paletteChat } from './outils';
 import { tr } from '../../../i18n';
+import { emit } from '../../../utils/events';
 
 /** En-tête : retour, avatar, nom, service et statut de la réservation, appel. */
 function Entete({ reservation, nom, onFermer, onAppeler }) {
@@ -26,8 +27,8 @@ function Entete({ reservation, nom, onFermer, onAppeler }) {
   const couleur = CHAT_COLORS[(nom || '').length % CHAT_COLORS.length];
   return (
     <View style={[s.entete, { paddingTop: insets.top + ESPACE.xs, backgroundColor: p.barre, borderBottomColor: theme.border }]}>
-      <TouchableOpacity onPress={onFermer} style={s.retour} accessibilityLabel={tr('Retour')}>
-        <Ionicons name="arrow-back" size={23} color={p.texte} />
+      <TouchableOpacity onPress={onFermer} style={s.retour} accessibilityRole="button" accessibilityLabel={tr('Retour')}>
+        <Ionicons name="arrow-back" size={30} color={p.texte} />
       </TouchableOpacity>
       <View style={[s.avatar, { backgroundColor: couleur }]}>
         <Text style={s.initiales}>{getInitials(nom)}</Text>
@@ -39,8 +40,9 @@ function Entete({ reservation, nom, onFermer, onAppeler }) {
         </Text>
       </View>
       {onAppeler && (
-        <TouchableOpacity style={s.action} onPress={onAppeler} accessibilityLabel={tr('Appeler {0}', [nom])}>
-          <Ionicons name="call" size={21} color={p.texte} />
+        <TouchableOpacity style={[s.action, { backgroundColor: p.vert }]} onPress={onAppeler} accessibilityRole="button" accessibilityLabel={tr('Appeler {0}', [nom])}>
+          <Ionicons name="call" size={24} color="#ffffff" />
+          <Text style={s.actionTexte}>{tr('Appeler')}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -50,10 +52,10 @@ function Entete({ reservation, nom, onFermer, onAppeler }) {
 function Erreur({ message, onFermer }) {
   return (
     <View style={s.erreur}>
-      <Ionicons name="warning" size={16} color="#f87171" />
+      <Ionicons name="warning" size={24} color={ETAT.danger} />
       <Text style={s.erreurTexte}>{tr(message)}</Text>
-      <TouchableOpacity onPress={onFermer}>
-        <Ionicons name="close" size={16} color="#f87171" />
+      <TouchableOpacity onPress={onFermer} hitSlop={10} accessibilityLabel={tr('Fermer')}>
+        <Ionicons name="close" size={26} color={ETAT.danger} />
       </TouchableOpacity>
     </View>
   );
@@ -65,7 +67,7 @@ function AucunMessage() {
   return (
     <View style={s.vide}>
       <View style={[s.videCarte, { backgroundColor: p.jour }]}>
-        <Ionicons name="lock-closed" size={13} color={p.doux} />
+        <Ionicons name="chatbubble-ellipses" size={24} color={p.doux} />
         <Text style={[s.videTexte, { color: p.doux }]}>
           {tr('Aucun message pour le moment.')} {tr('Envoyez le premier !')}
         </Text>
@@ -101,6 +103,12 @@ export default function Conversation({ reservation, nom, moiId, navigation, onFe
   };
   const { setReponseA } = conv;
   const repondre = useCallback((m) => setReponseA(m), [setReponseA]);
+
+  // Conversation ouverte : la bulle de l'assistant se cache (elle couvrirait le micro)
+  useEffect(() => {
+    emit('conversation_ouverte', true);
+    return () => emit('conversation_ouverte', false);
+  }, []);
 
   // Bouton retour d'Android : revient à la liste des discussions
   useEffect(() => {
@@ -162,7 +170,7 @@ export default function Conversation({ reservation, nom, moiId, navigation, onFe
           />
           {loinDuBas && (
             <TouchableOpacity style={[s.versLeBas, { backgroundColor: p.barre }]} onPress={allerEnBas} accessibilityLabel={tr('Derniers messages')}>
-              <Ionicons name="chevron-down" size={22} color={p.doux} />
+              <Ionicons name="chevron-down" size={30} color={p.doux} />
             </TouchableOpacity>
           )}
         </View>
@@ -184,12 +192,14 @@ export default function Conversation({ reservation, nom, moiId, navigation, onFe
 const s = StyleSheet.create({
   flex: { flex: 1 },
   entete: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.s, paddingBottom: ESPACE.s, paddingRight: ESPACE.s, borderBottomWidth: StyleSheet.hairlineWidth },
-  retour: { paddingHorizontal: ESPACE.s, paddingVertical: ESPACE.xs },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  initiales: { color: '#ffffff', fontWeight: '800', fontSize: TEXTE.normal },
-  nom: { fontWeight: '700', fontSize: 16 },
+  retour: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  initiales: { color: '#ffffff', fontWeight: '900', fontSize: TEXTE.corps },
+  nom: { fontWeight: '900', fontSize: 19 },
   sousTitre: { fontSize: TEXTE.petit, marginTop: 1 },
-  action: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  // Appeler : bouton vert avec le mot, bien visible (beaucoup préfèrent parler qu'écrire)
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 24 },
+  actionTexte: { color: '#ffffff', fontWeight: '900', fontSize: TEXTE.normal },
   erreur: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -202,19 +212,19 @@ const s = StyleSheet.create({
     borderColor: teinte(ETAT.danger, 0.2),
     backgroundColor: teinte(ETAT.danger, 0.1),
   },
-  erreurTexte: { color: '#f87171', fontSize: TEXTE.normal, flex: 1 },
+  erreurTexte: { color: ETAT.danger, fontSize: TEXTE.normal, fontWeight: '700', flex: 1 },
   squelette: { flex: 1, padding: ESPACE.l },
   liste: { paddingHorizontal: ESPACE.xs, paddingTop: ESPACE.s, paddingBottom: ESPACE.m, flexGrow: 1 },
   vide: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40, paddingHorizontal: ESPACE.xl },
-  videCarte: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: ESPACE.m, paddingVertical: ESPACE.s, borderRadius: RAYON.moyen },
-  videTexte: { fontSize: TEXTE.secondaire, textAlign: 'center', flexShrink: 1 },
+  videCarte: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: ESPACE.l, borderRadius: RAYON.carte },
+  videTexte: { fontSize: TEXTE.corps, lineHeight: 25, textAlign: 'center', flexShrink: 1 },
   versLeBas: {
     position: 'absolute',
     right: ESPACE.m,
     bottom: ESPACE.m,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 3,

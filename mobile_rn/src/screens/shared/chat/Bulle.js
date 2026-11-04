@@ -36,7 +36,7 @@ function TexteAvecLiens({ texte, style, couleurLien }) {
 function Accuse({ m, p }) {
   const icone = m._enAttente ? 'cloud-offline-outline' : m._pending ? 'time-outline' : m.lu ? 'checkmark-done' : 'checkmark';
   const libelle = m._enAttente ? tr('Sera envoyé au retour du réseau') : m._pending ? tr('Envoi en cours') : m.lu ? tr('Lu') : tr('Envoyé');
-  return <Ionicons name={icone} size={15} color={m.lu ? p.lu : p.doux} accessibilityLabel={libelle} />;
+  return <Ionicons name={icone} size={18} color={m.lu ? p.lu : p.doux} accessibilityLabel={libelle} />;
 }
 
 /** Séparateur « Aujourd'hui », « Hier », « lundi 12 septembre »… */
@@ -140,7 +140,7 @@ export default function Bulle({ item, mine, premier, moiId, nomCorrespondant, on
           {!!image &&
             (video ? (
               <TouchableOpacity style={[s.video, espaceMedia]} onPress={() => onMedia({ url: image, type: 'video' })}>
-                <Ionicons name="play-circle" size={44} color="rgba(255,255,255,0.9)" />
+                <Ionicons name="play-circle" size={60} color="rgba(255,255,255,0.9)" />
                 <Text style={s.videoTexte}>{tr('Vidéo')}</Text>
               </TouchableOpacity>
             ) : (
@@ -164,7 +164,7 @@ const QUEUE = 8;
 const s = StyleSheet.create({
   lien: { textDecorationLine: 'underline' },
   jour: { alignItems: 'center', marginVertical: ESPACE.s + 2 },
-  jourTexte: { fontSize: TEXTE.petit, fontWeight: '600', paddingHorizontal: ESPACE.m, paddingVertical: 5, borderRadius: RAYON.petit, overflow: 'hidden' },
+  jourTexte: { fontSize: TEXTE.normal, fontWeight: '700', paddingHorizontal: ESPACE.m, paddingVertical: 6, borderRadius: RAYON.petit, overflow: 'hidden' },
   ligne: { flexDirection: 'row', marginTop: 2, paddingHorizontal: QUEUE },
   ligneDebut: { marginTop: ESPACE.s },
   ligneMoi: { justifyContent: 'flex-end' },
@@ -192,15 +192,15 @@ const s = StyleSheet.create({
   queueAutre: { left: -QUEUE, borderLeftWidth: QUEUE, borderLeftColor: 'transparent' },
   enCours: { opacity: 0.75 },
   citation: { borderLeftWidth: 4, borderRadius: RAYON.petit, paddingHorizontal: ESPACE.s, paddingVertical: 5, marginBottom: 4 },
-  citationAuteur: { fontSize: TEXTE.petit, fontWeight: '800' },
-  citationTexte: { fontSize: TEXTE.secondaire },
+  citationAuteur: { fontSize: TEXTE.normal, fontWeight: '800' },
+  citationTexte: { fontSize: TEXTE.normal },
   supprime: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   supprimeTexte: { fontStyle: 'italic', fontSize: TEXTE.normal },
-  texte: { fontSize: 15, lineHeight: 21, paddingRight: 2 },
+  texte: { fontSize: 18, lineHeight: 26, paddingRight: 2 },
   apresTexte: { marginTop: ESPACE.xs },
-  image: { width: 220, height: 180, borderRadius: RAYON.petit },
-  video: { width: 220, height: 130, borderRadius: RAYON.petit, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' },
-  videoTexte: { color: '#ffffff', fontSize: TEXTE.petit, marginTop: ESPACE.xs, fontWeight: '700' },
+  image: { width: 240, height: 200, borderRadius: RAYON.moyen },
+  video: { width: 240, height: 150, borderRadius: RAYON.moyen, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' },
+  videoTexte: { color: '#ffffff', fontSize: TEXTE.normal, marginTop: ESPACE.xs, fontWeight: '700' },
   pied: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3, marginTop: 1, alignSelf: 'flex-end' },
-  heure: { fontSize: 11 },
+  heure: { fontSize: TEXTE.petit },
 });

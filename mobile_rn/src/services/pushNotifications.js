@@ -150,9 +150,13 @@ export function listenNotificationTaps() {
   const Notifications = notifs();
   if (!Notifications) return () => {};
   setupCallNotifications().catch(() => {});
-  Notifications.getLastNotificationResponseAsync().then((response) => {
-    if (response) onResponse(response, true);
-  });
+  // (indisponible sur le web : l'aperçu navigateur ne doit pas planter)
+  Promise.resolve()
+    .then(() => Notifications.getLastNotificationResponseAsync())
+    .then((response) => {
+      if (response) onResponse(response, true);
+    })
+    .catch(() => {});
   const sub = Notifications.addNotificationResponseReceivedListener((response) => onResponse(response, false));
   return () => sub.remove();
 }

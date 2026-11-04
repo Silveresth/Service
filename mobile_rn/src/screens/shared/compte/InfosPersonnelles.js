@@ -2,12 +2,13 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
 import BoutonMaPosition from '../../../components/BoutonMaPosition';
 import api from '../../../api/axios';
-import { ESPACE, ETAT, RAYON, TEXTE } from '../../../theme/mesures';
+import { ESPACE, RAYON, TEXTE } from '../../../theme/mesures';
 import { apiError } from '../../../utils/reservation';
 import { CHAMPS_PROFIL, formulaireDepuis } from './constantes';
 import commun from './styles';
@@ -57,8 +58,9 @@ export default function InfosPersonnelles() {
   return (
     <View style={[commun.carte, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <View style={commun.enteteCarte}>
-        <Text style={[commun.titreCarte, { color: theme.textMain }]}>{tr('Informations personnelles')}</Text>
-        <TouchableOpacity onPress={basculer}>
+        <Text style={[commun.titreCarte, { color: theme.textMain }]}>{tr('Mes informations')}</Text>
+        <TouchableOpacity onPress={basculer} style={s.modifier} accessibilityRole="button">
+          <Ionicons name={modification ? 'close' : 'pencil'} size={22} color={theme.primary} />
           <Text style={[commun.lien, { color: theme.primary }]}>{modification ? tr('Annuler') : tr('Modifier')}</Text>
         </TouchableOpacity>
       </View>
@@ -81,7 +83,7 @@ export default function InfosPersonnelles() {
             </View>
           ))}
           <TouchableOpacity style={s.enregistrer} onPress={enregistrer} disabled={envoi}>
-            <LinearGradient colors={[ETAT.succes, '#059669']} style={s.enregistrerFond}>
+            <LinearGradient colors={['#047857', '#065f46']} style={s.enregistrerFond}>
               {envoi ? <ActivityIndicator color="#ffffff" /> : <Text style={s.enregistrerTexte}>{tr('Enregistrer')}</Text>}
             </LinearGradient>
           </TouchableOpacity>
@@ -97,12 +99,13 @@ export default function InfosPersonnelles() {
 }
 
 const s = StyleSheet.create({
-  contenu: { gap: ESPACE.s + 2, marginTop: ESPACE.m },
-  infoLibelle: { fontSize: TEXTE.normal },
-  infoValeur: { fontWeight: '700', fontSize: TEXTE.normal },
-  libelle: { fontSize: TEXTE.secondaire, fontWeight: '700', marginBottom: ESPACE.xs },
-  champ: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: ESPACE.m, height: 46, fontSize: 14 },
+  contenu: { gap: 14, marginTop: ESPACE.m, marginBottom: ESPACE.s },
+  modifier: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
+  infoLibelle: { fontSize: TEXTE.corps },
+  infoValeur: { fontWeight: '800', fontSize: TEXTE.corps },
+  libelle: { fontSize: TEXTE.corps, fontWeight: '800', marginBottom: 6 },
+  champ: { borderWidth: 2, borderRadius: RAYON.carte, paddingHorizontal: ESPACE.m + 2, minHeight: 58, fontSize: TEXTE.corps },
   enregistrer: { borderRadius: RAYON.carte, overflow: 'hidden', marginTop: ESPACE.s + 2 },
-  enregistrerFond: { paddingVertical: ESPACE.m, alignItems: 'center', justifyContent: 'center' },
-  enregistrerTexte: { color: '#ffffff', fontWeight: '800' },
+  enregistrerFond: { minHeight: 60, alignItems: 'center', justifyContent: 'center' },
+  enregistrerTexte: { color: '#ffffff', fontWeight: '900', fontSize: 19 },
 });

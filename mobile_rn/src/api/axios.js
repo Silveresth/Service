@@ -7,6 +7,8 @@ const PRODUCTION_URL = 'https://apk-back.onrender.com/api/';
 
 // Helper pour déterminer la base URL selon la plateforme si besoin de test local
 export const getBaseUrl = () => {
+  // Développement : serveur local (EXPO_PUBLIC_API_URL=http://localhost:8000/api/)
+  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
   // En production mobile native (Android / iOS)
   return PRODUCTION_URL;
 };

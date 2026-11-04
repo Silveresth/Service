@@ -17,6 +17,7 @@ import { LangueProvider, useLangue, tr } from './src/i18n';
 import { VisiteProvider, useCibleVisite, useVisite, SurimpressionVisite } from './src/components/Visite';
 import { surveillerConnexion } from './src/services/fileAttente';
 import { surveillerReveil } from './src/services/reveilServeur';
+import { on } from './src/utils/events';
 
 // Garde le splash natif affiché pendant le chargement initial (session, onboarding)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -108,6 +109,9 @@ function AppContent() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showChatbot, setShowChatbot] = useState(false);
   const [delaiDepasse, setDelaiDepasse] = useState(false);
+  // Bulle de l'assistant cachée pendant une conversation (elle couvrirait le bouton micro)
+  const [conversationOuverte, setConversationOuverte] = useState(false);
+  useEffect(() => on('conversation_ouverte', setConversationOuverte), []);
   const ready = onboardingChecked && (authChecked || delaiDepasse);
 
   useEffect(() => {
@@ -161,10 +165,12 @@ function AppContent() {
       </EviterClavier>
 
       {/* Draggable AI Chatbot trigger personalized SM */}
-      <DraggableChatbotButton
-        theme={theme}
-        onPress={() => setShowChatbot(true)}
-      />
+      {!conversationOuverte && (
+        <DraggableChatbotButton
+          theme={theme}
+          onPress={() => setShowChatbot(true)}
+        />
+      )}
 
       {/* Chatbot modal */}
       <ChatbotModal

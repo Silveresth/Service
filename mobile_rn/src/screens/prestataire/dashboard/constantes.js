@@ -21,9 +21,9 @@ const BADGES = [
 export const badgeNiveau = (n) => BADGES.find((b) => (n || 0) >= b.min) || BADGES[2];
 
 export const STATUT_ACTIVITE = [
-  { id: 'disponible', label: 'Disponible', color: ETAT.succes },
-  { id: 'occupe', label: 'Occupé', color: ETAT.attention },
-  { id: 'hors_ligne', label: 'Hors ligne', color: '#94a3b8' },
+  { id: 'disponible', label: 'Disponible', color: ETAT.succes, icone: 'checkmark-circle' },
+  { id: 'occupe', label: 'Occupé', color: ETAT.attention, icone: 'time' },
+  { id: 'hors_ligne', label: 'Absent', color: '#64748b', icone: 'moon' },
 ];
 
 export const VERIFICATION = {

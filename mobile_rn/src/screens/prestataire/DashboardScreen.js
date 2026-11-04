@@ -1,19 +1,20 @@
-/* Tableau de bord du prestataire : assemble les blocs du dossier ./dashboard.
-   Données et actions : useTableauDeBord ; chaque bloc et chaque fenêtre a son fichier. */
-import React, { useEffect, useState } from 'react';
+/* Tableau de bord de l'artisan « facile pour tous » : bonjour et disponibilité, puis les
+   demandes (Accepter / Refuser en grand), l'argent, les chiffres et les raccourcis.
+   Données et actions : useTableauDeBord ; chaque bloc et chaque fenêtre a son fichier.
+   Le guide n'est plus lancé tout seul (« Moi » → « Revoir le guide »). */
+import React, { useState } from 'react';
 import { View, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Header from '../../components/Header';
 import MediaLightbox from '../../components/MediaLightbox';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
-import { useVisite, useCibleVisite } from '../../components/Visite';
+import { useCibleVisite } from '../../components/Visite';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import { ESPACE } from '../../theme/mesures';
 import { getClientName, getClientPhone } from '../../utils/reservation';
 import { tr } from '../../i18n';
 import useTableauDeBord from './dashboard/useTableauDeBord';
-import { ETAPES_PRESTATAIRE } from './dashboard/constantes';
 import EnTeteProfil from './dashboard/EnTeteProfil';
 import Portefeuille from './dashboard/Portefeuille';
 import { Statistiques, AccesRapides } from './dashboard/Statistiques';
@@ -36,21 +37,8 @@ export default function DashboardScreen({ navigation }) {
   const [destinationGps, setDestinationGps] = useState(null);
   const fermer = () => setFenetre(null);
 
-  // Guide de découverte (première visite)
-  const { active: visiteActive, dejaVue, demarrer } = useVisite();
+  // Cible du guide de découverte (lancé sur demande depuis « Moi »)
   const refCloche = useCibleVisite('cloche');
-  useEffect(() => {
-    if (tdb.chargement || visiteActive) return undefined;
-    let annule = false;
-    (async () => {
-      if (!(await dejaVue('prestataire'))) {
-        setTimeout(() => !annule && demarrer('prestataire', ETAPES_PRESTATAIRE), 600);
-      }
-    })();
-    return () => {
-      annule = true;
-    };
-  }, [tdb.chargement, visiteActive, dejaVue, demarrer]);
 
   const intervenir = (r) => {
     if (!r.latitude || !r.longitude) {
@@ -83,7 +71,7 @@ export default function DashboardScreen({ navigation }) {
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-      <Header title={tr('Tableau de bord')} showBack={false} navigation={navigation} onRefresh={() => tdb.charger({ pull: true })} refCloche={refCloche} />
+      <Header showBack={false} navigation={navigation} refCloche={refCloche} />
 
       <ScrollView
         contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}
@@ -95,6 +83,7 @@ export default function DashboardScreen({ navigation }) {
           statut={tdb.statutActivite}
           onChangerStatut={tdb.changerStatut}
         />
+        <ListeMissions reservations={tdb.reservations} chargement={tdb.chargement} actions={actions} />
         <Portefeuille
           solde={solde}
           formule={formule}
@@ -104,7 +93,6 @@ export default function DashboardScreen({ navigation }) {
         />
         <Statistiques stats={tdb.stats} nbReservations={tdb.reservations.total} />
         <AccesRapides navigation={navigation} onPortfolio={() => setFenetre('portfolio')} />
-        <ListeMissions reservations={tdb.reservations} chargement={tdb.chargement} actions={actions} />
       </ScrollView>
 
       <FenetreDevis key={reservationDevis?.id ?? 'aucune'} reservation={reservationDevis} onFermer={() => setReservationDevis(null)} onEnvoyer={tdb.envoyerDevis} />

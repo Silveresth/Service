@@ -64,8 +64,8 @@ export default function MesDevisScreen({ navigation }) {
   };
 
   return (
-    <Ecran navigation={navigation} titre={tr('Mes devis')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
-      <Bouton titre={tr('Nouvelle demande de devis')} icone="camera" variante="clair" onPress={() => navigation.navigate('DemandeDevis')} />
+    <Ecran navigation={navigation} titre={tr('Mes prix sur photo')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
+      <Bouton titre={tr('Nouvelle demande')} icone="camera" onPress={() => navigation.navigate('DemandeDevis')} />
       {demandes === null ? (
         <Chargement />
       ) : !demandes.length ? (
@@ -87,7 +87,7 @@ export default function MesDevisScreen({ navigation }) {
               {d.description ? <Text style={[s.normal, { color: theme.textMuted }]}>{d.description}</Text> : null}
 
               {d.offres.length === 0 && d.statut === 'ouverte' && (
-                <Ligne icone="time-outline">{tr('Les artisans proches ont été prévenus. Les prix arrivent ici.')}</Ligne>
+                <Ligne icone="time-outline">{tr('Les artisans proches sont prévenus. Leurs prix arriveront ici.')}</Ligne>
               )}
               {d.offres.map((o) => (
                 <View key={o.id} style={[s.offre, { borderTopColor: theme.border }]}>
@@ -100,14 +100,14 @@ export default function MesDevisScreen({ navigation }) {
                     {o.delai ? ` · ${o.delai}` : ''}
                   </Text>
                   {o.message ? <Text style={[s.normal, { color: theme.textMuted }]}>{o.message}</Text> : null}
-                  {d.statut === 'ouverte' && <Bouton titre={tr('Choisir')} onPress={() => accepter(d, o)} chargement={choix === o.id} style={s.choisir} />}
+                  {d.statut === 'ouverte' && <Bouton titre={tr('Choisir cet artisan')} icone="checkmark-circle" onPress={() => accepter(d, o)} chargement={choix === o.id} style={s.choisir} />}
                   {o.statut === 'acceptee' && <Statut texte={tr('Choisi')} couleur="vert" />}
                 </View>
               ))}
               {d.statut === 'attribuee' && d.reservation && (
                 <Bouton titre={tr('Ouvrir la discussion')} icone="chatbubbles" variante="clair" onPress={() => navigation.navigate('Chat', { reservationId: d.reservation })} />
               )}
-              {d.statut === 'ouverte' && <Bouton titre={tr('Annuler la demande')} variante="danger" onPress={() => annuler(d)} style={s.boutonCompact} />}
+              {d.statut === 'ouverte' && <Bouton titre={tr('Annuler la demande')} icone="close-circle" variante="danger" onPress={() => annuler(d)} />}
             </Carte>
           );
         })
@@ -117,16 +117,16 @@ export default function MesDevisScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
-  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  // Titre puis état en dessous : un long nom n'est jamais coupé
+  ligneEntre: { gap: 8, alignItems: 'flex-start' },
   categorie: { fontWeight: '800', fontSize: TEXTE.corps },
   photos: { gap: ESPACE.s },
-  photo: { width: 64, height: 64, borderRadius: RAYON.moyen },
+  photo: { width: 80, height: 80, borderRadius: RAYON.moyen },
   normal: { fontSize: TEXTE.normal },
   petit: { fontSize: TEXTE.secondaire },
   offre: { borderTopWidth: 1, paddingTop: ESPACE.s + 2, gap: ESPACE.xs },
-  offreEntete: { flexDirection: 'row', justifyContent: 'space-between' },
-  artisan: { fontWeight: '700', flex: 1 },
-  montant: { fontWeight: '900' },
-  choisir: { paddingVertical: ESPACE.s + 2, marginTop: ESPACE.xs },
-  boutonCompact: { paddingVertical: ESPACE.s + 2 },
+  offreEntete: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  artisan: { fontWeight: '800', fontSize: TEXTE.corps, flex: 1 },
+  montant: { fontWeight: '900', fontSize: 22 },
+  choisir: { marginTop: ESPACE.xs },
 });

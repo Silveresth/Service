@@ -19,20 +19,30 @@ export function getProblemsForCategory(catName) {
   return PROBLEMS_BY_CATEGORY.default;
 }
 
-export const NB_ETAPES = 5;
+// 3 questions (problème, lieu, moment) puis la vérification avant envoi
+export const NB_ETAPES = 4;
 
-export const TITRES_ETAPES = [
-  '1. Type & Date d’intervention',
-  '2. Détails du problème',
-  '3. Localisation & Adresse',
-  '4. Photos & Médias du problème',
-  '5. Mode de paiement & Validation',
+// Titres en forme de question, avec leur pictogramme (lisibles sans lire)
+export const ETAPES = [
+  { titre: 'Quel est le problème ?', icone: 'construct' },
+  { titre: 'Où ?', icone: 'location' },
+  { titre: 'Quand ?', icone: 'time' },
+  { titre: 'Vérifiez et envoyez', icone: 'checkmark-done' },
 ];
 
+// Moments de la journée proposés pour un rendez-vous
+export const CRENEAUX = [
+  { heure: '08:00', libelle: 'Matin', icone: 'sunny-outline' },
+  { heure: '12:00', libelle: 'Midi', icone: 'sunny' },
+  { heure: '15:00', libelle: 'Après-midi', icone: 'partly-sunny' },
+  { heure: '18:00', libelle: 'Soir', icone: 'moon' },
+];
+
+// Espèces en premier et par défaut : le plus simple pour tout le monde
 export const MOYENS_PAIEMENT = [
-  { id: 'TMoney', label: 'T-Money (Mixte / Mobile)', icone: 'phone-portrait' },
-  { id: 'Flooz', label: 'Moov Flooz', icone: 'phone-portrait' },
-  { id: 'Cash', label: 'Espèces (paiement en main propre)', icone: 'cash' },
+  { id: 'Cash', label: 'Espèces', sous: 'Je paie l’artisan en main propre', icone: 'cash' },
+  { id: 'TMoney', label: 'T-Money', sous: 'Paiement par téléphone', icone: 'phone-portrait' },
+  { id: 'Flooz', label: 'Moov Flooz', sous: 'Paiement par téléphone', icone: 'phone-portrait' },
 ];
 
 export const MAX_PHOTOS = 5;

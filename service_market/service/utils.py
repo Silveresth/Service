@@ -275,3 +275,16 @@ def reference(prefixe, pk):
         return ''
     brut = hmac.new(settings.SECRET_KEY.encode(), f'{prefixe}:{pk}'.encode(), hashlib.sha256).digest()
     return f'{prefixe}-{base64.b32encode(brut).decode()[:6]}'
+
+
+def comptes_par_telephone(valeur):
+    """Comptes dont le numéro correspond, quelle que soit l'écriture : « 90000000 »,
+    « 90 00 00 00 » et « +228 90 00 00 00 » désignent le même numéro (comparaison sur
+    les 8 derniers chiffres, longueur d'un numéro togolais)."""
+    import re
+    from .models import Compte
+    chiffres = re.sub(r'\D', '', str(valeur or ''))
+    if len(chiffres) < 8:
+        return Compte.objects.none()
+    motif = r'\D*'.join(chiffres[-8:]) + r'\D*$'
+    return Compte.objects.filter(telephone__regex=motif)

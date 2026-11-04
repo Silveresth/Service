@@ -17,10 +17,11 @@ import { mettreEnAttente, erreurReseau } from '../services/fileAttente';
 import api from '../api/axios';
 import EviterClavier from './EviterClavier';
 
+// Espèces en premier et par défaut : le plus simple pour tout le monde
 const PAIEMENTS = [
+  { valeur: 'Cash', label: 'Espèces', icone: 'cash-outline' },
   { valeur: 'TMoney', label: 'T-Money', icone: 'phone-portrait-outline' },
   { valeur: 'Flooz', label: 'Flooz', icone: 'phone-portrait-outline' },
-  { valeur: 'Cash', label: 'Espèces', icone: 'cash-outline' },
 ];
 
 export default function ReservationRapide({ service, onClose, navigation }) {
@@ -37,7 +38,7 @@ function FormulaireRapide({ service, onClose, navigation }) {
   const insets = useSafeAreaInsets();
   const [position, setPosition] = useState(null);
   const [adresse, setAdresse] = useState('');
-  const [paiement, setPaiement] = useState('TMoney');
+  const [paiement, setPaiement] = useState('Cash');
   const [note, setNote] = useState(null);
   const [texte, setTexte] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -109,8 +110,8 @@ function FormulaireRapide({ service, onClose, navigation }) {
                 {tr(service.nom)}{artisan ? ` · ${artisan}` : ''}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={[s.fermer, { backgroundColor: theme.surface }]} accessibilityLabel={tr('Fermer')}>
-              <Ionicons name="close" size={20} color={theme.textMain} />
+            <TouchableOpacity onPress={onClose} style={[s.fermer, { backgroundColor: theme.surface }]} accessibilityRole="button" accessibilityLabel={tr('Fermer')}>
+              <Ionicons name="close" size={30} color={theme.textMain} />
             </TouchableOpacity>
           </View>
 
@@ -124,13 +125,14 @@ function FormulaireRapide({ service, onClose, navigation }) {
               }}
             />
 
-            <View style={[s.quand, { backgroundColor: theme.surface }]}>
-              <Ionicons name="flash" size={18} color={theme.primary} />
+            <View style={[s.quand, { backgroundColor: theme.primaryGlow, borderColor: theme.primary }]}>
+              <Ionicons name="flash" size={28} color={theme.primary} />
               <Text style={[s.quandTexte, { color: theme.textMain }]}>{t('rapide.quand')}</Text>
-              <TouchableOpacity onPress={allerDatePrecise}>
-                <Text style={[s.lien, { color: theme.primary }]}>{t('rapide.date_precise')}</Text>
-              </TouchableOpacity>
             </View>
+            <TouchableOpacity onPress={allerDatePrecise} style={[s.autreJour, { borderColor: theme.border }]} accessibilityRole="button">
+              <Ionicons name="calendar" size={24} color={theme.primary} />
+              <Text style={[s.lien, { color: theme.primary }]}>{tr('Plutôt un autre jour')}</Text>
+            </TouchableOpacity>
 
             <View style={s.pile6}>
               <Text style={[s.libelle, { color: theme.textMuted }]}>{t('rapide.paiement')}</Text>
@@ -152,17 +154,18 @@ function FormulaireRapide({ service, onClose, navigation }) {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  normal: { fontSize: 13 },
-  pile: { gap: 14 },
-  pile6: { gap: 6 },
-  quandTexte: { fontWeight: '800', flex: 1 },
-  lien: { fontWeight: '700', fontSize: 13 },
-  libelle: { fontSize: 12, fontWeight: '700' },
-  explication: { fontSize: 12, textAlign: 'center' },
+  normal: { fontSize: 16, marginTop: 2 },
+  pile: { gap: 16 },
+  pile6: { gap: 8 },
+  quandTexte: { fontWeight: '800', flex: 1, fontSize: 19 },
+  lien: { fontWeight: '800', fontSize: 18 },
+  autreJour: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: 16, borderWidth: 2 },
+  libelle: { fontSize: 18, fontWeight: '800' },
+  explication: { fontSize: 16, textAlign: 'center', lineHeight: 22 },
   fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   feuille: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, padding: 20, maxHeight: '90%' },
   entete: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  titre: { fontSize: 18, fontWeight: '800' },
-  fermer: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  quand: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
+  titre: { fontSize: 24, fontWeight: '900' },
+  fermer: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  quand: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, minHeight: 60, borderRadius: 16, borderWidth: 2 },
 });

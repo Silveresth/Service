@@ -12,6 +12,9 @@ import { dateCourte } from './constantes';
 import commun from './styles';
 import { tr } from '../../../i18n';
 
+// Vert foncé : texte blanc lisible dessus, et lisible en texte sur fond clair
+const VERT = '#047857';
+
 /** Bouton d'action d'une carte (plein ou léger), avec indicateur de chargement. */
 function BoutonAction({ label, icone, couleur, plein = true, onPress, cle, actionEnCours, large }) {
   const charge = !!cle && actionEnCours === cle;
@@ -27,7 +30,7 @@ function BoutonAction({ label, icone, couleur, plein = true, onPress, cle, actio
         <ActivityIndicator size="small" color={couleurTexte} />
       ) : (
         <>
-          {!!icone && <Ionicons name={icone} size={14} color={couleurTexte} />}
+          {!!icone && <Ionicons name={icone} size={26} color={couleurTexte} />}
           <Text style={[s.boutonTexte, { color: couleurTexte }]}>{tr(label)}</Text>
         </>
       )}
@@ -38,7 +41,7 @@ function BoutonAction({ label, icone, couleur, plein = true, onPress, cle, actio
 function Pastille({ texte, couleur, icone }) {
   return (
     <View style={[commun.pastille, s.pastille, { backgroundColor: teinte(couleur, 0.12) }]}>
-      {!!icone && <Ionicons name={icone} size={12} color={couleur} />}
+      {!!icone && <Ionicons name={icone} size={18} color={couleur} />}
       <Text style={[commun.pastilleTexte, { color: couleur }]} numberOfLines={1}>{tr(texte)}</Text>
     </View>
   );
@@ -64,7 +67,7 @@ function MediasClient({ r, onMedia }) {
   if (!photos.length && !video && !audio) return null;
   return (
     <View style={[commun.boiteMedias, { backgroundColor: theme.surface }]}>
-      <Text style={[s.titreMedias, { color: theme.textSub }]}>{tr('FICHIERS DU CLIENT')}</Text>
+      <Text style={[s.titreMedias, { color: theme.textMuted }]}>{tr('Photos et voix du client')}</Text>
       <View style={s.medias}>
         {photos.map((url) => (
           <TouchableOpacity key={url} onPress={() => onMedia({ url, type: 'image' })}>
@@ -73,12 +76,12 @@ function MediasClient({ r, onMedia }) {
         ))}
         {!!video && (
           <TouchableOpacity style={[commun.vignette, commun.vignetteIcone, { backgroundColor: teinte(ETAT.attention, 0.15) }]} onPress={() => onMedia({ url: video, type: 'video' })}>
-            <Ionicons name="play" size={20} color={ETAT.attention} />
+            <Ionicons name="play" size={32} color={ETAT.attention} />
           </TouchableOpacity>
         )}
         {!!audio && (
           <TouchableOpacity style={[commun.vignette, commun.vignetteIcone, { backgroundColor: teinte(ETAT.succes, 0.15) }]} onPress={() => onMedia({ url: audio, type: 'audio' })}>
-            <Ionicons name="mic" size={20} color={ETAT.succes} />
+            <Ionicons name="mic" size={32} color={ETAT.succes} />
           </TouchableOpacity>
         )}
       </View>
@@ -86,14 +89,23 @@ function MediasClient({ r, onMedia }) {
   );
 }
 
-function Details({ r, avecService }) {
+function Info({ icone, texte, couleur }) {
   const { theme } = useTheme();
   return (
+    <View style={s.info}>
+      <Ionicons name={icone} size={22} color={couleur || theme.primary} />
+      <Text style={[s.infoTexte, { color: couleur || theme.textMain }]}>{texte}</Text>
+    </View>
+  );
+}
+
+function Details({ r, avecService }) {
+  return (
     <View style={s.details}>
-      {avecService && !!r.service?.nom && <Text style={[commun.texteSecondaire, { color: theme.textMuted }]}>{tr(r.service.nom)}</Text>}
-      {!!r.lieu && <Text style={[commun.texteSecondaire, { color: theme.textMuted }]}>{r.lieu}</Text>}
-      {!avecService && !!r.moyen_paiement && <Text style={[commun.texteSecondaire, { color: theme.textMuted }]}>{r.moyen_paiement}</Text>}
-      {r.client_se_deplace && <Text style={s.alerte}>{tr('Le client vient à l\'atelier')}</Text>}
+      {avecService && !!r.service?.nom && <Info icone="construct" texte={tr(r.service.nom)} />}
+      {!!r.lieu && !r.client_se_deplace && <Info icone="location" texte={r.lieu} />}
+      {!avecService && !!r.moyen_paiement && <Info icone={isCash(r.moyen_paiement) ? 'cash' : 'phone-portrait'} texte={isCash(r.moyen_paiement) ? tr('Espèces') : r.moyen_paiement} />}
+      {r.client_se_deplace && <Info icone="storefront" texte={tr('Le client vient à l\'atelier')} couleur={ETAT.attention} />}
     </View>
   );
 }
@@ -119,8 +131,8 @@ export function CarteDemande({ r, a }) {
       {!!r.notes && <Text style={[s.notes, { backgroundColor: theme.surface, color: theme.textMain }]}>« {r.notes} »</Text>}
       <MediasClient r={r} onMedia={a.onMedia} />
       <Actions>
-        <BoutonAction label={tr('Refuser')} icone="close" couleur={ETAT.danger} plein={false} onPress={() => a.refuser(r)} cle={`refuse-${r.id}`} actionEnCours={a.actionEnCours} />
-        <BoutonAction label={tr('Confirmer')} icone="checkmark-circle" couleur={ETAT.succes} onPress={() => a.confirmer(r)} cle={`confirm-${r.id}`} actionEnCours={a.actionEnCours} />
+        <BoutonAction label={tr('Refuser')} icone="close-circle" couleur={ETAT.danger} onPress={() => a.refuser(r)} cle={`refuse-${r.id}`} actionEnCours={a.actionEnCours} />
+        <BoutonAction label={tr('Accepter')} icone="checkmark-circle" couleur="#047857" onPress={() => a.confirmer(r)} cle={`confirm-${r.id}`} actionEnCours={a.actionEnCours} />
       </Actions>
     </Carte>
   );
@@ -135,11 +147,11 @@ export function CarteAttentePaiement({ r, a }) {
         {r.prix_fixe ? tr('En attente du paiement client…') : tr('Réservation confirmée. Fixez le prix final pour le client.')}
       </Text>
       <Actions>
-        <BoutonAction label={tr('Contacter')} icone="chatbubbles" couleur={ETAT.ciel} plein={false} onPress={() => a.contacter(r)} />
-        {!r.prix_fixe && <BoutonAction label={tr('Fixer le prix')} icone="pricetag" couleur={ETAT.succes} onPress={() => a.fixerPrix(r)} />}
+        <BoutonAction label={tr('Contacter')} icone="chatbubbles" couleur={ETAT.bleu} plein={false} onPress={() => a.contacter(r)} />
+        {!r.prix_fixe && <BoutonAction label={tr('Fixer le prix')} icone="pricetag" couleur={VERT} onPress={() => a.fixerPrix(r)} />}
         {aGps(r) && <BoutonAction label={tr('Intervenir (GPS)')} icone="compass" couleur={ETAT.bleu} large onPress={() => a.intervenir(r)} />}
         {r.prix_fixe && isCash(r.moyen_paiement) && (
-          <BoutonAction label={tr('Terminer la mission')} icone="checkmark-circle" couleur={ETAT.succes} large onPress={() => a.terminer(r)} cle={`complete-${r.id}`} actionEnCours={a.actionEnCours} />
+          <BoutonAction label={tr('Terminer la mission')} icone="checkmark-circle" couleur={VERT} large onPress={() => a.terminer(r)} cle={`complete-${r.id}`} actionEnCours={a.actionEnCours} />
         )}
       </Actions>
     </Carte>
@@ -150,16 +162,21 @@ export function CarteEnCours({ r, a }) {
   const confirmee = r.statut === 'confirmee';
   return (
     <Carte>
-      <EnTete r={r} pastille={confirmee ? 'Confirmée' : 'En cours'} couleur={confirmee ? ETAT.ciel : ETAT.violet} droite={fmtMontant(r.montant)} />
+      <EnTete
+        r={r}
+        pastille={confirmee ? 'Acceptée' : 'En cours'}
+        couleur={confirmee ? ETAT.bleu : ETAT.violet}
+        droite={Number(r.montant) > 0 ? fmtMontant(r.montant) : 'Prix à fixer'}
+      />
       <Details r={r} avecService />
       <MediasClient r={r} onMedia={a.onMedia} />
       <Actions>
-        <BoutonAction label={tr('Contacter')} icone="chatbubbles" couleur={ETAT.ciel} plein={false} onPress={() => a.contacter(r)} />
-        {!r.prix_fixe && <BoutonAction label={tr('Fixer Prix')} icone="pricetag" couleur={ETAT.succes} plein={false} onPress={() => a.fixerPrix(r)} />}
+        <BoutonAction label={tr('Contacter')} icone="chatbubbles" couleur={ETAT.bleu} plein={false} onPress={() => a.contacter(r)} />
+        {!r.prix_fixe && <BoutonAction label={tr('Fixer le prix')} icone="pricetag" couleur={VERT} plein={false} onPress={() => a.fixerPrix(r)} />}
         {aGps(r) && <BoutonAction label={tr('Intervenir')} icone="compass" couleur={ETAT.bleu} onPress={() => a.intervenir(r)} />}
         {/* Terminer : réservé au prestataire uniquement pour les paiements en espèces */}
         {isCash(r.moyen_paiement) && (
-          <BoutonAction label={tr('Terminer')} icone="checkmark-circle" couleur={ETAT.succes} onPress={() => a.terminer(r)} cle={`complete-${r.id}`} actionEnCours={a.actionEnCours} />
+          <BoutonAction label={tr('Terminer')} icone="checkmark-circle" couleur={VERT} onPress={() => a.terminer(r)} cle={`complete-${r.id}`} actionEnCours={a.actionEnCours} />
         )}
       </Actions>
     </Carte>
@@ -183,18 +200,19 @@ export function CarteHistorique({ r }) {
 
 const s = StyleSheet.create({
   boutonLeger: { borderWidth: 1 },
-  carte: { borderRadius: RAYON.carte, borderWidth: 1, padding: 14 },
+  carte: { borderRadius: RAYON.grand, borderWidth: 1.5, padding: 16 },
   attenuee: { opacity: 0.9 },
   pastille: { maxWidth: '65%', flexDirection: 'row', gap: 4 },
-  droite: { fontSize: TEXTE.secondaire, fontWeight: '700' },
-  titre: { fontSize: TEXTE.corps, fontWeight: '800', marginTop: 6 },
-  details: { gap: 3, marginTop: 4 },
-  alerte: { color: ETAT.attention, fontSize: TEXTE.secondaire, fontWeight: '700' },
-  notes: { padding: ESPACE.s + 2, borderRadius: RAYON.moyen, fontSize: TEXTE.secondaire, marginTop: 6, fontStyle: 'italic' },
-  titreMedias: { fontSize: TEXTE.petit, fontWeight: '700', marginBottom: ESPACE.s },
-  medias: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACE.s, marginTop: ESPACE.m, paddingTop: ESPACE.s + 2, borderTopWidth: 1 },
-  bouton: { flexGrow: 1, minWidth: '45%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 9, borderRadius: RAYON.moyen },
+  droite: { fontSize: TEXTE.normal, fontWeight: '700' },
+  titre: { fontSize: 21, fontWeight: '900', marginTop: 8 },
+  details: { gap: 6, marginTop: 6 },
+  info: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoTexte: { flex: 1, fontSize: TEXTE.corps },
+  notes: { padding: ESPACE.m, borderRadius: RAYON.champ, fontSize: TEXTE.corps, lineHeight: 25, marginTop: 8, fontStyle: 'italic' },
+  titreMedias: { fontSize: TEXTE.normal, fontWeight: '700', marginBottom: ESPACE.s },
+  medias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14, paddingTop: 14, borderTopWidth: 1 },
+  bouton: { flexGrow: 1, minWidth: '45%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 60, borderRadius: RAYON.carte },
   boutonLarge: { minWidth: '100%' },
-  boutonTexte: { fontWeight: '800', fontSize: TEXTE.secondaire },
+  boutonTexte: { fontWeight: '900', fontSize: 19 },
 });

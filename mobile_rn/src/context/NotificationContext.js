@@ -60,14 +60,14 @@ export function NotificationProvider({ children }) {
   const getToastIcon = (type) => {
     switch (type) {
       case 'success':
-        return <Ionicons name="checkmark-circle" size={20} color="#10b981" />;
+        return <Ionicons name="checkmark-circle" size={28} color="#059669" />;
       case 'error':
-        return <Ionicons name="alert-circle" size={20} color="#ef4444" />;
+        return <Ionicons name="alert-circle" size={28} color="#ef4444" />;
       case 'warning':
-        return <Ionicons name="warning" size={20} color="#f59e0b" />;
+        return <Ionicons name="warning" size={28} color="#f59e0b" />;
       case 'info':
       default:
-        return <Ionicons name="information-circle" size={20} color="#0ea5e9" />;
+        return <Ionicons name="information-circle" size={28} color="#0ea5e9" />;
     }
   };
 
@@ -99,12 +99,12 @@ export function NotificationProvider({ children }) {
               <View style={styles.popupHeader}>
                 <Ionicons
                   name={popup.type === 'confirm' ? 'help-circle' : 'information-circle'}
-                  size={24}
+                  size={34}
                   color={theme.primary}
                 />
                 <Text style={[styles.popupTitle, { color: theme.textMain }]}>{tr(popup.title)}</Text>
               </View>
-              <Text style={[styles.popupMessage, { color: theme.textMuted }]}>{popup.message}</Text>
+              <Text style={[styles.popupMessage, { color: theme.textMain }]}>{popup.message}</Text>
               <View style={styles.popupActions}>
                 {popup.type === 'confirm' ? (
                   <>
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   toastText: {
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: '600',
     flex: 1,
   },
@@ -193,13 +193,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   popupTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '900',
+    flex: 1,
   },
   popupMessage: {
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 20,
+    fontSize: 18,
+    lineHeight: 26,
+    marginBottom: 22,
   },
   popupActions: {
     flexDirection: 'row',
@@ -207,21 +208,22 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   btn: {
-    paddingVertical: 10,
+    flex: 1,
+    minHeight: 58,
     paddingHorizontal: 18,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   btnCancel: {
-    borderWidth: 1,
+    borderWidth: 2,
   },
   btnConfirm: {},
   btnText: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
   },
 });
 
 // Bordure du message selon son type
-const BORDURE_TOAST = { error: '#ef4444', warning: '#f59e0b', info: '#0ea5e9', success: '#10b981' };
+const BORDURE_TOAST = { error: '#ef4444', warning: '#f59e0b', info: '#0ea5e9', success: '#059669' };

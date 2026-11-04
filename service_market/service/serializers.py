@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import DemandeRetrait
 from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, ServiceImage, PrestatairePortfolio, Signalement, Favori
-from .utils import check_email_existence
+from .utils import check_email_existence, comptes_par_telephone
 
 
 class CompteSerializer(serializers.ModelSerializer):
@@ -68,6 +68,8 @@ class ValidationInscriptionMixin:
 
     def validate_username(self, value):
         value = value.strip()
+        if not value:
+            return value  # généré à partir du prénom (voir validate)
         import re
         if not re.match(r'^[a-zA-Z0-9_.-]{3,150}$', value):
             raise serializers.ValidationError(
@@ -77,7 +79,9 @@ class ValidationInscriptionMixin:
         return value
 
     def validate_email(self, value):
-        value = value.strip().lower()
+        value = (value or '').strip().lower()
+        if not value:
+            return None  # email facultatif ; NULL et non '' (champ unique)
         if Compte.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet email.")
         is_valid, err_msg = check_email_existence(value)
@@ -85,17 +89,30 @@ class ValidationInscriptionMixin:
             raise serializers.ValidationError(err_msg)
         return value
 
+    @staticmethod
+    def _username_libre(prenom):
+        """Nom d'utilisateur généré (l'utilisateur se connecte avec son téléphone)."""
+        import re
+        import secrets
+        base = re.sub(r'[^a-z0-9]', '', (prenom or '').lower())[:20] or 'membre'
+        while True:
+            candidat = f"{base}{secrets.randbelow(9000) + 1000}"
+            if not Compte.objects.filter(username__iexact=candidat).exists():
+                return candidat
+
     def validate_telephone(self, value):
         value = value.strip()
         if len(''.join(c for c in value if c.isdigit())) < 8:
             raise serializers.ValidationError("Numéro de téléphone invalide.")
-        if Compte.objects.filter(telephone=value).exists():
+        if comptes_par_telephone(value).exists():
             raise serializers.ValidationError("Ce numéro de téléphone est déjà utilisé par un autre compte.")
         return value
 
     def validate(self, attrs):
         from django.contrib.auth.password_validation import validate_password
         from django.core.exceptions import ValidationError as DjangoValidationError
+        if not attrs.get('username'):
+            attrs['username'] = self._username_libre(attrs.get('first_name'))
         candidat = Compte(username=attrs.get('username', ''), email=attrs.get('email', ''),
                           first_name=attrs.get('first_name', ''), last_name=attrs.get('last_name', ''))
         try:
@@ -106,12 +123,13 @@ class ValidationInscriptionMixin:
 
 
 class RegisterClientSerializer(ValidationInscriptionMixin, serializers.Serializer):
-    username   = serializers.CharField()
-    email      = serializers.EmailField()
+    # Seuls le prénom, le téléphone et le mot de passe sont obligatoires
+    username   = serializers.CharField(required=False, allow_blank=True, default='')
+    email      = serializers.EmailField(required=False, allow_blank=True, allow_null=True, default=None)
     first_name = serializers.CharField()
-    last_name  = serializers.CharField()
+    last_name  = serializers.CharField(required=False, allow_blank=True, default='')
     telephone  = serializers.CharField()
-    adresse    = serializers.CharField()
+    adresse    = serializers.CharField(required=False, allow_blank=True, default='')
     password   = serializers.CharField(write_only=True, max_length=128)
 
 
@@ -126,12 +144,12 @@ class RegisterClientSerializer(ValidationInscriptionMixin, serializers.Serialize
 
 
 class RegisterPrestataireSerializer(ValidationInscriptionMixin, serializers.Serializer):
-    username      = serializers.CharField()
-    email         = serializers.EmailField()
+    username      = serializers.CharField(required=False, allow_blank=True, default='')
+    email         = serializers.EmailField(required=False, allow_blank=True, allow_null=True, default=None)
     first_name    = serializers.CharField()
-    last_name     = serializers.CharField()
+    last_name     = serializers.CharField(required=False, allow_blank=True, default='')
     telephone     = serializers.CharField()
-    adresse       = serializers.CharField()
+    adresse       = serializers.CharField(required=False, allow_blank=True, default='')
     password      = serializers.CharField(write_only=True, max_length=128)
     specialite    = serializers.CharField()
     numero_flooz  = serializers.CharField(required=False, allow_blank=True, default='')

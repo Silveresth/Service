@@ -62,5 +62,5 @@ const s = StyleSheet.create({
   valeur: { fontWeight: '700' },
   valeurForte: { fontWeight: '900' },
   pile: { gap: 4 },
-  mini: { fontSize: 11 },
+  mini: { fontSize: 14 },
 });

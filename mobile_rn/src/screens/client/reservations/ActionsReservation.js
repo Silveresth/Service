@@ -22,7 +22,7 @@ function BoutonAction({ compact, fond, danger, icone, couleur = '#ffffff', coule
         <ActivityIndicator size="small" color={couleur} />
       ) : (
         <>
-          {!!icone && <Ionicons name={icone} size={14} color={couleurIcone || couleur} />}
+          {!!icone && <Ionicons name={icone} size={24} color={couleurIcone || couleur} />}
           <Text style={[s.texte, compact && s.texteCompact, { color: couleur }]}>{texte}</Text>
         </>
       )}
@@ -167,14 +167,16 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 8,
     paddingHorizontal: 14,
     paddingVertical: ESPACE.s + 2,
+    minHeight: 54,
     borderRadius: RAYON.champ,
     flexGrow: 1,
     minWidth: '45%',
   },
-  boutonCompact: { paddingHorizontal: ESPACE.s + 2, paddingVertical: 7, borderRadius: 9, minWidth: 0 },
-  texte: { fontSize: TEXTE.normal, fontWeight: '800' },
-  texteCompact: { fontSize: TEXTE.petit },
+  // Sur les cartes de la liste : mêmes grands boutons (facile à toucher), juste moins de marge
+  boutonCompact: { paddingHorizontal: ESPACE.s + 2 },
+  texte: { fontSize: TEXTE.corps, fontWeight: '800' },
+  texteCompact: { fontSize: TEXTE.normal },
 });
