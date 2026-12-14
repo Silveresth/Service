@@ -3,6 +3,7 @@ import logging
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
@@ -83,8 +84,18 @@ def diffuser_statut_reservation(sender, instance, created, update_fields=None, *
     evenement = {"type": "reservation_status_update", "reservation_id": instance.id, "statut": instance.statut}
     try:
         client_id, prestataire_id = ids_parties(instance)
-        groupes = [f"chat_{instance.id}"] + [f"user_{pk}" for pk in (client_id, prestataire_id) if pk]
-        for groupe in groupes:
-            async_to_sync(channel_layer.group_send)(groupe, evenement)
     except Exception as e:
         logger.error(f"Diffusion du statut de la réservation {instance.id} impossible : {e}")
+        return
+    groupes = [f"chat_{instance.id}"] + [f"user_{pk}" for pk in (client_id, prestataire_id) if pk]
+
+    def diffuser():
+        try:
+            for groupe in groupes:
+                async_to_sync(channel_layer.group_send)(groupe, evenement)
+        except Exception as e:
+            logger.error(f"Diffusion du statut de la réservation {instance.id} impossible : {e}")
+
+    # Envoi APRÈS validation de la transaction (ex. confirmation de paiement) : sinon l'app,
+    # prévenue trop tôt, rechargeait la réservation et lisait encore l'ancien statut.
+    transaction.on_commit(diffuser)
