@@ -2,7 +2,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import MediaLightbox, { AudioPlayerInline } from '../../components/MediaLightbox';
 import { useTheme } from '../../context/ThemeContext';
@@ -10,6 +10,8 @@ import { useNotification } from '../../context/NotificationContext';
 import { TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
+import useTempsReel, { notificationDe } from '../../hooks/useTempsReel';
+import { unSeul } from '../../utils/unSeul';
 
 const STATUT_OFFRE = { proposee: ['Envoyé', 'orange'], acceptee: ['Retenu', 'vert'], refusee: ['Non retenu', 'gris'] };
 
@@ -20,7 +22,7 @@ function FormulaireOffre({ demande, onEnvoye }) {
   const [message, setMessage] = useState(demande.mon_offre?.message || '');
   const [envoi, setEnvoi] = useState(false);
 
-  const envoyer = async () => {
+  const envoyer = () => unSeul(`offre-${demande.id}`, async () => {
     const prix = parseInt(montant.replace(/\D/g, ''), 10);
     if (!prix) return showToast(tr('Indiquez votre prix.'), 'warning');
     setEnvoi(true);
@@ -33,7 +35,7 @@ function FormulaireOffre({ demande, onEnvoye }) {
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   return (
     <View style={s.pile}>
@@ -74,6 +76,8 @@ export default function DevisArtisanScreen({ navigation }) {
   }, [showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
+  // Temps réel (écran affiché) : nouvelle offre, commande ou course → liste relue
+  useTempsReel(charger, { filtre: notificationDe('reservation'), actif: useIsFocused() });
 
   return (
     <Ecran navigation={navigation} titre={tr('Prix sur photo')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>

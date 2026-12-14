@@ -2,13 +2,15 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { ESPACE, RAYON, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
+import useTempsReel, { notificationDe } from '../../hooks/useTempsReel';
+import { unSeul } from '../../utils/unSeul';
 
 const STATUTS = {
   ouverte: ['En attente de prix', 'orange'],
@@ -37,8 +39,10 @@ export default function MesDevisScreen({ navigation }) {
   }, [showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
+  // Temps réel (écran affiché) : nouvelle offre, commande ou course → liste relue
+  useTempsReel(charger, { filtre: notificationDe('reservation'), actif: useIsFocused() });
 
-  const accepter = async (demande, offre) => {
+  const accepter = (demande, offre) => unSeul(`devis-${demande.id}`, async () => {
     const ok = await showConfirm(tr('Choisir {0} pour {1} ?', [offre.prestataire.nom, fcfa(offre.montant)]), tr('Choisir cet artisan'));
     if (!ok) return;
     setChoix(offre.id);
@@ -51,9 +55,9 @@ export default function MesDevisScreen({ navigation }) {
     } finally {
       setChoix(null);
     }
-  };
+  });
 
-  const annuler = async (demande) => {
+  const annuler = (demande) => unSeul(`devis-${demande.id}`, async () => {
     if (!(await showConfirm(tr('Annuler cette demande de devis ?'), tr('Annuler')))) return;
     try {
       await api.post(`/devis/${demande.id}/annuler/`);
@@ -61,7 +65,7 @@ export default function MesDevisScreen({ navigation }) {
     } catch (err) {
       showToast(erreurApi(err), 'error');
     }
-  };
+  });
 
   return (
     <Ecran navigation={navigation} titre={tr('Mes prix sur photo')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>

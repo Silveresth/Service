@@ -10,15 +10,17 @@ import { fmtMontant, getClientName } from '../../../utils/reservation';
 import { LITIGE_MOTIFS } from './constantes';
 import commun from './styles';
 import { tr } from '../../../i18n';
+import { useAppuiUnique } from '../../../utils/unSeul';
 
 function Pied({ onAnnuler, onValider, envoi, couleur, texte }) {
   const { theme } = useTheme();
+  const valider = useAppuiUnique(onValider);
   return (
     <View style={commun.piedFenetre}>
       <TouchableOpacity style={[commun.boutonSecondaire, { borderColor: theme.border }]} onPress={onAnnuler}>
         <Text style={[commun.boutonSecondaireTexte, { color: theme.textMuted }]}>{tr('Annuler')}</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={[commun.boutonPrincipal, commun.flex, { backgroundColor: couleur }]} onPress={onValider} disabled={envoi}>
+      <TouchableOpacity style={[commun.boutonPrincipal, commun.flex, { backgroundColor: couleur }]} onPress={valider} disabled={envoi}>
         {envoi ? <ActivityIndicator color="#ffffff" /> : <Text style={commun.boutonPrincipalTexte}>{texte}</Text>}
       </TouchableOpacity>
     </View>

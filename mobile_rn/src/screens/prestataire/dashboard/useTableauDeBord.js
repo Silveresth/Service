@@ -1,6 +1,6 @@
 /* Données et actions du tableau de bord prestataire (sans affichage) :
    chargement, rafraîchissement temps réel, actions sur les réservations. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import api from '../../../api/axios';
 import { on } from '../../../utils/events';
@@ -8,6 +8,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { apiError, extractList, fmtMontant } from '../../../utils/reservation';
 import { tr } from '../../../i18n';
+import { unSeul } from '../../../utils/unSeul';
 
 export default function useTableauDeBord() {
   const { user } = useAuth();
@@ -72,20 +73,60 @@ export default function useTableauDeBord() {
     return () => clearInterval(minuteur);
   }, [charger]);
 
-  // Temps réel
-  useEffect(
-    () =>
-      on('ws_message', (data) => {
-        if (data?.type === 'reservation_status_update' || data?.type === 'notification') charger({ silencieux: true });
-      }),
-    [charger]
+  // Solde, gains et compteurs : seule la statistique est relue (après une mission terminée…)
+  const lireStats = useCallback(
+    () => api.get('/prestataires/stats/').then((r) => appliquerStats(r.data)).catch(() => {}),
+    [appliquerStats]
   );
 
-  const remplacer = (id, data) =>
-    setReservations((prec) => prec.map((r) => (r.id === id ? (data?.id ? data : { ...r, ...data }) : r)));
+  const reservationsRef = useRef(reservations);
+  useEffect(() => {
+    reservationsRef.current = reservations;
+  }, [reservations]);
+  const remplacer = useCallback((id, data, { ajouter = false } = {}) =>
+    setReservations((prec) => {
+      if (!prec.some((r) => r.id === id)) return ajouter && data?.id ? [data, ...prec] : prec;
+      return prec.map((r) => (r.id === id ? (data?.id ? data : { ...r, ...data }) : r));
+    }), []);
+
+  // Temps réel :
+  // - statut changé : seule la réservation concernée est relue (ajoutée si c'est une nouvelle
+  //   demande), puis les statistiques ; rien si l'écran affiche déjà ce statut (écho de sa propre action) ;
+  // - autre notification : UN rechargement groupé, sauf si un statut vient d'arriver.
+  useEffect(() => {
+    let minuteurStats = null;
+    let minuteurTout = null;
+    let derniereMaj = 0;
+    const arreter = on('ws_message', (data) => {
+      if (data?.type === 'reservation_status_update' && data.reservation_id) {
+        derniereMaj = Date.now();
+        const id = Number(data.reservation_id);
+        const locale = reservationsRef.current.find((r) => r.id === id);
+        if (locale && locale.statut === data.statut) return;
+        api
+          .get(`/reservations/${id}/`)
+          // Nouvelle demande ajoutée seulement si l'artisan n'en est pas le client
+          .then((res) => remplacer(id, res.data, { ajouter: res.data.client?.user?.id !== user?.id }))
+          .catch(() => {});
+        clearTimeout(minuteurStats);
+        minuteurStats = setTimeout(lireStats, 1500);
+      } else if ((data?.type === 'notification' && data.notif_type !== 'chat') || data?.type === 'ws_reconnecte') {
+        clearTimeout(minuteurTout);
+        minuteurTout = setTimeout(() => {
+          if (Date.now() - derniereMaj > 3000) charger({ silencieux: true });
+        }, 1500);
+      }
+    });
+    return () => {
+      arreter();
+      clearTimeout(minuteurStats);
+      clearTimeout(minuteurTout);
+    };
+  }, [charger, lireStats, remplacer, user?.id]);
 
   /** Exécute une action sur une réservation avec indicateur de chargement et messages. */
-  const agir = async (cle, action, { succes, echec, typeSucces = 'success' }) => {
+  // unSeul : un double appui ne relance pas une action sur la même réservation
+  const agir = (cle, action, { succes, echec, typeSucces = 'success' }) => unSeul(`tdb-${cle.split('-').pop()}`, async () => {
     setActionEnCours(cle);
     try {
       await action();
@@ -95,9 +136,10 @@ export default function useTableauDeBord() {
     } finally {
       setActionEnCours(null);
     }
-  };
+  });
 
   const changerStatut = async (suivant) => {
+    if (suivant === statutActivite) return;
     const precedent = statutActivite;
     setStatutActivite(suivant);
     try {
@@ -120,8 +162,8 @@ export default function useTableauDeBord() {
     await agir(
       `refuse-${r.id}`,
       async () => {
-        await api.patch(`/reservations/${r.id}/`, { statut: 'refusee' });
-        remplacer(r.id, { statut: 'refusee' });
+        const res = await api.patch(`/reservations/${r.id}/`, { statut: 'refusee' });
+        remplacer(r.id, res.data?.id ? res.data : { statut: 'refusee' });
       },
       { succes: tr('Demande refusée.'), echec: tr('Impossible de refuser.'), typeSucces: 'info' }
     );
@@ -132,16 +174,16 @@ export default function useTableauDeBord() {
     await agir(
       `complete-${r.id}`,
       async () => {
-        await api.patch(`/reservations/${r.id}/`, { statut: 'terminee' });
-        remplacer(r.id, { statut: 'terminee' });
-        charger({ silencieux: true });
+        const res = await api.patch(`/reservations/${r.id}/`, { statut: 'terminee' });
+        remplacer(r.id, res.data?.id ? res.data : { statut: 'terminee' });
+        lireStats(); // gains et solde changent
       },
       { succes: tr('Mission terminée !'), echec: tr('Impossible de valider la fin de mission.') }
     );
   };
 
   /** Fixe le prix final ; les remarques partent dans la discussion. Renvoie true si c'est fait. */
-  const envoyerDevis = async (r, montant, remarques) => {
+  const envoyerDevis = (r, montant, remarques) => unSeul(`tdb-${r.id}`, async () => {
     try {
       const res = await api.post(`/reservations/${r.id}/fixer_prix/`, { montant });
       remplacer(r.id, res.data);
@@ -154,7 +196,7 @@ export default function useTableauDeBord() {
       showToast(apiError(e, tr('Impossible d\'envoyer le devis.')), 'error');
       return false;
     }
-  };
+  });
 
   // Réservations classées pour les onglets
   const demandes = reservations.filter((r) => r.statut === 'en_attente');

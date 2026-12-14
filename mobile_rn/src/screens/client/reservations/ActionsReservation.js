@@ -9,12 +9,14 @@ import { getClientName, getPrestataireName, isCash } from '../../../utils/reserv
 import { APPEL_STATUTS, destinationAtelier, destinationClient } from './constantes';
 import commun from './styles';
 import { tr } from '../../../i18n';
+import { useAppuiUnique } from '../../../utils/unSeul';
 
 function BoutonAction({ compact, fond, danger, icone, couleur = '#ffffff', couleurIcone, texte, onPress, chargement, accessibilityLabel }) {
+  const appui = useAppuiUnique(onPress);
   return (
     <TouchableOpacity
       style={[s.bouton, compact && s.boutonCompact, danger ? commun.danger : { backgroundColor: fond }]}
-      onPress={onPress}
+      onPress={appui}
       disabled={chargement}
       accessibilityLabel={accessibilityLabel}
     >

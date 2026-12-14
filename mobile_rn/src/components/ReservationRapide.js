@@ -16,6 +16,7 @@ import ChoixLieu from './ChoixLieu';
 import { mettreEnAttente, erreurReseau } from '../services/fileAttente';
 import api from '../api/axios';
 import EviterClavier from './EviterClavier';
+import { unSeul } from '../utils/unSeul';
 
 // Espèces en premier et par défaut : le plus simple pour tout le monde
 const PAIEMENTS = [
@@ -56,7 +57,7 @@ function FormulaireRapide({ service, onClose, navigation }) {
     navigation.navigate('BookingWizard', { serviceId: service.id, service });
   };
 
-  const envoyer = async () => {
+  const envoyer = () => unSeul('reservation-rapide', async () => {
     if (!user) {
       onClose();
       navigation.navigate('Login');
@@ -92,7 +93,7 @@ function FormulaireRapide({ service, onClose, navigation }) {
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   const artisan = service.prestataire?.user
     ? `${service.prestataire.user.first_name || ''} ${service.prestataire.user.last_name || ''}`.trim() || service.prestataire.user.username

@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ESPACE, ETAT, RAYON, TEXTE, teinte } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
+import { unSeul } from '../../utils/unSeul';
 
 function BoutonAction({ icone, texte, couleur, fond, onPress, chargement }) {
   const { theme } = useTheme();
@@ -112,7 +113,7 @@ export default function MesServicesScreen({ navigation }) {
   // Recharger au retour sur l'écran (après ajout / modification d'un service)
   useEffect(() => navigation.addListener('focus', () => fetchMyServices()), [navigation, fetchMyServices]);
 
-  const toggleDisponibilite = async (svc) => {
+  const toggleDisponibilite = (svc) => unSeul(`service-${svc.id}`, async () => {
     setTogglingId(svc.id);
     try {
       const res = await api.patch(`/services/${svc.id}/`, { disponibilite: !svc.disponibilite });
@@ -123,9 +124,9 @@ export default function MesServicesScreen({ navigation }) {
     } finally {
       setTogglingId(null);
     }
-  };
+  });
 
-  const handleDeleteService = async (serviceId) => {
+  const handleDeleteService = (serviceId) => unSeul(`service-${serviceId}`, async () => {
     if (!(await showConfirm(tr('Voulez-vous vraiment supprimer cette prestation ?'), tr('Suppression')))) return;
     try {
       await api.delete(`/services/${serviceId}/`);
@@ -134,7 +135,7 @@ export default function MesServicesScreen({ navigation }) {
     } catch {
       showToast(tr('Impossible de supprimer ce service'), 'error');
     }
-  };
+  });
 
   const totalActifs = services.filter((x) => x.disponibilite !== false).length;
   const totalMasques = services.filter((x) => x.disponibilite === false).length;

@@ -7,7 +7,8 @@ import api from '../../../api/axios';
 import { on } from '../../../utils/events';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
-import { apiError, extractList } from '../../../utils/reservation';
+import { apiError, extractList, numeroMobileMoney, MESSAGE_NUMERO_INVALIDE } from '../../../utils/reservation';
+import { unSeul } from '../../../utils/unSeul';
 import { tr } from '../../../i18n';
 import { PREFIXE_CACHE_RESERVATIONS, cleCache } from './constantes';
 
@@ -31,13 +32,22 @@ export default function useReservations() {
     AsyncStorage.setItem(cleCache(user), JSON.stringify(list)).catch(() => {});
   }, [user]);
 
-  const updateOne = useCallback((id, patch) => {
+  // Mise à jour d'une réservation ; ajout en tête si elle n'est pas encore dans la liste
+  // (nouvelle demande reçue en temps réel)
+  const updateOne = useCallback((id, patch, { ajouter = false } = {}) => {
     setReservations((prev) => {
-      const next = prev.map((r) => (r.id === id ? { ...r, ...patch } : r));
+      const connue = prev.some((r) => r.id === id);
+      if (!connue && !(ajouter && patch?.id)) return prev;
+      const next = connue ? prev.map((r) => (r.id === id ? { ...r, ...patch } : r)) : [patch, ...prev];
+      hasDataRef.current = next.length > 0;
       AsyncStorage.setItem(cleCache(user), JSON.stringify(next)).catch(() => {});
       return next;
     });
   }, [user]);
+  const reservationsRef = useRef(reservations);
+  useEffect(() => {
+    reservationsRef.current = reservations;
+  }, [reservations]);
 
   // Chargement réseau : l'état n'est modifié qu'une fois la réponse reçue
   const charger = useCallback(
@@ -95,24 +105,60 @@ export default function useReservations() {
     return () => clearInterval(interval);
   }, [user, fetchReservations]);
 
-  // Temps réel via WebSocket
-  useEffect(
-    () =>
-      on('ws_message', (data) => {
-        if (data?.type === 'reservation_status_update' && data.reservation_id) {
-          api
-            .get(`/reservations/${data.reservation_id}/`)
-            .then((res) => updateOne(res.data.id, res.data))
-            .catch(() => fetchReservations({ silent: true }));
-        } else if (data?.type === 'notification' || String(data?.notif_type || '').includes('reservation')) {
-          fetchReservations({ silent: true });
-        }
-      }),
-    [fetchReservations, updateOne]
-  );
+  // Suivi du paiement Mobile Money : le temps réel (WebSocket) prévient dès que le paiement est
+  // reçu ; en filet de sécurité, le serveur interroge PayGate toutes les 5 s (2 min au plus).
+  const suiviRef = useRef(null); // { minuteur, id }
+  const arreterSuivi = () => {
+    if (suiviRef.current) clearInterval(suiviRef.current.minuteur);
+    suiviRef.current = null;
+  };
+  useEffect(() => arreterSuivi, []);
+  const annoncerPaiement = (statut) => {
+    if (statut === 'confirme') showToast(tr('Paiement reçu : réservation confirmée.'), 'success');
+    if (statut === 'echoue') showToast(tr('Le paiement a échoué ou a été annulé.'), 'error');
+  };
+  // Appelé par le temps réel : la réservation suivie a quitté « paiement requis »
+  const finSuivi = (id, statut) => {
+    if (suiviRef.current?.id !== id || !statut || statut === 'en_attente_paiement') return;
+    arreterSuivi();
+    if (statut === 'confirmee') annoncerPaiement('confirme');
+  };
+
+  // Temps réel via WebSocket.
+  // - changement de statut : seule la réservation concernée est relue (ou ajoutée si nouvelle) ;
+  //   rien n'est relu si l'écran affiche déjà ce statut (écho de sa propre action) ;
+  // - autre notification : UN rechargement groupé, sauf si un statut vient d'arriver (déjà à jour).
+  const derniereMajRef = useRef(0);
+  useEffect(() => {
+    let minuteur = null;
+    const arreter = on('ws_message', (data) => {
+      if (data?.type === 'reservation_status_update' && data.reservation_id) {
+        derniereMajRef.current = Date.now();
+        const id = Number(data.reservation_id);
+        finSuivi(id, data.statut);
+        const locale = reservationsRef.current.find((r) => r.id === id);
+        if (locale && locale.statut === data.statut) return;
+        api
+          .get(`/reservations/${id}/`)
+          // Ajoutée seulement si elle relève du rôle affiché (client ou artisan)
+          .then((res) => updateOne(res.data.id, res.data, { ajouter: (res.data.client?.user?.id === user?.id) === isClient }))
+          .catch(() => fetchReservations({ silent: true }));
+      } else if ((data?.type === 'notification' && data.notif_type !== 'chat') || data?.type === 'ws_reconnecte') {
+        clearTimeout(minuteur);
+        minuteur = setTimeout(() => {
+          if (Date.now() - derniereMajRef.current > 3000) fetchReservations({ silent: true });
+        }, 1500);
+      }
+    });
+    return () => {
+      arreter();
+      clearTimeout(minuteur);
+    };
+  }, [fetchReservations, updateOne, user?.id, isClient]); // eslint-disable-line react-hooks/exhaustive-deps -- finSuivi ne lit que des refs
 
   /* ── Actions ─────────────────────────────────────────────────────────── */
-  const patchStatut = async (id, statut, key, typeSucces, successMsg, errMsg) => {
+  // unSeul : un double appui ne relance pas la même action
+  const patchStatut = (id, statut, key, typeSucces, successMsg, errMsg) => unSeul(`resa-${id}`, async () => {
     setActionLoading(`${key}-${id}`);
     try {
       const res = await api.patch(`/reservations/${id}/`, { statut });
@@ -123,14 +169,14 @@ export default function useReservations() {
     } finally {
       setActionLoading(null);
     }
-  };
+  });
 
   const annuler = async (item) => {
     if (!(await showConfirm(tr('Confirmer l\'annulation ?'), tr('Annuler')))) return;
-    patchStatut(item.id, 'annulee', 'cancel', 'info', tr('La réservation a été annulée.'), tr('Impossible d\'annuler cette réservation.'));
+    return patchStatut(item.id, 'annulee', 'cancel', 'info', tr('La réservation a été annulée.'), tr('Impossible d\'annuler cette réservation.'));
   };
 
-  const confirmer = async (item) => {
+  const confirmer = (item) => unSeul(`resa-${item.id}`, async () => {
     setActionLoading(`confirm-${item.id}`);
     try {
       const res = await api.post(`/reservations/${item.id}/confirmer/`);
@@ -141,11 +187,11 @@ export default function useReservations() {
     } finally {
       setActionLoading(null);
     }
-  };
+  });
 
   const refuser = async (item) => {
     if (!(await showConfirm(tr('Refuser cette demande ?'), tr('Refuser')))) return;
-    patchStatut(item.id, 'refusee', 'refuse', 'info', tr('La réservation a été refusée.'), tr('Impossible de refuser cette réservation.'));
+    return patchStatut(item.id, 'refusee', 'refuse', 'info', tr('La réservation a été refusée.'), tr('Impossible de refuser cette réservation.'));
   };
 
   const terminer = async (item) => {
@@ -156,7 +202,7 @@ export default function useReservations() {
         : tr('Confirmer que l\'intervention est terminée ? Les fonds seront libérés au prestataire.');
     }
     if (!(await showConfirm(msg, item.client_se_deplace ? tr('Intervenu') : tr('Terminer')))) return;
-    patchStatut(
+    return patchStatut(
       item.id,
       'terminee',
       'complete',
@@ -167,7 +213,7 @@ export default function useReservations() {
   };
 
   /** Fixe le prix final (prestataire). Renvoie true si c'est fait. */
-  const fixerPrix = async (item, saisie) => {
+  const fixerPrix = (item, saisie) => unSeul(`resa-${item.id}`, async () => {
     const price = Number(String(saisie).replace(/\s/g, ''));
     if (!Number.isInteger(price) || price < 100 || price > 2000000) {
       showToast(tr('Montant invalide : nombre entier entre 100 et 2 000 000 FCFA.'), 'warning');
@@ -185,40 +231,39 @@ export default function useReservations() {
     } finally {
       setActionLoading(null);
     }
-  };
+  });
 
-  // Suivi du paiement Mobile Money : le backend vérifie l'état directement auprès de PayGate
-  const suiviRef = useRef(null);
-  useEffect(() => () => suiviRef.current && clearInterval(suiviRef.current), []);
-  const suivrePaiement = (identifier) => {
+  const suivrePaiement = (identifier, id) => {
     if (!identifier) return;
-    if (suiviRef.current) clearInterval(suiviRef.current);
+    arreterSuivi();
     let essais = 0;
-    suiviRef.current = setInterval(async () => {
+    const minuteur = setInterval(async () => {
       essais += 1;
       try {
         const res = await api.get('/paiement/statut/', { params: { identifier } });
         const statut = res.data?.statut;
+        if (suiviRef.current?.minuteur !== minuteur) return; // déjà réglé par le temps réel
         if (statut === 'confirme' || statut === 'echoue' || essais >= 24) {
-          clearInterval(suiviRef.current);
-          suiviRef.current = null;
-          if (statut === 'confirme') showToast(tr('Paiement reçu : réservation confirmée.'), 'success');
-          if (statut === 'echoue') showToast(tr('Le paiement a échoué ou a été annulé.'), 'error');
-          fetchReservations({ silent: true });
+          arreterSuivi();
+          annoncerPaiement(statut);
+          // Seule la réservation payée est relue
+          api.get(`/reservations/${id}/`).then((r) => updateOne(id, r.data)).catch(() => {});
         }
       } catch {
         // nouvel essai au prochain passage
       }
     }, 5000);
+    suiviRef.current = { minuteur, id };
   };
 
   /** Lance le paiement Mobile Money. Renvoie null si c'est parti, sinon le message d'erreur. */
-  const payer = async (item, telephone, methode) => {
-    if (!telephone.trim()) return tr('Entrez votre numéro.');
+  const payer = (item, telephone, methode) => unSeul(`payer-${item.id}`, async () => {
+    const numero = numeroMobileMoney(telephone);
+    if (!numero) return tr(MESSAGE_NUMERO_INVALIDE);
     try {
       const res = await api.post('/paiement/initier/', {
         reservation_id: item.id,
-        phone_number: telephone.trim(),
+        phone_number: numero,
         network: methode, // le montant est calculé par le serveur
       });
       if (res.data?.simulation) {
@@ -229,17 +274,16 @@ export default function useReservations() {
           tr('Validez la transaction sur votre téléphone. La réservation sera confirmée dès réception du paiement.'),
           tr('Paiement initié')
         );
-        suivrePaiement(res.data?.identifier);
+        suivrePaiement(res.data?.identifier, item.id);
       }
-      fetchReservations({ silent: true });
       return null;
     } catch (e) {
       return apiError(e, tr('Erreur de paiement.'));
     }
-  };
+  });
 
   /** Déclare un litige. Renvoie null si c'est enregistré, sinon le message d'erreur. */
-  const declarerLitige = async (item, motif, description) => {
+  const declarerLitige = (item, motif, description) => unSeul(`litige-${item.id}`, async () => {
     if (!motif) return tr('Le motif est obligatoire.');
     try {
       const res = await api.post(`/reservations/${item.id}/declarer-litige/`, { motif, description: description.trim() });
@@ -249,7 +293,7 @@ export default function useReservations() {
     } catch (e) {
       return apiError(e, tr('Erreur lors de la déclaration du litige.'));
     }
-  };
+  });
 
   return {
     user, isClient, reservations, loading, refreshing, error, fetchReservations,

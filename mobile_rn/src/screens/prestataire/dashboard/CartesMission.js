@@ -11,6 +11,7 @@ import { fmtMontant, getClientName, getReservationMedia, getStatusCfg, isCash } 
 import { dateCourte } from './constantes';
 import commun from './styles';
 import { tr } from '../../../i18n';
+import { useAppuiUnique } from '../../../utils/unSeul';
 
 // Vert foncé : texte blanc lisible dessus, et lisible en texte sur fond clair
 const VERT = '#047857';
@@ -19,10 +20,11 @@ const VERT = '#047857';
 function BoutonAction({ label, icone, couleur, plein = true, onPress, cle, actionEnCours, large }) {
   const charge = !!cle && actionEnCours === cle;
   const couleurTexte = plein ? '#ffffff' : couleur;
+  const appui = useAppuiUnique(onPress);
   return (
     <TouchableOpacity
       style={[s.bouton, large && s.boutonLarge, plein ? { backgroundColor: couleur } : [s.boutonLeger, { backgroundColor: teinte(couleur, 0.08), borderColor: teinte(couleur, 0.25) }]]}
-      onPress={onPress}
+      onPress={appui}
       disabled={charge}
       accessibilityRole="button"
     >

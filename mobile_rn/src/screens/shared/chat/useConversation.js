@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../../../api/axios';
-import { on } from '../../../utils/events';
+import { on, etatTempsReel } from '../../../utils/events';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { mettreEnAttente, erreurReseau } from '../../../services/fileAttente';
@@ -26,6 +26,7 @@ export default function useConversation(reservation) {
   const [envoi, setEnvoi] = useState(false);
   const [reponseA, setReponseA] = useState(null); // message auquel on répond
   const dernierIdRef = useRef(null);
+  const envoiRef = useRef(false); // verrou immédiat contre le double appui sur « Envoyer »
 
   const estAMoi = useCallback((m) => (m.sender?.id ?? m.sender_id) === user?.id, [user?.id]);
 
@@ -54,26 +55,31 @@ export default function useConversation(reservation) {
     [url]
   );
 
-  // Premier chargement, puis toutes les 5 s (app au premier plan) ;
-  // toutes les 30 s : resynchronisation complète (lu / supprimé).
+  // Premier chargement. Les nouveaux messages arrivent en temps réel (WebSocket) ; en secours,
+  // relecture toutes les 5 s si le temps réel est coupé, toutes les 20 s sinon (serveur ménagé) ;
+  // resynchronisation complète (lu / supprimé) toutes les 30 s, ou 60 s avec le temps réel.
   useEffect(() => {
     recuperer(true);
     let tour = 0;
     const minuteur = setInterval(() => {
       if (AppState.currentState !== 'active') return;
       tour += 1;
-      recuperer(false, tour % 6 === 0);
+      if (etatTempsReel.connecte && tour % 4 !== 0) return;
+      recuperer(false, tour % (etatTempsReel.connecte ? 12 : 6) === 0);
     }, 5000);
     return () => clearInterval(minuteur);
   }, [recuperer]);
 
-  // Temps réel : notification de chat → rafraîchir
+  // Temps réel : nouveau message (notification de chat) ou reconnexion après une coupure
   useEffect(
     () =>
       on('ws_message', (data) => {
         if (data?.type === 'notification' && data.notif_type === 'chat') recuperer(false);
+        else if (data?.type === 'ws_reconnecte') recuperer(false, true);
+        // Statut de CETTE réservation changé (chat fermé, mission terminée…) : messages relus
+        else if (data?.type === 'reservation_status_update' && Number(data.reservation_id) === reservation.id) recuperer(false, true);
       }),
-    [recuperer]
+    [recuperer, reservation.id]
   );
 
   // Message parti depuis la file hors connexion : remplacer la bulle locale par le vrai message
@@ -121,7 +127,8 @@ export default function useConversation(reservation) {
 
   const envoyerTexte = async () => {
     const contenu = texte.trim();
-    if (!contenu || envoi) return;
+    if (!contenu || envoi || envoiRef.current) return;
+    envoiRef.current = true;
     const cible = reponseA;
     setTexte('');
     setReponseA(null);
@@ -144,13 +151,15 @@ export default function useConversation(reservation) {
       setReponseA(cible);
       setErreur(apiError(err, tr('Erreur lors de l\'envoi.')));
     } finally {
+      envoiRef.current = false;
       setEnvoi(false);
     }
   };
 
   /** media : { uri, field ('image' | 'audio'), name, type } */
   const envoyerMedia = async ({ uri, field, name, type }) => {
-    if (envoi) return;
+    if (envoi || envoiRef.current) return;
+    envoiRef.current = true;
     const cible = reponseA;
     setReponseA(null);
     setEnvoi(true);
@@ -167,6 +176,7 @@ export default function useConversation(reservation) {
       retirerBulle(tempId);
       setErreur(apiError(err, tr('Erreur lors de l\'envoi du fichier.')));
     } finally {
+      envoiRef.current = false;
       setEnvoi(false);
     }
   };

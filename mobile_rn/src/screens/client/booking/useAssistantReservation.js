@@ -8,6 +8,7 @@ import { getCurrentPosition, reverseGeocode } from '../../../utils/geo';
 import { tr } from '../../../i18n';
 import useMedias from './useMedias';
 import { CENTRE_LOME, NB_ETAPES, getProblemsForCategory } from './constantes';
+import { unSeul } from '../../../utils/unSeul';
 
 // Date locale AAAA-MM-JJ, décalée de « jours » jours
 const jourDans = (jours) => {
@@ -111,7 +112,7 @@ export default function useAssistantReservation({ navigation, serviceId, service
     return '';
   };
 
-  const envoyer = async () => {
+  const envoyer = () => unSeul('reservation-assistant', async () => {
     if (!user) {
       showToast(tr('Veuillez vous connecter pour confirmer la réservation'), 'info');
       navigation.navigate('Login');
@@ -160,7 +161,7 @@ export default function useAssistantReservation({ navigation, serviceId, service
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   const suivant = () => {
     const probleme = erreurEtape();
