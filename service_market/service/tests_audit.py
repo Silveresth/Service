@@ -161,10 +161,9 @@ class SuiteAuditTests(APITestCase):
         self.assertIn('/image/upload/', stockage.url('kyc/identite/ancien'))  # anciens documents toujours lisibles
 
     def test_connexion_apple(self):
-        with mock.patch('jwt.PyJWKClient') as client_cles, \
+        with mock.patch('service.views_split.auth._cle_apple', return_value=mock.Mock(key='cle')), \
                 mock.patch('jwt.decode', return_value={'sub': 'apple-001', 'email': 'x@privaterelay.appleid.com',
                                                        'email_verified': 'true'}):
-            client_cles.return_value.get_signing_key_from_jwt.return_value = mock.Mock(key='cle')
             r = self.client.post('/api/auth/apple/', {'identity_token': 'jeton', 'prenom': 'Ama'}, format='json')
             self.assertEqual(r.status_code, 200, r.data)
             self.assertTrue(r.data['is_new'])
@@ -173,7 +172,7 @@ class SuiteAuditTests(APITestCase):
                 r2 = self.client.post('/api/auth/apple/', {'identity_token': 'jeton'}, format='json')
         self.assertEqual((r2.status_code, r2.data['is_new']), (200, False))
         self.assertEqual(Compte.objects.get(apple_id='apple-001').first_name, 'Ama')
-        with mock.patch('jwt.PyJWKClient', side_effect=Exception('signature')):
+        with mock.patch('service.views_split.auth._cle_apple', side_effect=Exception('signature')):
             self.assertEqual(self.client.post('/api/auth/apple/', {'identity_token': 'faux'}, format='json').status_code, 400)
 
     def test_recherche_legere_garde_accents_et_synonymes(self):

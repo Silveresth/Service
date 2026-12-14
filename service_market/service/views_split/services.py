@@ -31,7 +31,8 @@ from ..serializers import (
     MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer,
     PublicPrestataireSerializer,
 )
-from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
+from ..utils_notifications import create_notification, notifier_admins, send_notification_ws, send_fcm_push
+from ..requetes import ateliers_publics, prestataires_annotes, services_publics
 from .. import offres
 from .helpers import (
     expirer_abonnement_si_necessaire,
@@ -60,13 +61,10 @@ class ServiceViewSet(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
-        from django.db.models import Avg, Count
-        qs = Service.objects.select_related('categorie', 'prestataire__user') \
-                             .prefetch_related('images', 'prestataire__portfolio') \
-                             .annotate(
-                                 annotated_note_avg=Avg('reservations__evaluation__note'),
-                                 annotated_nb_notes=Count('reservations__evaluation', distinct=True)
-                             ).all()
+        if self.action in ('update', 'partial_update', 'destroy', 'supprimer_image'):
+            # Écriture : pas besoin des notes ni des préchargements (requête légère)
+            return Service.objects.select_related('prestataire__user', 'categorie')
+        qs = services_publics().order_by('-id')
         
         # Filtrer par prestataire si le paramètre est fourni
         prestataire_id = self.request.query_params.get('prestataire')
@@ -208,34 +206,39 @@ class ServiceViewSet(viewsets.ModelViewSet):
             ServiceImage.objects.create(service=service, image=img)
 
     def update(self, request, *args, **kwargs):
+        # Une seule lecture du service (avant : get_object ici PUIS dans super().update),
+        # et la réponse inclut la galerie à jour (avant : renvoyée avant l'ajout des images,
+        # ce qui obligeait l'application à relire le service).
+        partial = kwargs.pop('partial', False)
         instance = self.get_object()
-        if instance.prestataire.user != request.user and not request.user.is_staff:
+        if instance.prestataire.user_id != request.user.id and not request.user.is_staff:
             return Response({'error': 'Vous ne pouvez modifier que vos propres services'}, status=403)
-            
-        response = super().update(request, *args, **kwargs)
-        
-        # Gérer les images additionnelles
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        # Galerie : vidage éventuel puis ajout des nouvelles images
         from ..models import ServiceImage
-        if request.data.get('clear_gallery') == 'true' or request.data.get('clear_gallery') is True:
+        if request.data.get('clear_gallery') in ('true', True):
             instance.images.all().delete()
-            
-        images_data = request.FILES.getlist('uploaded_images')
-        for img in images_data:
-            ServiceImage.objects.create(service=instance, image=img)
-            
-        return response
+        nouvelles = [ServiceImage(service=instance, image=img) for img in request.FILES.getlist('uploaded_images')]
+        for image in nouvelles:  # (save() individuel : le stockage reçoit chaque fichier)
+            image.save()
+        instance._prefetched_objects_cache = {}
+        return Response(self.get_serializer(instance).data)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if instance.prestataire.user != request.user and not request.user.is_staff:
+        if instance.prestataire.user_id != request.user.id and not request.user.is_staff:
             return Response({'error': 'Vous ne pouvez supprimer que vos propres services'}, status=403)
-        return super().destroy(request, *args, **kwargs)
+        instance.delete()
+        return Response(status=204)
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def supprimer_image(self, request, pk=None):
         """Supprime une image spécifique de la galerie du service"""
         service = self.get_object()
-        if service.prestataire.user != request.user and not request.user.is_staff:
+        if service.prestataire.user_id != request.user.id and not request.user.is_staff:
             return Response({'error': 'Non autorisé'}, status=403)
             
         image_id = request.data.get('image_id')
@@ -252,12 +255,11 @@ class ServiceViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def mes_services(self, request):
-        try:
-            prestataire = Prestataire.objects.get(user=request.user)
-            services = Service.objects.filter(prestataire=prestataire).select_related('categorie').prefetch_related('images')
-            return Response(ServiceSerializer(services, many=True, context={'request': request}).data)
-        except Prestataire.DoesNotExist:
+        if not Prestataire.objects.filter(user=request.user).exists():
             return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
+        # Notes, galerie, portfolio et statistiques chargés avec la liste (requêtes constantes)
+        services = services_publics(Service.objects.filter(prestataire__user=request.user)).order_by('-id')
+        return Response(ServiceSerializer(services, many=True, context={'request': request}).data)
 
     @action(detail=False, methods=['get'], url_path='fomo', permission_classes=[permissions.AllowAny])
     def fomo_activities(self, request):
@@ -343,16 +345,9 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         return PublicPrestataireSerializer
 
     def get_queryset(self):
-        from django.db.models import Avg, Count
-        # Exclure les administrateurs (is_staff = True) de la liste publique des prestataires
-        queryset = Prestataire.objects.select_related('user') \
-                                     .prefetch_related('portfolio') \
-                                     .filter(user__is_staff=False) \
-                                     .annotate(
-                                         annotated_services_count=Count('services', distinct=True),
-                                         annotated_reservations_count=Count('services__reservations', distinct=True),
-                                         annotated_note_moyenne=Avg('services__reservations__evaluation__note')
-                                     )
+        # Exclure les administrateurs de la liste publique. Statistiques (y compris le nombre
+        # de prestations terminées des badges) calculées dans la même requête.
+        queryset = prestataires_annotes(Prestataire.objects.filter(user__is_staff=False)).order_by('-id')
         statut = self.request.query_params.get('statut_verification')
         if statut == 'verifie':
             from django.db.models import Q
@@ -412,35 +407,31 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
             reservation__service__prestataire=prestataire,
             statut='confirme'
         ).aggregate(revenue=Sum('montant_prestataire'))['revenue'] or 0
-        
-        # Reservations
-        total_reservations = Reservation.objects.filter(service__prestataire=prestataire).count()
-        confirmed_reservations = Reservation.objects.filter(
-            service__prestataire=prestataire,
-            statut__in=['confirmee', 'terminee']
-        ).count()
+
+        # Réservations : total et confirmées en une requête
+        resas = Reservation.objects.filter(service__prestataire=prestataire).aggregate(
+            total=Count('id'), confirmees=Count('id', filter=Q(statut__in=['confirmee', 'terminee'])))
+        total_reservations = resas['total']
+        confirmed_reservations = resas['confirmees']
         acceptance_rate = (confirmed_reservations / total_reservations * 100) if total_reservations else 0
-        
-        # Notes
-        avg_note = Evaluation.objects.filter(
-            reservation__service__prestataire=prestataire
-        ).aggregate(avg=Avg('note'))['avg']
-        nb_notes = Evaluation.objects.filter(
-            reservation__service__prestataire=prestataire
-        ).count()
-        
+
+        # Notes : moyenne et nombre en une requête
+        notes = Evaluation.objects.filter(reservation__service__prestataire=prestataire).aggregate(
+            avg=Avg('note'), nb=Count('id', distinct=True))
+        avg_note, nb_notes = notes['avg'], notes['nb']
+
         # Services count
         services_count = Service.objects.filter(prestataire=prestataire).count()
-        
+
         # Ateliers count
         ateliers_count = Atelier.objects.filter(prestataire=prestataire).count()
-        
+
         # Category avg revenue (competitor benchmark)
-        prestataire_category = Service.objects.filter(prestataire=prestataire).first()
+        categorie_id = Service.objects.filter(prestataire=prestataire).values_list('categorie_id', flat=True).first()
         category_avg_revenue = 0
-        if prestataire_category:
+        if categorie_id:
             category_avg_revenue = Paiement.objects.filter(
-                reservation__service__categorie=prestataire_category.categorie,
+                reservation__service__categorie_id=categorie_id,
                 statut='confirme'
             ).aggregate(avg=Avg('montant_prestataire'))['avg'] or 0
         
@@ -537,20 +528,15 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def modifier_statut(self, request):
         """Met à jour le statut d'activité en temps réel du prestataire"""
-        try:
-            prestataire = Prestataire.objects.get(user=request.user)
-        except Prestataire.DoesNotExist:
-            return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
-            
         nouveau_statut = request.data.get('statut_activite')
         if nouveau_statut not in ['disponible', 'occupe', 'hors_ligne']:
             return Response({'error': "Statut d'activité invalide."}, status=400)
-            
-        prestataire.statut_activite = nouveau_statut
-        prestataire.save()
+        # Mise à jour directe : une requête au lieu d'une lecture + réécriture complète
+        if not Prestataire.objects.filter(user=request.user).update(statut_activite=nouveau_statut):
+            return Response({'error': "Vous n'êtes pas prestataire"}, status=403)
         return Response({
             'message': "Statut d'activité mis à jour",
-            'statut_activite': prestataire.statut_activite
+            'statut_activite': nouveau_statut
         }, status=200)
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
@@ -640,8 +626,7 @@ class PrestataireViewSet(viewsets.ReadOnlyModelViewSet):
         prestataire.motif_rejet_kyc = ''
         prestataire.save()
 
-        for admin in Compte.objects.filter(is_staff=True, is_active=True):
-            create_notification(admin, f"Dossier d'identité à vérifier : prestataire {prestataire.user.username}.", 'systeme')
+        notifier_admins(f"Dossier d'identité à vérifier : prestataire {request.user.username}.", 'systeme')
         return Response(PrestataireSerializer(prestataire, context={'request': request}).data)
 
 
@@ -660,9 +645,10 @@ class AtelierViewSet(viewsets.ModelViewSet):
         # Modification / suppression : le propriétaire accède toujours à ses ateliers,
         # même si son profil n'est pas encore vérifié.
         if self.action not in ['list', 'retrieve'] and self.request.user.is_authenticated:
+            qs = Atelier.objects.select_related('prestataire__user')
             if self.request.user.is_staff:
-                return Atelier.objects.all()
-            return Atelier.objects.filter(prestataire__user=self.request.user)
+                return qs
+            return qs.filter(prestataire__user=self.request.user)
         qs = Atelier.objects.filter(
             est_actif=True
         ).filter(
@@ -687,25 +673,13 @@ class AtelierViewSet(viewsets.ModelViewSet):
             logger.info(f"Created missing Prestataire profile for {self.request.user.username} in Atelier")
         serializer.save(prestataire=prestataire)
 
-    def update(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if instance.prestataire.user != request.user and not request.user.is_staff:
-            return Response({'error': 'Vous ne pouvez modifier que vos propres ateliers'}, status=403)
-        return super().update(request, *args, **kwargs)
-
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if instance.prestataire.user != request.user and not request.user.is_staff:
-            return Response({'error': 'Vous ne pouvez supprimer que vos propres ateliers'}, status=403)
-        return super().destroy(request, *args, **kwargs)
+    # get_queryset limite déjà l'écriture aux ateliers de l'utilisateur (ou admin) : le
+    # contrôle d'appartenance qui relisait l'atelier une seconde fois était redondant.
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def mes_ateliers(self, request):
-        prestataire, created = Prestataire.objects.get_or_create(user=request.user)
-        if created:
-            logger.info(f"Created missing Prestataire profile for {request.user.username} in mes_ateliers")
-        ateliers = Atelier.objects.filter(prestataire=prestataire)
-        return Response(AtelierSerializer(ateliers, many=True).data)
+        ateliers = ateliers_publics(Atelier.objects.filter(prestataire__user=request.user)).order_by('-id')
+        return Response(AtelierSerializer(ateliers, many=True, context={'request': request}).data)
 
 
 # ── Evaluation ──────────────────────────────────────────────────

@@ -75,9 +75,9 @@ def appliquer_confirmation_paiement(paiement_id):
             paiement.statut = 'a_rembourser'
             paiement.save(update_fields=['statut'])
             ref = paiement.transaction_ref
-            transaction.on_commit(lambda: [create_notification(
-                a, f"Paiement {ref} reçu pour une réservation qui n'attendait plus de paiement : à rembourser.",
-                'systeme') for a in Compte.objects.filter(is_staff=True)])
+            from ..utils_notifications import notifier_admins
+            transaction.on_commit(lambda: notifier_admins(
+                f"Paiement {ref} reçu pour une réservation qui n'attendait plus de paiement : à rembourser.", 'systeme'))
             transaction.on_commit(lambda: create_notification(
                 reservation.client.user, "Votre paiement est arrivé après l'annulation de la réservation : "
                 "il vous sera remboursé.", 'paiement'))
@@ -159,9 +159,10 @@ class DemandeRetraitViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        qs = DemandeRetrait.objects.select_related('prestataire__user').order_by('-date_demande')
         if user.is_staff:
-            return DemandeRetrait.objects.all()
-        return DemandeRetrait.objects.filter(prestataire__user=user)
+            return qs
+        return qs.filter(prestataire__user=user)
 
     def perform_create(self, serializer):
         if paiements_simules():
@@ -191,10 +192,9 @@ class DemandeRetraitViewSet(viewsets.ModelViewSet):
         except Prestataire.DoesNotExist:
             raise PermissionDenied("Seuls les prestataires peuvent demander un retrait.")
 
-        from django.contrib.auth import get_user_model
+        from ..utils_notifications import notifier_admins
         nom = self.request.user.get_full_name() or self.request.user.username
-        for admin in get_user_model().objects.filter(is_staff=True):
-            create_notification(admin, f"Nouvelle demande de retrait de {montant} FCFA par {nom}.", 'systeme')
+        notifier_admins(f"Nouvelle demande de retrait de {montant} FCFA par {nom}.", 'systeme')
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
     def valider(self, request, pk=None):

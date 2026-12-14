@@ -31,9 +31,10 @@ from ..serializers import (
     EvaluationSerializer, CategorieSerializer, AtelierSerializer, PrestataireSerializer,
     MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer
 )
-from ..serializers import apercu_message
-from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
+from ..serializers import apercu_message, precharger_stats_prestataires
+from ..utils_notifications import create_notification, notifier_admins, send_notification_ws, send_fcm_push
 from ..taches import lancer
+from ..requetes import evaluations_detaillees, reservations_detaillees
 from .. import offres
 from .helpers import (
     expirer_abonnement_si_necessaire,
@@ -43,9 +44,17 @@ from .helpers import (
     AppelRateThrottle,
 )
 
+STATUTS_RESERVATION = {code for code, _ in Reservation._meta.get_field('statut').choices}
+
+
 class ReservationViewSet(viewsets.ModelViewSet):
     serializer_class = ReservationSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def _reponse(self, reservation, status_code=200):
+        """Réservation à jour renvoyée au client : l'application n'a pas à la relire ensuite."""
+        return Response(ReservationSerializer(reservation, context=self.get_serializer_context()).data,
+                        status=status_code)
 
     @action(detail=True, methods=['post'], url_path='update-live-location')
     def update_live_location(self, request, pk=None):
@@ -71,49 +80,30 @@ class ReservationViewSet(viewsets.ModelViewSet):
         })
 
     def get_queryset(self):
+        """Réservations visibles selon le mode actif, avec tout ce que le sérialiseur lit
+        (3 requêtes au total). Filtre direct sur l'utilisateur : plus de lecture préalable
+        du profil, et plus de préchargement de TOUS les messages de chaque réservation."""
         user = self.request.user
+        qs = reservations_detaillees()  # tri : Meta.ordering (-date_res)
         if user.is_staff or user.is_superuser or getattr(user, 'type_compte', None) == 'admin':
-            return Reservation.objects.all().select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages', 'service__prestataire__ateliers')
-
+            return qs
         if user.type_compte == 'prestataire':
-            prestataire = Prestataire.objects.select_related('user').get(user=user)
-            return Reservation.objects.filter(
-                service__prestataire=prestataire
-            ).select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages', 'service__prestataire__ateliers')
-        try:
-            client = Client.objects.select_related('user').get(user=user)
-            return Reservation.objects.filter(
-                client=client
-            ).select_related('service__prestataire__user', 'client__user', 'paiement').prefetch_related('messages', 'service__prestataire__services', 'service__prestataire__ateliers')
-        except Client.DoesNotExist:
-            return Reservation.objects.none()
+            return qs.filter(service__prestataire__user=user)
+        return qs.filter(client__user=user)
 
     def get_object(self):
-        queryset = self.filter_queryset(self.get_queryset())
-        obj = super(ReservationViewSet, self).get_object()
+        obj = super().get_object()
         user = self.request.user
-        # STRICT ownership check — tied strictly to current type_compte to prevent
-        # a dual-profile user (client who also became prestataire) from managing
-        # reservations from the wrong role.
+        # Contrôle strict lié au mode actif : un compte client devenu aussi prestataire ne
+        # gère pas une réservation depuis le mauvais mode (comparaison d'identifiants : 0 requête).
         current_role = getattr(user, 'type_compte', 'client')
         is_admin = user.is_staff or user.is_superuser or current_role == 'admin'
-        is_client_owner = (
-            current_role == 'client'
-            and hasattr(user, 'client_profile')
-            and obj.client.user == user
-        )
-        is_prestataire_owner = (
-            current_role == 'prestataire'
-            and hasattr(user, 'prestataire_profile')
-            and obj.service.prestataire.user == user
-        )
+        is_client_owner = current_role == 'client' and obj.client.user_id == user.id
+        is_prestataire_owner = current_role == 'prestataire' and obj.service.prestataire.user_id == user.id
         if not (is_client_owner or is_prestataire_owner or is_admin):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('Accès refusé à cette réservation')
         return obj
-
-
-
 
     def perform_create(self, serializer):
         from rest_framework import serializers
@@ -132,27 +122,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if service and service.prestataire.user_id == self.request.user.id:
             raise serializers.ValidationError({'error': 'Vous ne pouvez pas réserver votre propre service.'})
 
-        # Le prix est fixé ensuite par le prestataire (fixer_prix), jamais par le client
-        reservation = serializer.save(client=client, montant=0, statut='en_attente')
-
-        # Send native FCM push notification to the provider on new booking
-        try:
-            prestataire_user = reservation.service.prestataire.user
-            client_name = self.request.user.get_full_name() or self.request.user.username
-            service_name = reservation.service.nom
-            lancer(  # en arrière-plan : ne ralentit plus la création de la réservation
-                send_fcm_push,
-                user=prestataire_user,
-                title="Nouvelle réservation !",
-                body=f"{client_name} vient de réserver votre service « {service_name} ».",
-                data={
-                    'type': 'reservation',
-                    'reservation_id': str(reservation.id),
-                    'url': f'/prestataire/reservations/{reservation.id}'
-                }
-            )
-        except Exception as e:
-            logger.error(f"FCM push failed for new reservation #{reservation.id}: {e}")
+        # Le prix est fixé ensuite par le prestataire (fixer_prix), jamais par le client.
+        # Notification + push au prestataire : signal notifier_nouvelle_reservation
+        # (avant, un second push identique partait d'ici).
+        serializer.save(client=client, montant=0, statut='en_attente')
 
 
     def _annuler(self, instance, auteur, message_autre_partie, destinataire):
@@ -170,45 +143,34 @@ class ReservationViewSet(viewsets.ModelViewSet):
             instance.litige_auteur = auteur
             instance.date_litige = timezone.now()
             instance.save()
-            from ..models import Administrateur
-            for admin_profile in Administrateur.objects.select_related('user'):
-                create_notification(admin_profile.user,
-                                    f"Résa {reference('RES', instance.pk)} annulée après paiement : remboursement du client à traiter.",
-                                    'paiement')
+            notifier_admins(f"Résa {reference('RES', instance.pk)} annulée après paiement : "
+                            "remboursement du client à traiter.", 'paiement')
             create_notification(destinataire,
                                 f"La réservation '{instance.service.nom}' a été annulée après paiement. "
                                 "L'administration traite le remboursement.", 'reservation')
         else:
             instance.statut = 'annulee'
-            instance.save()
+            instance.save(update_fields=['statut'])
             create_notification(destinataire, message_autre_partie, 'reservation')
-        return Response(ReservationSerializer(instance, context={'request': self.request}).data)
+        return self._reponse(instance)
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
-        new_data = request.data.copy()
-        new_statut = new_data.pop('statut', None)
+        new_statut = request.data.get('statut')
 
         user = self.request.user
         current_role = getattr(user, 'type_compte', 'client')
-        # STRICT role-based ownership — user must be in the matching mode
-        is_client_owner = (
-            current_role == 'client'
-            and hasattr(user, 'client_profile')
-            and instance.client.user == user
-        )
-        is_prestataire_owner = (
-            current_role == 'prestataire'
-            and hasattr(user, 'prestataire_profile')
-            and instance.service.prestataire.user == user
-        )
+        # Contrôle strict lié au mode actif (identifiants comparés : aucune requête)
+        is_client_owner = current_role == 'client' and instance.client.user_id == user.id
+        is_prestataire_owner = current_role == 'prestataire' and instance.service.prestataire.user_id == user.id
 
         if user.is_staff:
-            # Staff can do anything
             if new_statut:
+                if new_statut not in STATUTS_RESERVATION:
+                    return Response({'error': 'Statut inconnu.'}, status=400)
                 instance.statut = new_statut
-                instance.save()
-                return Response(ReservationSerializer(instance).data)
+                instance.save(update_fields=['statut'])
+                return self._reponse(instance)
             return super().update(request, *args, **kwargs)
 
         if not (is_client_owner or is_prestataire_owner):
@@ -229,23 +191,23 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     if str(instance.moyen_paiement).lower() in ['cash', 'espèces', 'espece', 'especes', 'espèces', 'especes']:
                         return Response({'error': "Pour les paiements en espèces, seul le prestataire peut marquer la prestation comme terminée."}, status=403)
                     instance.statut = 'terminee'
-                    instance.save()
+                    instance.save(update_fields=['statut'])
                     liberer_fonds_escrow(instance)
                     create_notification(
                         instance.service.prestataire.user,
                         f"Le client {user.username} a marqué la réservation '{instance.service.nom}' comme terminée. Les fonds ont été crédités sur votre solde.",
                         'reservation'
                     )
-                    return Response(ReservationSerializer(instance).data)
+                    return self._reponse(instance)
                 elif instance.statut == 'confirmee' and new_statut == 'en_cours' and instance.client_se_deplace:
                     instance.statut = 'en_cours'
-                    instance.save()
+                    instance.save(update_fields=['statut'])
                     create_notification(
                         instance.service.prestataire.user,
                         f"Le client a démarré son déplacement pour '{instance.service.nom}'.",
                         'reservation'
                     )
-                    return Response(ReservationSerializer(instance).data)
+                    return self._reponse(instance)
                 else:
                     return Response({'error': "Transition de statut non autorisée pour les clients"}, status=403)
 
@@ -254,45 +216,45 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     offres.verifier_portefeuille(user)
                     instance.statut = 'en_attente_paiement'
                     instance.confirmation = True
-                    instance.save()
+                    instance.save(update_fields=['statut', 'confirmation'])
                     create_notification(
                         instance.client.user,
                         f"Votre réservation pour '{instance.service.nom}' a été confirmée par le prestataire. Procédez au paiement.",
                         'reservation'
                     )
-                    return Response(ReservationSerializer(instance).data)
+                    return self._reponse(instance)
                 elif instance.statut == 'en_attente' and new_statut in ['annulee', 'refusee']:
                     instance.statut = new_statut
-                    instance.save()
+                    instance.save(update_fields=['statut'])
                     create_notification(
                         instance.client.user,
                         f"Votre réservation pour '{instance.service.nom}' a été refusée par le prestataire.",
                         'reservation'
                     )
-                    return Response(ReservationSerializer(instance).data)
+                    return self._reponse(instance)
                 elif instance.statut == 'confirmee' and new_statut == 'en_cours':
                     instance.statut = 'en_cours'
-                    instance.save()
+                    instance.save(update_fields=['statut'])
                     create_notification(
                         instance.client.user,
                         f"Le prestataire a démarré l'intervention pour '{instance.service.nom}'.",
                         'reservation'
                     )
-                    return Response(ReservationSerializer(instance).data)
+                    return self._reponse(instance)
                 elif instance.statut in ['en_attente_paiement', 'confirmee', 'en_cours'] and new_statut == 'terminee':
                     if not (instance.prix_fixe or float(instance.montant) > 0):
                         return Response({'error': "Vous ne pouvez pas marquer cette prestation comme terminée tant que le prix n'a pas été fixé."}, status=400)
                     if str(instance.moyen_paiement).lower() not in ['cash', 'espèces', 'espece', 'especes', 'espèces', 'especes']:
                         return Response({'error': "Transition non autorisée. Pour les modes de paiement en ligne, seul le client peut marquer la prestation comme terminée."}, status=403)
                     instance.statut = 'terminee'
-                    instance.save()
+                    instance.save(update_fields=['statut'])
                     liberer_fonds_escrow(instance)
                     create_notification(
                         instance.client.user,
                         f"Le prestataire a marqué l'intervention pour '{instance.service.nom}' comme terminée (Paiement en espèces).",
                         'reservation'
                     )
-                    return Response(ReservationSerializer(instance).data)
+                    return self._reponse(instance)
                 elif new_statut == 'annulee' and instance.statut in ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours']:
                     return self._annuler(
                         instance, 'prestataire',
@@ -307,22 +269,16 @@ class ReservationViewSet(viewsets.ModelViewSet):
         return Response({'error': 'Seuls les changements de statut sont autorisés via cette API'}, status=400)
 
     def destroy(self, request, *args, **kwargs):
+        # Une suppression effacerait en cascade le paiement et l'historique (traces
+        # financières et litiges) : seule l'administration peut supprimer, et seulement une
+        # réservation sans paiement. Les parties annulent (PATCH statut=annulee).
+        if not request.user.is_staff:
+            return Response({'error': 'Annulez la réservation au lieu de la supprimer.'}, status=403)
         instance = self.get_object()
-        user = request.user
-        current_role = getattr(user, 'type_compte', 'client')
-        is_owner_client = (
-            current_role == 'client'
-            and hasattr(user, 'client_profile')
-            and instance.client.user == user
-        )
-        is_owner_prestataire = (
-            current_role == 'prestataire'
-            and hasattr(user, 'prestataire_profile')
-            and instance.service.prestataire.user == user
-        )
-        if not (is_owner_client or is_owner_prestataire or user.is_staff):
-            return Response({'error': 'Vous ne pouvez pas supprimer cette réservation'}, status=403)
-        return super().destroy(request, *args, **kwargs)
+        if instance.paiement_id:
+            return Response({'error': 'Une réservation avec paiement ne peut pas être supprimée.'}, status=400)
+        instance.delete()
+        return Response(status=204)
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def reserver(self, request):
@@ -341,6 +297,35 @@ class ReservationViewSet(viewsets.ModelViewSet):
       if getattr(request.user, 'type_compte', '') != 'client':
           return Response({'error': 'Passez en mode client pour réserver un service.'}, status=403)
 
+      # Validation des données (avant : une date ou des coordonnées invalides provoquaient
+      # une erreur 500, et l'on pouvait réserver son propre service ou un service retiré)
+      if not str(service_id or '').isdigit():
+          return Response({'error': 'Service introuvable.'}, status=404)
+      service = (Service.objects.select_related('prestataire__user')
+                 .filter(pk=int(service_id), disponibilite=True).first())
+      if not service:
+          return Response({'error': "Ce service n'est plus disponible."}, status=404)
+      if service.prestataire.user_id == request.user.id:
+          return Response({'error': 'Vous ne pouvez pas réserver votre propre service.'}, status=400)
+      if date_debut:
+          from django.utils.dateparse import parse_date, parse_datetime
+          try:
+              date_valide = parse_datetime(str(date_debut)) or parse_date(str(date_debut))
+          except ValueError:
+              date_valide = None
+          if not date_valide:
+              return Response({'error': 'Date invalide.'}, status=400)
+      try:
+          latitude = float(latitude) if latitude not in (None, '') else None
+          longitude = float(longitude) if longitude not in (None, '') else None
+      except (TypeError, ValueError):
+          return Response({'error': 'Position GPS invalide.'}, status=400)
+      if (latitude is not None and not -90 <= latitude <= 90) or (longitude is not None and not -180 <= longitude <= 180):
+          return Response({'error': 'Position GPS invalide.'}, status=400)
+      if type_demande not in ('urgente', 'planifiee', 'programmee'):
+          type_demande = 'planifiee'
+      lieu, notes, moyen_paiement = str(lieu)[:300], str(notes)[:4000], str(moyen_paiement)[:50]
+
       # Validation des fichiers joints (type et taille)
       from ..utils import fichier_media_valide
       photos_envoyees = request.FILES.getlist('photos') or [request.FILES.get(f'photo_{i}') for i in range(1, 6)]
@@ -355,9 +340,9 @@ class ReservationViewSet(viewsets.ModelViewSet):
       if created:
           logger.info(f"Created missing Client profile for user {request.user.username}")
 
-      service = get_object_or_404(Service, id=service_id)
-
-      reservation = Reservation.objects.create(
+      # Fichiers joints affectés AVANT la création : un seul INSERT (avant : création puis
+      # second enregistrement complet, qui relançait aussi les signaux temps réel)
+      reservation = Reservation(
           service=service,
           client=client,
           montant=0,
@@ -371,9 +356,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
           notes=notes,
           moyen_paiement=moyen_paiement,
       )
-
-      # Sauvegarder les fichiers médias joints
-      # Handle photo uploads - support both 'photos' (array) and 'photo_1'..'photo_5' (individual)
+      # Photos : 'photos' (liste) ou 'photo_1'..'photo_5'
       photos_list = request.FILES.getlist('photos')
       if photos_list:
           for i, photo in enumerate(photos_list[:5], 1):
@@ -429,16 +412,9 @@ class ReservationViewSet(viewsets.ModelViewSet):
         # lors du paiement, indépendamment du moyen de paiement.
         reservation.statut = 'confirmee'
         message_notif = f"Votre réservation pour '{reservation.service.nom}' a été confirmée par le prestataire. Vous pouvez maintenant discuter via le chat."
-            
-        reservation.save()
-        
-        create_notification(
-            reservation.client.user,
-            message_notif,
-            'reservation'
-        )
-        
-        return Response(ReservationSerializer(reservation).data)
+        reservation.save(update_fields=['statut', 'confirmation'])
+        create_notification(reservation.client.user, message_notif, 'reservation')
+        return self._reponse(reservation)
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def proposer_creneau(self, request, pk=None):
@@ -455,16 +431,24 @@ class ReservationViewSet(viewsets.ModelViewSet):
         date_debut = request.data.get('date_debut')
         if not date_debut:
             return Response({'error': 'Veuillez préciser le nouveau créneau'}, status=400)
-        
+        from django.utils.dateparse import parse_date, parse_datetime
+        try:
+            date_valide = parse_datetime(str(date_debut)) or parse_date(str(date_debut))
+        except ValueError:
+            date_valide = None
+        if not date_valide:
+            return Response({'error': 'Date invalide.'}, status=400)
+
         reservation.date_debut = date_debut
-        reservation.save()
-        
+        reservation.save(update_fields=['date_debut'])
+        reservation.refresh_from_db(fields=['date_debut'])  # date renvoyée au format de la base
+
         create_notification(
             reservation.client.user,
             f"Le prestataire '{reservation.service.prestataire.user.username}' propose un nouveau créneau pour votre réservation : {date_debut}.",
             'reservation'
         )
-        return Response(ReservationSerializer(reservation).data)
+        return self._reponse(reservation)
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def fixer_prix(self, request, pk=None):
@@ -492,33 +476,23 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation.montant = montant
         reservation.prix_fixe = True
         reservation.statut = 'en_attente_paiement'
-        reservation.save()
-        
+        reservation.save(update_fields=['montant', 'prix_fixe', 'statut'])
+
         create_notification(
             reservation.client.user,
             f"Le prestataire a fixé le prix final de la prestation '{reservation.service.nom}' à {int(montant)} FCFA. Vous pouvez maintenant payer.",
             'reservation'
         )
-        
-        return Response(ReservationSerializer(reservation).data)
+        return self._reponse(reservation)
 
     @action(detail=True, methods=['get', 'post'], permission_classes=[permissions.IsAuthenticated])
     def messages(self, request, pk=None):
         """GET: liste des messages d'une réservation. POST: envoyer un message."""
-        reservation = self.get_object()
+        reservation = self.get_object()  # contrôle d'appartenance déjà fait ici
 
-        # Vérifier que l'utilisateur est client ou prestataire de cette réservation
-        is_client = False
-        try:
-            client = Client.objects.get(user=request.user)
-            is_client = reservation.client == client
-        except Client.DoesNotExist:
-            pass
-        # Profil prestataire : related_name 'prestataire_profile' sur Compte.
-        is_prestataire = hasattr(request.user, 'prestataire_profile') and reservation.service.prestataire.user == request.user
-
-        if not (is_client or is_prestataire or request.user.is_staff or request.user.is_superuser or getattr(request.user, 'type_compte', None) == 'admin'):
-            return Response({'error': 'Accès refusé'}, status=403)
+        # Parties de la réservation (identifiants comparés : aucune requête)
+        is_client = reservation.client.user_id == request.user.id
+        is_prestataire = reservation.service.prestataire.user_id == request.user.id
 
         # Lecture du chat autorisée quel que soit le statut de la réservation.
 
@@ -527,9 +501,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Le chat est fermé pour les réservations terminées ou annulées'}, status=400)
 
 
+        # Statut transmis au sérialiseur : la réservation n'est pas relue pour chaque message
+        contexte = {'request': request, 'statut_reservation': reservation.statut}
         if request.method == 'GET':
             msgs = (Message.objects.filter(reservation=reservation)
-                    .select_related('sender', 'reservation', 'reply_to__sender').order_by('id'))
+                    .select_related('sender', 'reply_to__sender').order_by('id'))
             # Rafraîchissement incrémental : ?apres=<id> ne renvoie que les nouveaux messages
             apres = request.query_params.get('apres')
             if apres and str(apres).isdigit():
@@ -545,7 +521,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
                             f"chat_{reservation.id}", {'type': 'chat_read_receipt', 'reader_id': request.user.id})
                     except Exception:
                         pass
-            serializer = MessageSerializer(msgs, many=True, context={'request': request})
+            serializer = MessageSerializer(msgs, many=True, context=contexte)
             return Response(serializer.data)
 
         # POST
@@ -581,9 +557,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
         else:
             recipient_user = reservation.client.user
 
-        # Create database notification record
+        # Notification enregistrée (le push et le temps réel partent plus bas)
         try:
-            from ..models import Notification
             Notification.objects.create(
                 user=recipient_user,
                 type='chat',
@@ -663,7 +638,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         except Exception as e:
             logger.error(f"FCM push failed for message #{msg.id}: {e}")
 
-        return Response(MessageSerializer(msg, context={'request': request}).data, status=201)
+        return Response(MessageSerializer(msg, context=contexte).data, status=201)
 
     @action(detail=True, methods=['post'], url_path='messages/supprimer', permission_classes=[permissions.IsAuthenticated])
     def supprimer_message(self, request, pk=None):
@@ -695,18 +670,14 @@ class ReservationViewSet(viewsets.ModelViewSet):
         """Soumettre une évaluation pour une réservation"""
         reservation = self.get_object()
 
-        client, created = Client.objects.get_or_create(user=request.user)
-        if created:
-            logger.info(f"Created missing Client profile for {request.user.username} in evaluer")
-
-        if reservation.client != client:
+        if reservation.client.user_id != request.user.id:
             return Response({'error': 'Vous ne pouvez pas évaluer cette réservation'}, status=403)
 
         # Évaluation possible uniquement après la fin de la prestation.
         if reservation.statut != 'terminee':
             return Response({'error': 'Vous ne pouvez évaluer qu\'une prestation terminée.'}, status=400)
 
-        if reservation.evaluation:
+        if reservation.evaluation_id:
             return Response({'error': 'Vous avez déjà évalué ce service'}, status=400)
 
         try:
@@ -738,14 +709,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
                 from .helpers import taux_commission
                 taux = taux_commission(reservation.service.prestataire)
                 manque = round(ecart * taux)
-                from django.contrib.auth import get_user_model
-                for admin in get_user_model().objects.filter(is_staff=True):
-                    create_notification(
-                        admin,
-                        f"Écart de prix (espèces) sur la réservation {reference('RES', reservation.pk)} : prix déclaré "
-                        f"{int(prix_fixe)} FCFA, payé selon le client {montant_paye} FCFA. "
-                        f"Commission non perçue estimée : {manque} FCFA.",
-                        'paiement')
+                notifier_admins(
+                    f"Écart de prix (espèces) sur la réservation {reference('RES', reservation.pk)} : prix déclaré "
+                    f"{int(prix_fixe)} FCFA, payé selon le client {montant_paye} FCFA. "
+                    f"Commission non perçue estimée : {manque} FCFA.",
+                    'paiement')
 
         evaluation = Evaluation.objects.create(note=note, commentaire=commentaire)
         reservation.evaluation = evaluation
@@ -783,14 +751,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
                 })
             except Exception as e:
                 logger.error(f"Appel résa #{reservation.id} : notification WS impossible : {e}")
-            import threading
-            threading.Thread(target=send_fcm_push, daemon=True, kwargs={
-                'user': destinataire,
-                'title': f"Appel de {nom_appelant}",
-                'body': f"Au sujet de « {reservation.service.nom} ». Touchez pour répondre.",
-                'data': {'type': 'call', 'reservation_id': str(reservation.id), 'caller_name': nom_appelant},
-                'appel': True,
-            }).start()
+            # Pool de tâches commun (taches.py) : pas de nouveau thread à chaque appel
+            lancer(send_fcm_push, user=destinataire, title=f"Appel de {nom_appelant}",
+                   body=f"Au sujet de « {reservation.service.nom} ». Touchez pour répondre.",
+                   data={'type': 'call', 'reservation_id': str(reservation.id), 'caller_name': nom_appelant},
+                   appel=True)
 
         return Response({
             'reservation_id': reservation.id,
@@ -818,9 +783,9 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation = self.get_object()
         user = request.user
         
-        # Only client or provider of reservation can declare dispute
-        is_client = hasattr(user, 'client_profile') and reservation.client.user == user
-        is_prestataire = hasattr(user, 'prestataire_profile') and reservation.service.prestataire.user == user
+        # Seules les deux parties de la réservation peuvent déclarer un litige
+        is_client = reservation.client.user_id == user.id
+        is_prestataire = reservation.service.prestataire.user_id == user.id
         
         if not (is_client or is_prestataire):
             return Response({'error': 'Accès refusé'}, status=403)
@@ -828,13 +793,12 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if reservation.statut not in ('confirmee', 'en_cours'):
             return Response({'error': 'Un litige ne peut être déclaré que sur une réservation confirmée ou en cours.'}, status=400)
             
-        motif = request.data.get('motif')
-        description = request.data.get('description', '')
-        
+        motif = str(request.data.get('motif') or '').strip()[:255]
+        description = str(request.data.get('description') or '')[:4000]
+
         if not motif:
             return Response({'error': 'Le motif du litige est obligatoire.'}, status=400)
-            
-        from django.utils import timezone
+
         reservation.statut = 'en_litige'
         reservation.litige_motif = motif
         reservation.litige_description = description
@@ -850,16 +814,9 @@ class ReservationViewSet(viewsets.ModelViewSet):
             'reservation'
         )
         
-        from ..models import Administrateur
-        # Notify admins
-        for admin_profile in Administrateur.objects.all():
-            create_notification(
-                admin_profile.user,
-                f"LITIGE déclaré sur la Résa {reference('RES', reservation.pk)} par le {'Client' if is_client else 'Prestataire'}.",
-                'systeme'
-            )
-            
-        return Response(ReservationSerializer(reservation, context={'request': request}).data)
+        notifier_admins(f"LITIGE déclaré sur la Résa {reference('RES', reservation.pk)} par le "
+                        f"{'Client' if is_client else 'Prestataire'}.", 'systeme')
+        return self._reponse(reservation)
 
     @action(detail=True, methods=['post'], url_path='resoudre-litige', permission_classes=[permissions.IsAdminUser])
     def resoudre_litige(self, request, pk=None):
@@ -874,43 +831,12 @@ class ReservationViewSet(viewsets.ModelViewSet):
         if action_type not in ['rembourser_client', 'payer_prestataire']:
             return Response({'error': "Action de résolution invalide. Choisissez 'rembourser_client' ou 'payer_prestataire'."}, status=400)
             
-        if action_type == 'payer_prestataire':
-            reservation.statut = 'terminee'
-            reservation.save()
-            liberer_fonds_escrow(reservation)
-            
-            create_notification(
-                reservation.service.prestataire.user,
-                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en votre faveur. Le solde de {reservation.paiement.montant_prestataire} FCFA a été crédité sur votre compte.",
-                'paiement'
-            )
-            create_notification(
-                reservation.client.user,
-                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en faveur du prestataire. Les fonds lui ont été transférés.",
-                'systeme'
-            )
-        else: # rembourser_client
-            paiement = reservation.paiement
-            if paiement:
-                paiement.statut = 'echoue'
-                paiement.save(update_fields=['statut'])
-                logger.info(f"Litige résa #{reservation.id} : remboursement client. Notes admin : {notes}")
-                
-            reservation.statut = 'annulee'
-            reservation.save()
-            
-            create_notification(
-                reservation.client.user,
-                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en votre faveur. Un remboursement de {reservation.montant} FCFA a été effectué sur votre Mobile Money.",
-                'paiement'
-            )
-            create_notification(
-                reservation.service.prestataire.user,
-                f"Le litige sur la réservation {reference('RES', reservation.pk)} a été résolu en faveur du client. La réservation est annulée et les fonds ont été remboursés.",
-                'systeme'
-            )
-            
-        return Response(ReservationSerializer(reservation, context={'request': request}).data)
+        from ..litiges import LitigeIntrouvable, resoudre_litige
+        try:
+            resoudre_litige(reservation, en_faveur_du_prestataire=(action_type == 'payer_prestataire'), notes=notes)
+        except LitigeIntrouvable:
+            return Response({'error': "Cette réservation n'est pas en litige."}, status=400)
+        return self._reponse(reservation)
 
 
 # ── Notification ─────────────────────────────────────────────────
@@ -923,12 +849,15 @@ class EvaluationViewSet(viewsets.ModelViewSet):
             return [permissions.AllowAny()]
         return [permissions.IsAuthenticated()]
 
+    # Les évaluations se créent uniquement via /reservations/{id}/evaluer/ et ne se modifient pas
+    http_method_names = ['get', 'delete', 'head', 'options']
+
     def get_queryset(self):
         """
         GET /evaluations/ → toutes les évaluations publiques (avec filtre optionnel ?service=<id>)
-        Auth: comportement identique, mais on peut aussi filtrer les propres évaluations
+        Réservation, service, prestataire et client préchargés : 2 requêtes au total.
         """
-        qs = Evaluation.objects.all().order_by('-date_eval')
+        qs = evaluations_detaillees().order_by('-date_eval')
 
         # Filtre optionnel par service
         service_id = self.request.query_params.get('service')
@@ -942,57 +871,34 @@ class EvaluationViewSet(viewsets.ModelViewSet):
 
         return qs
 
-    def perform_create(self, serializer):
-        raise PermissionError("Utilisez /reservations/{id}/evaluer/")
-
-    def update(self, request, *args, **kwargs):
-        instance = self.get_object()
-        try:
-            client = Client.objects.get(user=request.user)
-            if instance.reservation.client != client:
-                return Response({'error': 'Vous ne pouvez pas modifier cette évaluation'}, status=403)
-        except Client.DoesNotExist:
-            return Response({'error': 'Seul un client peut modifier une évaluation'}, status=403)
-        return super().update(request, *args, **kwargs)
-
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        try:
-            client = Client.objects.get(user=request.user)
-            if instance.reservation.client != client and not request.user.is_staff:
-                return Response({'error': 'Vous ne pouvez pas supprimer cette évaluation'}, status=403)
-        except Client.DoesNotExist:
-            if not request.user.is_staff:
-                return Response({'error': 'Seul un client peut supprimer une évaluation'}, status=403)
-        return super().destroy(request, *args, **kwargs)
+        # (avant : instance.reservation.client levait une erreur 500, la relation inverse
+        # étant une liste de réservations)
+        auteur = Reservation.objects.filter(evaluation=instance, client__user=request.user).exists()
+        if not (auteur or request.user.is_staff):
+            return Response({'error': 'Vous ne pouvez pas supprimer cette évaluation'}, status=403)
+        instance.delete()
+        return Response(status=204)
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def mes_evaluations(self, request):
-        # Évaluations qui concernent l'utilisateur connecté (données ou reçues).
+        # Évaluations qui concernent l'utilisateur connecté (reçues en mode prestataire,
+        # données en mode client).
         user = request.user
-        if hasattr(user, 'prestataire_profile'):
-            evaluations = Evaluation.objects.filter(
-                reservation__service__prestataire=user.prestataire_profile
-            ).order_by('-date_eval')
-        elif hasattr(user, 'client_profile'):
-            evaluations = Evaluation.objects.filter(
-                reservation__client=user.client_profile
-            ).order_by('-date_eval')
+        if user.type_compte == 'prestataire':
+            filtre = Q(reservation__service__prestataire__user=user)
         else:
-            evaluations = Evaluation.objects.none()
-        serializer = self.get_serializer(evaluations, many=True)
-        return Response(serializer.data)
+            filtre = Q(reservation__client__user=user)
+        evaluations = evaluations_detaillees(Evaluation.objects.filter(filtre)).order_by('-date_eval')
+        return Response(self.get_serializer(evaluations, many=True).data)
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def service_evaluations(self, request):
-        prestataire, created = Prestataire.objects.get_or_create(user=request.user)
-        if created:
-            logger.info(f"Created missing Prestataire profile for {request.user.username} in service_evaluations")
-        evaluations = Evaluation.objects.filter(
-            reservation__service__prestataire=prestataire
-        ).prefetch_related('reservation__service').order_by('-date_eval')
-        serializer = self.get_serializer(evaluations, many=True)
-        return Response(serializer.data)
+        evaluations = evaluations_detaillees(
+            Evaluation.objects.filter(reservation__service__prestataire__user=request.user)
+        ).order_by('-date_eval')
+        return Response(self.get_serializer(evaluations, many=True).data)
 
 
 # ── Smart Matching IA ──────────────────────────────────────────────────
@@ -1092,28 +998,26 @@ class SmartMatchViewSet(viewsets.ViewSet):
             'client_lon': client_lon,
         }
 
-        # Statistiques calculées une seule fois par prestataire (et non plus à chaque service)
-        from django.db.models import Avg as _Avg, Count as _Count, Q as _Q
-        note_globale = Evaluation.objects.aggregate(m=_Avg('note'))['m']
-        note_globale = float(note_globale) if note_globale is not None else 3.5
-        stats_cache = {}
-
-        def stats_prestataire(prestataire_id):
-            if prestataire_id not in stats_cache:
-                st = Reservation.objects.filter(service__prestataire_id=prestataire_id).aggregate(
-                    total=_Count('id'),
-                    terminees=_Count('id', filter=_Q(statut='terminee')),
-                    note=_Avg('evaluation__note'),
-                )
-                stats_cache[prestataire_id] = (
-                    float(st['note']) if st['note'] is not None else note_globale,
-                    (st['terminees'] / st['total']) if st['total'] else 1.0,
-                )
-            return stats_cache[prestataire_id]
-
         services_par_prestataire = {}
         for s in services:
             services_par_prestataire.setdefault(s.prestataire_id, []).append(s)
+
+        # Statistiques de TOUS les prestataires en UNE requête groupée (avant : une requête
+        # d'agrégat par prestataire rencontré)
+        note_globale = Evaluation.objects.aggregate(m=Avg('note'))['m']
+        note_globale = float(note_globale) if note_globale is not None else 3.5
+        stats_cache = {
+            ligne['service__prestataire_id']: (
+                float(ligne['note']) if ligne['note'] is not None else note_globale,
+                (ligne['terminees'] / ligne['total']) if ligne['total'] else 1.0,
+            )
+            for ligne in Reservation.objects.filter(service__prestataire_id__in=list(services_par_prestataire))
+            .values('service__prestataire_id')
+            .annotate(total=Count('id'), terminees=Count('id', filter=Q(statut='terminee')), note=Avg('evaluation__note'))
+        }
+
+        def stats_prestataire(prestataire_id):
+            return stats_cache.get(prestataire_id, (note_globale, 1.0))
         # Rang de visibilité des formules (Pro, Entreprise) : léger avantage à qualité égale
         rang_formule = offres.priorites(s.prestataire.user_id for s in services)
 
@@ -1202,8 +1106,11 @@ class SmartMatchViewSet(viewsets.ViewSet):
         service_map = {
             s.id: s
             for s in Service.objects.filter(id__in=service_ids)
-            .select_related('prestataire', 'prestataire__user', 'categorie')
+            .select_related('prestataire', 'prestataire__user', 'categorie').prefetch_related('prestataire__portfolio')
         }
+        # Statistiques des prestataires retenus en une requête, partagées par les sérialiseurs
+        contexte = {'request': request}
+        precharger_stats_prestataires(contexte, [s.prestataire for s in service_map.values()])
 
         top_matches = []
         for sid, info in sorted_services:
@@ -1211,7 +1118,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
             if not service:
                 continue
 
-            prest_data = PrestataireSerializer(service.prestataire, context={'request': request}).data
+            prest_data = PrestataireSerializer(service.prestataire, context=contexte).data
             top_matches.append({
                 'service_id': service.id,
                 'nom': service.nom,
@@ -1254,14 +1161,14 @@ class SmartMatchViewSet(viewsets.ViewSet):
 
         return Response({'top_matches': top_matches, 'hors_rayon': hors_rayon, 'distance_max': distance_max})
 
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], throttle_classes=[ChatbotRateThrottle])
     def nlp_match(self, request):
         """
         Recherche en langage naturel : convertit une phrase utilisateur en critères
         de filtrage via LLM (Ollama, Groq, Mistral) avec un fallback local, puis
         exécute le smart matching de proximité.
         """
-        query = request.data.get('query', '')
+        query = str(request.data.get('query') or '').strip()[:500]  # coût des appels au modèle borné
         client_lat = request.data.get('lat', 6.125)
         client_lon = request.data.get('lon', 1.232)
 
@@ -1422,7 +1329,7 @@ class SmartMatchViewSet(viewsets.ViewSet):
         ]
 
         categories_ids_clean = set()
-        for cat in Categorie.objects.all():
+        for cat in Categorie.objects.only('id', 'nom'):
             cat_name_norm = normalize_accents(cat.nom)
             if cat_name_norm in categories_norm_clean or cat.nom in categories:
                 categories_ids_clean.add(cat.id)
@@ -1561,15 +1468,17 @@ class SmartMatchViewSet(viewsets.ViewSet):
             service_map = {
                 s.id: s
                 for s in Service.objects.filter(id__in=service_ids)
-                .select_related('prestataire', 'prestataire__user', 'categorie')
+                .select_related('prestataire', 'prestataire__user', 'categorie').prefetch_related('prestataire__portfolio')
             }
+            contexte = {'request': request}
+            precharger_stats_prestataires(contexte, [s.prestataire for s in service_map.values()])
 
             for sid, info in sorted_services:
                 service = service_map.get(sid)
                 if not service:
                     continue
 
-                prest_data = PrestataireSerializer(service.prestataire, context={'request': request}).data
+                prest_data = PrestataireSerializer(service.prestataire, context=contexte).data
                 top_matches.append({
                     'service_id': service.id,
                     'nom': service.nom,
@@ -1697,42 +1606,33 @@ class SmartMatchViewSet(viewsets.ViewSet):
 class SignalementViewSet(viewsets.ModelViewSet):
     serializer_class = SignalementSerializer
     permission_classes = [permissions.IsAuthenticated]
+    # Un signalement ne se modifie pas après envoi
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
 
     def get_queryset(self):
-        from ..models import Signalement, Client
         user = self.request.user
-        if user.is_staff or user.type_compte == 'admin' or hasattr(user, 'admin_profile'):
-            return Signalement.objects.select_related('client__user', 'prestataire__user').all()
-        try:
-            client = Client.objects.get(user=user)
-            return Signalement.objects.select_related('client__user', 'prestataire__user').filter(client=client)
-        except Client.DoesNotExist:
-            return Signalement.objects.none()
+        qs = Signalement.objects.select_related('client__user', 'prestataire__user')
+        if user.is_staff or user.type_compte == 'admin':
+            return qs.order_by('-id')
+        return qs.filter(client__user=user).order_by('-id')
+
+    def destroy(self, request, *args, **kwargs):
+        if not request.user.is_staff:
+            return Response({'error': 'Seule l\'administration peut supprimer un signalement.'}, status=403)
+        return super().destroy(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        from ..models import Client, Signalement
-        try:
-            client = Client.objects.get(user=self.request.user)
-        except Client.DoesNotExist:
+        client = Client.objects.filter(user=self.request.user).first()
+        if not client:
             raise serializers.ValidationError({'error': "Seuls les clients peuvent signaler un prestataire."})
-            
+        if serializer.validated_data['prestataire'].user_id == self.request.user.id:
+            raise serializers.ValidationError({'error': "Vous ne pouvez pas vous signaler vous-même."})
         signalement = serializer.save(client=client)
-        
-        # Notify all admins (is_staff = True)
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-        admins = User.objects.filter(is_staff=True)
-        prestataire_name = signalement.prestataire.user.get_full_name() or signalement.prestataire.user.username
-        
-        for admin in admins:
-            try:
-                create_notification(
-                    admin,
-                    f"SIGNALEMENT : Le prestataire {prestataire_name} a été signalé par {self.request.user.username} (Motif: {signalement.motif}).",
-                    "compte"
-                )
-            except Exception as e:
-                logger.error(f"Failed to notify admin {admin.username} for signalement: {e}")
+        user_p = signalement.prestataire.user
+        # Type 'systeme' : 'compte' n'existe pas parmi les types de notification
+        notifier_admins(
+            f"SIGNALEMENT : Le prestataire {user_p.get_full_name() or user_p.username} a été signalé par "
+            f"{self.request.user.username} (Motif: {signalement.motif}).", 'systeme')
 
 
 class FavoriViewSet(viewsets.ModelViewSet):
@@ -1740,43 +1640,43 @@ class FavoriViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        from ..models import Favori, Client
-        try:
-            client = Client.objects.get(user=self.request.user)
-            return Favori.objects.select_related('client__user', 'prestataire__user').filter(client=client)
-        except Client.DoesNotExist:
-            return Favori.objects.none()
+        # Prestataires des favoris avec leurs statistiques et leur portfolio (requêtes constantes)
+        from ..requetes import STATS_PRESTATAIRE
+        from django.db.models import Prefetch
+        prestataires = Prestataire.objects.select_related('user').prefetch_related('portfolio').annotate(
+            **{f'annotated_{cle}': expr for cle, expr in STATS_PRESTATAIRE.items()})
+        return (Favori.objects.filter(client__user=self.request.user)
+                .select_related('client__user')
+                .prefetch_related(Prefetch('prestataire', queryset=prestataires))
+                .order_by('-created_at'))
 
     def perform_create(self, serializer):
-        from ..models import Client
-        try:
-            client = Client.objects.get(user=self.request.user)
-        except Client.DoesNotExist:
+        from django.db import IntegrityError, transaction
+        client = Client.objects.filter(user=self.request.user).first()
+        if not client:
             raise serializers.ValidationError({'error': "Seuls les clients ont une liste de favoris."})
-        serializer.save(client=client)
+        try:
+            with transaction.atomic():
+                serializer.save(client=client)
+        except IntegrityError:  # déjà en favori (avant : erreur 500)
+            raise serializers.ValidationError({'error': "Ce prestataire est déjà dans vos favoris."})
 
     @action(detail=False, methods=['post'])
     def toggle(self, request):
-        from ..models import Client, Prestataire, Favori
-        try:
-            client = Client.objects.get(user=request.user)
-        except Client.DoesNotExist:
+        client = Client.objects.filter(user=request.user).first()
+        if not client:
             return Response({'error': "Seuls les clients ont des favoris."}, status=403)
-            
+
         prestataire_id = request.data.get('prestataire')
-        if not prestataire_id:
+        if not str(prestataire_id or '').isdigit():
             return Response({'error': "ID du prestataire manquant."}, status=400)
-            
-        try:
-            prestataire = Prestataire.objects.get(id=prestataire_id)
-        except Prestataire.DoesNotExist:
-            return Response({'error': "Prestataire non trouvé."}, status=404)
-            
-        favori_qs = Favori.objects.filter(client=client, prestataire=prestataire)
-        if favori_qs.exists():
-            favori_qs.delete()
+
+        # Suppression directe (1 requête) ; sinon ajout
+        supprimes, _ = Favori.objects.filter(client=client, prestataire_id=int(prestataire_id)).delete()
+        if supprimes:
             return Response({'status': 'removed', 'message': 'Prestataire retiré des favoris.'})
-        else:
-            Favori.objects.create(client=client, prestataire=prestataire)
-            return Response({'status': 'added', 'message': 'Prestataire ajouté aux favoris.'})
+        if not Prestataire.objects.filter(pk=int(prestataire_id)).exists():
+            return Response({'error': "Prestataire non trouvé."}, status=404)
+        Favori.objects.get_or_create(client=client, prestataire_id=int(prestataire_id))
+        return Response({'status': 'added', 'message': 'Prestataire ajouté aux favoris.'})
 

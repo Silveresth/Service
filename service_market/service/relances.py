@@ -28,7 +28,7 @@ MESSAGES = {
     'adresse': "Indiquez votre adresse dans votre profil pour trouver plus vite les artisans proches.",
     'premiere_reservation': "Une fuite, une panne, des travaux ? Réservez un artisan proche en deux touches.",
     'devis_photos': "Envoyez 3 photos de votre problème et recevez plusieurs prix d'artisans : essayez les devis en photos.",
-    'fidelite': "Vos points de fidélité vous donnent droit à une réduction sur la Formule Plus. Profitez-en dans votre profil.",
+    'fidelite': "Vos points de fidélité vous donnent droit à une réduction sur vos livraisons. Échangez-les dans votre profil.",
     'devenir_livreur': "Vous avez une moto ? Devenez livreur sur Service Market et gagnez de l'argent avec des courses près de chez vous.",
     'ouvrir_boutique': "Vous vendez des produits, du matériel ou des outils ? Ouvrez votre boutique sur Service Market et recevez des commandes.",
     'prest_photo': "Ajoutez une photo de profil : les clients choisissent plus souvent les artisans qui montrent leur visage.",

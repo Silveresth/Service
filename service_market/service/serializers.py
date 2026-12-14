@@ -1,7 +1,41 @@
+import re
+
 from rest_framework import serializers
-from .models import DemandeRetrait
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, ServiceImage, PrestatairePortfolio, Signalement, Favori
-from .utils import check_email_existence, comptes_par_telephone
+
+from .models import (
+    Atelier, Categorie, Client, Compte, DemandeRetrait, Evaluation, Favori, Message, Notification, Paiement,
+    Prestataire, PrestatairePortfolio, Reservation, Service, ServiceImage, Signalement,
+)
+from .utils import check_email_existence, comptes_par_telephone, reference
+
+
+def url_absolue(fichier, request):
+    """Adresse complète d'un fichier (Cloudinary renvoie déjà une adresse absolue)."""
+    if not fichier:
+        return None
+    url = fichier.url
+    if url.startswith('http') or not request:
+        return url
+    return request.build_absolute_uri(url)
+
+
+# Coordonnées masquées tant que la réservation n'est pas confirmée (modèle économique :
+# pas d'échange de numéro avant paiement). Expressions compilées une seule fois.
+_MOTIF_TELEPHONE = re.compile(r'(?:\+228|228)?\s*(?:[0-9]\s*){8}')
+_MOTIF_EMAIL = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
+STATUTS_COORDONNEES_VISIBLES = ('confirmee', 'terminee')
+
+
+def masquer_coordonnees(texte):
+    if not texte:
+        return texte
+    return _MOTIF_EMAIL.sub('[EMAIL MASQUÉ]', _MOTIF_TELEPHONE.sub('[NUMÉRO MASQUÉ]', texte))
+
+
+def _est_admin(context):
+    request = context.get('request')
+    user = getattr(request, 'user', None)
+    return bool(user and (user.is_staff or user.is_superuser))
 
 
 class CompteSerializer(serializers.ModelSerializer):
@@ -15,11 +49,14 @@ class CompteSerializer(serializers.ModelSerializer):
                   'client_abonnement', 'photo_profil', 'telephone_verifie',
                   'formule', 'formule_expiration', 'solde', 'entreprise_statut', 'raison_sociale']
 
+        # SÉCURITÉ : ces champs ne changent QUE par les actions dédiées du serveur
+        # (avant, cette liste était du code mort : is_staff, solde… étaient modifiables).
+        read_only_fields = ['id', 'username', 'date_joined', 'is_staff', 'is_active', 'telephone_verifie',
+                            'type_compte', 'formule', 'formule_expiration', 'solde', 'entreprise_statut',
+                            'raison_sociale']
+
     def get_reference(self, obj):
-        from .utils import reference
         return reference('CPT', obj.pk)
-        read_only_fields = ['id', 'date_joined', 'is_staff', 'is_active', 'telephone_verifie',
-                            'formule', 'formule_expiration', 'solde', 'entreprise_statut', 'raison_sociale']
 
     # Portefeuille et formule : visibles uniquement par le titulaire du compte (ce sérialiseur
     # est aussi imbriqué dans les réservations, vues par l'autre partie)
@@ -190,18 +227,36 @@ class PrestatairePortfolioSerializer(serializers.ModelSerializer):
         fields = ['id', 'image', 'image_url', 'description']
 
     def get_image_url(self, obj):
-        if obj.image:
-            url = obj.image.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return url_absolue(obj.image, self.context.get('request'))
 
 
 # ── Prestataire ──────────────────────────────────────────────────
+def precharger_stats_prestataires(context, prestataires):
+    """Statistiques de tous les prestataires d'une réponse, en UNE requête, mémorisées
+    dans le contexte (partagé par les sérialiseurs imbriqués)."""
+    from .requetes import stats_prestataires
+    if not isinstance(context, dict):
+        return
+    cache = context.setdefault('_stats_prestataires', {})
+    a_charger = {p.pk for p in prestataires
+                 if p is not None and p.pk not in cache and not hasattr(p, 'annotated_services_count')}
+    cache.update(stats_prestataires(a_charger))
+
+
+class ListeAvecStatsPrestataires(serializers.ListSerializer):
+    """Liste qui précharge les statistiques de TOUS ses prestataires avant de les sérialiser
+    (avant : une requête d'agrégat par prestataire affiché)."""
+    chemin_prestataire = None  # attribut menant au prestataire (None : l'objet lui-même)
+
+    def to_representation(self, data):
+        objets = list(data.all() if hasattr(data, 'all') else data)
+        chemin = self.chemin_prestataire
+        precharger_stats_prestataires(self.context, [getattr(o, chemin) if chemin else o for o in objets])
+        return super().to_representation(objets)
+
+
+def liste_avec_stats(chemin=None):
+    return type('ListeStatsPrestataires', (ListeAvecStatsPrestataires,), {'chemin_prestataire': chemin})
 class PrestataireSerializer(serializers.ModelSerializer):
     user = CompteSerializer(read_only=True)
     photo_url = serializers.SerializerMethodField()
@@ -234,13 +289,10 @@ class PrestataireSerializer(serializers.ModelSerializer):
                             'abonnement_paye_type', 'abonnement_paye_expiration',
                             'statut_verification', 'motif_rejet_kyc', 'document_identite', 'document_identite_verso',
                             'selfie_defi', 'document_certification']
+        list_serializer_class = liste_avec_stats()
 
     def _url(self, champ):
-        if not champ:
-            return None
-        url = champ.url
-        request = self.context.get('request')
-        return url if url.startswith('http') or not request else request.build_absolute_uri(url)
+        return url_absolue(champ, self.context.get('request'))
 
     def get_selfie_url(self, obj):
         return self._url(obj.selfie)
@@ -249,11 +301,7 @@ class PrestataireSerializer(serializers.ModelSerializer):
         return self._url(obj.photo_atelier)
 
     def get_document_identite_verso_url(self, obj):
-        if not obj.document_identite_verso:
-            return None
-        url = obj.document_identite_verso.url
-        request = self.context.get('request')
-        return url if url.startswith('http') or not request else request.build_absolute_uri(url)
+        return self._url(obj.document_identite_verso)
 
     def get_abonnements_payes(self, obj):
         # Formule payante en cours (une seule à la fois, au niveau du compte)
@@ -262,67 +310,37 @@ class PrestataireSerializer(serializers.ModelSerializer):
         return {}
 
     def get_photo_url(self, obj):
-        if obj.photo:
-            url = obj.photo.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return self._url(obj.photo)
 
     def get_document_identite_url(self, obj):
-        if obj.document_identite:
-            url = obj.document_identite.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return self._url(obj.document_identite)
 
     def get_document_certification_url(self, obj):
-        if obj.document_certification:
-            url = obj.document_certification.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return self._url(obj.document_certification)
 
     def _stats(self, obj):
-        """Statistiques du prestataire calculées en UNE requête, mémorisées pour
-        toute la réponse (le contexte est partagé par les sérialiseurs imbriqués)."""
+        """Statistiques du prestataire : annotées par la requête de la vue (requetes.py),
+        sinon préchargées pour toute la liste, sinon calculées une fois et mémorisées."""
+        if hasattr(obj, 'annotated_services_count'):
+            return {
+                'services_count': obj.annotated_services_count,
+                'reservations_count': obj.annotated_reservations_count,
+                'terminees': getattr(obj, 'annotated_terminees', 0),
+                'note_moyenne': obj.annotated_note_moyenne,
+            }
         cache = self.context.setdefault('_stats_prestataires', {}) if isinstance(self.context, dict) else {}
-        if obj.pk in cache:
-            return cache[obj.pk]
-        from django.db.models import Avg, Count, Q
-        stats = Prestataire.objects.filter(pk=obj.pk).aggregate(
-            services_count=Count('services', distinct=True),
-            reservations_count=Count('services__reservations', distinct=True),
-            terminees=Count('services__reservations', filter=Q(services__reservations__statut='terminee'), distinct=True),
-            note_moyenne=Avg('services__reservations__evaluation__note'),
-        )
-        cache[obj.pk] = stats
-        return stats
+        if obj.pk not in cache:
+            from .requetes import stats_prestataires
+            cache.update(stats_prestataires([obj.pk]))
+        return cache[obj.pk]
 
     def get_services_count(self, obj):
-        if hasattr(obj, 'annotated_services_count'):
-            return obj.annotated_services_count
         return self._stats(obj)['services_count']
 
     def get_note_moyenne(self, obj):
-        if hasattr(obj, 'annotated_note_moyenne'):
-            return obj.annotated_note_moyenne
         return self._stats(obj)['note_moyenne'] or None
 
     def get_reservations_count(self, obj):
-        if hasattr(obj, 'annotated_reservations_count'):
-            return obj.annotated_reservations_count
         return self._stats(obj)['reservations_count']
 
     def get_badges(self, obj):
@@ -469,15 +487,7 @@ class ServiceImageSerializer(serializers.ModelSerializer):
         fields = ['id', 'image', 'image_url']
 
     def get_image_url(self, obj):
-        if obj.image:
-            url = obj.image.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return url_absolue(obj.image, self.context.get('request'))
 
 
 # ── Service ──────────────────────────────────────────────────────
@@ -518,59 +528,36 @@ class ServiceSerializer(serializers.ModelSerializer):
             'image', 'image_url', 'model_3d', 'model_3d_url', 'has_ar',
             'note_avg', 'nb_notes', 'images',
         ]
-
+        list_serializer_class = liste_avec_stats('prestataire')
 
     def get_prestataire_nom(self, obj):
-        try:
-            user = obj.prestataire.user
-            return user.get_full_name() or user.username
-        except Exception:
-            return None
+        user = obj.prestataire.user
+        return user.get_full_name() or user.username
 
     def get_model_3d_url(self, obj):
-        if obj.model_3d:
-            url = obj.model_3d.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return url_absolue(obj.model_3d, self.context.get('request'))
 
     def get_has_ar(self, obj):
         return bool(obj.model_3d)
 
     def get_image_url(self, obj):
-        if obj.image:
-            url = obj.image.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return url_absolue(obj.image, self.context.get('request'))
+
+    def _notes(self, obj):
+        """(moyenne, nombre d'avis) : annotés par requetes.services_publics, sinon UNE requête."""
+        if hasattr(obj, 'annotated_note_avg'):
+            return obj.annotated_note_avg, obj.annotated_nb_notes
+        if not hasattr(obj, '_notes_cache'):
+            from django.db.models import Avg, Count
+            r = Evaluation.objects.filter(reservation__service=obj).aggregate(m=Avg('note'), n=Count('id'))
+            obj._notes_cache = (r['m'], r['n'])
+        return obj._notes_cache
 
     def get_note_avg(self, obj):
-        if hasattr(obj, 'annotated_note_avg'):
-            return obj.annotated_note_avg
-        # Compute average rating from evaluations related to this service
-        from django.db.models import Avg
-        try:
-            result = Evaluation.objects.filter(reservation__service=obj).aggregate(Avg('note'))
-            return result['note__avg'] if result and result['note__avg'] else None
-        except Exception:
-            return None
+        return self._notes(obj)[0] or None
 
     def get_nb_notes(self, obj):
-        if hasattr(obj, 'annotated_nb_notes'):
-            return obj.annotated_nb_notes
-        # Count evaluations for this service
-        try:
-            return Evaluation.objects.filter(reservation__service=obj).count()
-        except Exception:
-            return 0
+        return self._notes(obj)[1]
 
 
 # ── Paiement ────────────────────────────────────────────────────
@@ -616,56 +603,39 @@ class EvaluationSerializer(serializers.ModelSerializer):
                   'prestataire_nom', 'client_nom']
 
     def _get_first_reservation(self, obj):
-        """
-        Evaluation -> Reservation via Reservation.evaluation (related_name='reservation')
-        Donc `obj.reservation` est un manager. On prend la première (il ne devrait y en avoir qu'une).
-        """
-        try:
-            rel = getattr(obj, 'reservation', None)
-            if rel is None:
-                return None
-            # related manager queryset
-            return rel.first() if hasattr(rel, 'first') else rel
-        except Exception:
-            return None
+        """Réservation évaluée (relation inverse Reservation.evaluation), lue UNE fois par
+        évaluation et préchargée par la vue (requetes.evaluations_detaillees) ; avant :
+        jusqu'à 5 lectures de la réservation par évaluation, plus ses relations."""
+        if not hasattr(obj, '_reservation_cache'):
+            resas = list(obj.reservation.all()[:1])
+            obj._reservation_cache = resas[0] if resas else None
+        return obj._reservation_cache
 
     def get_service_nom(self, obj):
-        try:
-            res = self._get_first_reservation(obj)
-            if res and res.service:
-                return res.service.nom
-        except Exception:
-            pass
-        return None
+        res = self._get_first_reservation(obj)
+        return res.service.nom if res else None
 
     def get_prestataire(self, obj):
-        try:
-            res = self._get_first_reservation(obj)
-            if res and res.service and res.service.prestataire:
-                user = res.service.prestataire.user
-                return user.get_full_name() or user.username
-        except Exception:
-            pass
-        return None
+        res = self._get_first_reservation(obj)
+        if not res:
+            return None
+        user = res.service.prestataire.user
+        return user.get_full_name() or user.username
 
     def get_client(self, obj):
         """Nom de l'auteur de l'avis. Publiquement : « Prénom N. » (pratique
         standard de protection des données pour les avis) ; nom complet pour
         les administrateurs uniquement."""
-        try:
-            res = self._get_first_reservation(obj)
-            if res and res.client:
-                user = res.client.user
-                request = self.context.get('request')
-                if request and request.user.is_authenticated and request.user.is_staff:
-                    return user.get_full_name() or user.username
-                if user.first_name:
-                    initiale = f" {user.last_name[0].upper()}." if user.last_name else ''
-                    return f"{user.first_name}{initiale}"
-                return user.username
-        except Exception:
-            pass
-        return None
+        res = self._get_first_reservation(obj)
+        if not res:
+            return None
+        user = res.client.user
+        if _est_admin(self.context):
+            return user.get_full_name() or user.username
+        if user.first_name:
+            initiale = f" {user.last_name[0].upper()}." if user.last_name else ''
+            return f"{user.first_name}{initiale}"
+        return user.username
 
     def get_prestataire_nom(self, obj):
         return self.get_prestataire(obj)
@@ -717,20 +687,10 @@ class MessageSerializer(serializers.ModelSerializer):
         return apercu_message(obj.reply_to) if obj.reply_to_id else None
 
     def get_image_url(self, obj):
-        if obj.image:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.image.url)
-            return obj.image.url
-        return None
+        return url_absolue(obj.image, self.context.get('request'))
 
     def get_audio_url(self, obj):
-        if obj.audio:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.audio.url)
-            return obj.audio.url
-        return None
+        return url_absolue(obj.audio, self.context.get('request'))
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
@@ -738,25 +698,12 @@ class MessageSerializer(serializers.ModelSerializer):
             # Contenu et médias effacés pour tout le monde
             ret.update({'contenu': '', 'message': '', 'image': None, 'image_url': None, 'audio': None, 'audio_url': None})
             return ret
-        reservation = instance.reservation
-        request = self.context.get('request')
-        user = request.user if request else None
-        
-        is_admin = user and (user.is_staff or user.is_superuser)
-        if reservation.statut not in ['confirmee', 'terminee'] and not is_admin:
-            import re
-            def mask(text):
-                if not text:
-                    return text
-                phone_pat = re.compile(r'(?:\+228|228)?\s*(?:[0-9]\s*){8}')
-                email_pat = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
-                t = phone_pat.sub('[NUMÉRO MASQUÉ]', text)
-                t = email_pat.sub('[EMAIL MASQUÉ]', t)
-                return t
-            if ret.get('contenu'):
-                ret['contenu'] = mask(ret['contenu'])
-            if ret.get('message'):
-                ret['message'] = mask(ret['message'])
+        # Statut transmis par la vue : la réservation n'est pas relue pour chaque message
+        statut = self.context.get('statut_reservation') or instance.reservation.statut
+        if statut not in STATUTS_COORDONNEES_VISIBLES and not _est_admin(self.context):
+            for champ in ('contenu', 'message'):
+                if ret.get(champ):
+                    ret[champ] = masquer_coordonnees(ret[champ])
         return ret
 
 
@@ -778,15 +725,7 @@ class PrestataireReservationSerializer(serializers.ModelSerializer):
         fields = ['id', 'user', 'specialite', 'photo_url', 'adresse', 'type_abonnement']
 
     def get_photo_url(self, obj):
-        if obj.photo:
-            url = obj.photo.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return url_absolue(obj.photo, self.context.get('request'))
 
 class ServiceReservationSerializer(serializers.ModelSerializer):
     prestataire = PrestataireReservationSerializer(read_only=True)
@@ -797,15 +736,7 @@ class ServiceReservationSerializer(serializers.ModelSerializer):
         fields = ['id', 'nom', 'image_url', 'prestataire']
 
     def get_image_url(self, obj):
-        if obj.image:
-            url = obj.image.url
-            if url.startswith('http'):
-                return url
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(url)
-            return url
-        return None
+        return url_absolue(obj.image, self.context.get('request'))
 
 
 # ── Reservation ─────────────────────────────────────────────────
@@ -847,7 +778,6 @@ class ReservationSerializer(serializers.ModelSerializer):
                             'latitude_live', 'longitude_live', 'montant_declare_client', 'ecart_prix_signale']
 
     def get_reference(self, obj):
-        from .utils import reference
         return reference('RES', obj.pk)
 
     # Données personnelles de l'autre partie : identité publique uniquement ; le
@@ -883,23 +813,19 @@ class ReservationSerializer(serializers.ModelSerializer):
         return data
 
     def get_paiement_id(self, obj):
-        return obj.paiement.id if obj.paiement else None
+        return obj.paiement_id  # identifiant direct : le paiement n'est pas relu
 
     def get_evaluation_id(self, obj):
-        return obj.evaluation.id if obj.evaluation else None
+        return obj.evaluation_id  # (avant : une requête par réservation pour lire l'évaluation)
 
     def _get_active_atelier(self, obj):
-        try:
-            prestataire = obj.service.prestataire
-            if not hasattr(prestataire, '_active_atelier'):
-                # Python filtering to leverage prefetch_related if available
-                if 'ateliers' in getattr(prestataire, '_prefetched_objects_cache', {}):
-                    prestataire._active_atelier = next((a for a in prestataire.ateliers.all() if a.est_actif), None)
-                else:
-                    prestataire._active_atelier = prestataire.ateliers.filter(est_actif=True).first()
-            return prestataire._active_atelier
-        except Exception:
-            return None
+        prestataire = obj.service.prestataire
+        if not hasattr(prestataire, '_active_atelier'):
+            if hasattr(prestataire, 'ateliers_actifs'):  # préchargé (requetes.reservations_detaillees)
+                prestataire._active_atelier = prestataire.ateliers_actifs[0] if prestataire.ateliers_actifs else None
+            else:
+                prestataire._active_atelier = prestataire.ateliers.filter(est_actif=True).first()
+        return prestataire._active_atelier
 
     def get_prestataire_latitude(self, obj):
         atelier = self._get_active_atelier(obj)
@@ -917,21 +843,10 @@ class ReservationSerializer(serializers.ModelSerializer):
         atelier = self._get_active_atelier(obj)
         if atelier:
             return atelier.adresse
-        try:
-            return obj.service.prestataire.adresse or "Atelier du prestataire"
-        except Exception:
-            return "Atelier du prestataire"
+        return obj.service.prestataire.adresse or "Atelier du prestataire"
 
     def _build_url(self, field):
-        if not field:
-            return None
-        url = field.url
-        if url.startswith('http'):
-            return url
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(url)
-        return url
+        return url_absolue(field, self.context.get('request'))
 
     def get_photo_1_url(self, obj): return self._build_url(obj.photo_1)
     def get_photo_2_url(self, obj): return self._build_url(obj.photo_2)
@@ -943,23 +858,9 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
-        request = self.context.get('request')
-        user = request.user if request else None
-        is_admin = user and (user.is_staff or user.is_superuser)
-        if instance.statut not in ['confirmee', 'terminee'] and not is_admin:
-            import re
-            def mask(text):
-                if not text:
-                    return text
-                phone_pat = re.compile(r'(?:\+228|228)?\s*(?:[0-9]\s*){8}')
-                email_pat = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
-                t = phone_pat.sub('[NUMÉRO MASQUÉ]', text)
-                t = email_pat.sub('[EMAIL MASQUÉ]', t)
-                return t
-            if ret.get('notes'):
-                ret['notes'] = mask(ret['notes'])
+        if instance.statut not in STATUTS_COORDONNEES_VISIBLES and not _est_admin(self.context) and ret.get('notes'):
+            ret['notes'] = masquer_coordonnees(ret['notes'])
         return self._filtrer_personnes(instance, ret)
-
 
 
 # ── Atelier ──────────────────────────────────────────────────────
@@ -972,21 +873,7 @@ class AtelierSerializer(serializers.ModelSerializer):
                   'telephone', 'description', 'est_actif',
                   'date_creation', 'prestataire']
         read_only_fields = ['id', 'date_creation', 'prestataire']
-
-# ── Itinéraire ────────────────────────────────────────────────────
-class ServiceListSerializer(serializers.ModelSerializer):
-    prestataire = serializers.StringRelatedField()
-
-    class Meta:
-        model = Service
-        fields = ['id', 'nom', 'prix', 'prestataire']
-
-class AtelierListSerializer(serializers.ModelSerializer):
-    prestataire = serializers.StringRelatedField()
-
-    class Meta:
-        model = Atelier
-        fields = ['id', 'nom', 'adresse', 'latitude', 'longitude', 'prestataire']
+        list_serializer_class = liste_avec_stats('prestataire')
 
 
 # ── Paiement Admin (avec infos réservation) ─────────────────────
@@ -1006,36 +893,28 @@ class PaiementAdminSerializer(serializers.ModelSerializer):
         ]
 
     def get_service_nom(self, obj):
-        try:
-            if obj.type_abonnement_vise:
-                return f"Abonnement {obj.type_abonnement_vise.upper()}"
-            return obj.reservation.service.nom
-        except Exception:
-            return None
+        if obj.type_abonnement_vise:
+            return f"Abonnement {obj.type_abonnement_vise.upper()}"
+        return obj.reservation.service.nom if obj.reservation_id else None
 
     def get_client_nom(self, obj):
-        try:
-            if obj.reservation:
-                user = obj.reservation.client.user
-                return user.get_full_name() or user.username
-            if obj.type_abonnement_vise == 'drive' and obj.telephone:
-                from .models import Client
-                client = Client.objects.filter(telephone=obj.telephone).first()
-                if client:
-                    return client.user.get_full_name() or client.user.username
-            return None
-        except Exception:
-            return None
+        # (Supprimé : une branche « drive » filtrait Client.telephone, champ inexistant :
+        # l'erreur était avalée et coûtait une requête par paiement.)
+        if obj.reservation_id:
+            user = obj.reservation.client.user
+            return user.get_full_name() or user.username
+        return None
 
     def get_prestataire_nom(self, obj):
-        try:
-            if obj.prestataire:
-                user = obj.prestataire.user
-            else:
-                user = obj.reservation.service.prestataire.user
-            return user.get_full_name() or user.username
-        except Exception:
+        if obj.prestataire_id:
+            user = obj.prestataire.user
+        elif obj.compte_id:
+            user = obj.compte
+        elif obj.reservation_id:
+            user = obj.reservation.service.prestataire.user
+        else:
             return None
+        return user.get_full_name() or user.username
 
 
 # ── Prestataire Analytics ────────────────────────────────────────
@@ -1084,3 +963,4 @@ class FavoriSerializer(serializers.ModelSerializer):
         model = Favori
         fields = ['id', 'client', 'prestataire', 'prestataire_details', 'created_at']
         read_only_fields = ['client']
+        list_serializer_class = liste_avec_stats('prestataire')

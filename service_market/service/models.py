@@ -40,15 +40,41 @@ class Compte(AbstractUser):
     document_rccm = models.ImageField(storage=stockage_documents, upload_to=NomAleatoire('kyc/entreprises'), blank=True, null=True)
     motif_rejet_entreprise = models.CharField(max_length=255, blank=True, default='')
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        # Valeurs d'origine mémorisées au chargement : save() sait ce qui a changé
+        # sans relire la ligne en base (une requête de moins à chaque enregistrement).
+        instance = super().from_db(db, field_names, values)
+        instance._valeurs_initiales = {
+            champ: getattr(instance, champ)
+            for champ in ('telephone', 'type_compte', 'is_staff') if champ in field_names
+        }
+        return instance
+
+    def valeur_initiale(self, champ):
+        """Valeur du champ au chargement depuis la base (None si inconnue)."""
+        return getattr(self, '_valeurs_initiales', {}).get(champ)
+
     def save(self, *args, **kwargs):
         update_fields = kwargs.get('update_fields')
         if self.pk and (update_fields is None or 'telephone' in update_fields):
-            ancien = Compte.objects.filter(pk=self.pk).values_list('telephone', flat=True).first()
+            initiales = getattr(self, '_valeurs_initiales', {})
+            if 'telephone' in initiales:
+                ancien = initiales['telephone']
+            else:
+                ancien = Compte.objects.filter(pk=self.pk).values_list('telephone', flat=True).first()
             if ancien is not None and ancien != self.telephone:
+                # Nouveau numéro : il doit être vérifié à nouveau
                 self.telephone_verifie = False
                 if update_fields is not None:
                     kwargs['update_fields'] = list(update_fields) + ['telephone_verifie']
         super().save(*args, **kwargs)
+        enregistres = kwargs.get('update_fields')
+        initiales = getattr(self, '_valeurs_initiales', {})
+        for champ in ('telephone', 'type_compte', 'is_staff'):
+            if enregistres is None or champ in enregistres:
+                initiales[champ] = getattr(self, champ)
+        self._valeurs_initiales = initiales
 
     def __str__(self):
         return self.username
@@ -471,23 +497,6 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"Notif {self.id} - {self.user.username}"
-
-
-from django.db.models.signals import post_save
-from django.dispatch import receiver
-
-
-@receiver(post_save, sender=Compte)
-def create_profile(sender, instance, created, **kwargs):
-    try:
-        if instance.type_compte == 'client':
-            Client.objects.get_or_create(user=instance)
-        elif instance.type_compte == 'prestataire':
-            Prestataire.objects.get_or_create(user=instance)
-        if getattr(instance, 'is_staff', False):
-            Administrateur.objects.get_or_create(user=instance)
-    except Exception:
-        pass  # Avoid signal errors
 
 
 class ServiceImage(models.Model):

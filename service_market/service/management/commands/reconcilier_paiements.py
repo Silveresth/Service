@@ -35,8 +35,8 @@ class Command(BaseCommand):
 
         bloques = Paiement.objects.filter(statut='pending', date_paiement__lt=maintenant - timedelta(hours=24)).count()
         if bloques:
-            for admin in Compte.objects.filter(is_staff=True):
-                create_notification(admin, f"{bloques} paiement(s) Mobile Money en attente depuis plus de 24 h : "
-                                           f"vérification manuelle auprès de PayGate.", 'systeme')
+            from service.utils_notifications import notifier_admins
+            notifier_admins(f"{bloques} paiement(s) Mobile Money en attente depuis plus de 24 h : "
+                            f"vérification manuelle auprès de PayGate.", 'systeme')
         self.stdout.write(f"Réconciliation : {bilan['confirme']} confirmé(s), {bilan['echoue']} échoué(s), "
                           f"{bilan['pending']} toujours en attente, {bloques} à vérifier à la main.")

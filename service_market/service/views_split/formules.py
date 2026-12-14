@@ -92,8 +92,8 @@ def dossier_entreprise(request):
         compte.document_rccm = document
         champs.append('document_rccm')
     compte.save(update_fields=champs)
-    for admin in Compte.objects.filter(is_staff=True):
-        create_notification(admin, f"Nouveau dossier entreprise à vérifier : {raison} (RCCM {rccm}).", 'systeme')
+    from ..utils_notifications import notifier_admins
+    notifier_admins(f"Nouveau dossier entreprise à vérifier : {raison} (RCCM {rccm}).", 'systeme')
     return Response(offres.etat_compte(compte))
 
 

@@ -60,9 +60,13 @@ class NotificationViewSet(viewsets.ModelViewSet):
     def non_lues(self, request):
         """Nombre de notifications non lues (badge de la cloche).
         Sert aussi de déclencheur aux rappels automatiques (au plus une vérification / 6 h)."""
+        from django.core.cache import cache
         from ..relances import verifier_relances
         from ..taches import lancer
-        lancer(verifier_relances, request.user)
+        # La vérification n'a lieu qu'une fois toutes les 6 h : inutile d'occuper une tâche de
+        # fond à chaque rafraîchissement du badge (appelé très souvent par les applications)
+        if not cache.get(f'relances_verifiees:{request.user.pk}'):
+            lancer(verifier_relances, request.user)
         return Response({'count': self.get_queryset().filter(lue=False).count()})
 
     @action(detail=False, methods=['post'])

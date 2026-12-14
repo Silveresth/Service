@@ -131,6 +131,8 @@ class LivreurAdminSerializer(LivreurSerializer):
         return reference('LIV', obj.pk)
 
     def get_nb_courses_livrees(self, obj):
+        if hasattr(obj, 'nb_livrees'):  # annoté par la liste d'administration (pas de requête par livreur)
+            return obj.nb_livrees
         return obj.courses.filter(statut='livree').count()
 
 

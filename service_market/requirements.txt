@@ -1,23 +1,28 @@
-Django>=5.0,<6.0
+# ── Cadre web ──
+Django>=5.1,<6.0
 djangorestframework
 djangorestframework-simplejwt
+PyJWT[crypto]
 django-cors-headers
 python-decouple
+whitenoise
+
+# ── Temps réel (WebSocket) ──
 channels
 channels-redis
 daphne
-psycopg2-binary
+
+# ── Base de données (PostgreSQL / Supabase) : psycopg 3 + pool de connexions ──
+psycopg[binary,pool]>=3.2
 dj-database-url
-numpy
-scikit-learn
-requests
+
+# ── Fichiers ──
 Pillow
-whitenoise
-gunicorn
-uvicorn[standard]
 django-cloudinary-storage
 cloudinary
-python-dateutil
+
+# ── Services externes ──
+requests
 google-auth
 twilio
 firebase-admin

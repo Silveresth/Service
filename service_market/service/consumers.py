@@ -87,8 +87,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
         except (asyncio.TimeoutError, Exception) as e:
             logger.error(f"[ChatConsumer] group_discard a échoué/expiré : {e}")
 
-    async def receive(self, text_data):
-        data = json.loads(text_data)
+    async def receive(self, text_data=None, bytes_data=None):
+        # Trame invalide (non JSON, binaire, trop grosse) : ignorée au lieu de fermer la connexion
+        if not text_data or len(text_data) > 20000:
+            return
+        try:
+            data = json.loads(text_data)
+        except ValueError:
+            return
+        if not isinstance(data, dict):
+            return
         event_type = data.get('type')
 
         # ── Typing Indicator ──

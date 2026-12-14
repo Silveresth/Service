@@ -6,6 +6,9 @@ ANONYMISÉ : données personnelles et documents effacés, connexion impossible, 
 """
 from django.db import transaction
 from django.db.models import Q
+import logging
+
+logger = logging.getLogger(__name__)
 
 STATUTS_RESERVATION_ACTIFS = ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours', 'en_litige']
 
@@ -51,7 +54,6 @@ def _effacer_fichiers(objet, champs):
 def anonymiser_compte(compte):
     """Efface les données personnelles du compte et le rend inutilisable (irréversible)."""
     from commerce.models import Boutique, Livreur
-    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
     from .models import FCMDevice, Favori, Prestataire, Service
 
     _effacer_fichiers(compte, ['photo_profil', 'document_rccm'])
@@ -83,5 +85,16 @@ def anonymiser_compte(compte):
 
     FCMDevice.objects.filter(user=compte).delete()
     Favori.objects.filter(client__user=compte).delete()
-    for jeton in OutstandingToken.objects.filter(user=compte):
-        BlacklistedToken.objects.get_or_create(token=jeton)
+    revoquer_sessions(compte)
+
+
+def revoquer_sessions(compte):
+    """Met en liste noire toutes les sessions (jetons de rafraîchissement) du compte en
+    UNE insertion groupée (avant : deux requêtes par jeton émis, soit parfois des centaines)."""
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+    try:
+        a_revoquer = OutstandingToken.objects.filter(user=compte, blacklistedtoken__isnull=True).values_list('pk', flat=True)
+        BlacklistedToken.objects.bulk_create([BlacklistedToken(token_id=pk) for pk in a_revoquer],
+                                             ignore_conflicts=True)
+    except Exception as e:
+        logger.error(f"Révocation des sessions du compte {compte.pk} impossible : {e}")

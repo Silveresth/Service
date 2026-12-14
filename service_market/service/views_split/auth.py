@@ -16,9 +16,9 @@ import uuid
 import json
 import requests
 from django.conf import settings
-from google.oauth2 import id_token as google_id_token
-from google.auth.transport import requests as google_requests
 import logging
+import threading
+import time
 logger = logging.getLogger(__name__)
 from django.views.decorators.csrf import csrf_exempt
 from django.shortcuts import get_object_or_404
@@ -40,6 +40,51 @@ from .helpers import (
     ChatbotRateThrottle,
     OtpRateThrottle,
 )
+
+# ── Clés publiques Google / Apple, mémorisées entre les requêtes ──
+# Avant : chaque connexion Google retéléchargeait les certificats de Google et chaque
+# connexion Apple recréait un client de clés (donc un téléchargement) : 200 à 600 ms de plus.
+URL_CERTIFICATS_GOOGLE = 'https://www.googleapis.com/oauth2/v1/certs'
+EMETTEURS_GOOGLE = ('accounts.google.com', 'https://accounts.google.com')
+_certificats_google = {'certs': None, 'charges_le': 0.0}
+_verrou_google = threading.Lock()
+
+
+def _certs_google(forcer=False):
+    with _verrou_google:
+        age = time.time() - _certificats_google['charges_le']
+        if forcer and age < 60:
+            forcer = False  # rechargés il y a moins d'une minute : inutile de recommencer
+        if forcer or _certificats_google['certs'] is None or age > 3600:
+            reponse = requests.get(URL_CERTIFICATS_GOOGLE, timeout=5)
+            reponse.raise_for_status()
+            _certificats_google.update(certs=reponse.json(), charges_le=time.time())
+        return _certificats_google['certs']
+
+
+def verifier_jeton_google(jeton):
+    """Vérifie signature, expiration et émetteur d'un id_token Google. ValueError si invalide."""
+    from google.auth import jwt as google_jwt
+    try:
+        infos = google_jwt.decode(jeton, certs=_certs_google(), clock_skew_in_seconds=10)
+    except ValueError:
+        # Google a peut-être renouvelé ses clés : un seul nouvel essai avec des clés fraîches
+        infos = google_jwt.decode(jeton, certs=_certs_google(forcer=True), clock_skew_in_seconds=10)
+    if infos.get('iss') not in EMETTEURS_GOOGLE:
+        raise ValueError('Émetteur du jeton Google invalide.')
+    return infos
+
+
+_client_cles_apple = None
+
+
+def _cle_apple(jeton):
+    global _client_cles_apple
+    import jwt
+    if _client_cles_apple is None:
+        _client_cles_apple = jwt.PyJWKClient('https://appleid.apple.com/auth/keys', cache_keys=True, lifespan=3600)
+    return _client_cles_apple.get_signing_key_from_jwt(jeton)
+
 
 class AuthViewSet(viewsets.ViewSet):
     permission_classes = [permissions.AllowAny]
@@ -198,17 +243,18 @@ class AuthViewSet(viewsets.ViewSet):
             )
 
         try:
-            idinfo = google_id_token.verify_oauth2_token(
-                token, google_requests.Request()
-            )
+            idinfo = verifier_jeton_google(token)
             aud = idinfo.get('aud')
             # Liste explicite des Client IDs OAuth autorisés (web, Android, iOS).
             if aud not in settings.GOOGLE_ALLOWED_CLIENT_IDS:
                 logger.error(f"Google auth error: audience client ID non autorisée: {aud}")
                 return Response({'error': "Audience Google non autorisée."}, status=400)
         except ValueError as e:
-            logger.error(f"Google auth ValueError: {e}")
+            logger.warning(f"Google auth refusée : {e}")
             return Response({'error': "Token Google invalide ou expiré."}, status=400)
+        except requests.RequestException as e:
+            logger.error(f"Certificats Google indisponibles : {e}")
+            return Response({'error': "Connexion Google momentanément indisponible. Réessayez."}, status=503)
 
         email = idinfo.get('email')
         if not email:
@@ -230,7 +276,7 @@ class AuthViewSet(viewsets.ViewSet):
         if not jeton:
             return Response({'error': "Jeton Apple manquant."}, status=400)
         try:
-            cle = jwt.PyJWKClient('https://appleid.apple.com/auth/keys', cache_keys=True).get_signing_key_from_jwt(jeton)
+            cle = _cle_apple(jeton)
             infos = jwt.decode(jeton, cle.key, algorithms=['RS256'], audience=settings.APPLE_BUNDLE_IDS,
                                issuer='https://appleid.apple.com')
         except Exception as e:
@@ -279,13 +325,8 @@ class AuthViewSet(viewsets.ViewSet):
                 telephone='',
                 adresse='',
             )
-            compte.set_unusable_password()  # pas de mot de passe, connexion Google uniquement
-            compte.save()
-
-            if compte.type_compte == 'prestataire':
-                Prestataire.objects.get_or_create(user=compte, defaults={'specialite': ''})
-            else:
-                Client.objects.get_or_create(user=compte)
+            compte.set_unusable_password()  # pas de mot de passe, connexion Google / Apple uniquement
+            compte.save()  # le profil client / prestataire est créé par le signal post_save
 
         refresh = RefreshToken.for_user(compte)
         return Response({
@@ -408,13 +449,9 @@ class AuthViewSet(viewsets.ViewSet):
         except ErreurCode as e:
             return Response({'error': str(e)}, status=e.status)
         user.set_password(password)
-        user.save()
-        try:
-            from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
-            for jeton in OutstandingToken.objects.filter(user=user):
-                BlacklistedToken.objects.get_or_create(token=jeton)
-        except Exception as e:
-            logger.error(f"[ResetCode] Révocation des sessions impossible : {e}")
+        user.save(update_fields=['password'])
+        from ..comptes import revoquer_sessions
+        revoquer_sessions(user)
         return Response({'success': 'Mot de passe modifié. Vous pouvez vous connecter.'})
 
 
@@ -444,7 +481,7 @@ class CompteViewSet(viewsets.ModelViewSet):
         # répond 404, sans révéler si ce numéro de compte existe.
         user = self.request.user
         if user.is_authenticated and user.is_staff:
-            return Compte.objects.all()
+            return Compte.objects.order_by('-date_joined')
         return Compte.objects.filter(pk=getattr(user, 'pk', None))
 
     def get_permissions(self):
@@ -454,23 +491,14 @@ class CompteViewSet(viewsets.ModelViewSet):
             return [permissions.IsAdminUser()]
         return [permissions.IsAuthenticated()]
 
-    def retrieve(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if instance != request.user and not request.user.is_staff:
-            return Response({'error': "Vous ne pouvez consulter que votre propre compte."}, status=403)
-        return super().retrieve(request, *args, **kwargs)
+    # get_queryset limite déjà chaque utilisateur à son propre compte : les contrôles
+    # d'appartenance qui relisaient le compte avant chaque lecture / modification
+    # (deux lectures identiques par requête) étaient redondants.
 
-    def update(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if instance != request.user and not request.user.is_staff:
-            return Response({'error': "Vous ne pouvez modifier que votre propre compte."}, status=403)
-        return super().update(request, *args, **kwargs)
-
-    def partial_update(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if instance != request.user and not request.user.is_staff:
-            return Response({'error': "Vous ne pouvez modifier que votre propre compte."}, status=403)
-        return super().partial_update(request, *args, **kwargs)
+    def create(self, request, *args, **kwargs):
+        # SÉCURITÉ : l'inscription passe par /auth/register/ (champs contrôlés). Ce point
+        # d'entrée générique permettait de créer un compte avec n'importe quel champ.
+        return Response({'error': "Utilisez /auth/register/ pour créer un compte."}, status=405)
 
     def destroy(self, request, *args, **kwargs):
         # Une suppression brute effacerait en cascade réservations et paiements (traces financières
@@ -496,7 +524,7 @@ class CompteViewSet(viewsets.ModelViewSet):
         return Response({'ok': True, 'message': 'Votre compte a été supprimé.'})
 
     @action(detail=False, methods=['post'], url_path='supprimer-mon-compte-direct',
-            permission_classes=[permissions.IsAuthenticated])
+            permission_classes=[permissions.IsAuthenticated], throttle_classes=[OtpRateThrottle])
     def supprimer_mon_compte_direct(self, request):
         """Suppression directe du compte sans code de confirmation."""
         from ..comptes import refus_suppression, anonymiser_compte

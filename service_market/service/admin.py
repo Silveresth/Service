@@ -10,6 +10,7 @@ class OffreDevisInline(admin.TabularInline):
 @admin.register(DemandeDevis)
 class DemandeDevisAdmin(admin.ModelAdmin):
     list_display = ('id', 'client', 'categorie', 'statut', 'expire_le', 'date_creation')
+    list_select_related = ('client', 'categorie')
     list_filter = ('statut', 'categorie')
     inlines = [OffreDevisInline]
 
@@ -24,6 +25,7 @@ class CompteAdmin(admin.ModelAdmin):
 @admin.register(Service)
 class ServiceAdmin(admin.ModelAdmin):
     list_display = ('nom', 'categorie', 'prix', 'prestataire', 'disponibilite', 'has_ar_model')
+    list_select_related = ('categorie', 'prestataire__user')
     list_filter = ('categorie', 'disponibilite')
     search_fields = ('nom', 'description')
     readonly_fields = ('has_ar_model',)
@@ -37,6 +39,7 @@ class ServiceAdmin(admin.ModelAdmin):
 @admin.register(Reservation)
 class ReservationAdmin(admin.ModelAdmin):
     list_display = ('id', 'client', 'service', 'date_res', 'date_debut', 'lieu', 'statut', 'montant')
+    list_select_related = ('client__user', 'service')
     list_filter = ('statut', 'date_res')
     search_fields = ('lieu', 'notes', 'service__nom')
 
@@ -44,6 +47,7 @@ class ReservationAdmin(admin.ModelAdmin):
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
     list_display = ('id', 'reservation', 'sender', 'date_envoi', 'lu')
+    list_select_related = ('reservation__service', 'sender')
     list_filter = ('lu', 'date_envoi')
     search_fields = ('contenu',)
 
@@ -51,6 +55,7 @@ class MessageAdmin(admin.ModelAdmin):
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):
     list_display = ('id', 'user', 'type', 'message', 'lue', 'created_at')
+    list_select_related = ('user',)
     list_filter = ('type', 'lue', 'created_at')
     search_fields = ('message',)
 
