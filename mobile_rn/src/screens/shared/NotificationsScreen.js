@@ -97,7 +97,6 @@ export default function NotificationsScreen({ navigation }) {
         title={tr('Notifications')}
         showBack={true}
         navigation={navigation}
-        onRefresh={rafraichir}
       />
 
       <ScrollView

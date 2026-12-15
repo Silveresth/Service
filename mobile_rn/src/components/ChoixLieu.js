@@ -116,7 +116,7 @@ export default function ChoixLieu({ label, valeur, onChange, placeholder, proche
       {erreur ? <Text style={s.erreur}>{tr(erreur)}</Text> : null}
       {valeur?.lat ? (
         <View style={s.etat}>
-          <Ionicons name="checkmark-circle" size={15} color="#10b981" />
+          <Ionicons name="checkmark-circle" size={15} color="#388e3c" />
           <Text style={[s.petit, s.flex, { color: theme.textSub }]}>
             {valeur.gps
               ? tr('Position réelle enregistrée{0}', [valeur.precision ? ` (± ${Math.round(valeur.precision)} m)` : ''])

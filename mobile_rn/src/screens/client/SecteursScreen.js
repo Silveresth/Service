@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +17,7 @@ import api from '../../api/axios';
 import { tr } from '../../i18n';
 
 const SECTOR_COLORS = [
-  '#10b981', '#0284c7', '#a855f7', '#f59e0b',
+  '#388e3c', '#0284c7', '#a855f7', '#f59e0b',
   '#ec4899', '#3b82f6', '#e11d48', '#0d9488',
 ];
 
@@ -53,10 +54,12 @@ export default function SecteursScreen({ navigation }) {
         title={tr('Secteurs d\'activité')}
         showBack={true}
         navigation={navigation}
-        onRefresh={loadData}
       />
 
-      <ScrollView contentContainerStyle={[styles.contenu, { paddingBottom: insets.bottom + 90 }]}>
+      <ScrollView
+        contentContainerStyle={[styles.contenu, { paddingBottom: insets.bottom + 90 }]}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={loadData} tintColor={theme.primary} />}
+      >
         {/* Banner */}
         <View style={[styles.bannerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.bannerIconBox}>

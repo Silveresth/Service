@@ -10,9 +10,9 @@ export const TEXTE = { mini: 10, petit: 11, secondaire: 12, normal: 13, corps: 1
 
 // Couleurs d'état (identiques quel que soit le thème)
 export const ETAT = {
-  succes: '#10b981',
+  succes: '#388e3c',
   info: '#3b82f6',
-  ciel: '#38bdf8',
+  ciel: '#0284c7',
   attention: '#f59e0b',
   danger: '#ef4444',
   violet: '#a855f7',

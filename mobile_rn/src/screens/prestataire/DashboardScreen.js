@@ -83,7 +83,7 @@ export default function DashboardScreen({ navigation }) {
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-      <Header title={tr('Tableau de bord')} showBack={false} navigation={navigation} onRefresh={() => tdb.charger({ pull: true })} refCloche={refCloche} />
+      <Header title={tr('Tableau de bord')} showBack={false} navigation={navigation} refCloche={refCloche} />
 
       <ScrollView
         contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}

@@ -60,7 +60,7 @@ export function NotificationProvider({ children }) {
   const getToastIcon = (type) => {
     switch (type) {
       case 'success':
-        return <Ionicons name="checkmark-circle" size={20} color="#10b981" />;
+        return <Ionicons name="checkmark-circle" size={20} color="#388e3c" />;
       case 'error':
         return <Ionicons name="alert-circle" size={20} color="#ef4444" />;
       case 'warning':
@@ -224,4 +224,4 @@ const styles = StyleSheet.create({
 });
 
 // Bordure du message selon son type
-const BORDURE_TOAST = { error: '#ef4444', warning: '#f59e0b', info: '#0ea5e9', success: '#10b981' };
+const BORDURE_TOAST = { error: '#ef4444', warning: '#f59e0b', info: '#0ea5e9', success: '#388e3c' };

@@ -34,7 +34,7 @@ export default function BoutonLecturePage({ style }) {
       ref={bouton}
       style={[
         s.bouton,
-        { backgroundColor: enLecture ? theme.primary : theme.card, borderColor: theme.border },
+        { backgroundColor: enLecture ? theme.primary : theme.surface, borderColor: theme.border },
         style,
       ]}
       onPress={lire}
@@ -42,7 +42,7 @@ export default function BoutonLecturePage({ style }) {
       accessibilityRole="button"
       accessibilityLabel={enLecture ? tr('Arrêter la lecture') : tr('Lire la page à voix haute')}
     >
-      <Ionicons name={enLecture ? 'stop' : 'volume-high-outline'} size={19} color={enLecture ? '#ffffff' : theme.textMain} />
+      <Ionicons name={enLecture ? 'stop' : 'volume-high-outline'} size={20} color={enLecture ? '#ffffff' : theme.textMain} />
     </TouchableOpacity>
   );
 }

@@ -1,5 +1,5 @@
-/* Accueil client : artisans proches, bouton « J'ai besoin d'un artisan », modules,
-   catégories et services recommandés. Les blocs sont dans home/ ; l'écran garde le
+/* Accueil client : « J'ai besoin d'un artisan » (parler ou choisir un métier), modules,
+   services proches, catégories et services recommandés. Les blocs sont dans home/ ; l'écran garde le
    défilement et le guide de découverte. */
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, RefreshControl, StyleSheet } from 'react-native';
@@ -14,7 +14,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { ESPACE } from '../../theme/mesures';
 import useAccueil from './home/useAccueil';
 import { ETAPES_CLIENT } from './home/constantes';
-import { BandeauHorsLigne, ArtisansProches, BoutonBesoin, Modules, Categories, ServicesRecommandes } from './home/Sections';
+import { BandeauHorsLigne, CarteBesoin, Modules, ServicesProches, Categories, ServicesRecommandes } from './home/Sections';
 import FenetreTrouver from './home/FenetreTrouver';
 
 export default function HomeScreen({ navigation }) {
@@ -56,6 +56,8 @@ export default function HomeScreen({ navigation }) {
     };
   }, [a.chargement, visiteActive, dejaVue, demarrer]);
 
+  // « Parler » : décrire son problème (dictée au clavier) dans la recherche guidée
+  const parler = () => navigation.navigate('SmartMatch', { mode: 'guided', dicter: true });
   const ouvrirTrouver = () => {
     express.reset();
     setTrouver(true);
@@ -76,7 +78,7 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-      <Header navigation={navigation} onRefresh={a.rafraichir} refCloche={refCloche} />
+      <Header navigation={navigation} refCloche={refCloche} />
       {a.horsLigne && <BandeauHorsLigne />}
 
       <ScrollView
@@ -86,9 +88,9 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}
         refreshControl={<RefreshControl refreshing={a.rafraichissement} onRefresh={a.rafraichir} tintColor={theme.primary} />}
       >
-        <ArtisansProches cible={refProximite} a={a} navigation={navigation} onGps={setGps} onReserver={setServiceRapide} />
-        <BoutonBesoin cible={refTrouver} onPress={ouvrirTrouver} />
+        <CarteBesoin cible={refTrouver} onParler={parler} onMetiers={ouvrirTrouver} />
         <Modules cible={refModules} navigation={navigation} />
+        <ServicesProches cible={refProximite} a={a} navigation={navigation} onGps={setGps} onReserver={setServiceRapide} />
         <Categories cible={refCategories} colonnes={a.colonnesCategories} navigation={navigation} />
         <ServicesRecommandes services={a.services} navigation={navigation} onReserver={setServiceRapide} />
       </ScrollView>

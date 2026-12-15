@@ -95,14 +95,14 @@ function MainTabs() {
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: theme.navBg,
-          borderTopColor: theme.border,
+          borderTopColor: theme.card,
           borderTopWidth: 1,
           height: 60 + insets.bottom,
           paddingBottom: insets.bottom + 6,
           paddingTop: 6,
         },
         tabBarActiveTintColor: theme.primary,
-        tabBarInactiveTintColor: theme.textSub,
+        tabBarInactiveTintColor: theme.textMuted,
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '700',

@@ -62,7 +62,6 @@ export default function ReservationsScreen({ navigation }) {
         title={isClient ? tr('Mes Réservations') : tr('Missions & Réservations')}
         showBack={false}
         navigation={navigation}
-        onRefresh={rafraichir}
       />
 
       <ScrollView

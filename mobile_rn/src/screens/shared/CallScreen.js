@@ -245,7 +245,7 @@ export default function CallScreen({ navigation, route }) {
   return (
     <View style={[styles.container, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 40 }]}>
       <View style={styles.badge}>
-        <Ionicons name="lock-closed" size={12} color="#10b981" />
+        <Ionicons name="lock-closed" size={12} color="#388e3c" />
         <Text style={styles.badgeText}>{tr('APPEL INTERNE CHIFFRÉ')}</Text>
       </View>
 
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
   etatLigne: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   etatErreur: { color: '#f87171' },
   rouge: { backgroundColor: '#ef4444' },
-  vert: { backgroundColor: '#10b981' },
+  vert: { backgroundColor: '#388e3c' },
   gris: { backgroundColor: '#334155' },
   micCoupe: { backgroundColor: '#f8fafc' },
   invisible: { width: 1, height: 1, opacity: 0 },
@@ -336,9 +336,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: 'rgba(16,185,129,0.12)',
+    backgroundColor: 'rgba(56,142,60,0.12)',
   },
-  badgeText: { color: '#10b981', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  badgeText: { color: '#388e3c', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
   avatar: {
     width: 120,
     height: 120,

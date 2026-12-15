@@ -7,7 +7,7 @@ export const STATUS_CONFIG = {
   en_attente_paiement: { label: 'Paiement requis', color: '#3b82f6', icon: 'card',                  desc: 'En attente de votre paiement Mobile Money.' },
   confirmee:           { label: 'Confirmée',       color: '#38bdf8', icon: 'checkmark-circle',      desc: 'Le prestataire a accepté votre demande.' },
   en_cours:            { label: 'En cours',        color: '#a855f7', icon: 'construct',             desc: "L'intervention est en cours." },
-  terminee:            { label: 'Terminée',        color: '#10b981', icon: 'ribbon',                desc: 'Intervention terminée avec succès.' },
+  terminee:            { label: 'Terminée',        color: '#388e3c', icon: 'ribbon',                desc: 'Intervention terminée avec succès.' },
   annulee:             { label: 'Annulée',         color: '#ef4444', icon: 'close-circle',          desc: 'La réservation a été annulée.' },
   refusee:             { label: 'Refusée',         color: '#ef4444', icon: 'ban',                   desc: "Le prestataire n'est pas disponible." },
   en_litige:           { label: 'En litige',       color: '#b45309', icon: 'warning',               desc: "Litige déclaré. En attente de l'administrateur." },

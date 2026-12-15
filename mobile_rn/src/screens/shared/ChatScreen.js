@@ -1,8 +1,8 @@
 /* Messagerie : liste des conversations, ou la conversation dont l'identifiant est dans
    le paramètre de navigation reservationId (ouverture depuis la liste, une réservation
    ou une notification). Les blocs sont dans chat/. */
-import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Header from '../../components/Header';
 import { useTheme } from '../../context/ThemeContext';
@@ -19,6 +19,12 @@ export default function ChatScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const conversations = useConversations();
+  // Tirer la liste vers le bas pour la recharger
+  const [actualisation, setActualisation] = useState(false);
+  const actualiser = () => {
+    setActualisation(true);
+    conversations.recharger().finally(() => setActualisation(false));
+  };
 
   if (!user) {
     return (
@@ -56,8 +62,11 @@ export default function ChatScreen({ navigation, route }) {
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-      <Header title={tr('Messages & Chat')} showBack={false} navigation={navigation} onRefresh={conversations.recharger} />
-      <ScrollView contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}>
+      <Header title={tr('Messages & Chat')} showBack={false} navigation={navigation} />
+      <ScrollView
+        contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}
+        refreshControl={<RefreshControl refreshing={actualisation} onRefresh={actualiser} tintColor={theme.primary} />}
+      >
         <ListeConversations
           conversations={conversations}
           nomDe={nomDe}

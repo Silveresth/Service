@@ -24,7 +24,7 @@ export default function CarteFidelite({ fidelite, onPress }) {
         {fidelite.recompenses?.some((r) => r.disponible) ? tr(' · une récompense vous attend !') : ''}
       </Text>
       <View style={[s.piste, { backgroundColor: theme.surface }]}>
-        <View style={[s.progression, { width: `${fidelite.progress_pct || 0}%`, backgroundColor: fidelite.niveau_color || '#10b981' }]} />
+        <View style={[s.progression, { width: `${fidelite.progress_pct || 0}%`, backgroundColor: fidelite.niveau_color || '#388e3c' }]} />
       </View>
       <Text style={[s.lien, { color: theme.primary }]}>{tr('Voir mes récompenses')} →</Text>
     </TouchableOpacity>

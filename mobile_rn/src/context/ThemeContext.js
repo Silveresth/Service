@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -6,23 +6,23 @@ export const THEMES = {
   midnight: {
     id: 'midnight',
     label: 'Bleu Nuit Pro',
-    bg: '#0b1329',
-    card: '#132040',
-    cardHover: '#1c2e5c',
-    surface: '#18274d',
-    border: '#23386b',
-    borderGreen: '#10b981',
-    primary: '#10b981',
-    primaryHover: '#059669',
-    primaryGlow: 'rgba(16,185,129,0.15)',
+    bg: '#0d131f',
+    card: '#171e2e',
+    cardHover: '#1d2436',
+    surface: '#1d2436',
+    border: '#2c3345',
+    borderGreen: '#388e3c',
+    primary: '#388e3c',
+    primaryHover: '#2e7d32',
+    primaryGlow: 'rgba(56,142,60,0.15)',
     textMain: '#f8fafc',
-    textMuted: '#94a3b8',
-    textSub: '#64748b',
-    headerBg: '#0b1329',
-    navBg: '#0b1329',
-    sheetBg: '#132040',
-    inputBg: '#080d1d',
-    inputBorder: '#23386b',
+    textMuted: '#c4cad8',
+    textSub: '#9ea4b4',
+    headerBg: '#0d131f',
+    navBg: '#121828',
+    sheetBg: '#171e2e',
+    inputBg: '#0d131f',
+    inputBorder: '#2c3345',
     shadow: 'rgba(0,0,0,0.5)',
     statusBarStyle: 'light',
   },
@@ -171,13 +171,7 @@ const ThemeContext = createContext(null);
 export function ThemeProvider({ children }) {
   const [themeId, setThemeId] = useState('midnight');
 
-  useEffect(() => {
-    AsyncStorage.getItem('sm_theme').then((saved) => {
-      if (saved && THEMES[saved]) {
-        setThemeId(saved);
-      }
-    }).catch(() => {});
-  }, []);
+  // Thème unique (Bleu Nuit) : l'ancien choix de thème enregistré n'est plus relu
 
   // Changement animé : l'écran se voile de la couleur du nouveau thème, le thème change
   // sous ce voile, puis le voile s'efface (aucun « flash » de couleurs mélangées)

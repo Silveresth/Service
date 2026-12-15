@@ -154,7 +154,7 @@ export default function MesServicesScreen({ navigation }) {
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-      <Header title={tr('Mes Prestations')} showBack navigation={navigation} onRefresh={rafraichir} />
+      <Header title={tr('Mes Prestations')} showBack navigation={navigation} />
 
       <ScrollView
         contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}

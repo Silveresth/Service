@@ -1638,5 +1638,11 @@ export default {
  "à": "at",
  "à {0} km de vous": "{0} km from you",
  "● Masqué": "● Hidden",
- "● Visible": "● Visible"
+ "● Visible": "● Visible",
+ "Dites votre problème, nous trouvons l’artisan le plus proche.": "Tell us your problem, we find the nearest craftsman.",
+ "Parler": "Speak",
+ "Métiers": "Trades",
+ "Livreur": "Rider",
+ "Services à proximité": "Services nearby",
+ "Le bon artisan, près de chez vous": "The right craftsman, near you"
 };

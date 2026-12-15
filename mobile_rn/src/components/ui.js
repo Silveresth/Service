@@ -150,7 +150,7 @@ export function Chargement() {
 }
 
 const COULEURS_STATUT = {
-  vert: ['rgba(16,185,129,0.14)', '#10b981'],
+  vert: ['rgba(56,142,60,0.14)', '#388e3c'],
   orange: ['rgba(245,158,11,0.14)', '#d97706'],
   rouge: ['rgba(239,68,68,0.14)', '#ef4444'],
   gris: ['rgba(100,116,139,0.14)', '#64748b'],

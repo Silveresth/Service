@@ -11,7 +11,7 @@ import { tr } from '../../../i18n';
 
 const DISTANCES = [5, 10, 25, 50];
 
-function Criteres({ g, categories }) {
+function Criteres({ g, categories, dicter }) {
   const { theme } = useTheme();
   const carte = [commun.carte, { backgroundColor: theme.card, borderColor: theme.border }];
   return (
@@ -26,6 +26,7 @@ function Criteres({ g, categories }) {
           numberOfLines={3}
           value={g.texte}
           onChangeText={g.setTexte}
+          autoFocus={dicter}
         />
       </View>
 
@@ -176,10 +177,10 @@ function Resultats({ g, navigation }) {
   );
 }
 
-export default function RechercheGuidee({ g, categories, navigation }) {
+export default function RechercheGuidee({ g, categories, navigation, dicter }) {
   return (
     <View style={commun.espaceHaut}>
-      <Criteres g={g} categories={categories} />
+      <Criteres g={g} categories={categories} dicter={dicter} />
       {g.resultats && <Resultats g={g} navigation={navigation} />}
     </View>
   );
