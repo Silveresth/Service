@@ -13,7 +13,7 @@ export default function BandeauVerification({ statut, onOuvrir }) {
   const aFaire = ['non_verifie', 'rejete'].includes(statut);
   return (
     <View style={[s.bandeau, { borderColor: v.color, backgroundColor: teinte(v.color, 0.05) }]}>
-      <Ionicons name={v.icon} size={34} color={v.color} />
+      <Ionicons name={v.icon} size={24} color={v.color} />
       <View style={s.texte}>
         <Text style={[s.titre, { color: theme.textMain }]}>{tr(v.label)}</Text>
         <Text style={[s.sousTitre, { color: theme.textSub }]}>{tr('+80% de réservations avec un profil vérifié')}</Text>
@@ -34,10 +34,10 @@ export default function BandeauVerification({ statut, onOuvrir }) {
 const s = StyleSheet.create({
   boutonRejete: { backgroundColor: '#dc2626' },
   boutonVert: { backgroundColor: ETAT.succes },
-  bandeau: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESPACE.m, padding: 14, borderRadius: RAYON.carte, borderWidth: 2, marginBottom: ESPACE.m + 2 },
-  texte: { flex: 1, minWidth: 160 },
-  titre: { fontWeight: '900', fontSize: TEXTE.corps },
-  sousTitre: { fontSize: TEXTE.normal, marginTop: 2 },
-  bouton: { paddingHorizontal: ESPACE.l, minHeight: 52, justifyContent: 'center', borderRadius: RAYON.champ },
-  boutonTexte: { color: '#ffffff', fontWeight: '900', fontSize: TEXTE.corps },
+  bandeau: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.s + 2, padding: ESPACE.m, borderRadius: RAYON.carte, borderWidth: 1, marginBottom: ESPACE.m + 2 },
+  texte: { flex: 1 },
+  titre: { fontWeight: '800', fontSize: TEXTE.normal },
+  sousTitre: { fontSize: TEXTE.petit, marginTop: 1 },
+  bouton: { paddingHorizontal: ESPACE.m, paddingVertical: 7, borderRadius: RAYON.moyen },
+  boutonTexte: { color: '#ffffff', fontWeight: '800', fontSize: TEXTE.secondaire },
 });

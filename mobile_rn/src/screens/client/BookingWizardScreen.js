@@ -1,6 +1,5 @@
-/* Assistant de réservation : trois questions (le problème, où, quand) puis la
-   vérification avant envoi. Assemble les blocs de booking/ (données et envoi dans
-   useAssistantReservation, photos / vidéo / voix dans useMedias). */
+/* Assistant de réservation en cinq étapes : assemble les blocs de booking/
+   (données et envoi dans useAssistantReservation, médias dans useMedias). */
 import React from 'react';
 import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,8 +9,9 @@ import { ESPACE } from '../../theme/mesures';
 import { tr } from '../../i18n';
 import useAssistantReservation from './booking/useAssistantReservation';
 import { EnTeteEtape, BoutonsEtapes } from './booking/Navigation';
-import { EtapeProbleme, EtapeLieu, EtapeQuand } from './booking/EtapesDemande';
-import EtapeVerifier from './booking/EtapeVerifier';
+import { EtapePlanning, EtapeProbleme, EtapeLieu } from './booking/EtapesDemande';
+import EtapeMedias from './booking/EtapeMedias';
+import EtapePaiement from './booking/EtapePaiement';
 
 export default function BookingWizardScreen({ navigation, route }) {
   const { serviceId, service: serviceInitial } = route.params || {};
@@ -23,21 +23,22 @@ export default function BookingWizardScreen({ navigation, route }) {
     return (
       <View style={[s.ecran, s.centre, { backgroundColor: theme.bg }]}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[s.chargement, { color: theme.textMuted }]}>{tr('Un instant…')}</Text>
+        <Text style={[s.chargement, { color: theme.textMuted }]}>{tr('Chargement du service…')}</Text>
       </View>
     );
   }
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-      <Header title={tr('Ma demande')} showBack navigation={navigation} />
+      <Header title={tr('Réserver une prestation')} showBack navigation={navigation} />
       <ScrollView contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 100 }]} keyboardShouldPersistTaps="handled">
         <EnTeteEtape etape={a.etape} service={a.service} erreur={a.erreur} />
 
-        {a.etape === 1 && <EtapeProbleme a={a} />}
-        {a.etape === 2 && <EtapeLieu a={a} />}
-        {a.etape === 3 && <EtapeQuand a={a} />}
-        {a.etape === 4 && <EtapeVerifier a={a} />}
+        {a.etape === 1 && <EtapePlanning a={a} />}
+        {a.etape === 2 && <EtapeProbleme a={a} />}
+        {a.etape === 3 && <EtapeLieu a={a} />}
+        {a.etape === 4 && <EtapeMedias m={a.medias} />}
+        {a.etape === 5 && <EtapePaiement a={a} />}
 
         <BoutonsEtapes etape={a.etape} envoi={a.envoi} onPrecedent={a.precedent} onSuivant={a.suivant} />
       </ScrollView>
@@ -48,6 +49,6 @@ export default function BookingWizardScreen({ navigation, route }) {
 const s = StyleSheet.create({
   ecran: { flex: 1 },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  chargement: { marginTop: ESPACE.m, fontSize: 18 },
+  chargement: { marginTop: ESPACE.m },
   contenu: { padding: ESPACE.l },
 });

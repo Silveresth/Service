@@ -9,14 +9,13 @@ import SkeletonList from '../../components/Skeleton';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
 import { useCibleVisite } from '../../components/Visite';
 import { useTheme } from '../../context/ThemeContext';
-import { ESPACE } from '../../theme/mesures';
+import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
 import useReservations from './reservations/useReservations';
 import CarteReservation from './reservations/CarteReservation';
 import FenetreDetails from './reservations/FenetreDetails';
 import { FenetrePaiement, FenetreLitige, FenetrePrix } from './reservations/FenetresSaisie';
 import { Filtres, BandeauErreur, ListeVide, ConnexionRequise } from './reservations/EtatsListe';
-import { dansFiltre } from './reservations/constantes';
 
 export { PREFIXE_CACHE_RESERVATIONS } from './reservations/constantes';
 
@@ -39,14 +38,14 @@ export default function ReservationsScreen({ navigation }) {
   if (!user) {
     return (
       <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-        <Header title={tr('Mes demandes')} showBack={false} navigation={navigation} />
+        <Header title={tr('Mes Réservations')} showBack={false} navigation={navigation} />
         <ConnexionRequise onConnexion={() => navigation.navigate('Login')} />
       </View>
     );
   }
 
   const selected = reservations.find((r) => r.id === selectedId) || null;
-  const filtrees = reservations.filter((r) => dansFiltre(filtre, r));
+  const filtrees = reservations.filter((r) => filtre === 'TOUT' || r.statut === filtre);
   const fermerFenetre = () => setFenetre(null);
   const actions = {
     resa,
@@ -60,15 +59,22 @@ export default function ReservationsScreen({ navigation }) {
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
       <Header
+        title={isClient ? tr('Mes Réservations') : tr('Missions & Réservations')}
         showBack={false}
         navigation={navigation}
+        onRefresh={rafraichir}
       />
 
       <ScrollView
         contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 90 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={rafraichir} tintColor={theme.primary} />}
       >
-        <Text style={[s.titre, { color: theme.textMain }]}>{isClient ? tr('Mes demandes') : tr('Mes missions')}</Text>
+        <Text style={[s.titre, { color: theme.textMain }]}>{tr('Suivi des demandes')}</Text>
+        <Text style={[s.total, { color: theme.textMuted }]}>
+          {reservations.length > 0
+            ? tr('{0} réservation{1} au total', [reservations.length, reservations.length > 1 ? 's' : ''])
+            : tr('Aucune réservation pour l\'instant')}
+        </Text>
 
         {!!error && <BandeauErreur message={error} onReessayer={() => fetchReservations()} />}
 
@@ -134,6 +140,7 @@ export default function ReservationsScreen({ navigation }) {
 const s = StyleSheet.create({
   ecran: { flex: 1 },
   contenu: { padding: ESPACE.l },
-  titre: { fontSize: 28, fontWeight: '900', marginBottom: 14 },
+  titre: { fontSize: 20, fontWeight: '800', marginBottom: 2 },
+  total: { fontSize: TEXTE.normal, marginBottom: 14 },
   liste: { gap: ESPACE.m },
 });

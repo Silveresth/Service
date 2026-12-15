@@ -13,7 +13,7 @@ function Vide({ icone, texte }) {
   const { theme } = useTheme();
   return (
     <View style={[commun.vide, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Ionicons name={icone} size={52} color={theme.textSub} />
+      <Ionicons name={icone} size={36} color={theme.textSub} />
       <Text style={[s.videTexte, { color: theme.textMuted }]}>{tr(texte)}</Text>
     </View>
   );
@@ -24,32 +24,19 @@ export default function ListeMissions({ reservations, chargement, actions }) {
   const [onglet, setOnglet] = useState('demandes');
   const { demandes, attentePaiement, enCours, historique } = reservations;
   const onglets = [
-    { id: 'demandes', label: tr('Nouvelles'), icone: 'mail-unread', nombre: demandes.length + attentePaiement.length },
-    { id: 'active', label: tr('En cours'), icone: 'construct', nombre: enCours.length },
-    { id: 'archive', label: tr('Finies'), icone: 'checkmark-done', nombre: historique.length },
+    { id: 'demandes', label: tr('Demandes ({0})', [demandes.length + attentePaiement.length]) },
+    { id: 'active', label: tr('En cours ({0})', [enCours.length]) },
+    { id: 'archive', label: tr('Historique ({0})', [historique.length]) },
   ];
 
   return (
     <>
-      <Text style={[commun.titreBloc, s.titre, { color: theme.textMain }]}>{tr('Mes missions')}</Text>
-      <View style={s.onglets}>
+      <View style={[s.onglets, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {onglets.map((o) => {
           const actif = onglet === o.id;
           return (
-            <TouchableOpacity
-              key={o.id}
-              style={[s.onglet, actif ? s.ongletActif : { borderColor: theme.border, backgroundColor: theme.card }]}
-              onPress={() => setOnglet(o.id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: actif }}
-            >
-              <Ionicons name={o.icone} size={26} color={actif ? '#ffffff' : theme.primary} />
-              <Text style={[s.ongletTexte, actif ? s.blanc : { color: theme.textMain }]}>{o.label}</Text>
-              {o.nombre > 0 && (
-                <View style={[s.nombre, actif ? s.nombreActif : o.id === 'demandes' ? s.nombreUrgent : { backgroundColor: theme.textSub }]}>
-                  <Text style={[s.nombreTexte, actif ? s.nombreTexteActif : s.blanc]}>{o.nombre}</Text>
-                </View>
-              )}
+            <TouchableOpacity key={o.id} style={[s.onglet, actif && s.ongletActif]} onPress={() => setOnglet(o.id)} accessibilityRole="tab" accessibilityState={{ selected: actif }}>
+              <Text style={[s.ongletTexte, actif ? s.blanc : { color: theme.textMuted }]}>{tr(o.label)}</Text>
             </TouchableOpacity>
           );
         })}
@@ -65,12 +52,12 @@ export default function ListeMissions({ reservations, chargement, actions }) {
             ) : (
               <>
                 {demandes.length > 0 && (
-                  <Text style={[commun.libelleSection, { color: ETAT.attention }]}>{tr('Nouvelles demandes : répondez vite')}</Text>
+                  <Text style={[commun.libelleSection, { color: ETAT.attention }]}>{tr('NOUVELLES DEMANDES (')}{demandes.length})</Text>
                 )}
                 {demandes.map((r) => <CarteDemande key={r.id} r={r} a={actions} />)}
                 {attentePaiement.length > 0 && (
                   <Text style={[commun.libelleSection, s.sectionSuivante, { color: ETAT.info }]}>
-                    {tr('Acceptées : en attente du client')}
+                    {tr('EN ATTENTE DE PAIEMENT CLIENT (')}{attentePaiement.length})
                   </Text>
                 )}
                 {attentePaiement.map((r) => <CarteAttentePaiement key={r.id} r={r} a={actions} />)}
@@ -90,18 +77,11 @@ export default function ListeMissions({ reservations, chargement, actions }) {
 
 const s = StyleSheet.create({
   blanc: { color: '#ffffff' },
-  titre: { marginBottom: 10 },
-  onglets: { flexDirection: 'row', gap: 8, marginBottom: ESPACE.m + 2 },
-  onglet: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 76, borderRadius: RAYON.carte, borderWidth: 2 },
-  ongletActif: { backgroundColor: '#047857', borderColor: '#047857' },
-  ongletTexte: { fontWeight: '800', fontSize: TEXTE.normal },
-  nombre: { position: 'absolute', top: 6, right: 6, minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
-  nombreActif: { backgroundColor: '#ffffff' },
-  // Rouge seulement pour les nouvelles demandes (à traiter) ; gris sinon
-  nombreUrgent: { backgroundColor: ETAT.danger },
-  nombreTexte: { fontSize: TEXTE.petit, fontWeight: '900' },
-  nombreTexteActif: { color: '#047857' },
-  liste: { gap: 12, marginBottom: 22 },
-  sectionSuivante: { marginTop: 6 },
-  videTexte: { fontSize: TEXTE.corps, marginTop: ESPACE.s, textAlign: 'center' },
+  onglets: { flexDirection: 'row', borderRadius: 14, borderWidth: 1, padding: 4, gap: 4, marginBottom: ESPACE.m + 2 },
+  onglet: { flex: 1, alignItems: 'center', paddingVertical: ESPACE.s + 2, borderRadius: RAYON.moyen },
+  ongletActif: { backgroundColor: ETAT.succes },
+  ongletTexte: { fontWeight: '800', fontSize: TEXTE.petit },
+  liste: { gap: ESPACE.s + 2 },
+  sectionSuivante: { marginTop: 4 },
+  videTexte: { fontSize: TEXTE.normal, marginTop: ESPACE.s },
 });

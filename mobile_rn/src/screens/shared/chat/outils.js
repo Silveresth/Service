@@ -24,8 +24,7 @@ export const paletteChat = (theme) => {
     citation: sombre ? 'rgba(0,0,0,0.24)' : 'rgba(0,0,0,0.05)',
     correspondant: '#7c5cff',
     lu: '#53bdeb',
-    // Vert foncé de WhatsApp : familier, et le texte blanc reste lisible dessus (« Appeler », « Envoyer »)
-    vert: '#008069',
+    vert: '#00a884',
   };
 };
 

@@ -15,34 +15,17 @@ import { tr } from '../../i18n';
 function BoutonQuantite({ icone, actif, libelle, onPress }) {
   const { theme } = useTheme();
   return (
-    <TouchableOpacity onPress={onPress} disabled={!actif} style={[s.rond, { backgroundColor: theme.surface, borderColor: theme.border }, !actif && s.inactif]} accessibilityLabel={libelle}>
-      <Ionicons name={icone} size={28} color={theme.textMain} />
+    <TouchableOpacity onPress={onPress} disabled={!actif} style={[s.rond, { backgroundColor: theme.surface }, !actif && s.inactif]} accessibilityLabel={libelle}>
+      <Ionicons name={icone} size={18} color={theme.textMain} />
     </TouchableOpacity>
   );
 }
 
-/** À zéro : un seul bouton « Ajouter » ; ensuite − quantité +. */
 function Quantite({ valeur, max, onChange }) {
   const { theme } = useTheme();
-  if (max === 0) {
-    return (
-      <View style={[s.epuise, { backgroundColor: theme.surface }]}>
-        <Ionicons name="close-circle" size={24} color={theme.textSub} />
-        <Text style={[s.epuiseTexte, { color: theme.textSub }]}>{tr('Épuisé')}</Text>
-      </View>
-    );
-  }
-  if (!valeur) {
-    return (
-      <TouchableOpacity onPress={() => onChange(1)} style={[s.ajouter, { backgroundColor: theme.primary }]} accessibilityRole="button">
-        <Ionicons name="add" size={26} color="#ffffff" />
-        <Text style={s.ajouterTexte}>{tr('Ajouter')}</Text>
-      </TouchableOpacity>
-    );
-  }
   return (
     <View style={s.quantite}>
-      <BoutonQuantite icone="remove" actif libelle={tr('Retirer')} onPress={() => onChange(valeur - 1)} />
+      <BoutonQuantite icone="remove" actif={valeur > 0} libelle={tr('Retirer')} onPress={() => onChange(valeur - 1)} />
       <Text style={[s.nombre, { color: theme.textMain }]}>{valeur}</Text>
       <BoutonQuantite icone="add" actif={max == null || valeur < max} libelle={tr('Ajouter')} onPress={() => onChange(valeur + 1)} />
     </View>
@@ -130,20 +113,18 @@ export default function BoutiqueScreen({ navigation, route }) {
         <Vide icone="cube-outline" texte={tr('Cette boutique n’a pas encore publié de prix.')} />
       ) : (
         produits.map((p) => (
-          <Carte key={p.id}>
-            <View style={s.produit}>
-              {p.photo_url ? <Image source={{ uri: p.photo_url }} style={s.photoProduit} /> : null}
-              <View style={s.infos}>
-                <Text style={[s.nom, { color: theme.textMain }]}>{tr(p.nom)}</Text>
-                <Text style={[s.prix, { color: theme.primary }]}>
-                  {fcfa(p.prix)} <Text style={[s.unite, { color: theme.textSub }]}>/ {tr(p.unite_label)}</Text>
+          <Carte key={p.id} style={s.produit}>
+            {p.photo_url ? <Image source={{ uri: p.photo_url }} style={s.photoProduit} /> : null}
+            <View style={s.infos}>
+              <Text style={[s.nom, { color: theme.textMain }]}>{tr(p.nom)}</Text>
+              <Text style={[s.prix, { color: theme.primary }]}>
+                {fcfa(p.prix)} <Text style={[s.unite, { color: theme.textSub }]}>/ {tr(p.unite_label)}</Text>
+              </Text>
+              {p.stock != null && (
+                <Text style={[s.mini, { color: theme.textSub }]}>
+                  {p.stock} {tr('en stock')}
                 </Text>
-                {!!p.stock && (
-                  <Text style={[s.mini, { color: theme.textSub }]}>
-                    {p.stock} {tr('en stock')}
-                  </Text>
-                )}
-              </View>
+              )}
             </View>
             <Quantite valeur={panier[p.id] || 0} max={p.stock} onChange={(q) => setPanier((x) => ({ ...x, [p.id]: Math.max(0, q) }))} />
           </Carte>
@@ -156,23 +137,19 @@ export default function BoutiqueScreen({ navigation, route }) {
 
 const s = StyleSheet.create({
   normal: { fontSize: TEXTE.normal },
-  mini: { fontSize: TEXTE.normal },
-  rond: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  mini: { fontSize: TEXTE.petit },
+  rond: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   inactif: { opacity: 0.4 },
-  quantite: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESPACE.l },
-  nombre: { fontWeight: '900', fontSize: 24, minWidth: 40, textAlign: 'center' },
-  ajouter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: RAYON.champ },
-  epuise: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: RAYON.champ },
-  epuiseTexte: { fontWeight: '800', fontSize: TEXTE.corps },
-  ajouterTexte: { color: '#ffffff', fontWeight: '800', fontSize: TEXTE.corps },
+  quantite: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.s + 2 },
+  nombre: { fontWeight: '900', minWidth: ESPACE.xl, textAlign: 'center' },
   photo: { width: '100%', height: 140, borderRadius: RAYON.champ },
   nomBoutique: { fontWeight: '900', fontSize: TEXTE.titre },
   boutons: { flexDirection: 'row', gap: ESPACE.s },
-  boutonMoitie: { flex: 1 },
+  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
   produit: { flexDirection: 'row', gap: ESPACE.m, alignItems: 'center' },
-  photoProduit: { width: 72, height: 72, borderRadius: RAYON.moyen },
-  infos: { flex: 1, gap: 4 },
-  nom: { fontWeight: '800', fontSize: TEXTE.corps },
-  prix: { fontWeight: '900', fontSize: 20 },
-  unite: { fontSize: TEXTE.normal, fontWeight: '600' },
+  photoProduit: { width: 56, height: 56, borderRadius: RAYON.moyen },
+  infos: { flex: 1, gap: 2 },
+  nom: { fontWeight: '800' },
+  prix: { fontWeight: '900' },
+  unite: { fontSize: TEXTE.secondaire, fontWeight: '600' },
 });

@@ -8,18 +8,22 @@ export const cleCache = (user) => `${PREFIXE_CACHE_RESERVATIONS}_${user?.id || '
 // Mêmes statuts que le serveur (APPEL_STATUTS_AUTORISES)
 export const APPEL_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'en_litige'];
 
-// Trois filtres seulement (au lieu d'un par statut) : plus facile à comprendre
-export const TABS = [
-  { id: 'TOUT', label: 'Toutes', icone: 'list' },
-  { id: 'en_cours', label: 'En cours', icone: 'time', statuts: ['en_attente', 'en_attente_paiement', 'confirmee', 'en_cours', 'en_litige'] },
-  { id: 'finies', label: 'Finies', icone: 'checkmark-done', statuts: ['terminee', 'annulee', 'refusee'] },
+// Étapes du guide de la page (clés de traduction)
+export const ETAPES_RESERVATIONS = [
+  { cible: 'resa.filtres', titre: 'guide.resa_filtres.titre', texte: 'guide.resa_filtres.texte' },
+  { cible: 'resa.liste', titre: 'guide.resa_liste.titre', texte: 'guide.resa_liste.texte' },
 ];
 
-/** La réservation entre-t-elle dans le filtre choisi ? */
-export const dansFiltre = (filtre, reservation) => {
-  const tab = TABS.find((t) => t.id === filtre);
-  return !tab?.statuts || tab.statuts.includes(reservation.statut);
-};
+export const TABS = [
+  { id: 'TOUT', label: 'Toutes' },
+  { id: 'en_attente', label: 'En attente' },
+  { id: 'en_attente_paiement', label: 'À payer' },
+  { id: 'confirmee', label: 'Confirmées' },
+  { id: 'en_cours', label: 'En cours' },
+  { id: 'terminee', label: 'Terminées' },
+  { id: 'annulee', label: 'Annulées' },
+  { id: 'en_litige', label: 'Litiges' },
+];
 
 export const LITIGE_MOTIFS = [
   'Travail non conforme',

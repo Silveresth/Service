@@ -9,10 +9,10 @@ export default {
   // Onglets
   'onglet.accueil': 'Accueil',
   'onglet.explorer': 'Explorer',
-  'onglet.reservations': 'Demandes',
+  'onglet.reservations': 'Réservations',
   'onglet.messages': 'Messages',
-  'onglet.profil': 'Moi',
-  'onglet.dashboard': 'Accueil',
+  'onglet.profil': 'Profil',
+  'onglet.dashboard': 'Tableau de bord',
   'onglet.services': 'Services',
 
   // Boutons communs
@@ -37,11 +37,9 @@ export default {
 
   // Guide de découverte
   'guide.etape': 'Étape {n} sur {total}',
-  'guide.revoir': 'Revoir le guide',
+  'guide.revoir': 'Revoir le guide de découverte',
   'guide.notifications.titre': 'Notifications',
   'guide.notifications.texte': 'Le nombre sur la cloche indique vos notifications non lues.',
-  'guide.metiers.titre': 'Les métiers',
-  'guide.metiers.texte': "Touchez l'image du métier qu'il vous faut : vous voyez les artisans et vous choisissez.",
   'guide.proximite.titre': 'Artisans à proximité',
   'guide.proximite.texte': 'Les artisans les plus proches de vous, avec la distance réelle. Le bouton vert lance le GPS.',
   'guide.trouver.titre': "J'ai besoin d'un artisan",
@@ -81,22 +79,17 @@ export default {
   'accueil.trouver': 'Trouver un artisan',
   'accueil.besoin': "J'ai besoin d'un artisan",
   'accueil.besoin.sous': 'Choisissez le métier, on prévient les artisans proches',
-  'accueil.question': 'De quoi avez-vous besoin ?',
-  'accueil.question.aide': "Touchez l'image du métier qu'il vous faut. Si vous ne savez pas, touchez le grand bouton vert.",
-  'accueil.tous_metiers': 'Tous les métiers',
-  'accueil.voir_artisans': 'Voir tous les artisans',
-  'accueil.autres_services': 'Autres services',
   'accueil.hors_ligne': 'Pas de réseau : données enregistrées',
   'accueil.par_sms': 'Demander par SMS',
   'commun.ecouter': 'Écouter',
   'commun.arreter': 'Arrêter',
 
   // Modules
-  'module.devis': 'Prix sur photo',
+  'module.devis': 'Devis en photos',
   'module.devis.sous': 'Plusieurs prix, vous choisissez',
   'module.materiaux': 'Matériaux',
   'module.materiaux.sous': 'Prix des quincailleries',
-  'module.courses': 'Faire livrer',
+  'module.courses': 'Courses',
   'module.courses.sous': 'Un zémidjan récupère pour vous',
   'module.ateliers': 'Carte des ateliers',
   'module.ateliers.sous': 'Les ateliers autour de vous',

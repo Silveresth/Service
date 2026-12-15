@@ -1,5 +1,5 @@
 /* Données et actions de l'assistant de réservation (sans affichage) : service,
-   les trois questions (problème, lieu, moment), la vérification et l'envoi. */
+   champs des cinq étapes, validation étape par étape et envoi de la demande. */
 import { useEffect, useState } from 'react';
 import api from '../../../api/axios';
 import { useAuth } from '../../../context/AuthContext';
@@ -10,12 +10,7 @@ import useMedias from './useMedias';
 import { CENTRE_LOME, NB_ETAPES, getProblemsForCategory } from './constantes';
 import { unSeul } from '../../../utils/unSeul';
 
-// Date locale AAAA-MM-JJ, décalée de « jours » jours
-const jourDans = (jours) => {
-  const d = new Date();
-  d.setDate(d.getDate() + jours);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const aujourdhui = () => new Date().toISOString().split('T')[0];
 
 export default function useAssistantReservation({ navigation, serviceId, serviceInitial }) {
   const { user } = useAuth();
@@ -26,26 +21,16 @@ export default function useAssistantReservation({ navigation, serviceId, service
   const [service, setService] = useState(serviceInitial || null);
   const [chargementService, setChargementService] = useState(!serviceInitial && !!serviceId);
 
-  // Étape 3 — moment : « maintenant » (demande urgente) ou un jour + un moment de la journée
-  // ('planifiee' = valeur attendue par le serveur)
-  const [quand, setQuand] = useState('maintenant'); // 'maintenant' | 'aujourdhui' | 'demain' | 'autre'
-  const [date, setDate] = useState(() => jourDans(0));
-  const [heure, setHeure] = useState('');
-  const typeDemande = quand === 'maintenant' ? 'urgente' : 'planifiee';
+  // Étape 1 — planification ('planifiee' = valeur attendue par le serveur)
+  const [typeDemande, setTypeDemande] = useState('urgente'); // 'urgente' | 'planifiee'
+  const [date, setDate] = useState(aujourdhui);
+  const [heure, setHeure] = useState('09:00');
 
-  const choisirQuand = (valeur) => {
-    setQuand(valeur);
-    setErreur('');
-    if (valeur === 'aujourdhui') setDate(jourDans(0));
-    if (valeur === 'demain') setDate(jourDans(1));
-    if (valeur === 'autre') setDate(jourDans(2));
-  };
-
-  // Étape 1 — problème
+  // Étape 2 — problème
   const [problemes, setProblemes] = useState([]);
   const [description, setDescription] = useState('');
 
-  // Étape 2 — lieu
+  // Étape 3 — lieu
   const [lieu, setLieu] = useState('');
   const [precisions, setPrecisions] = useState('');
   const [seDeplacer, setSeDeplacer] = useState(false);
@@ -53,8 +38,8 @@ export default function useAssistantReservation({ navigation, serviceId, service
   const [coords, setCoords] = useState(CENTRE_LOME);
   const [coordsChoisies, setCoordsChoisies] = useState(false); // vraie position choisie par le client ?
 
-  // Étape 4 — vérification et paiement (espèces par défaut)
-  const [moyenPaiement, setMoyenPaiement] = useState('Cash'); // 'Cash' | 'TMoney' | 'Flooz'
+  // Étape 5 — paiement
+  const [moyenPaiement, setMoyenPaiement] = useState('TMoney'); // 'TMoney' | 'Flooz' | 'Cash'
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
 
@@ -68,10 +53,7 @@ export default function useAssistantReservation({ navigation, serviceId, service
   }, [service, serviceId]);
 
   const optionsProblemes = getProblemsForCategory(service?.categorie?.nom || service?.nom || service?.titre);
-  const basculerProbleme = (p) => {
-    setErreur('');
-    setProblemes((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
-  };
+  const basculerProbleme = (p) => setProblemes((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
 
   // Adresse lisible à partir des coordonnées (OpenStreetMap)
   const choisirSurCarte = async ({ lat, lng }) => {
@@ -98,17 +80,13 @@ export default function useAssistantReservation({ navigation, serviceId, service
 
   /** Message d'erreur de l'étape en cours, ou '' si elle est complète. */
   const erreurEtape = () => {
-    if (etape === 1) {
-      if (medias.enregistre) return tr('Touchez d’abord le bouton rouge pour arrêter l’enregistrement.');
-      // Une case, une photo, une vidéo, la voix ou un texte : chacun suffit
-      const decrit = problemes.length || description.trim() || medias.photos.length || medias.video || medias.voix;
-      if (!decrit) return tr('Touchez un problème, prenez une photo ou parlez.');
+    if (etape === 1 && typeDemande === 'planifiee') {
+      if (!date || !heure) return tr('Spécifiez la date et l\'heure.');
+      if (Number.isNaN(new Date(`${date}T${heure}:00`).getTime())) return tr('Date ou heure invalide (format AAAA-MM-JJ et HH:MM).');
     }
-    if (etape === 2 && !seDeplacer && !lieu.trim()) return tr('Touchez « Chez moi » ou écrivez votre quartier.');
-    if (etape === 3 && typeDemande === 'planifiee') {
-      if (!heure) return tr('Touchez un moment de la journée.');
-      if (new Date(`${date}T${heure}:00`).getTime() < Date.now()) return tr('Ce moment est déjà passé. Choisissez-en un autre.');
-    }
+    if (etape === 2 && !description.trim() && problemes.length === 0) return tr('Veuillez sélectionner ou décrire le problème rencontré.');
+    if (etape === 3 && !seDeplacer && !lieu.trim()) return tr('Veuillez indiquer l\'adresse d\'intervention.');
+    if (etape === 4 && medias.enregistre) return tr('Arrêtez d\'abord l\'enregistrement vocal.');
     return '';
   };
 
@@ -133,9 +111,7 @@ export default function useAssistantReservation({ navigation, serviceId, service
       const lieuFinal = seDeplacer ? 'Déplacement chez le prestataire' : lieu;
       formData.append('lieu', precisions.trim() ? `${lieuFinal} (${precisions.trim()})` : lieuFinal);
       formData.append('client_se_deplace', seDeplacer ? 'true' : 'false');
-      const notes = `${problemes.join(', ')}${description.trim() ? `\n${description.trim()}` : ''}`.trim();
-      // Demande décrite seulement en photo ou à la voix : l'artisan le sait
-      formData.append('notes', notes || tr('Voir les photos ou la note vocale.'));
+      formData.append('notes', `${problemes.join(', ')}${description.trim() ? `\n${description.trim()}` : ''}`);
       // Coordonnées envoyées uniquement si le client a réellement indiqué sa position
       if (!seDeplacer && coordsChoisies) {
         formData.append('latitude', String(coords.lat.toFixed(6)));
@@ -146,7 +122,7 @@ export default function useAssistantReservation({ navigation, serviceId, service
 
       await api.post('/reservations/reserver/', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
       await showAlert(
-        tr('L’artisan a reçu votre demande. Vous serez prévenu dès qu’il répond. Suivez-la dans « Demandes ».'),
+        tr('Votre demande a été enregistrée. Le prestataire va la consulter et vous confirmer dans les plus brefs délais.'),
         tr('Demande envoyée !')
       );
       navigation.navigate('Reservations');
@@ -171,16 +147,10 @@ export default function useAssistantReservation({ navigation, serviceId, service
     else envoyer();
   };
 
-  const precedent = () => {
-    setErreur('');
-    if (etape > 1) setEtape(etape - 1);
-    else navigation.goBack();
-  };
-
   return {
-    etape, precedent, suivant, allerA: setEtape, envoi, erreur,
+    etape, precedent: () => setEtape(etape - 1), suivant, envoi, erreur,
     service, chargementService,
-    quand, choisirQuand, typeDemande, date, setDate, heure, setHeure: (h) => { setErreur(''); setHeure(h); },
+    typeDemande, setTypeDemande, date, setDate, heure, setHeure,
     optionsProblemes, problemes, basculerProbleme, description, setDescription,
     lieu, setLieu, precisions, setPrecisions, seDeplacer, setSeDeplacer,
     coords, choisirSurCarte, utiliserMaPosition, gpsEnCours,

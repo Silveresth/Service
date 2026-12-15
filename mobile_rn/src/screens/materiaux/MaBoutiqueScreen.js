@@ -1,9 +1,8 @@
 /* Ma boutique : la créer, publier ses produits et mettre à jour ses prix. */
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Switch, ScrollView, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Ligne, fcfa, erreurApi } from '../../components/ui';
 import CartePortefeuille from '../../components/CartePortefeuille';
@@ -34,19 +33,13 @@ async function choisirPhoto() {
   return res.canceled ? null : res.assets[0].uri;
 }
 
-/** Grande case à cocher : toute la ligne se touche (plus facile qu'un petit interrupteur). */
 function LigneInterrupteur({ libelle, valeur, onChange }) {
   const { theme } = useTheme();
   return (
-    <TouchableOpacity
-      onPress={() => onChange(!valeur)}
-      style={[s.caseLigne, { borderColor: valeur ? theme.primary : theme.border, backgroundColor: valeur ? theme.primaryGlow : theme.card }]}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!valeur }}
-    >
-      <Ionicons name={valeur ? 'checkbox' : 'square-outline'} size={34} color={valeur ? theme.primary : theme.textSub} />
+    <View style={s.ligneEntre}>
       <Text style={[s.interrupteur, { color: theme.textMain }]}>{tr(libelle)}</Text>
-    </TouchableOpacity>
+      <Switch value={valeur} onValueChange={onChange} trackColor={{ true: theme.primary }} />
+    </View>
   );
 }
 
@@ -93,15 +86,15 @@ function FormulaireBoutique({ boutique, onEnregistre }) {
 
   return (
     <View style={s.pile}>
-      <Bouton titre={champs.latitude ? tr('Position enregistrée (mettre à jour)') : tr('Je suis dans ma boutique : prendre ma position')} icone={champs.latitude ? 'checkmark-circle' : 'locate'} variante={champs.latitude ? 'clair' : 'plein'} onPress={localiser} />
       <Champ label={tr('Nom de la boutique')} value={champs.nom} onChangeText={maj('nom')} placeholder={tr('Boutique de Bè')} />
       <Champ label={tr('Téléphone de la boutique')} value={champs.telephone} onChangeText={maj('telephone')} keyboardType="phone-pad" />
       <Champ label={tr('Adresse')} value={champs.adresse} onChangeText={maj('adresse')} placeholder={tr('Rue, quartier, repère')} />
       <Champ label={tr('Ville')} value={champs.ville} onChangeText={maj('ville')} />
       <Champ label={tr('Description (facultatif)')} value={champs.description} onChangeText={maj('description')} multiline />
+      <Bouton titre={champs.latitude ? tr('Position enregistrée (mettre à jour)') : tr('Utiliser ma position actuelle (depuis la boutique)')} icone="locate" variante="clair" onPress={localiser} />
       <LigneInterrupteur libelle={tr('Je peux faire livrer par un zémidjan')} valeur={champs.livraison_possible} onChange={maj('livraison_possible')} />
       <Bouton titre={photo ? tr('Photo choisie') : tr('Photo de la boutique (facultatif)')} icone="image" variante="clair" onPress={async () => setPhoto((await choisirPhoto()) || photo)} />
-      <Bouton titre={boutique ? tr('Enregistrer') : tr('Créer ma boutique')} icone="checkmark-circle" onPress={enregistrer} chargement={envoi} />
+      <Bouton titre={boutique ? tr('Enregistrer') : tr('Créer ma boutique')} onPress={enregistrer} chargement={envoi} />
     </View>
   );
 }
@@ -193,14 +186,14 @@ function FenetreProduit({ produit, onFermer, onEnregistre }) {
             <Champ label={tr('Prix (FCFA)')} value={champs.prix} onChangeText={maj('prix')} keyboardType="number-pad" />
           </View>
           <View style={s.flex}>
-            <Champ label={tr('Stock (facultatif)')} value={champs.stock} onChangeText={maj('stock')} keyboardType="number-pad" />
+            <Champ label={tr('Stock (vide = non suivi)')} value={champs.stock} onChangeText={maj('stock')} keyboardType="number-pad" />
           </View>
         </View>
         <Puces options={UNITES} valeur={champs.unite} onChange={maj('unite')} />
         <LigneInterrupteur libelle={tr('Disponible à la vente')} valeur={champs.est_disponible} onChange={maj('est_disponible')} />
         <Bouton titre={photo ? tr('Photo choisie') : tr('Photo (facultatif)')} icone="image" variante="clair" onPress={async () => setPhoto((await choisirPhoto()) || photo)} />
-        <Bouton titre={tr('Enregistrer')} icone="checkmark-circle" onPress={enregistrer} chargement={envoi} />
-        {produit && <Bouton titre={tr('Supprimer ce produit')} icone="trash" variante="danger" onPress={supprimer} />}
+        <Bouton titre={tr('Enregistrer')} onPress={enregistrer} chargement={envoi} />
+        {produit && <Bouton titre={tr('Supprimer ce produit')} variante="danger" onPress={supprimer} />}
       </ScrollView>
     </Fenetre>
   );
@@ -218,11 +211,8 @@ function CarteProduit({ produit: p, onPress }) {
           {p.est_disponible ? '' : tr('· indisponible')}
         </Text>
       </View>
-      <View style={s.prixBloc}>
-        <Text style={[s.prix, { color: theme.primary }]}>{fcfa(p.prix)}</Text>
-        <Text style={[s.petit, { color: theme.textSub }]}>/ {tr(p.unite_label)}</Text>
-      </View>
-      <Ionicons name="create-outline" size={26} color={theme.textSub} />
+      <Text style={[s.prix, { color: theme.primary }]}>{fcfa(p.prix)}</Text>
+      <Text style={[s.petit, { color: theme.textSub }]}>/ {tr(p.unite_label)}</Text>
     </Carte>
   );
 }
@@ -287,7 +277,7 @@ export default function MaBoutiqueScreen({ navigation }) {
         {boutique.statut !== 'active' && <Ligne icone="alert-circle-outline">{tr('Boutique suspendue : contactez le support.')}</Ligne>}
         <View style={s.rangee8}>
           <Bouton titre={tr('Modifier')} icone="create-outline" variante="clair" style={s.boutonMoitie} onPress={() => setEdition(true)} />
-          <Bouton titre={tr('Commandes')} icone="receipt-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('Commandes', { role: 'boutique' })} />
+          <Bouton titre={tr('Commandes')} icone="receipt-outline" variante="clair" style={s.boutonMoitie} onPress={() => navigation.navigate('Commandes')} />
         </View>
       </Carte>
       <CartePortefeuille navigation={navigation} texte={tr('Une petite commission sur les produits vendus est prise ici à chaque remise.')} />
@@ -320,19 +310,18 @@ const s = StyleSheet.create({
   pile: { gap: ESPACE.m },
   pile8: { gap: ESPACE.s },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACE.s },
-  suggestion: { fontSize: TEXTE.secondaire, fontWeight: '700', borderWidth: 1, borderRadius: RAYON.grand, paddingHorizontal: ESPACE.m, paddingVertical: 10, overflow: 'hidden' },
+  suggestion: { fontSize: TEXTE.secondaire, fontWeight: '700', borderWidth: 1, borderRadius: RAYON.grand, paddingHorizontal: ESPACE.m, paddingVertical: 6, overflow: 'hidden' },
   rangee: { flexDirection: 'row', gap: ESPACE.s + 2 },
   rangee8: { flexDirection: 'row', gap: ESPACE.s },
-  caseLigne: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderWidth: 2, borderRadius: RAYON.carte, paddingHorizontal: 14 },
-  interrupteur: { fontWeight: '700', flex: 1, fontSize: TEXTE.corps },
+  ligneEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  interrupteur: { fontWeight: '700', flex: 1 },
   normal: { fontSize: TEXTE.normal },
-  petit: { fontSize: TEXTE.normal },
+  petit: { fontSize: TEXTE.secondaire },
   photo: { width: '100%', height: 120, borderRadius: RAYON.champ },
   nomBoutique: { fontWeight: '900', fontSize: TEXTE.titre },
-  boutonMoitie: { flex: 1 },
+  boutonMoitie: { flex: 1, paddingVertical: ESPACE.s + 2 },
   produit: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.m },
   indisponible: { opacity: 0.55 },
-  produitNom: { fontWeight: '800', fontSize: TEXTE.corps },
-  prixBloc: { alignItems: 'flex-end' },
-  prix: { fontWeight: '900', fontSize: 19 },
+  produitNom: { fontWeight: '800' },
+  prix: { fontWeight: '900' },
 });

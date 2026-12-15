@@ -60,7 +60,7 @@ export default function SecteursScreen({ navigation }) {
         {/* Banner */}
         <View style={[styles.bannerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.bannerIconBox}>
-            <Ionicons name="grid" size={26} color="#0284c7" />
+            <Ionicons name="grid" size={26} color="#38bdf8" />
           </View>
           <View style={styles.flex}>
             <Text style={[styles.bannerTitle, { color: theme.textMain }]}>

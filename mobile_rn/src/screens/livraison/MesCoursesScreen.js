@@ -7,7 +7,6 @@ import { STATUTS_COURSE } from '../materiaux/constantes';
 import { CodeRemise, TYPES_CODE } from '../../components/CodeRemise';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
-import { TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 import useTempsReel, { notificationDe } from '../../hooks/useTempsReel';
@@ -48,7 +47,7 @@ export default function MesCoursesScreen({ navigation }) {
 
   return (
     <Ecran navigation={navigation} titre={tr('Mes courses')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
-      <Bouton titre={tr('Faire livrer un objet')} icone="bicycle" onPress={() => navigation.navigate('NouvelleCourse')} />
+      <Bouton titre={tr('Nouvelle course')} icone="bicycle" variante="clair" onPress={() => navigation.navigate('NouvelleCourse')} />
       {courses === null ? (
         <Chargement />
       ) : !courses.length ? (
@@ -65,22 +64,22 @@ export default function MesCoursesScreen({ navigation }) {
                 </View>
                 <Statut texte={tr(texte)} couleur={couleur} />
               </View>
-              <Ligne icone="arrow-up-circle-outline">{tr('Prendre : {0}', [c.adresse_depart])}</Ligne>
-              <Ligne icone="arrow-down-circle-outline">{tr('Livrer : {0}', [c.adresse_arrivee])}</Ligne>
+              <Ligne icone="storefront-outline">{c.adresse_depart}</Ligne>
+              <Ligne icone="home-outline">{c.adresse_arrivee}</Ligne>
               <Ligne icone="cash-outline">{fcfa(c.a_payer ?? c.prix)} · {c.distance_km} {tr('km')}</Ligne>
-              {c.remise_fidelite ? <Ligne icone="gift-outline">{tr('Bon de livraison fidélité : −{0}', [fcfa(c.remise_fidelite)])}</Ligne> : null}
+          {c.remise_fidelite ? <Ligne icone="gift-outline">{tr('Bon de livraison fidélité : −{0}', [fcfa(c.remise_fidelite)])}</Ligne> : null}
               {c.livreur && (
                 <>
                   <Ligne icone="bicycle">{tr(c.livreur.nom)} · {c.livreur.vehicule} {c.livreur.immatriculation}</Ligne>
                   {c.livreur.telephone ? (
-                    <Bouton titre={tr('Appeler le livreur')} icone="call" variante="clair" onPress={() => Linking.openURL(`tel:${c.livreur.telephone}`)} />
+                    <Bouton titre={tr('Appeler le livreur')} icone="call" variante="clair" style={s.boutonCompact} onPress={() => Linking.openURL(`tel:${c.livreur.telephone}`)} />
                   ) : null}
                 </>
               )}
               {c.code_livraison && ['acceptee', 'recuperee'].includes(c.statut) && (
                 <CodeRemise libelle={tr('Code à donner au livreur à l’arrivée')} code={c.code_livraison} type={TYPES_CODE.LIVRAISON} reference={c.reference} />
               )}
-              {c.statut === 'en_attente' && <Bouton titre={tr('Annuler')} icone="close-circle" variante="danger" onPress={() => annuler(c)} />}
+              {c.statut === 'en_attente' && <Bouton titre={tr('Annuler')} variante="danger" style={s.boutonCompact} onPress={() => annuler(c)} />}
             </Carte>
           );
         })
@@ -91,8 +90,8 @@ export default function MesCoursesScreen({ navigation }) {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  // Titre puis état en dessous : un long nom n'est jamais coupé
-  ligneEntre: { gap: 8, alignItems: 'flex-start' },
-  titre: { fontWeight: '800', fontSize: TEXTE.corps },
-  mini: { fontSize: TEXTE.petit },
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  titre: { fontWeight: '800' },
+  mini: { fontSize: 11 },
+  boutonCompact: { paddingVertical: 10 },
 });

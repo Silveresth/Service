@@ -1,17 +1,19 @@
 /* Course : un zémidjan inscrit récupère une pièce ou un matériel et l'apporte. */
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import InteractiveMap from '../../components/InteractiveMap';
 import ChoixLieu from '../../components/ChoixLieu';
 import DetailPrixCourse, { useEstimationCourse } from '../../components/DetailPrixCourse';
-import { Ecran, Carte, Titre, Bouton, Champ, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { Ecran, Carte, Bouton, Champ, fcfa, erreurApi } from '../../components/ui';
 import { getCurrentPosition } from '../../utils/geo';
+import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 
 export default function NouvelleCourseScreen({ navigation }) {
+  const { theme } = useTheme();
   const { user } = useAuth();
   const { showToast } = useNotification();
   const [description, setDescription] = useState('');
@@ -67,15 +69,14 @@ export default function NouvelleCourseScreen({ navigation }) {
   return (
     <Ecran
       navigation={navigation}
-      titre={tr('Faire livrer')}
-      bas={<Bouton titre={estimation ? tr('Appeler un livreur · {0}', [fcfa(estimation.prix)]) : tr('Appeler un livreur')} icone="bicycle" onPress={envoyer} chargement={envoi} desactive={estimation && !estimation.possible} />}
+      titre={tr('Course par zémidjan')}
+      bas={<Bouton titre={estimation ? tr('Demander un livreur · {0}', [fcfa(estimation.prix)]) : tr('Demander un livreur')} icone="bicycle" onPress={envoyer} chargement={envoi} desactive={estimation && !estimation.possible} />}
     >
-      <Titre>{tr('1. Quel objet ?')}</Titre>
-      <Champ value={description} onChangeText={setDescription} placeholder={tr('Ex. : robinet commandé chez Quinca Bè, au nom de Kossi')} multiline />
+      <Champ label={tr('Que faut-il récupérer ?')} value={description} onChangeText={setDescription} placeholder={tr('Ex. : robinet commandé chez Quinca Bè, au nom de Kossi')} multiline />
 
       <Carte>
         <ChoixLieu
-          label={tr('2. On le prend où ?')}
+          label={tr('Où récupérer ?')}
           valeur={points.depart}
           onChange={majPoint('depart')}
           proche={centre}
@@ -83,7 +84,7 @@ export default function NouvelleCourseScreen({ navigation }) {
         />
       </Carte>
       <Carte>
-        <ChoixLieu label={tr('3. On l’apporte où ?')} valeur={points.arrivee} onChange={majPoint('arrivee')} proche={centre} />
+        <ChoixLieu label={tr('Où livrer ?')} valeur={points.arrivee} onChange={majPoint('arrivee')} proche={centre} />
       </Carte>
 
       {/* Aperçu du trajet (lecture seule) */}
@@ -96,8 +97,7 @@ export default function NouvelleCourseScreen({ navigation }) {
       {estimation && (
         <Carte>
           <DetailPrixCourse estimation={estimation} />
-          <Ligne icone="cash-outline">{tr('Vous payez le livreur à l’arrivée.')}</Ligne>
-          <Ligne icone="key-outline">{tr('Donnez-lui le code affiché dans « Mes courses ».')}</Ligne>
+          <Text style={[s.petit, { color: theme.textSub }]}>{tr('Payé au livreur à la livraison. Donnez-lui le code affiché dans « Mes courses » à l’arrivée.')}</Text>
         </Carte>
       )}
     </Ecran>
@@ -105,5 +105,6 @@ export default function NouvelleCourseScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
-  carte: { height: 200, borderRadius: 16, overflow: 'hidden' },
+  carte: { height: 180, borderRadius: 14, overflow: 'hidden' },
+  petit: { fontSize: 12 },
 });

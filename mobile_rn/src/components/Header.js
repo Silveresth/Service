@@ -6,12 +6,14 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { tr } from '../i18n';
 import BoutonLecturePage from './BoutonLecturePage';
+import BoutonTheme from './BoutonTheme';
 
 export default function Header({
   title,
   showBack = false,
   onBack,
   rightAction,
+  onRefresh,
   navigation,
   refCloche,
 }) {
@@ -50,10 +52,8 @@ export default function Header({
             style={[styles.iconButton, { backgroundColor: theme.card, borderColor: theme.border }]}
             onPress={handleBack}
             activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={tr('Retour')}
           >
-            <Ionicons name="arrow-back" size={28} color={theme.textMain} />
+            <Ionicons name="arrow-back" size={20} color={theme.textMain} />
           </TouchableOpacity>
         ) : (
           <View style={styles.brandContainer}>
@@ -82,12 +82,24 @@ export default function Header({
 
       {/* Right side */}
       <View style={styles.rightContainer}>
-        {/* Lire la page à voix haute (toutes les pages), avec le mot « Écouter » */}
-        <BoutonLecturePage style={styles.lecture} avecTexte={!showBack} />
+        {/* Lire la page à voix haute (toutes les pages) */}
+        <BoutonLecturePage style={styles.lecture} />
+        <BoutonTheme style={styles.lecture} />
         {rightAction ? (
           rightAction
         ) : (
           <View style={styles.rightButtons}>
+            {/* Refresh button */}
+            {onRefresh && (
+              <TouchableOpacity
+                style={[styles.iconButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+                onPress={onRefresh}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="refresh" size={18} color={theme.textMain} />
+              </TouchableOpacity>
+            )}
+
             {/* Notification button */}
             <TouchableOpacity
               ref={refCloche}
@@ -97,7 +109,7 @@ export default function Header({
               activeOpacity={0.7}
               accessibilityLabel={unreadCount > 0 ? tr('{0} notification(s) non lue(s)', [unreadCount]) : tr('Notifications')}
             >
-              <Ionicons name="notifications-outline" size={26} color={theme.textMain} />
+              <Ionicons name="notifications-outline" size={19} color={theme.textMain} />
               {unreadCount > 0 && (
                 <View style={[styles.badgeCount, { borderColor: theme.headerBg }]}>
                   <Text style={styles.badgeCountText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
@@ -132,19 +144,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   brandBadge: {
-    backgroundColor: '#047857',
+    backgroundColor: '#10b981',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
   brandBadgeText: {
     color: '#ffffff',
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
   brandText: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: '800',
   },
   centerContainer: {
@@ -153,8 +165,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   titleText: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
   },
   rightContainer: {
     flexDirection: 'row',
@@ -166,9 +178,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -178,10 +190,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -6,
     right: -6,
-    minWidth: 24,
-    height: 24,
-    paddingHorizontal: 5,
-    borderRadius: 12,
+    minWidth: 19,
+    height: 19,
+    paddingHorizontal: 4,
+    borderRadius: 10,
     backgroundColor: '#ef4444',
     borderWidth: 2,
     alignItems: 'center',
@@ -189,7 +201,7 @@ const styles = StyleSheet.create({
   },
   badgeCountText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 10,
     fontWeight: '800',
   },
 });

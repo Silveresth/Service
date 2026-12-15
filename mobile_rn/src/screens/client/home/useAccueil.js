@@ -104,8 +104,8 @@ export default function useAccueil() {
       .slice(0, 3);
   }, [services, ateliers, position]);
 
-  // Métiers (catégories sans doublon de nom), les plus proposés en premier
-  const metiers = useMemo(() => {
+  // Catégories sans doublon (même nom), rangées par colonnes de deux
+  const colonnesCategories = useMemo(() => {
     const vus = new Set();
     const uniques = categories.filter((c) => {
       const cle = (c.nom || '').trim().toLowerCase();
@@ -113,13 +113,10 @@ export default function useAccueil() {
       vus.add(cle);
       return true;
     });
-    const nbServices = new Map();
-    services.forEach((sv) => {
-      const id = sv.categorie?.id ?? sv.categorie;
-      if (id != null) nbServices.set(id, (nbServices.get(id) || 0) + 1);
-    });
-    return uniques.sort((x, y) => (nbServices.get(y.id) || 0) - (nbServices.get(x.id) || 0));
-  }, [categories, services]);
+    const colonnes = [];
+    for (let i = 0; i < uniques.length; i += 2) colonnes.push(uniques.slice(i, i + 2));
+    return colonnes;
+  }, [categories]);
 
-  return { services, categories, chargement, rafraichissement, rafraichir, horsLigne, position, proches, metiers };
+  return { services, categories, chargement, rafraichissement, rafraichir, horsLigne, position, proches, colonnesCategories };
 }

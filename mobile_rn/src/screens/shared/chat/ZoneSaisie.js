@@ -24,7 +24,7 @@ function BarreReponse({ conv, nomCorrespondant, p }) {
         <Text style={[s.petit, { color: p.doux }]} numberOfLines={1}>{apercuMessage(m)}</Text>
       </View>
       <TouchableOpacity onPress={() => conv.setReponseA(null)} accessibilityLabel={tr('Annuler la réponse')} style={s.fermer}>
-        <Ionicons name="close" size={26} color={p.doux} />
+        <Ionicons name="close" size={18} color={p.doux} />
       </TouchableOpacity>
     </View>
   );
@@ -48,10 +48,9 @@ function PiecesJointes({ conv, p, onChoisi }) {
             c.onPress();
           }}
           disabled={conv.envoi}
-          accessibilityRole="button"
         >
           <View style={[s.pieceRond, { backgroundColor: c.couleur }]}>
-            <Ionicons name={c.icone} size={30} color="#ffffff" />
+            <Ionicons name={c.icone} size={22} color="#ffffff" />
           </View>
           <Text style={[s.petit, { color: p.doux }]}>{c.label}</Text>
         </TouchableOpacity>
@@ -64,7 +63,7 @@ function Verrou({ texte, couleur, fond, bordure }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[s.verrou, { marginBottom: insets.bottom + ESPACE.s, backgroundColor: fond, borderColor: bordure }]}>
-      <Ionicons name="lock-closed" size={24} color={couleur} />
+      <Ionicons name="lock-closed" size={14} color={couleur} />
       <Text style={[s.verrouTexte, { color: couleur }]}>{texte}</Text>
     </View>
   );
@@ -73,14 +72,15 @@ function Verrou({ texte, couleur, fond, bordure }) {
 function BarreEnregistrement({ vocal, p }) {
   return (
     <View style={[s.enregistrement, { backgroundColor: p.champ }]}>
-      <TouchableOpacity onPress={() => vocal.arreter(false)} style={s.jeter} accessibilityRole="button" accessibilityLabel={tr('Effacer')}>
-        <Ionicons name="trash" size={28} color={ETAT.danger} />
+      <TouchableOpacity onPress={() => vocal.arreter(false)} style={s.jeter}>
+        <Ionicons name="trash" size={18} color={ETAT.danger} />
       </TouchableOpacity>
       <View style={s.pointRouge} />
-      <Text style={[s.duree, { color: p.texte }]}>{formatSeconds(vocal.secondes)}</Text>
-      <TouchableOpacity onPress={() => vocal.arreter(true)} style={[s.envoyerVocal, { backgroundColor: p.vert }]} accessibilityRole="button">
-        <Ionicons name="send" size={24} color="#ffffff" />
-        <Text style={s.envoyerVocalTexte}>{tr('Envoyer')}</Text>
+      <Text style={[s.duree, { color: p.texte }]}>
+        {tr('Enregistrement vocal...')} {formatSeconds(vocal.secondes)}
+      </Text>
+      <TouchableOpacity onPress={() => vocal.arreter(true)} style={[s.rond40, { backgroundColor: p.vert }]}>
+        <Ionicons name="send" size={16} color="#ffffff" />
       </TouchableOpacity>
     </View>
   );
@@ -127,7 +127,7 @@ export default function ZoneSaisie({ conv, vocal, etat, nomCorrespondant }) {
             <View style={s.ligneChamp}>
               <TextInput
                 style={[s.champ, { color: p.texte }]}
-                placeholder={tr('Écrire ici…')}
+                placeholder={tr('Message')}
                 placeholderTextColor={p.doux}
                 value={conv.texte}
                 onChangeText={conv.setTexte}
@@ -135,11 +135,11 @@ export default function ZoneSaisie({ conv, vocal, etat, nomCorrespondant }) {
                 multiline
               />
               <TouchableOpacity style={s.icone} onPress={() => setPieces((x) => !x)} accessibilityLabel={tr('Joindre un fichier')}>
-                <Ionicons name="attach" size={30} color={p.doux} style={s.trombone} />
+                <Ionicons name="attach" size={24} color={p.doux} style={s.trombone} />
               </TouchableOpacity>
               {!aTexte && (
                 <TouchableOpacity style={s.icone} onPress={() => conv.ouvrirCamera('photo')} disabled={conv.envoi} accessibilityLabel={tr('Caméra')}>
-                  <Ionicons name="camera" size={30} color={p.doux} />
+                  <Ionicons name="camera" size={22} color={p.doux} />
                 </TouchableOpacity>
               )}
             </View>
@@ -153,7 +153,7 @@ export default function ZoneSaisie({ conv, vocal, etat, nomCorrespondant }) {
             {conv.envoi && !aTexte ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
-              <Ionicons name={aTexte ? 'send' : 'mic'} size={aTexte ? 26 : 32} color="#ffffff" style={aTexte ? s.decaleEnvoi : null} />
+              <Ionicons name={aTexte ? 'send' : 'mic'} size={aTexte ? 19 : 22} color="#ffffff" style={aTexte ? s.decaleEnvoi : null} />
             )}
           </TouchableOpacity>
         </View>
@@ -164,13 +164,13 @@ export default function ZoneSaisie({ conv, vocal, etat, nomCorrespondant }) {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  petit: { fontSize: TEXTE.normal },
+  petit: { fontSize: TEXTE.secondaire },
   reponse: { flexDirection: 'row', alignItems: 'center', margin: 5, marginBottom: 0, paddingLeft: ESPACE.s, paddingVertical: 6, borderLeftWidth: 4, borderRadius: RAYON.petit, gap: ESPACE.s },
-  reponseAuteur: { fontSize: TEXTE.normal, fontWeight: '800' },
-  fermer: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  reponseAuteur: { fontSize: TEXTE.secondaire, fontWeight: '800' },
+  fermer: { padding: 6 },
   pieces: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: ESPACE.m, marginBottom: ESPACE.s, borderRadius: RAYON.carte },
   piece: { alignItems: 'center', gap: 6 },
-  pieceRond: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  pieceRond: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   verrou: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,19 +182,17 @@ const s = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
   },
-  verrouTexte: { fontSize: TEXTE.normal, fontWeight: '700', flexShrink: 1 },
+  verrouTexte: { fontSize: TEXTE.secondaire, fontWeight: '600' },
   zone: { paddingHorizontal: 6, paddingTop: 6 },
   saisie: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
-  cadre: { flex: 1, borderRadius: 30, overflow: 'hidden' },
+  cadre: { flex: 1, borderRadius: 24, overflow: 'hidden' },
   ligneChamp: { flexDirection: 'row', alignItems: 'flex-end', paddingLeft: ESPACE.l, paddingRight: ESPACE.xs },
-  champ: { flex: 1, paddingTop: 15, paddingBottom: 15, minHeight: 60, maxHeight: 140, fontSize: 18 },
-  icone: { width: 48, height: 60, alignItems: 'center', justifyContent: 'center' },
+  champ: { flex: 1, paddingTop: 11, paddingBottom: 11, minHeight: 48, maxHeight: 120, fontSize: 16 },
+  icone: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
   trombone: { transform: [{ rotate: '-45deg' }] },
-  // Micro / envoyer : le plus gros bouton de l'écran (le message vocal est le plus simple)
-  rond48: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  rond48: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   decaleEnvoi: { marginLeft: 3 },
-  envoyerVocal: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52, paddingHorizontal: 16, borderRadius: 26 },
-  envoyerVocalTexte: { color: '#ffffff', fontWeight: '900', fontSize: TEXTE.normal },
+  rond40: { width: 40, height: 40, borderRadius: ESPACE.xl, alignItems: 'center', justifyContent: 'center' },
   enregistrement: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -204,7 +202,7 @@ const s = StyleSheet.create({
     borderColor: teinte(ETAT.danger, 0.4),
     gap: ESPACE.s + 2,
   },
-  pointRouge: { width: 14, height: 14, borderRadius: 7, backgroundColor: ETAT.danger },
-  duree: { flex: 1, fontSize: 22, fontWeight: '900' },
-  jeter: { width: 52, height: 52, borderRadius: 26, backgroundColor: teinte(ETAT.danger, 0.12), alignItems: 'center', justifyContent: 'center' },
+  pointRouge: { width: 10, height: 10, borderRadius: 5, backgroundColor: ETAT.danger },
+  duree: { flex: 1, fontSize: TEXTE.normal, fontWeight: '700' },
+  jeter: { width: 40, height: 40, borderRadius: ESPACE.xl, backgroundColor: teinte(ETAT.danger, 0.12), alignItems: 'center', justifyContent: 'center' },
 });
