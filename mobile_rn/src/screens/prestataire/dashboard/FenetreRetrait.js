@@ -6,7 +6,8 @@ import api from '../../../api/axios';
 import { useTheme } from '../../../context/ThemeContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { ESPACE, ETAT, teinte } from '../../../theme/mesures';
-import { apiError, fmtMontant } from '../../../utils/reservation';
+import { apiError, fmtMontant, numeroMobileMoney, MESSAGE_NUMERO_INVALIDE } from '../../../utils/reservation';
+import { unSeul } from '../../../utils/unSeul';
 import commun from './styles';
 import { tr } from '../../../i18n';
 
@@ -32,12 +33,14 @@ export default function FenetreRetrait({ visible, solde, onFermer, onEffectue })
     onFermer();
   };
 
-  const valider = async () => {
+  // unSeul : un double appui n'envoie pas deux codes ni deux demandes de retrait
+  const valider = () => unSeul('retrait', async () => {
     const montant = parseFloat(String(montantSaisi).replace(',', '.'));
     if (!montant || montant <= 0 || !Number.isInteger(montant)) return showToast(tr('Montant invalide (nombre entier de FCFA).'), 'warning');
     if (montant < 100) return showToast(tr('Le montant minimum de retrait est de 100 FCFA.'), 'warning');
     if (montant > solde) return showToast(tr('Solde insuffisant.'), 'warning');
-    if (!numero.trim()) return showToast(tr('Renseignez le numéro de paiement.'), 'warning');
+    const numeroPaiement = numeroMobileMoney(numero);
+    if (!numeroPaiement) return showToast(tr(MESSAGE_NUMERO_INVALIDE), 'warning');
     setEnvoi(true);
     try {
       // Étape 1 : envoi du code de confirmation
@@ -49,7 +52,7 @@ export default function FenetreRetrait({ visible, solde, onFermer, onEffectue })
       }
       if (!/^\d{6}$/.test(code.trim())) return showToast(tr('Saisissez le code à 6 chiffres reçu.'), 'warning');
       // Étape 2 : retrait confirmé par le code
-      await api.post('/retraits/', { montant, methode, numero_paiement: numero.trim(), code: code.trim() });
+      await api.post('/retraits/', { montant, methode, numero_paiement: numeroPaiement, code: code.trim() });
       showToast(tr('Demande de retrait envoyée !'), 'success');
       setMontantSaisi('');
       setNumero('');
@@ -60,7 +63,7 @@ export default function FenetreRetrait({ visible, solde, onFermer, onEffectue })
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   const champ = [commun.champ, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder, color: theme.textMain }];
   return (

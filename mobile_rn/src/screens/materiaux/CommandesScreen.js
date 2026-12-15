@@ -1,7 +1,7 @@
 /* Commandes en boutique : « Mes achats » (client) et « Reçues » (ma boutique). */
 import React, { useCallback, useState } from 'react';
 import { View, Text, Linking, StyleSheet } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { CodeRemise, SaisieCode, TYPES_CODE } from '../../components/CodeRemise';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
@@ -11,6 +11,8 @@ import { useNotification } from '../../context/NotificationContext';
 import api from '../../api/axios';
 import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
+import useTempsReel, { notificationDe } from '../../hooks/useTempsReel';
+import { unSeul } from '../../utils/unSeul';
 
 function CarteCommande({ c, role, onAction, onItineraire }) {
   const { theme } = useTheme();
@@ -144,8 +146,10 @@ export default function CommandesScreen({ navigation, route }) {
   }, [role, showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
+  // Temps réel (écran affiché) : nouvelle offre, commande ou course → liste relue
+  useTempsReel(charger, { filtre: notificationDe('reservation'), actif: useIsFocused() });
 
-  const action = async (c, nom, donnees = {}) => {
+  const action = (c, nom, donnees = {}) => unSeul(`commande-${c.id}`, async () => {
     if (['refuser', 'annuler'].includes(nom) && !(await showConfirm(nom === 'refuser' ? tr('Refuser cette commande ?') : tr('Annuler cette commande ?'), tr('Confirmer')))) return;
     try {
       const r = await api.post(`/commerce/commandes/${c.id}/${nom}/`, donnees);
@@ -157,7 +161,7 @@ export default function CommandesScreen({ navigation, route }) {
       showToast(erreurApi(err), 'error');
       if (err?.response?.status === 409) charger();
     }
-  };
+  });
 
   return (
     <Ecran navigation={navigation} titre={role === 'client' ? tr('Mes achats') : tr('Ma boutique')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>

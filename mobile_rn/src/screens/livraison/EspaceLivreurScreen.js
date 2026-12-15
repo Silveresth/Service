@@ -5,7 +5,7 @@ import { View, Text, Linking, TouchableOpacity, StyleSheet } from 'react-native'
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ecran, Carte, Titre, Bouton, Champ, GrandChoix, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { CodeRemise, SaisieCode, TYPES_CODE } from '../../components/CodeRemise';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
@@ -19,6 +19,8 @@ import CartePortefeuille from '../../components/CartePortefeuille';
 import api from '../../api/axios';
 import { ESPACE, TEXTE } from '../../theme/mesures';
 import { tr } from '../../i18n';
+import useTempsReel, { notificationDe } from '../../hooks/useTempsReel';
+import { unSeul } from '../../utils/unSeul';
 
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
 const fichier = (uri, nom) => ({ uri, name: `${nom}.jpg`, type: 'image/jpeg' });
@@ -300,8 +302,10 @@ export default function EspaceLivreurScreen({ navigation }) {
   }, [showToast, setLivreur, setDisponibles, setMiennes]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
+  // Temps réel (écran affiché) : nouvelle offre, commande ou course → liste relue
+  useTempsReel(charger, { filtre: notificationDe('reservation'), actif: useIsFocused() });
 
-  const basculer = async (valeur) => {
+  const basculer = (valeur) => unSeul('livreur-dispo', async () => {
     const avant = livreur;
     setLivreur((x) => (x ? { ...x, disponible: valeur } : x)); // l'interrupteur bouge tout de suite
     if (!valeur) setDisponibles([]);
@@ -317,9 +321,9 @@ export default function EspaceLivreurScreen({ navigation }) {
       setLivreur(avant);
       showToast(erreurApi(err), 'error');
     }
-  };
+  });
 
-  const action = async (c, nom, donnees = {}) => {
+  const action = (c, nom, donnees = {}) => unSeul(`course-${c.id}`, async () => {
     try {
       const r = await api.post(`/commerce/courses/${c.id}/${nom}/`, donnees);
       if (nom === 'livrer') showToast(tr('Livraison confirmée. Merci !'), 'success');
@@ -336,7 +340,7 @@ export default function EspaceLivreurScreen({ navigation }) {
       showToast(erreurApi(err), 'error');
       if (err?.response?.status === 409) charger();
     }
-  };
+  });
 
   if (livreur === undefined) {
     return (

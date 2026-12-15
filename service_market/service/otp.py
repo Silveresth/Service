@@ -12,6 +12,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.db.models import F
 from django.utils import timezone
 
 from .models import CodeVerification
@@ -38,8 +39,8 @@ def _empreinte(user_id, objet, code):
 
 
 def _envoyer_sms(telephone, message):
-    from .utils_notifications import _send_sms_twilio, _send_sms_semoa
-    return bool(telephone) and (_send_sms_twilio(telephone, message) or _send_sms_semoa(telephone, message))
+    from .utils_notifications import envoyer_sms
+    return envoyer_sms(telephone, message)
 
 
 def _numero_e164(telephone):
@@ -208,7 +209,8 @@ def verifier_code(user, objet, code):
     if otp.tentatives >= ESSAIS_MAX:
         raise ErreurCode("Trop d'essais. Demandez un nouveau code.", 429)
     if not hmac.compare_digest(otp.empreinte, _empreinte(user.id, objet, code)):
-        CodeVerification.objects.filter(pk=otp.pk).update(tentatives=otp.tentatives + 1)
+        # Incrément atomique : deux essais simultanés comptent bien pour deux
+        CodeVerification.objects.filter(pk=otp.pk).update(tentatives=F('tentatives') + 1)
         restants = ESSAIS_MAX - otp.tentatives - 1
         raise ErreurCode(f"Code incorrect. {restants} essai(s) restant(s)." if restants > 0
                          else "Code incorrect. Demandez un nouveau code.")

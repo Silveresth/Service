@@ -136,6 +136,12 @@ REST_FRAMEWORK = {
         'appel': '10/min',       # démarrages d'appels audio internes
         'otp': '20/hour',        # envoi / saisie des codes à usage unique
     },
+    # Production : JSON uniquement. L'interface « navigable » de DRF coûte cher à
+    # générer (formulaires HTML, requêtes en plus) et expose la structure de l'API.
+    'DEFAULT_RENDERER_CLASSES': (
+        ['rest_framework.renderers.JSONRenderer', 'rest_framework.renderers.BrowsableAPIRenderer']
+        if DEBUG else ['rest_framework.renderers.JSONRenderer']
+    ),
 }
 
 ROOT_URLCONF = 'service_market.urls'
@@ -375,8 +381,36 @@ elif DATABASE_URL:
     # Supabase (et tout pooler PgBouncer en mode transaction, port 6543) ne
     # supporte pas les curseurs côté serveur de Django.
     DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+    _options_bd = DATABASES['default'].setdefault('OPTIONS', {})
     if 'supabase' in DATABASE_URL and 'sslmode' not in DATABASE_URL:
-        DATABASES['default'].setdefault('OPTIONS', {})['sslmode'] = 'require'
+        _options_bd['sslmode'] = 'require'
+
+    # ── Pool de connexions (psycopg 3) ──
+    # Sans pool, CHAQUE requête HTTP ouvrait une nouvelle connexion TLS vers la base
+    # (plusieurs allers-retours réseau + authentification : souvent 100 à 400 ms).
+    # Le pool garde quelques connexions ouvertes et les partage entre les requêtes.
+    # (Sous ASGI/Daphne, Django recommande un pool plutôt que CONN_MAX_AGE.)
+    DB_POOL_MAX = config('DB_POOL_MAX', default=4, cast=int)
+    if DB_POOL_MAX > 0:
+        try:
+            import psycopg_pool  # noqa: F401  (psycopg 3 + pool installés)
+            _options_bd['pool'] = {
+                'min_size': 1,
+                'max_size': DB_POOL_MAX,
+                'timeout': 10,          # attente max d'une connexion libre (s)
+                'max_idle': 120,        # une connexion inactive est fermée après 2 min
+                'max_lifetime': 1800,   # renouvelée toutes les 30 min
+            }
+            # Vérifie la connexion avant de la prêter (le pooler Supabase peut couper les
+            # connexions inactives) : évite une erreur 500 après une période calme.
+            DATABASES['default']['CONN_HEALTH_CHECKS'] = True
+            # Le pooler Supabase en mode « transaction » (port 6543) ne gère pas les
+            # requêtes préparées côté serveur.
+            _options_bd['prepare_threshold'] = None
+        except ImportError:
+            # psycopg2 (sans pool) : réutilisation simple des connexions
+            DATABASES['default']['CONN_MAX_AGE'] = 60
+            DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 else:
     DATABASES = {
         'default': {
@@ -406,8 +440,17 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Cache local au processus (tickets WebSocket, codes, contexte du chatbot, vérifications
+# de domaines email…). Un seul processus Daphne sur Render : suffisant.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'service-market',
+        'OPTIONS': {'MAX_ENTRIES': 5000},
+    }
+}
+
 # Security for production
-SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
@@ -452,37 +495,24 @@ else:
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@servicemarket.tg')
 RESEND_API_KEY = config('RESEND_API_KEY', default='')
 
-# Logging
-import os as _os
-_os.makedirs(BASE_DIR / 'logs', exist_ok=True)
+# Logging : console uniquement en production (Render conserve la sortie standard ;
+# son disque est éphémère, un fichier de journal y est perdu à chaque déploiement).
+_handlers_journal = ['console']
+_handlers = {'console': {'level': 'INFO', 'class': 'logging.StreamHandler'}}
+if DEBUG:
+    os.makedirs(BASE_DIR / 'logs', exist_ok=True)
+    _handlers['file'] = {'level': 'INFO', 'class': 'logging.FileHandler', 'filename': BASE_DIR / 'logs/django.log'}
+    _handlers_journal.append('file')
 
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'handlers': {
-        'file': {
-            'level': 'INFO',
-            'class': 'logging.FileHandler',
-            'filename': BASE_DIR / 'logs/django.log',
-        },
-        'console': {
-            'level': 'INFO',
-            'class': 'logging.StreamHandler',
-        },
-    },
+    'handlers': _handlers,
     'loggers': {
-        'django': {
-            'handlers': ['file', 'console'],
-            'level': 'INFO',
-            'propagate': True,
-        },
-        'service': {
-            'handlers': ['file', 'console'],
-            'level': 'DEBUG' if DEBUG else 'INFO',
-            'propagate': False,
-        },
+        'django': {'handlers': _handlers_journal, 'level': 'INFO', 'propagate': True},
+        'service': {'handlers': _handlers_journal, 'level': 'DEBUG' if DEBUG else 'INFO', 'propagate': False},
+        'commerce': {'handlers': _handlers_journal, 'level': 'DEBUG' if DEBUG else 'INFO', 'propagate': False},
     },
-
 }
 
 CSRF_TRUSTED_ORIGINS = [
@@ -496,16 +526,15 @@ if _extra_csrf:
     CSRF_TRUSTED_ORIGINS += [_origine(o) for o in _extra_csrf.split(',') if _origine(o)]
 
 from datetime import timedelta
- 
+
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME':  timedelta(hours=12),   # était probablement 5min
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),    # 30 jours
+    'ACCESS_TOKEN_LIFETIME':  timedelta(hours=12),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
     'ROTATE_REFRESH_TOKENS':  True,                  # nouveau refresh à chaque refresh
     'BLACKLIST_AFTER_ROTATION': True,                # invalide l'ancien refresh après rotation
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
-# ─── CLOUDINARY STORAGE ───────────────────────────────────────────────────────
 # ─── Cloudinary ────────────────────────────────────────────────────────────────
 CLOUDINARY_STORAGE = {
     'CLOUD_NAME': config('CLOUDINARY_CLOUD_NAME', default=''),

@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Header from './Header';
 import { useTheme } from '../context/ThemeContext';
 import { tr } from '../i18n';
+import { useAppuiUnique } from '../utils/unSeul';
 import { ETAT, RAYON, TEXTE, TOUCHE } from '../theme/mesures';
 
 /** Message d'erreur lisible à partir d'une erreur axios. */
@@ -75,9 +76,11 @@ export function Bouton({ titre, onPress, icone, variante = 'plein', chargement =
   const danger = variante === 'danger';
   const fond = plein ? theme.primary : danger ? 'rgba(239,68,68,0.12)' : theme.surface;
   const couleur = plein ? '#ffffff' : danger ? '#ef4444' : theme.textMain;
+  // Un second appui pendant que l'action (promesse) tourne est ignoré
+  const appui = useAppuiUnique(onPress);
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={appui}
       disabled={desactive || chargement}
       accessibilityRole="button"
       style={[s.bouton, { backgroundColor: fond }, desactive && s.desactive, style]}

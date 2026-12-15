@@ -32,6 +32,7 @@ from ..serializers import (
     MessageSerializer, NotificationSerializer, DemandeRetraitSerializer, SignalementSerializer, FavoriSerializer
 )
 from ..utils_notifications import create_notification, send_notification_ws, send_fcm_push
+from ..requetes import ateliers_publics, evaluations_detaillees, reservations_detaillees, services_publics
 from .helpers import (
     expirer_abonnement_si_necessaire,
     liberer_fonds_escrow,
@@ -49,22 +50,22 @@ class AdminViewSet(viewsets.ViewSet):
             from django.db.models.functions import TruncMonth
             from datetime import date as _date
 
-            # Totaux
+            # Totaux (agrégats groupés par table : 7 requêtes au lieu de 9)
             total_comptes = Compte.objects.count()
             total_services = Service.objects.count()
-            total_reservations = Reservation.objects.count()
-            total_prestataires = Prestataire.objects.count()
-            total_litiges_actifs = Reservation.objects.filter(statut='en_litige').count()
-            total_kyc_en_attente = Prestataire.objects.filter(statut_verification='en_cours').count()
+            resas = Reservation.objects.aggregate(total=Count('id'), litiges=Count('id', filter=Q(statut='en_litige')))
+            total_reservations, total_litiges_actifs = resas['total'], resas['litiges']
+            prests = Prestataire.objects.aggregate(total=Count('id'),
+                                                   kyc=Count('id', filter=Q(statut_verification='en_cours')))
+            total_prestataires, total_kyc_en_attente = prests['total'], prests['kyc']
             from commerce.models import Boutique, Commande, Livreur
             total_livreurs_en_attente = Livreur.objects.filter(statut='en_attente').count()
             total_boutiques = Boutique.objects.count()
             total_commandes = Commande.objects.count()
 
-            # Derniers items (pour tableaux)
+            # Derniers items (pour tableaux) : relations et notes chargées avec la liste
             services = ServiceSerializer(
-                Service.objects.select_related('categorie').all()[:20],
-                many=True
+                services_publics().order_by('-id')[:20], many=True, context={'request': request}
             ).data
             comptes = CompteSerializer(
                 Compte.objects.order_by('-date_joined')[:20],
@@ -88,11 +89,6 @@ class AdminViewSet(viewsets.ViewSet):
                 if row['month']:
                     _map[(row['month'].year, row['month'].month)] = float(row['rev'] or 0)
 
-            revenue_monthly = []
-            monthly_labels = []
-            for i in range(5, -1, -1):
-                d = today - (timezone.timedelta(days=i*30))  # fallback simple
-            # fallback labels propre
             revenue_monthly = []
             monthly_labels = []
             # calcul glissant correct sans dateutil: 6 mois en arrière via itération
@@ -151,8 +147,7 @@ class AdminViewSet(viewsets.ViewSet):
         """Retourne TOUS les services (admin only)"""
         try:
             logger.info(f"Admin all_services called by user {request.user.username if request.user.is_authenticated else 'anonymous'}")
-            qs = Service.objects.select_related('categorie').all()
-            serializer = ServiceSerializer(qs, many=True, context={'request': request})
+            serializer = ServiceSerializer(services_publics().order_by('-id'), many=True, context={'request': request})
             return Response(serializer.data)
         except Exception as e:
             logger.error(f"Error in admin all_services: {str(e)}", exc_info=True)
@@ -175,17 +170,15 @@ class AdminViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'], url_path='all_reservations')
     def all_reservations(self, request):
         """Retourne TOUTES les réservations (admin only)"""
-        qs = Reservation.objects.select_related(
-            'service__prestataire__user', 'client__user', 'paiement'
-        ).prefetch_related('messages').all()
-        return Response(ReservationSerializer(qs, many=True).data)
+        # (avant : tous les messages de toutes les réservations étaient chargés, sans être utilisés)
+        return Response(ReservationSerializer(reservations_detaillees(), many=True, context={'request': request}).data)
 
     @action(detail=True, methods=['patch'])
     def update_reservation(self, request, pk=None):
         """Modifier réservation (admin only)"""
         try:
             reservation = Reservation.objects.get(pk=pk)
-            serializer = ReservationSerializer(reservation, data=request.data, partial=True)
+            serializer = ReservationSerializer(reservation, data=request.data, partial=True, context={'request': request})
             if serializer.is_valid():
                 serializer.save()
                 return Response(serializer.data)
@@ -208,15 +201,14 @@ class AdminViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'], url_path='all_ateliers')
     def all_ateliers(self, request):
         """Retourne TOUS les ateliers (admin only, même inactifs)"""
-        qs = Atelier.objects.select_related('prestataire__user').all()
-        return Response(AtelierSerializer(qs, many=True).data)
+        return Response(AtelierSerializer(ateliers_publics().order_by('-id'), many=True, context={'request': request}).data)
 
     @action(detail=True, methods=['patch'])
     def update_atelier(self, request, pk=None):
         """Modifier atelier (admin only)"""
         try:
             atelier = Atelier.objects.get(pk=pk)
-            serializer = AtelierSerializer(atelier, data=request.data, partial=True)
+            serializer = AtelierSerializer(atelier, data=request.data, partial=True, context={'request': request})
             if serializer.is_valid():
                 serializer.save()
                 return Response(serializer.data)
@@ -239,24 +231,20 @@ class AdminViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'], url_path='all_evaluations')
     def all_evaluations(self, request):
         """Retourne TOUTES les évaluations (admin only)"""
-        evaluations = Evaluation.objects.prefetch_related(
-            'reservation__service__prestataire__user',
-            'reservation__client__user',
-        ).all().order_by('-date_eval')
-        serializer = EvaluationSerializer(evaluations, many=True)
-        return Response(serializer.data)
+        evaluations = evaluations_detaillees().order_by('-date_eval')
+        return Response(EvaluationSerializer(evaluations, many=True, context={'request': request}).data)
 
     @action(detail=False, methods=['get'], url_path='all_paiements')
     def all_paiements(self, request):
         """Retourne TOUS les paiements (admin only)"""
         from ..serializers import PaiementAdminSerializer
         paiements = Paiement.objects.select_related(
-            'reservation',
-            'reservation__service',
             'reservation__client__user',
             'reservation__service__prestataire__user',
-        ).all().order_by('-date_paiement')
-        serializer = PaiementAdminSerializer(paiements, many=True)
+            'prestataire__user',
+            'compte',
+        ).order_by('-date_paiement')
+        serializer = PaiementAdminSerializer(paiements, many=True, context={'request': request})
         return Response(serializer.data)
 
     @action(detail=False, methods=['delete'], url_path='delete-evaluation')
@@ -319,22 +307,26 @@ class AdminViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=['delete'], url_path='delete-user')
     def delete_user(self, request):
-        """Supprimer un compte utilisateur (admin only)"""
+        """Supprimer un compte utilisateur (admin only).
+        Anonymisation (même règle que la suppression par l'utilisateur) : une suppression brute
+        effaçait en cascade réservations, paiements et historique financier de l'autre partie."""
+        from ..comptes import anonymiser_compte
         user_id = request.data.get('id') or request.query_params.get('id')
-        if not user_id:
+        if not str(user_id or '').isdigit():
             return Response({'error': 'ID utilisateur requis'}, status=400)
-        try:
-            compte = Compte.objects.get(pk=user_id)
-            # Ne pas permettre la suppression d'un admin
-            if compte.is_superuser or compte.is_staff:
-                return Response({'error': 'Impossible de supprimer un compte administrateur'}, status=403)
-            username = compte.username
-            compte.delete()
-            return Response({'ok': True, 'message': f'Compte "{username}" supprimé'})
-        except Compte.DoesNotExist:
+        compte = Compte.objects.filter(pk=int(user_id)).first()
+        if not compte:
             return Response({'error': 'Compte introuvable'}, status=404)
+        # Ne pas permettre la suppression d'un admin
+        if compte.is_superuser or compte.is_staff:
+            return Response({'error': 'Impossible de supprimer un compte administrateur'}, status=403)
+        username = compte.username
+        try:
+            anonymiser_compte(compte)
         except Exception as e:
+            logger.error(f"Suppression du compte {compte.pk} impossible : {e}", exc_info=True)
             return Response({'error': 'Erreur interne. Consultez les journaux du serveur.'}, status=500)
+        return Response({'ok': True, 'message': f'Compte "{username}" supprimé'})
 
     @action(detail=False, methods=['get'], url_path='all_kyc')
     def all_kyc(self, request):
@@ -384,7 +376,9 @@ class AdminViewSet(viewsets.ViewSet):
         """Livreurs inscrits (filtre ?statut=en_attente|valide|refuse|suspendu), avec leurs documents."""
         from commerce.models import Livreur
         from commerce.serializers import LivreurAdminSerializer
-        qs = Livreur.objects.select_related('compte').order_by('-date_inscription')
+        from django.db.models import Count, Q
+        qs = (Livreur.objects.select_related('compte').order_by('-date_inscription')
+              .annotate(nb_livrees=Count('courses', filter=Q(courses__statut='livree'))))
         statut = request.query_params.get('statut')
         if statut:
             qs = qs.filter(statut=statut)
@@ -537,92 +531,39 @@ class AdminViewSet(viewsets.ViewSet):
         Les fonds restent bloqués (non libérés au prestataire).
         Le statut passe à 'annulee'.
         """
-        from django.db import transaction
-        decision_note = request.data.get('decision', 'Litige résolu en faveur du client.')
-        try:
-            with transaction.atomic():
-                reservation = Reservation.objects.select_for_update().get(pk=pk, statut='en_litige')
-                reservation.statut = 'annulee'
-                reservation.save()
+        return self._resoudre(pk, False, str(request.data.get('decision') or 'Litige résolu en faveur du client.')[:500],
+                              'Litige résolu – remboursement client initié.')
 
-                # Paiement Mobile Money à rendre au client : tracé jusqu'au remboursement effectif
-                if reservation.paiement:
-                    reservation.paiement.fonds_liberes = False
-                    if reservation.paiement.statut == 'confirme' and reservation.paiement.methode != 'cash':
-                        reservation.paiement.statut = 'a_rembourser'
-                    reservation.paiement.save()
-
-                # Notifier le client
-                create_notification(
-                    reservation.client.user,
-                    f"Litige résolu. Décision : {decision_note}. Votre remboursement sera traité.",
-                    "systeme"
-                )
-                # Notifier le prestataire
-                create_notification(
-                    reservation.service.prestataire.user,
-                    f"Litige sur la réservation {reference('RES', reservation.pk)} résolu en faveur du client. Motif : {decision_note}",
-                    "systeme"
-                )
-            return Response({'ok': True, 'message': 'Litige résolu – remboursement client initié.', 'statut': 'annulee'})
-        except Reservation.DoesNotExist:
+    def _resoudre(self, pk, en_faveur_du_prestataire, decision, message):
+        """Règle commune (service/litiges.py) : la même que l'API des réservations."""
+        from ..litiges import LitigeIntrouvable, resoudre_litige
+        reservation = Reservation(pk=pk) if str(pk).isdigit() else None
+        if reservation is None:
             return Response({'error': 'Réservation en litige introuvable.'}, status=404)
-        except Exception as e:
-            logger.error(f"[resoudre_litige_rembourser] Erreur : {str(e)}", exc_info=True)
-            return Response({'error': 'Erreur interne. Consultez les journaux du serveur.'}, status=500)
+        try:
+            resoudre_litige(reservation, en_faveur_du_prestataire, decision=decision)
+        except LitigeIntrouvable:
+            return Response({'error': 'Réservation en litige introuvable.'}, status=404)
+        return Response({'ok': True, 'message': message, 'statut': reservation.statut})
 
     @action(detail=True, methods=['post'], url_path='resoudre-litige-liberer')
     def resoudre_litige_liberer(self, request, pk=None):
         """
         Résolution du litige en faveur du PRESTATAIRE : libération des fonds + statut 'terminee'.
         """
-        from django.db import transaction
-        decision_note = request.data.get('decision', 'Litige résolu en faveur du prestataire.')
-        try:
-            with transaction.atomic():
-                reservation = Reservation.objects.select_for_update().get(pk=pk, statut='en_litige')
-                reservation.statut = 'terminee'
-                reservation.save()
-
-                # Libérer les fonds au prestataire
-                if reservation.paiement and not reservation.paiement.fonds_liberes:
-                    paiement = reservation.paiement
-                    paiement.fonds_liberes = True
-                    paiement.save()
-                    from .. import offres
-                    offres.crediter(reservation.service.prestataire.user, paiement.montant_prestataire)
-                    offres.crediter_plateforme(paiement.montant_frais)
-
-                # Notifier le prestataire
-                create_notification(
-                    reservation.service.prestataire.user,
-                    f"Litige résolu. Décision : {decision_note}. Les fonds ont été libérés sur votre solde.",
-                    "systeme"
-                )
-                # Notifier le client
-                create_notification(
-                    reservation.client.user,
-                    f"Litige sur la réservation {reference('RES', reservation.pk)} résolu en faveur du prestataire. Motif : {decision_note}",
-                    "systeme"
-                )
-            return Response({'ok': True, 'message': 'Litige résolu – fonds libérés au prestataire.', 'statut': 'terminee'})
-        except Reservation.DoesNotExist:
-            return Response({'error': 'Réservation en litige introuvable.'}, status=404)
-        except Exception as e:
-            logger.error(f"[resoudre_litige_liberer] Erreur : {str(e)}", exc_info=True)
-            return Response({'error': 'Erreur interne. Consultez les journaux du serveur.'}, status=500)
+        # (Avant : le prestataire était crédité même si le paiement n'avait jamais été confirmé,
+        # et le cas des espèces était ignoré.)
+        return self._resoudre(pk, True, str(request.data.get('decision') or 'Litige résolu en faveur du prestataire.')[:500],
+                              'Litige résolu – fonds libérés au prestataire.')
 
 
 # ── RETRAITS (Withdrawals) ───────────────────────────────────────
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([permissions.IsAdminUser])
 def rapport_pdf_admin(request):
     """Génère un rapport PDF mensuel pour l'admin — design moderne."""
     from ..models import Reservation, Service, Prestataire, Paiement, DemandeRetrait
     from django.utils import timezone
-
-    if not (request.user.is_staff or hasattr(request.user, 'admin_profile')):
-        return Response({'error': 'Accès réservé aux admins'}, status=403)
 
     now = timezone.now()
     try:
@@ -635,10 +576,14 @@ def rapport_pdf_admin(request):
 
     # Données de base
     reservations_qs = Reservation.objects.filter(date_res__month=mois, date_res__year=annee)
-    nb_reservations = reservations_qs.count()
-    nb_confirmees = reservations_qs.filter(statut='confirmee').count()
-    nb_terminees = reservations_qs.filter(statut='terminee').count()
-    nb_annulees = reservations_qs.filter(statut='annulee').count()
+    # Agrégats calculés par la base (avant : 4 comptages séparés et des sommes en Python
+    # qui chargeaient chaque paiement du mois en mémoire)
+    from django.db.models import Count, Sum
+    compte_resas = reservations_qs.aggregate(
+        total=Count('id'), confirmees=Count('id', filter=Q(statut='confirmee')),
+        terminees=Count('id', filter=Q(statut='terminee')), annulees=Count('id', filter=Q(statut='annulee')))
+    nb_reservations, nb_confirmees = compte_resas['total'], compte_resas['confirmees']
+    nb_terminees, nb_annulees = compte_resas['terminees'], compte_resas['annulees']
 
     paiements_qs = Paiement.objects.filter(
         date_paiement__month=mois,
@@ -646,17 +591,20 @@ def rapport_pdf_admin(request):
         statut='confirme',
     )
 
-    total_volume = sum((p.montant_total or 0) for p in paiements_qs)
-    total_frais = sum((p.montant_frais or 0) for p in paiements_qs)
+    sommes = paiements_qs.aggregate(volume=Sum('montant_total'), frais=Sum('montant_frais'))
+    total_volume = sommes['volume'] or 0
+    total_frais = sommes['frais'] or 0
 
     nb_services = Service.objects.count()
     nb_prestataires = Prestataire.objects.count()
 
     # Retraits
     retraits_qs = DemandeRetrait.objects.filter(date_demande__month=mois, date_demande__year=annee)
-    nb_retraits = retraits_qs.count()
-    nb_retraits_valides = retraits_qs.filter(statut='validee').count()
-    total_retraits_valides = sum((r.montant or 0) for r in retraits_qs.filter(statut='validee'))
+    compte_retraits = retraits_qs.aggregate(
+        total=Count('id'), valides=Count('id', filter=Q(statut='validee')),
+        montant=Sum('montant', filter=Q(statut='validee')))
+    nb_retraits, nb_retraits_valides = compte_retraits['total'], compte_retraits['valides']
+    total_retraits_valides = compte_retraits['montant'] or 0
 
     mois_nom = [
         '', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -726,7 +674,7 @@ def rapport_pdf_admin(request):
         t.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), PRIMARY),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-            ('FONTNAME', (0, 0), (-1, 0), 'DejaVuSans'),
+            ('FONTNAME', (0, 0), (-1, 0), pdf_font),
             ('FONTSIZE', (0, 0), (-1, -1), 10),
             ('BACKGROUND', (0, 1), (-1, -1), colors.white),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
@@ -740,11 +688,10 @@ def rapport_pdf_admin(request):
 
         # ── Top prestataires (réservations) ──
         content.append(Paragraph("Top Prestataires du mois", h2_style))
-        from django.db.models import Count, Sum
         top_prest = (
             reservations_qs
             .values('service__prestataire__user__username', 'service__prestataire__user__first_name')
-            .annotate(nb=Count('id'))
+            .annotate(nb=Count('id'), confirmees=Count('id', filter=Q(statut='confirmee')))
             .order_by('-nb')[:5]
         )
 
@@ -753,10 +700,7 @@ def rapport_pdf_admin(request):
             # stat "mix" rapide: nb confirmées (si dispo), sinon '-'
             for p in top_prest:
                 prest_user_username = p['service__prestataire__user__username']
-                prest_confirmed = reservations_qs.filter(
-                    service__prestataire__user__username=prest_user_username,
-                    statut='confirmee',
-                ).count()
+                prest_confirmed = p['confirmees']  # calculé dans la même requête
                 prest_data.append([
                     f"{p['service__prestataire__user__first_name'] or ''} @{prest_user_username}",
                     str(p['nb']),
@@ -767,7 +711,7 @@ def rapport_pdf_admin(request):
             tp.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), PRIMARY),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'DejaVuSans'),
+                ('FONTNAME', (0, 0), (-1, 0), pdf_font),
                 ('FONTSIZE', (0, 0), (-1, -1), 9.6),
                 ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
                 ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#94a3b8')),
@@ -798,7 +742,7 @@ def rapport_pdf_admin(request):
             ts.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), PRIMARY),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'DejaVuSans'),
+                ('FONTNAME', (0, 0), (-1, 0), pdf_font),
                 ('FONTSIZE', (0, 0), (-1, -1), 9.6),
                 ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
                 ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#94a3b8')),
@@ -837,7 +781,7 @@ def rapport_pdf_admin(request):
             tr.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), PRIMARY),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'DejaVuSans'),
+                ('FONTNAME', (0, 0), (-1, 0), pdf_font),
                 ('FONTSIZE', (0, 0), (-1, -1), 8.6),
                 ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
                 ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#94a3b8')),
@@ -859,12 +803,13 @@ def rapport_pdf_admin(request):
         if paiements_limited:
             pay_data = [['ID Paiement', 'Réservation', 'Client', 'Service', 'Prestataire', 'Montant', 'Date']]
             for p in paiements_limited:
+                resa = p.reservation  # None pour une formule ou une recharge (avant : erreur)
                 pay_data.append([
                     str(p.id),
-                    str(p.reservation_id),
-                    p.reservation.client.user.username,
-                    p.reservation.service.nom,
-                    p.reservation.service.prestataire.user.username,
+                    str(p.reservation_id or '-'),
+                    resa.client.user.username if resa else '-',
+                    resa.service.nom if resa else (f"Abonnement {p.type_abonnement_vise}" if p.type_abonnement_vise else '-'),
+                    resa.service.prestataire.user.username if resa else '-',
                     f"{(p.montant_prestataire or 0):,.0f}",
                     p.date_paiement.strftime('%d/%m/%Y') if p.date_paiement else '-',
                 ])
@@ -873,7 +818,7 @@ def rapport_pdf_admin(request):
             tpays.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), PRIMARY),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'DejaVuSans'),
+                ('FONTNAME', (0, 0), (-1, 0), pdf_font),
                 ('FONTSIZE', (0, 0), (-1, -1), 8.4),
                 ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
                 ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#94a3b8')),
@@ -909,7 +854,7 @@ def rapport_pdf_admin(request):
             t_ret.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), PRIMARY),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'DejaVuSans'),
+                ('FONTNAME', (0, 0), (-1, 0), pdf_font),
                 ('FONTSIZE', (0, 0), (-1, -1), 8.4),
                 ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
                 ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#94a3b8')),
@@ -922,7 +867,7 @@ def rapport_pdf_admin(request):
 
         content.append(Paragraph(
             "© Service Market Togo · Rapport confidentiel",
-            ParagraphStyle('footer', fontSize=8, textColor=colors.HexColor('#94a3b8'), fontName='DejaVuSans')
+            ParagraphStyle('footer', fontSize=8, textColor=colors.HexColor('#94a3b8'), fontName=pdf_font)
         ))
 
         doc.build(content)
@@ -934,6 +879,7 @@ def rapport_pdf_admin(request):
         return response
 
     except ImportError as e:
+        logger.error(f"rapport_pdf_admin : reportlab indisponible : {e}")
         return Response(
             {
                 'message': 'reportlab non installé (ou dépendance manquante). Installe : pip install reportlab',
@@ -942,7 +888,7 @@ def rapport_pdf_admin(request):
                     'mois': mois_nom,
                     'annee': annee,
                     'nb_reservations': nb_reservations,
-                    'total_revenus': float(total_revenus),
+                    'total_revenus': float(total_volume),
                     'nb_services': nb_services,
                     'nb_prestataires': nb_prestataires,
                 }
@@ -950,6 +896,7 @@ def rapport_pdf_admin(request):
             status=500
         )
     except Exception as e:
+        logger.error(f"rapport_pdf_admin : génération impossible : {e}", exc_info=True)
         return Response(
             {
                 'message': 'Erreur de génération PDF.',
@@ -958,7 +905,7 @@ def rapport_pdf_admin(request):
                     'mois': mois_nom,
                     'annee': annee,
                     'nb_reservations': nb_reservations,
-                    'total_revenus': float(total_revenus),
+                    'total_revenus': float(total_volume),
                     'nb_services': nb_services,
                     'nb_prestataires': nb_prestataires,
                 }

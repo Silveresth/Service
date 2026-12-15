@@ -19,3 +19,7 @@ export function on(event, fn) {
     listeners[event] = (listeners[event] || []).filter((l) => l !== fn);
   };
 }
+
+/** État de la connexion temps réel (WebSocket), tenu à jour par AuthContext : les écrans
+ * espacent leurs rafraîchissements de secours quand elle fonctionne. */
+export const etatTempsReel = { connecte: false };

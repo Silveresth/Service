@@ -1,5 +1,6 @@
-import re
+import functools
 import hmac
+import re
 import logging
 import requests
 
@@ -170,51 +171,58 @@ def demander_paiement_paygate(phone_number, amount, network, identifier, descrip
         return None, erreurs.get(code, "Le paiement a été refusé par l'opérateur.")
     return data, None
 
+DOMAINES_EMAIL_COURANTS = {
+    'gmail.com', 'yahoo.com', 'yahoo.fr', 'hotmail.com', 'hotmail.fr', 'outlook.com', 'outlook.fr',
+    'live.com', 'live.fr', 'icloud.com', 'me.com', 'aol.com', 'protonmail.com', 'proton.me', 'gmx.com',
+    'gmx.fr', 'orange.fr', 'free.fr', 'privaterelay.appleid.com',
+}
+_FORMAT_EMAIL = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+
+
+def _domaine_accepte_emails(domaine):
+    """True si le domaine a un serveur de messagerie (MX) ou au moins une adresse (A),
+    False s'il n'existe pas, None si la vérification est impossible (réseau)."""
+    try:
+        reponse = requests.get('https://dns.google/resolve', params={'name': domaine, 'type': 'MX'}, timeout=3.0)
+        if reponse.status_code != 200:
+            return None
+        data = reponse.json()
+        if data.get('Status') != 0:
+            return False  # NXDOMAIN : le domaine n'existe pas
+        if any(r.get('type') == 15 for r in data.get('Answer', [])):
+            return True
+        reponse_a = requests.get('https://dns.google/resolve', params={'name': domaine, 'type': 'A'}, timeout=3.0)
+        if reponse_a.status_code != 200:
+            return None
+        data_a = reponse_a.json()
+        return bool(data_a.get('Status') == 0 and data_a.get('Answer'))
+    except Exception:
+        return None
+
+
 def check_email_existence(email):
-    """
-    Checks if the email is syntactically valid and if its domain has MX or A records.
-    Returns (is_valid, error_message).
-    """
+    """Format de l'adresse et existence du domaine (enregistrement MX ou A).
+    Retourne (is_valid, error_message). Le résultat est mémorisé 24 h par domaine et les
+    grands fournisseurs ne sont jamais interrogés : l'inscription n'attend plus jusqu'à
+    deux appels DNS à chaque fois."""
     if not email:
         return False, "L'email est requis."
-    
-    # 1. Syntactic check
-    if not re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$', email):
+    if not _FORMAT_EMAIL.match(email):
         return False, "Format d'email invalide."
-    
-    # Extract domain
-    domain = email.split('@')[-1].strip().lower()
-    
-    # 2. Check MX records via Google DNS over HTTPS (DoH) API
-    try:
-        # Query Google DNS over HTTPS API for MX records
-        url = f"https://dns.google/resolve?name={domain}&type=MX"
-        response = requests.get(url, timeout=3.0)
-        if response.status_code == 200:
-            data = response.json()
-            status = data.get('Status')
-            if status == 0:
-                answer = data.get('Answer', [])
-                # Check if any record has type 15 (MX record)
-                has_mx = any(record.get('type') == 15 for record in answer)
-                if not has_mx:
-                    # Fallback: check A record
-                    url_a = f"https://dns.google/resolve?name={domain}&type=A"
-                    response_a = requests.get(url_a, timeout=3.0)
-                    if response_a.status_code == 200:
-                        data_a = response_a.json()
-                        if data_a.get('Status') == 0 and data_a.get('Answer'):
-                            has_mx = True # Domain exists and resolves to an IP
-                            
-                if not has_mx:
-                    return False, "Le domaine de cet email n'a pas de serveur de messagerie valide."
-            else:
-                return False, "Le nom de domaine de cet email n'existe pas."
-    except Exception:
-        # Fallback on network/API failure - do not block registration
-        pass
-        
-    return True, None
+    domaine = email.split('@')[-1].strip().lower()
+    if domaine in DOMAINES_EMAIL_COURANTS:
+        return True, None
+
+    from django.core.cache import cache
+    cle = f'domaine_email:{domaine}'
+    resultat = cache.get(cle)
+    if resultat is None:
+        resultat = _domaine_accepte_emails(domaine)
+        if resultat is not None:  # une panne réseau n'est pas mémorisée
+            cache.set(cle, resultat, 24 * 3600)
+    if resultat is False:
+        return False, "Le domaine de cet email n'a pas de serveur de messagerie valide."
+    return True, None  # domaine valide, ou vérification impossible : on ne bloque pas l'inscription
 
 
 def send_resend_email(subject, body_text, body_html, to_email):
@@ -222,10 +230,6 @@ def send_resend_email(subject, body_text, body_html, to_email):
     Envoie un email en utilisant l'API Resend.
     """
     from django.conf import settings
-    import requests
-    import logging
-    
-    logger = logging.getLogger(__name__)
     api_key = getattr(settings, 'RESEND_API_KEY', '')
     if not api_key:
         logger.warning("RESEND_API_KEY non configurée. Impossible d'envoyer l'email via Resend.")
@@ -263,6 +267,7 @@ def send_resend_email(subject, body_text, body_html, to_email):
         return False
 
 
+@functools.lru_cache(maxsize=8192)
 def reference(prefixe, pk):
     """Référence publique d'un objet (ex. « CMD-7K3QF2 ») à afficher à la place de son
     numéro interne : impossible à deviner ou à énumérer, et elle ne révèle pas le

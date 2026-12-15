@@ -10,6 +10,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
+import { unSeul } from '../../utils/unSeul';
 
 export default function PanierScreen({ navigation, route }) {
   const { theme } = useTheme();
@@ -41,7 +42,7 @@ export default function PanierScreen({ navigation, route }) {
   );
   const frais = mode === 'livraison' && estimation ? estimation.prix : 0;
 
-  const commander = async () => {
+  const commander = () => unSeul('commande', async () => {
     if (mode === 'livraison' && !position) return showToast(tr('Position de livraison requise.'), 'warning');
     setEnvoi(true);
     try {
@@ -61,7 +62,7 @@ export default function PanierScreen({ navigation, route }) {
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   return (
     <Ecran navigation={navigation} titre={tr('Ma commande')} bas={<Bouton titre={tr('Commander · {0}', [fcfa(total + frais)])} icone="send" onPress={commander} chargement={envoi} />}>

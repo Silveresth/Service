@@ -287,11 +287,19 @@ class CommandeViewSet(viewsets.ModelViewSet):
             if commande.statut != 'en_attente':
                 return Response({'error': 'Commande déjà traitée.'}, status=400)
             offres.verifier_portefeuille(request.user)
-            for ligne in commande.lignes.select_related('produit'):
-                p = ligne.produit
+            lignes = list(commande.lignes.all())
+            # Produits verrouillés, puis TOUT le stock vérifié AVANT de décrémenter : avant, une
+            # réponse d'erreur au milieu de la boucle validait la transaction avec les premiers
+            # produits déjà décomptés (stock perdu pour une commande non confirmée).
+            produits = {p.pk: p for p in Produit.objects.select_for_update()
+                        .filter(pk__in=[l.produit_id for l in lignes if l.produit_id])}
+            for ligne in lignes:
+                p = produits.get(ligne.produit_id)
+                if p and p.stock is not None and p.stock < ligne.quantite:
+                    return Response({'error': f'Stock insuffisant pour « {p.nom} ».'}, status=400)
+            for ligne in lignes:
+                p = produits.get(ligne.produit_id)
                 if p and p.stock is not None:
-                    if p.stock < ligne.quantite:
-                        return Response({'error': f'Stock insuffisant pour « {p.nom} ».'}, status=400)
                     Produit.objects.filter(pk=p.pk).update(stock=F('stock') - ligne.quantite)
             commande.statut = 'confirmee'
             commande.save(update_fields=['statut', 'date_maj'])
@@ -449,9 +457,8 @@ class LivreurViewSet(viewsets.GenericViewSet):
 
     @staticmethod
     def _prevenir_admins(compte):
-        from django.contrib.auth import get_user_model
-        for admin in get_user_model().objects.filter(is_staff=True, is_active=True):
-            create_notification(admin, f"Inscription livreur à vérifier (pièce d'identité) : {compte.username}.", 'systeme')
+        from service.utils_notifications import notifier_admins
+        notifier_admins(f"Inscription livreur à vérifier (pièce d'identité) : {compte.username}.", 'systeme')
 
 
 # ── Courses ─────────────────────────────────────────────────────────────────
@@ -503,14 +510,18 @@ class CourseViewSet(viewsets.ModelViewSet):
         km = distance_km(d['latitude_depart'], d['longitude_depart'], d['latitude_arrivee'], d['longitude_arrivee'])
         if km > distance_max_km():
             return Response({'error': f'Trajet trop long ({round(km)} km, maximum {distance_max_km()} km).'}, status=400)
-        remise = utiliser_credit_livraison(request.user, prix_course(km))
-        course = Course.objects.create(
-            demandeur=request.user, type='course', description=description[:500], remise_fidelite=remise,
-            adresse_depart=str(d.get('adresse_depart') or 'Point de départ')[:255],
-            latitude_depart=round(float(d['latitude_depart']), 6), longitude_depart=round(float(d['longitude_depart']), 6),
-            adresse_arrivee=str(d.get('adresse_arrivee') or 'Point d’arrivée')[:255],
-            latitude_arrivee=round(float(d['latitude_arrivee']), 6), longitude_arrivee=round(float(d['longitude_arrivee']), 6),
-            distance_km=round(km, 2), prix=prix_course(km))
+        prix = prix_course(km)
+        # Crédit fidélité consommé et course créée ensemble : si la création échoue, le crédit
+        # n'est pas perdu (avant : consommé hors transaction)
+        with transaction.atomic():
+            remise = utiliser_credit_livraison(request.user, prix)
+            course = Course.objects.create(
+                demandeur=request.user, type='course', description=description[:500], remise_fidelite=remise,
+                adresse_depart=str(d.get('adresse_depart') or 'Point de départ')[:255],
+                latitude_depart=round(float(d['latitude_depart']), 6), longitude_depart=round(float(d['longitude_depart']), 6),
+                adresse_arrivee=str(d.get('adresse_arrivee') or 'Point d’arrivée')[:255],
+                latitude_arrivee=round(float(d['latitude_arrivee']), 6), longitude_arrivee=round(float(d['longitude_arrivee']), 6),
+                distance_km=round(km, 2), prix=prix)
         return Response(CourseSerializer(course, context={'request': request}).data, status=201)
 
     def _livreur_valide(self):

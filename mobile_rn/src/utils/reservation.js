@@ -34,6 +34,16 @@ export const fmtDate = (d) =>
 
 export const fmtMontant = (m) => `${Number(m || 0).toLocaleString('fr-FR')} FCFA`;
 
+/** Numéro Mobile Money togolais sur 8 chiffres (même règle que le serveur), ou null.
+ * Accepte « 90 00 00 00 », « +228 90000000 », « 00228… ». */
+export const numeroMobileMoney = (saisie) => {
+  let chiffres = String(saisie || '').replace(/\D/g, '');
+  if (chiffres.startsWith('00228')) chiffres = chiffres.slice(5);
+  else if (chiffres.startsWith('228') && chiffres.length === 11) chiffres = chiffres.slice(3);
+  return /^[279]\d{7}$/.test(chiffres) ? chiffres : null;
+};
+export const MESSAGE_NUMERO_INVALIDE = 'Numéro Mobile Money invalide (8 chiffres, ex : 90 00 00 00).';
+
 // Normalise les URLs médias renvoyées par le backend (relatives ou /api/media/)
 export const getMediaUrl = (url) => {
   if (!url || typeof url !== 'string') return '';

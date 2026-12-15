@@ -5,6 +5,7 @@ import api from '../../../api/axios';
 import { useNotification } from '../../../context/NotificationContext';
 import { getCurrentPosition, reverseGeocode } from '../../../utils/geo';
 import { tr } from '../../../i18n';
+import { unSeul } from '../../../utils/unSeul';
 
 const JOURS_PAR_DEFAUT = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
@@ -88,7 +89,7 @@ export default function useAtelier() {
 
   const basculerJour = (jour) => setJours((prec) => (prec.includes(jour) ? prec.filter((j) => j !== jour) : [...prec, jour]));
 
-  const enregistrer = async () => {
+  const enregistrer = () => unSeul('atelier', async () => {
     if (!nom.trim()) return showToast(tr('Veuillez renseigner le nom de l\'atelier / établissement.'), 'warning');
     if (!ville.trim()) return showToast(tr('Indiquez votre ville (ou touchez « Utiliser ma position actuelle »).'), 'warning');
     if (telephone.replace(/\D/g, '').length < 8) return showToast(tr('Numéro de téléphone de l\'atelier invalide (8 chiffres minimum).'), 'warning');
@@ -127,7 +128,7 @@ export default function useAtelier() {
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   return {
     chargement, envoi, localisation,

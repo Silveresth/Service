@@ -7,6 +7,9 @@ import { useNotification } from '../../../context/NotificationContext';
 import { erreurApi } from '../../../components/ui';
 import { tr } from '../../../i18n';
 import { NOM_PLAN } from './constantes';
+import { numeroMobileMoney, MESSAGE_NUMERO_INVALIDE } from '../../../utils/reservation';
+import { unSeul } from '../../../utils/unSeul';
+import useTempsReel, { horsChat } from '../../../hooks/useTempsReel';
 
 export default function useAbonnement() {
   const { showToast, showConfirm } = useNotification();
@@ -38,6 +41,13 @@ export default function useAbonnement() {
     });
   }, [recharger]);
 
+  // Temps réel : paiement Mobile Money validé, recharge reçue, dossier entreprise traité…
+  // → seule la formule / le portefeuille est relu
+  useTempsReel(
+    () => api.get('/formule/').then((r) => setEtat(r.data)).catch(() => {}),
+    { filtre: horsChat }
+  );
+
   const actuel = etat?.formule || 'gratuit';
   const solde = Number(etat?.solde || 0);
   const formule = offre?.formules.find((f) => f.code === choisi);
@@ -52,7 +62,7 @@ export default function useAbonnement() {
     if (f?.reserve_entreprises && !entrepriseVerifiee) setFenetre('entreprise');
   };
 
-  const payerAvecPortefeuille = async () => {
+  const payerAvecPortefeuille = () => unSeul('formule', async () => {
     setEnvoi(true);
     try {
       const r = await api.post('/formule/souscrire/', { formule: choisi, duree: dureeEffective });
@@ -63,7 +73,7 @@ export default function useAbonnement() {
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   const souscrire = async () => {
     if (choisi === actuel) {
@@ -84,22 +94,23 @@ export default function useAbonnement() {
         tr('Payer {0} FCFA avec votre portefeuille ({1} FCFA) ?', [prix.toLocaleString('fr-FR'), solde.toLocaleString('fr-FR')]),
         tr('Formule {0}', [tr(NOM_PLAN[choisi])])
       );
-      if (ok) payerAvecPortefeuille();
+      if (ok) await payerAvecPortefeuille();
       return;
     }
     setFenetre('paiement');
   };
 
   /** Paiement Mobile Money de la formule choisie. Renvoie true si la demande est partie. */
-  const payerMobileMoney = async (telephone, reseau) => {
-    if (!telephone.trim()) {
-      showToast(tr('Entrez votre numéro de téléphone.'), 'warning');
+  const payerMobileMoney = (telephone, reseau) => unSeul('formule', async () => {
+    const numero = numeroMobileMoney(telephone);
+    if (!numero) {
+      showToast(tr(MESSAGE_NUMERO_INVALIDE), 'warning');
       return false;
     }
     setEnvoi(true);
     try {
       const r = await api.post('/paiement/abonnement/initier/', {
-        formule: choisi, duree: dureeEffective, phone_number: telephone.trim(), network: reseau,
+        formule: choisi, duree: dureeEffective, phone_number: numero, network: reseau,
       });
       if (r.data?.simulation) {
         await recharger();
@@ -114,22 +125,23 @@ export default function useAbonnement() {
     } finally {
       setEnvoi(false);
     }
-  };
+   });
 
   /** Recharge du portefeuille. Renvoie true si la demande est partie. */
-  const rechargerSolde = async (saisie, telephone, reseau) => {
-    const montant = parseInt(saisie, 10);
-    if (!montant || montant <= 0) {
-      showToast(tr('Entrez un montant valide.'), 'warning');
+  const rechargerSolde = (saisie, telephone, reseau) => unSeul('recharge', async () => {
+    const montant = Number(String(saisie).replace(/\s/g, ''));
+    if (!Number.isInteger(montant) || montant < 100 || montant > 2000000) {
+      showToast(tr('Montant invalide : nombre entier entre 100 et 2 000 000 FCFA.'), 'warning');
       return false;
     }
-    if (!telephone.trim()) {
-      showToast(tr('Entrez votre numéro.'), 'warning');
+    const numero = numeroMobileMoney(telephone);
+    if (!numero) {
+      showToast(tr(MESSAGE_NUMERO_INVALIDE), 'warning');
       return false;
     }
     setEnvoi(true);
     try {
-      const r = await api.post('/paiement/recharge/initier/', { montant, phone_number: telephone.trim(), network: reseau });
+      const r = await api.post('/paiement/recharge/initier/', { montant, phone_number: numero, network: reseau });
       if (r.data?.simulation) {
         await recharger();
         showToast(tr('Votre portefeuille a été rechargé de {0} FCFA !', [montant.toLocaleString('fr-FR')]), 'success');
@@ -143,10 +155,10 @@ export default function useAbonnement() {
     } finally {
       setEnvoi(false);
     }
-  };
+   });
 
   /** Dossier entreprise (formulaire multipart). Renvoie true s'il est envoyé. */
-  const envoyerEntreprise = async (donnees) => {
+  const envoyerEntreprise = (donnees) => unSeul('entreprise', async () => {
     setEnvoi(true);
     try {
       const r = await api.post('/formule/entreprise/', donnees, { headers: { 'Content-Type': 'multipart/form-data' } });
@@ -159,7 +171,7 @@ export default function useAbonnement() {
     } finally {
       setEnvoi(false);
     }
-  };
+   });
 
   let libelleAction = tr('Payer {0} FCFA par Mobile Money', [prix.toLocaleString('fr-FR')]);
   if (choisi === actuel) libelleAction = tr('Formule actuelle');

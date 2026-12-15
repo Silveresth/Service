@@ -19,6 +19,7 @@ import { isCash } from '../../utils/reservation';
 
 import { ESPACE, ETAT, TEXTE, teinte } from '../../theme/mesures';
 import { tr } from '../../i18n';
+import { unSeul } from '../../utils/unSeul';
 const CRITERIA = [
   'Ponctualité irréprochable',
   'Travail propre et soigné',
@@ -84,7 +85,7 @@ export default function EvaluerScreen({ navigation, route }) {
     );
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => unSeul(`evaluer-${reservationId}`, async () => {
     if (!reservationId) {
       showToast(tr('Aucune réservation sélectionnée.'), 'error');
       return;
@@ -121,7 +122,7 @@ export default function EvaluerScreen({ navigation, route }) {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
   return (
     <View style={[styles.ecran, { backgroundColor: theme.bg }]}>

@@ -1,7 +1,7 @@
 /* Mes courses (demandeur) : suivi, livreur, code de livraison. */
 import React, { useCallback, useState } from 'react';
 import { View, Text, Linking, StyleSheet } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ecran, Carte, Bouton, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { STATUTS_COURSE } from '../materiaux/constantes';
 import { CodeRemise, TYPES_CODE } from '../../components/CodeRemise';
@@ -10,6 +10,8 @@ import { useNotification } from '../../context/NotificationContext';
 import { TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
+import useTempsReel, { notificationDe } from '../../hooks/useTempsReel';
+import { unSeul } from '../../utils/unSeul';
 
 export default function MesCoursesScreen({ navigation }) {
   const { theme } = useTheme();
@@ -30,8 +32,10 @@ export default function MesCoursesScreen({ navigation }) {
   }, [showToast]);
 
   useFocusEffect(useCallback(() => void charger(), [charger]));
+  // Temps réel (écran affiché) : nouvelle offre, commande ou course → liste relue
+  useTempsReel(charger, { filtre: notificationDe('reservation'), actif: useIsFocused() });
 
-  const annuler = async (c) => {
+  const annuler = (c) => unSeul(`course-${c.id}`, async () => {
     if (!(await showConfirm(tr('Annuler cette course ?'), tr('Annuler')))) return;
     try {
       const r = await api.post(`/commerce/courses/${c.id}/annuler/`);
@@ -40,7 +44,7 @@ export default function MesCoursesScreen({ navigation }) {
     } catch (err) {
       showToast(erreurApi(err), 'error');
     }
-  };
+  });
 
   return (
     <Ecran navigation={navigation} titre={tr('Mes courses')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>

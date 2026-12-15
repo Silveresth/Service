@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import api from '../../../api/axios';
 import { useNotification } from '../../../context/NotificationContext';
 import { tr } from '../../../i18n';
+import { unSeul } from '../../../utils/unSeul';
 
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
 
@@ -88,22 +89,10 @@ export default function useFormulaireService({ navigation, serviceId, service })
   };
   const retirerNouvellePhoto = (idx) => setNouvellesPhotos((prec) => prec.filter((_, i) => i !== idx));
 
-  const envoyer = async () => {
+  const envoyer = () => unSeul('formulaire-service', async () => {
     if (!titre.trim()) return showToast(tr('Veuillez renseigner un titre de prestation'), 'warning');
     if (!categorie) return showToast(tr('Veuillez choisir une catégorie'), 'warning');
     setEnvoi(true);
-
-    // Photos de galerie retirées (modification)
-    if (modification) {
-      for (const id of aSupprimer) {
-        try {
-          await api.post(`/services/${serviceId}/supprimer_image/`, { image_id: id });
-        } catch (err) {
-          console.warn('[AjouterService] delete image error:', err?.message);
-        }
-      }
-    }
-
     try {
       const fd = new FormData();
       fd.append('nom', titre.trim());
@@ -120,6 +109,14 @@ export default function useFormulaireService({ navigation, serviceId, service })
 
       if (modification) {
         await api.patch(`/services/${serviceId}/`, fd, multipart);
+        // Photos de galerie retirées : seulement une fois la fiche enregistrée (rien n'est
+        // perdu si l'enregistrement échoue), en parallèle
+        await Promise.all(
+          aSupprimer.map((id) =>
+            api.post(`/services/${serviceId}/supprimer_image/`, { image_id: id }).catch((err) =>
+              console.warn('[AjouterService] delete image error:', err?.message))
+          )
+        );
         showToast(tr('Prestation mise à jour !'), 'success');
       } else {
         await api.post('/services/', fd, multipart);
@@ -134,7 +131,7 @@ export default function useFormulaireService({ navigation, serviceId, service })
     } finally {
       setEnvoi(false);
     }
-  };
+  });
 
   return {
     modification, categories, titre, setTitre, categorie, setCategorie, prix, setPrix, description, setDescription,

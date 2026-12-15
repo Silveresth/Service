@@ -15,10 +15,11 @@ import { useTheme } from '../../context/ThemeContext';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import { tr } from '../../i18n';
+import useTempsReel from '../../hooks/useTempsReel';
 
 export default function NotificationsScreen({ navigation }) {
   const { theme } = useTheme();
-  const { refreshUnread } = useAuth();
+  const { refreshUnread, ajusterNonLus } = useAuth();
   const insets = useSafeAreaInsets();
 
   const [notifs, setNotifs] = useState([]);
@@ -46,22 +47,30 @@ export default function NotificationsScreen({ navigation }) {
     fetchNotifications();
   }, [fetchNotifications]);
 
-  const markAllRead = async () => {
-    try {
-      await api.post('/notifications/lire_tout/');
-    } catch {}
-    setNotifs((prev) => prev.map((n) => ({ ...n, lue: true, is_read: true })));
+  // Temps réel : une nouvelle notification s'affiche aussitôt dans la liste
+  useTempsReel(fetchNotifications, { filtre: (d) => d?.type === 'notification' || d?.type === 'ws_reconnecte' });
+
+  const estLue = (n) => n.is_read || n.lue;
+
+  // Affichage immédiat, requête ensuite ; en cas d'échec, la liste et le badge sont relus
+  const resynchroniser = () => {
+    fetchNotifications();
     refreshUnread();
   };
 
-  const handleNotifPress = async (notif) => {
-    try {
-      await api.patch(`/notifications/${notif.id}/`, { lue: true });
-    } catch {}
-    refreshUnread();
-    setNotifs((prev) =>
-      prev.map((n) => (n.id === notif.id ? { ...n, lue: true, is_read: true } : n))
-    );
+  const markAllRead = () => {
+    if (!notifs.some((n) => !estLue(n))) return;
+    setNotifs((prev) => prev.map((n) => ({ ...n, lue: true, is_read: true })));
+    ajusterNonLus(() => 0);
+    api.post('/notifications/lire_tout/').catch(resynchroniser);
+  };
+
+  const handleNotifPress = (notif) => {
+    if (!estLue(notif)) {
+      setNotifs((prev) => prev.map((n) => (n.id === notif.id ? { ...n, lue: true, is_read: true } : n)));
+      ajusterNonLus((n) => n - 1);
+      api.patch(`/notifications/${notif.id}/`, { lue: true }).catch(resynchroniser);
+    }
 
     const type = (notif.type || notif.type_notif || '').toLowerCase();
     if (type.includes('reservation') || type.includes('devis') || type.includes('mission')) {
@@ -73,14 +82,14 @@ export default function NotificationsScreen({ navigation }) {
     }
   };
 
-  const deleteNotif = async (id) => {
-    try {
-      await api.delete(`/notifications/${id}/`);
-    } catch {}
+  const deleteNotif = (id) => {
+    const cible = notifs.find((n) => n.id === id);
     setNotifs((prev) => prev.filter((n) => n.id !== id));
+    if (cible && !estLue(cible)) ajusterNonLus((n) => n - 1);
+    api.delete(`/notifications/${id}/`).catch(resynchroniser);
   };
 
-  const unreadCount = notifs.filter((n) => !n.is_read && !n.lue).length;
+  const unreadCount = notifs.filter((n) => !estLue(n)).length;
 
   return (
     <View style={[styles.ecran, { backgroundColor: theme.bg }]}>
