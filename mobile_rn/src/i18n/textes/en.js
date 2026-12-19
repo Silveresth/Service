@@ -344,7 +344,7 @@ export default {
  "Connexion par {0} activée.": "Sign-in with {0} enabled.",
  "Connexion requise": "Sign-in required",
  "Conseil Juridique": "Legal advice",
- "Contact : contact@servicemarket.tg": "Contact: contact@servicemarket.tg",
+ "Contact : soumdinasilvere@gmail.com": "Contact: soumdinasilvere@gmail.com",
  "Contacter": "Contact",
  "Contacter l'artisan": "Contact the craftsman",
  "Continuer": "Continue",

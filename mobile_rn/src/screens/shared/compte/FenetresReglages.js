@@ -66,7 +66,7 @@ const SECTIONS_LEGALES = [
     textes: [
       'Service Market — Plateforme de services à domicile',
       'Siège social : Lomé, Togo',
-      'Contact : contact@servicemarket.tg',
+      'Contact : soumdinasilvere@gmail.com',
       'Hébergement : OVH / Render — France',
       'Directeur de la publication : Service Market SARL',
     ],

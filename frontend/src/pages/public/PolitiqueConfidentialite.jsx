@@ -109,7 +109,7 @@ export default function PolitiqueConfidentialite() {
             <section style={{ background: 'var(--bg-tertiary)', padding: 20, borderRadius: 'var(--r-lg)', border: '1px solid var(--border-light)', marginTop: 12 }}>
               <h3 style={{ margin: '0 0 8px', fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-dark)' }}>Contact de support</h3>
               <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                Pour toute question ou demande concernant la gestion de vos données personnelles, veuillez nous écrire à : <strong>privacy@servicemarket.tg</strong>
+                Pour toute question ou demande concernant la gestion de vos données personnelles, veuillez nous écrire à : <strong>soumdinasilvere@gmail.com</strong>
               </p>
             </section>
 
