@@ -97,7 +97,6 @@ export default function NotificationsScreen({ navigation }) {
         title={tr('Notifications')}
         showBack={true}
         navigation={navigation}
-        onRefresh={rafraichir}
       />
 
       <ScrollView
@@ -151,7 +150,7 @@ export default function NotificationsScreen({ navigation }) {
                   activeOpacity={0.8}
                 >
                   <View style={[styles.notifIcon, styles.iconeFond]}>
-                    <Ionicons name="notifications" size={20} color="#0284c7" />
+                    <Ionicons name="notifications" size={20} color="#38bdf8" />
                   </View>
 
                   <View style={styles.flex}>

@@ -1,13 +1,12 @@
 /* Validation de la commande : retrait en boutique ou livraison (prix calculé par le serveur). */
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ecran, Carte, Titre, Bouton, Champ, GrandChoix, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { Ecran, Carte, Titre, Bouton, Champ, Puces, Ligne, fcfa, erreurApi } from '../../components/ui';
 import { getCurrentPosition } from '../../utils/geo';
 import DetailPrixCourse, { useEstimationCourse } from '../../components/DetailPrixCourse';
 import ChoixLieu from '../../components/ChoixLieu';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
-import { TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 import { unSeul } from '../../utils/unSeul';
@@ -65,22 +64,26 @@ export default function PanierScreen({ navigation, route }) {
   });
 
   return (
-    <Ecran navigation={navigation} titre={tr('Ma commande')} bas={<Bouton titre={tr('Commander · {0}', [fcfa(total + frais)])} icone="send" onPress={commander} chargement={envoi} />}>
+    <Ecran navigation={navigation} titre={tr('Ma commande')} bas={<Bouton titre={tr('Envoyer la commande · {0}', [fcfa(total + frais)])} icone="send" onPress={commander} chargement={envoi} />}>
       <Carte>
         <Text style={[s.boutique, { color: theme.textMain }]}>{tr(boutique.nom)}</Text>
         {lignes.map((l) => (
           <View key={l.produit} style={s.ligne}>
-            <Text style={[s.flex, s.normal, { color: theme.textMuted }]}>{l.quantite} {tr('×')} {tr(l.nom)}</Text>
+            <Text style={[s.flex, { color: theme.textMuted }]}>{l.quantite} {tr('×')} {tr(l.nom)}</Text>
             <Text style={[s.gras, { color: theme.textMain }]}>{fcfa(l.prix * l.quantite)}</Text>
           </View>
         ))}
       </Carte>
 
       <Titre>{tr('Comment récupérer ?')}</Titre>
-      <GrandChoix icone="walk" titre={tr('Je vais la chercher')} sous={tr('À la boutique')} choisi={mode === 'retrait'} onPress={() => setMode('retrait')} />
-      {boutique.livraison_possible && (
-        <GrandChoix icone="bicycle" titre={tr('On me l’apporte')} sous={tr('Livraison par zémidjan')} choisi={mode === 'livraison'} onPress={() => setMode('livraison')} />
-      )}
+      <Puces
+        options={[
+          { valeur: 'retrait', label: tr('Je passe la chercher'), icone: 'walk' },
+          ...(boutique.livraison_possible ? [{ valeur: 'livraison', label: tr('Livraison par zémidjan'), icone: 'bicycle' }] : []),
+        ]}
+        valeur={mode}
+        onChange={setMode}
+      />
       {mode === 'retrait' ? (
         <Ligne icone="key-outline">{tr('Vous recevrez un code de retrait à donner à la boutique.')}</Ligne>
       ) : (
@@ -105,20 +108,16 @@ export default function PanierScreen({ navigation, route }) {
 
       <Carte>
         <View style={s.ligne}>
-          <Text style={[s.normal, { color: theme.textMuted }]}>{tr('Produits')}</Text>
+          <Text style={{ color: theme.textMuted }}>{tr('Produits')}</Text>
           <Text style={[s.gras, { color: theme.textMain }]}>{fcfa(total)}</Text>
         </View>
         {mode === 'livraison' && (
           <View style={s.ligne}>
-            <Text style={[s.normal, { color: theme.textMuted }]}>{tr('Livraison')}</Text>
+            <Text style={{ color: theme.textMuted }}>{tr('Livraison (estimation)')}</Text>
             <Text style={[s.gras, { color: theme.textMain }]}>{fcfa(frais)}</Text>
           </View>
         )}
-        <View style={[s.ligne, s.totalLigne, { borderTopColor: theme.border }]}>
-          <Text style={[s.total, { color: theme.textMain }]}>{tr('Total')}</Text>
-          <Text style={[s.total, { color: theme.primary }]}>{fcfa(total + frais)}</Text>
-        </View>
-        <Ligne icone="cash-outline">{tr('Vous payez à la boutique ou au livreur, en espèces ou Mobile Money.')}</Ligne>
+        <Text style={[s.petit, { color: theme.textSub }]}>{tr('Paiement à la boutique ou au livreur (espèces ou Mobile Money).')}</Text>
       </Carte>
     </Ecran>
   );
@@ -126,10 +125,8 @@ export default function PanierScreen({ navigation, route }) {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  boutique: { fontWeight: '900', fontSize: TEXTE.corps },
-  ligne: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  normal: { fontSize: TEXTE.normal },
-  gras: { fontWeight: '700', fontSize: TEXTE.normal },
-  totalLigne: { borderTopWidth: 1, paddingTop: 10 },
-  total: { fontWeight: '900', fontSize: 20 },
+  boutique: { fontWeight: '900' },
+  ligne: { flexDirection: 'row', justifyContent: 'space-between' },
+  gras: { fontWeight: '700' },
+  petit: { fontSize: 12 },
 });

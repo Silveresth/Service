@@ -1,7 +1,7 @@
 // Données fixes et petites fonctions de la messagerie
 import { tr } from '../../../i18n';
 
-export const CHAT_COLORS = ['#10b981', '#3b82f6', '#ec4899', '#f59e0b', '#a855f7', '#0284c7'];
+export const CHAT_COLORS = ['#388e3c', '#3b82f6', '#ec4899', '#f59e0b', '#a855f7', '#0284c7'];
 const CHAT_OPEN_STATUTS = ['en_attente_paiement', 'confirmee', 'en_cours', 'terminee'];
 export const CHAT_CLOSED_STATUTS = ['terminee', 'annulee'];
 // Appel interne possible une fois la réservation confirmée (mêmes règles que le backend)
@@ -24,8 +24,7 @@ export const paletteChat = (theme) => {
     citation: sombre ? 'rgba(0,0,0,0.24)' : 'rgba(0,0,0,0.05)',
     correspondant: '#7c5cff',
     lu: '#53bdeb',
-    // Vert foncé de WhatsApp : familier, et le texte blanc reste lisible dessus (« Appeler », « Envoyer »)
-    vert: '#008069',
+    vert: '#00a884',
   };
 };
 

@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.db import connection
 from django.http import JsonResponse
+from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -8,6 +10,22 @@ from django.views.decorators.http import require_http_methods
 @require_http_methods(['GET', 'HEAD'])
 def index(request):
     return JsonResponse({'service': 'Service Market API'})
+
+
+def _page_publique(request, gabarit):
+    return render(request, gabarit, {'contact': settings.CONTACT_EMAIL})
+
+
+@require_http_methods(['GET', 'HEAD'])
+def politique_confidentialite(request):
+    """Politique de confidentialité : adresse déclarée dans la Play Console (publique, sans connexion)."""
+    return _page_publique(request, 'public/politique_confidentialite.html')
+
+
+@require_http_methods(['GET', 'HEAD'])
+def suppression_compte(request):
+    """Demande de suppression de compte hors de l'application : adresse déclarée dans la Play Console."""
+    return _page_publique(request, 'public/suppression_compte.html')
 
 
 @never_cache

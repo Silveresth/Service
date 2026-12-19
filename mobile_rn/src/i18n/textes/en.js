@@ -344,7 +344,7 @@ export default {
  "Connexion par {0} activée.": "Sign-in with {0} enabled.",
  "Connexion requise": "Sign-in required",
  "Conseil Juridique": "Legal advice",
- "Contact : contact@servicemarket.tg": "Contact: contact@servicemarket.tg",
+ "Contact : soumdinasilvere@gmail.com": "Contact: soumdinasilvere@gmail.com",
  "Contacter": "Contact",
  "Contacter l'artisan": "Contact the craftsman",
  "Continuer": "Continue",
@@ -1638,5 +1638,11 @@ export default {
  "à": "at",
  "à {0} km de vous": "{0} km from you",
  "● Masqué": "● Hidden",
- "● Visible": "● Visible"
+ "● Visible": "● Visible",
+ "Dites votre problème, nous trouvons l’artisan le plus proche.": "Tell us your problem, we find the nearest craftsman.",
+ "Parler": "Speak",
+ "Métiers": "Trades",
+ "Livreur": "Rider",
+ "Services à proximité": "Services nearby",
+ "Le bon artisan, près de chez vous": "The right craftsman, near you"
 };

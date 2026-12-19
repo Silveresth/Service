@@ -62,50 +62,28 @@ export default function useAccueil() {
     lire();
   };
 
-  /* Artisans à proximité : distance RÉELLE calculée depuis la position GPS de
-     l'utilisateur et les coordonnées de l'atelier du prestataire. Note et nombre
-     d'avis réels (aucune valeur par défaut inventée). */
+  /* Services à proximité : distance RÉELLE calculée depuis la position GPS de
+     l'utilisateur et les coordonnées de l'atelier du prestataire (les quatre plus proches ;
+     sans position, les premiers du catalogue). */
   const proches = useMemo(() => {
     if (!services.length) return [];
     const atelierParPrestataire = new Map();
-    ateliers.forEach((a) => {
-      const pid = a.prestataire?.id;
-      if (pid && !atelierParPrestataire.has(pid)) atelierParPrestataire.set(pid, a);
+    ateliers.forEach((at) => {
+      const pid = at.prestataire?.id;
+      if (pid && !atelierParPrestataire.has(pid)) atelierParPrestataire.set(pid, at);
     });
-
-    const parPrestataire = new Map();
-    services.forEach((s) => {
-      const p = s.prestataire;
-      if (!p?.id) return;
-      const deja = parPrestataire.get(p.id);
-      if (deja) {
-        deja.nbAvis += s.nb_notes || 0;
-        return;
-      }
-      const atelier = atelierParPrestataire.get(p.id);
-      parPrestataire.set(p.id, {
-        id: p.id,
-        serviceId: s.id,
-        nom: `${p.user?.first_name || ''} ${p.user?.last_name || ''}`.trim() || p.user?.username || 'Artisan',
-        metier: s.categorie?.nom || s.nom || 'Prestataire de service',
-        note: p.note_moyenne ? Number(p.note_moyenne).toFixed(1) : null,
-        nbAvis: s.nb_notes || 0,
-        distanceKm: atelier && position ? distanceKm(position.lat, position.lng, atelier.latitude, atelier.longitude) : null,
-        ville: p.ville || '',
-        photo: p.photo_url || s.image_url,
-        verifie: p.statut_verification === 'verifie',
-        atelier: atelier || null,
-        service: s,
-      });
-    });
-
-    return Array.from(parPrestataire.values())
-      .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
-      .slice(0, 3);
+    return services
+      .map((service) => {
+        const atelier = atelierParPrestataire.get(service.prestataire?.id) || null;
+        const dist = atelier && position ? distanceKm(position.lat, position.lng, atelier.latitude, atelier.longitude) : null;
+        return { service, atelier, distanceKm: dist };
+      })
+      .sort((x, y) => (x.distanceKm ?? Infinity) - (y.distanceKm ?? Infinity))
+      .slice(0, 4);
   }, [services, ateliers, position]);
 
-  // Métiers (catégories sans doublon de nom), les plus proposés en premier
-  const metiers = useMemo(() => {
+  // Catégories sans doublon (même nom), rangées par colonnes de deux
+  const colonnesCategories = useMemo(() => {
     const vus = new Set();
     const uniques = categories.filter((c) => {
       const cle = (c.nom || '').trim().toLowerCase();
@@ -113,13 +91,10 @@ export default function useAccueil() {
       vus.add(cle);
       return true;
     });
-    const nbServices = new Map();
-    services.forEach((sv) => {
-      const id = sv.categorie?.id ?? sv.categorie;
-      if (id != null) nbServices.set(id, (nbServices.get(id) || 0) + 1);
-    });
-    return uniques.sort((x, y) => (nbServices.get(y.id) || 0) - (nbServices.get(x.id) || 0));
-  }, [categories, services]);
+    const colonnes = [];
+    for (let i = 0; i < uniques.length; i += 2) colonnes.push(uniques.slice(i, i + 2));
+    return colonnes;
+  }, [categories]);
 
-  return { services, categories, chargement, rafraichissement, rafraichir, horsLigne, position, proches, metiers };
+  return { services, categories, chargement, rafraichissement, rafraichir, horsLigne, position, proches, colonnesCategories };
 }

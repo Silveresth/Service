@@ -334,7 +334,7 @@ export default {
  "Connexion par {0} activée.": "Pɛlɛsɩ-ŋ nɛ {0}.",
  "Connexion requise": "Pɩcɛyaa se ɛyʋ ɛsʋʋ",
  "Conseil Juridique": "Lɔŋ haʋ",
- "Contact : contact@servicemarket.tg": "Ñɩɣlɩm: contact@servicemarket.tg",
+ "Contact : soumdinasilvere@gmail.com": "Ñɩɣlɩm: soumdinasilvere@gmail.com",
  "Contacter": "Lɩmaɣzɩyɛ nɖɩ ɖɩ-yɔɔ",
  "Contacter l'artisan": "Kpaɣ tʋmɩyɛ laɖʋ nɛ ŋyɔɔdɩnɩ-ɩ",
  "Continuer": "Wolo pɩ-yɔɔ",

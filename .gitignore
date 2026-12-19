@@ -50,3 +50,5 @@ mobile_rn/.expo/
 .DS_Store 
 Thumbs.db
 
+# Dossier Google Play : contient les mots de passe des comptes de test
+Elements_a_fournir_publication_Google_Play*.docx

@@ -1,7 +1,7 @@
 /* Ateliers et garages : liste triée par distance réelle ou carte, recherche et filtre
    par ville. Les blocs sont dans ateliers/ (données dans useAteliers). */
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Linking, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Linking, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Header from '../../components/Header';
@@ -54,7 +54,7 @@ export default function AteliersScreen({ navigation }) {
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
-      <Header title={tr('Ateliers & Garages Agréés')} showBack navigation={navigation} onRefresh={a.recharger} />
+      <Header title={tr('Ateliers & Garages Agréés')} showBack navigation={navigation} />
       <View style={s.ecran}>
 
         <Filtres a={a} vueCarte={vueCarte} onBasculerVue={() => setVueCarte(!vueCarte)} />
@@ -87,7 +87,11 @@ export default function AteliersScreen({ navigation }) {
             )}
           </View>
         ) : (
-          <ScrollView contentContainerStyle={[s.liste, { paddingBottom: insets.bottom + 100 }]} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={[s.liste, { paddingBottom: insets.bottom + 100 }]}
+            showsVerticalScrollIndicator={false}
+            refreshControl={<RefreshControl refreshing={false} onRefresh={a.recharger} tintColor={theme.primary} />}
+          >
             <Text style={[s.compte, { color: theme.textMuted }]}>
               {a.filtres.length} {tr('atelier(s) trouvé(s)')}
             </Text>

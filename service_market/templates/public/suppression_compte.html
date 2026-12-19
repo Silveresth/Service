@@ -1,0 +1,33 @@
+{% extends "public/base.html" %}
+{% block titre %}Supprimer mon compte{% endblock %}
+{% block contenu %}
+<h1>Supprimer mon compte Service Market</h1>
+<p class="date">Application Service Market (tg.servicemarket.app)</p>
+
+<h2>Depuis l’application</h2>
+<ol>
+<li>Ouvrez Service Market et connectez-vous.</li>
+<li>Touchez l’onglet « Profil », puis « Supprimer mon compte ».</li>
+<li>Confirmez. La suppression est immédiate et définitive.</li>
+</ol>
+
+<h2>Sans l’application</h2>
+<p>Écrivez à <a href="mailto:{{ contact }}?subject=Suppression%20de%20mon%20compte%20Service%20Market">{{ contact }}</a> avec l’objet « Suppression de mon compte Service Market », en indiquant votre nom d’utilisateur et le numéro de téléphone du compte. N’envoyez jamais votre mot de passe. Nous vérifions que le compte vous appartient, puis nous le supprimons sous 30 jours au plus.</p>
+
+<h2>Avant de supprimer</h2>
+<p>Terminez vos réservations, commandes et courses en cours, et videz votre portefeuille.</p>
+
+<h2>Ce qui est effacé</h2>
+<ul>
+<li>nom, e-mail, téléphone et adresse ;</li>
+<li>photo de profil, pièce d’identité, selfie et autres justificatifs ;</li>
+<li>favoris et identifiants de notification.</li>
+</ul>
+<p>Vos services, votre boutique et votre espace livreur sont fermés.</p>
+
+<h2>Ce qui est conservé</h2>
+<p>L’historique des réservations, des paiements et des échanges liés est conservé, rattaché à un compte anonyme, pour les obligations comptables et les litiges.</p>
+
+<h2>Supprimer une partie de vos données</h2>
+<p>Sans fermer votre compte, vous pouvez demander la suppression de certaines données (photos ou messages, par exemple) à la même adresse.</p>
+{% endblock %}

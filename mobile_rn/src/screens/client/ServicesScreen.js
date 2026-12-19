@@ -1,7 +1,7 @@
 /* Liste des services : recherche, catégories, vue « à proximité » (triée par distance)
    ou en grille. Les blocs sont dans services/ (données dans useServices). */
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Header from '../../components/Header';
 import SkeletonList from '../../components/Skeleton';
@@ -30,10 +30,12 @@ export default function ServicesScreen({ navigation, route }) {
         title={route.params?.prestataireNom ? tr('Services · {0}', [route.params.prestataireNom]) : tr('Services')}
         showBack
         navigation={navigation}
-        onRefresh={l.recharger}
       />
 
-      <ScrollView contentContainerStyle={s.contenu}>
+      <ScrollView
+        contentContainerStyle={s.contenu}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={l.recharger} tintColor={theme.primary} />}
+      >
         <Recherche l={l} vue={vue} onVue={setVue} />
         <Categories l={l} />
         <Compteur l={l} vue={vue} />

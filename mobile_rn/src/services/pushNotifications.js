@@ -44,7 +44,7 @@ async function setupCallNotifications() {
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       bypassDnd: false,
       sound: 'default',
-      lightColor: '#10b981',
+      lightColor: '#388e3c',
     });
   }
   await Notifications.setNotificationCategoryAsync(CALL_CATEGORY, [
@@ -68,7 +68,7 @@ export async function registerForPushNotifications() {
         name: 'Service Market',
         importance: Notifications.AndroidImportance.HIGH,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#10b981',
+        lightColor: '#388e3c',
       });
     }
     await setupCallNotifications().catch(() => {});
@@ -150,13 +150,9 @@ export function listenNotificationTaps() {
   const Notifications = notifs();
   if (!Notifications) return () => {};
   setupCallNotifications().catch(() => {});
-  // (indisponible sur le web : l'aperçu navigateur ne doit pas planter)
-  Promise.resolve()
-    .then(() => Notifications.getLastNotificationResponseAsync())
-    .then((response) => {
-      if (response) onResponse(response, true);
-    })
-    .catch(() => {});
+  Notifications.getLastNotificationResponseAsync().then((response) => {
+    if (response) onResponse(response, true);
+  });
   const sub = Notifications.addNotificationResponseReceivedListener((response) => onResponse(response, false));
   return () => sub.remove();
 }

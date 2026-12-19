@@ -104,18 +104,6 @@ function ouvrirSignalisation(){
 })();
 </script></body></html>`;
 
-/** Gros bouton rond avec son mot dessous : compréhensible sans connaître les pictogrammes. */
-function BoutonAppel({ icone, incline, couleur, couleurIcone = '#ffffff', texte, onPress }) {
-  return (
-    <TouchableOpacity style={styles.bouton} onPress={onPress} accessibilityRole="button" accessibilityLabel={texte} activeOpacity={0.8}>
-      <View style={[styles.rond, couleur]}>
-        <Ionicons name={icone} size={40} color={couleurIcone} style={incline ? styles.incline : undefined} />
-      </View>
-      <Text style={styles.boutonTexte}>{texte}</Text>
-    </TouchableOpacity>
-  );
-}
-
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 /**
@@ -255,45 +243,60 @@ export default function CallScreen({ navigation, route }) {
   }[etat];
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32 }]}>
+    <View style={[styles.container, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 40 }]}>
       <View style={styles.badge}>
-        <Ionicons name="lock-closed" size={18} color="#34d399" />
-        <Text style={styles.badgeText}>{tr('Appel gratuit et privé')}</Text>
+        <Ionicons name="lock-closed" size={12} color="#388e3c" />
+        <Text style={styles.badgeText}>{tr('APPEL INTERNE CHIFFRÉ')}</Text>
       </View>
 
       <View style={styles.centre}>
         <View style={styles.avatar}>
-          <Ionicons name="person" size={64} color="#ffffff" />
+          <Ionicons name="person" size={54} color="#ffffff" />
         </View>
-        <Text style={styles.nom} numberOfLines={2}>
+        <Text style={styles.nom} numberOfLines={1}>
           {tr(nom)}
         </Text>
-        {etat === 'incoming' && <Text style={styles.vousAppelle}>{tr('vous appelle')}</Text>}
         <View style={styles.etatLigne}>
-          {['preparing', 'connecting', 'ringing', 'reconnecting'].includes(etat) && <ActivityIndicator size="small" color="#cbd5e1" />}
-          <Text style={[styles.etat, etat === 'connected' && styles.chrono, etat === 'error' && styles.etatErreur]}>{tr(libelle)}</Text>
+          {['preparing', 'connecting', 'ringing', 'reconnecting'].includes(etat) && <ActivityIndicator size="small" color="#94a3b8" />}
+          <Text style={[styles.etat, etat === 'error' && styles.etatErreur]}>{tr(libelle)}</Text>
         </View>
       </View>
 
       {etat === 'incoming' ? (
         <View style={styles.controls}>
-          <BoutonAppel icone="call" incline couleur={styles.rouge} texte={tr('Refuser')} onPress={() => demarrer({ refuse: true })} />
-          <BoutonAppel icone="call" couleur={styles.vert} texte={tr('Répondre')} onPress={() => demarrer()} />
+          <TouchableOpacity
+            style={[styles.roundBtn, styles.rouge]}
+            onPress={() => demarrer({ refuse: true })}
+            accessibilityLabel={tr('Refuser l\'appel')}
+          >
+            <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.roundBtn, styles.vert]}
+            onPress={() => demarrer()}
+            accessibilityLabel={tr('Répondre')}
+          >
+            <Ionicons name="call" size={30} color="#fff" />
+          </TouchableOpacity>
         </View>
       ) : etat === 'ended' || etat === 'error' ? (
         <View style={styles.controls}>
-          <BoutonAppel icone="close" couleur={styles.gris} texte={tr('Fermer')} onPress={fermer} />
+          <TouchableOpacity style={[styles.roundBtn, styles.gris]} onPress={fermer} accessibilityLabel={tr('Fermer')}>
+            <Ionicons name="close" size={30} color="#fff" />
+          </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.controls}>
-          <BoutonAppel
-            icone={muted ? 'mic-off' : 'mic'}
-            couleur={muted ? styles.micCoupe : styles.micActif}
-            couleurIcone={muted ? '#0f172a' : '#ffffff'}
-            texte={muted ? tr('Micro coupé') : tr('Micro')}
+          <TouchableOpacity
+            style={[styles.smallBtn, muted && styles.micCoupe]}
             onPress={basculerMicro}
-          />
-          <BoutonAppel icone="call" incline couleur={styles.rouge} texte={tr('Raccrocher')} onPress={raccrocher} />
+            accessibilityLabel={muted ? tr('Réactiver le micro') : tr('Couper le micro')}
+          >
+            <Ionicons name={muted ? 'mic-off' : 'mic'} size={24} color={muted ? '#0f172a' : '#fff'} />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.roundBtn, styles.rouge]} onPress={raccrocher} accessibilityLabel={tr('Raccrocher')}>
+            <Ionicons name="call" size={30} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
+          </TouchableOpacity>
         </View>
       )}
 
@@ -317,43 +320,45 @@ export default function CallScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  centre: { alignItems: 'center', paddingHorizontal: 24 },
-  etatLigne: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  etatErreur: { color: '#fca5a5' },
-  chrono: { fontSize: 26, fontWeight: '800', color: '#ffffff' },
-  rouge: { backgroundColor: '#dc2626' },
-  vert: { backgroundColor: '#059669' },
-  gris: { backgroundColor: '#475569' },
-  micActif: { backgroundColor: 'rgba(255,255,255,0.16)' },
+  centre: { alignItems: 'center' },
+  etatLigne: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  etatErreur: { color: '#f87171' },
+  rouge: { backgroundColor: '#ef4444' },
+  vert: { backgroundColor: '#388e3c' },
+  gris: { backgroundColor: '#334155' },
   micCoupe: { backgroundColor: '#f8fafc' },
-  incline: { transform: [{ rotate: '135deg' }] },
   invisible: { width: 1, height: 1, opacity: 0 },
   container: { flex: 1, backgroundColor: '#0b1329', alignItems: 'center', justifyContent: 'space-between' },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 22,
-    backgroundColor: 'rgba(16,185,129,0.16)',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: 'rgba(56,142,60,0.12)',
   },
-  badgeText: { color: '#34d399', fontSize: 15, fontWeight: '800' },
+  badgeText: { color: '#388e3c', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
   avatar: {
-    width: 136,
-    height: 136,
-    borderRadius: 68,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     backgroundColor: '#1e3a5f',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 4,
     borderColor: 'rgba(56,189,248,0.3)',
   },
-  nom: { color: '#fff', fontSize: 30, fontWeight: '900', marginTop: 20, textAlign: 'center' },
-  vousAppelle: { color: '#e2e8f0', fontSize: 20, fontWeight: '700', marginTop: 6 },
-  etat: { color: '#cbd5e1', fontSize: 19, fontWeight: '700', textAlign: 'center' },
-  controls: { flexDirection: 'row', alignItems: 'flex-start', gap: 56 },
-  bouton: { alignItems: 'center', gap: 10, minWidth: 96 },
-  rond: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
-  boutonTexte: { color: '#ffffff', fontSize: 18, fontWeight: '800' },
+  nom: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 20, maxWidth: 300 },
+  etat: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 36 },
+  roundBtn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  smallBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

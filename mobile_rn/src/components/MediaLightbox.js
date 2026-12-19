@@ -27,7 +27,7 @@ function VideoContent({ url }) {
 }
 
 // Lecteur audio compact, réutilisé dans le chat et les réservations
-export function AudioPlayerInline({ url, color = '#10b981', textColor = '#f8fafc', label = 'Message vocal', autoPlay = false }) {
+export function AudioPlayerInline({ url, color = '#388e3c', textColor = '#f8fafc', label = 'Message vocal', autoPlay = false }) {
   const player = useAudioPlayer(url);
   const status = useAudioPlayerStatus(player);
 
@@ -76,7 +76,7 @@ export default function MediaLightbox({ media, onClose }) {
         {media?.type === 'video' && <VideoContent url={media.url} />}
         {media?.type === 'audio' && (
           <View style={styles.audioCard}>
-            <Ionicons name="mic" size={42} color="#10b981" style={styles.micro} />
+            <Ionicons name="mic" size={42} color="#388e3c" style={styles.micro} />
             <AudioPlayerInline url={media.url} label={tr('Note vocale')} autoPlay />
           </View>
         )}

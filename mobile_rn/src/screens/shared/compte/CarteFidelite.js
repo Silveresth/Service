@@ -24,7 +24,7 @@ export default function CarteFidelite({ fidelite, onPress }) {
         {fidelite.recompenses?.some((r) => r.disponible) ? tr(' · une récompense vous attend !') : ''}
       </Text>
       <View style={[s.piste, { backgroundColor: theme.surface }]}>
-        <View style={[s.progression, { width: `${fidelite.progress_pct || 0}%`, backgroundColor: fidelite.niveau_color || '#10b981' }]} />
+        <View style={[s.progression, { width: `${fidelite.progress_pct || 0}%`, backgroundColor: fidelite.niveau_color || '#388e3c' }]} />
       </View>
       <Text style={[s.lien, { color: theme.primary }]}>{tr('Voir mes récompenses')} →</Text>
     </TouchableOpacity>
@@ -32,9 +32,9 @@ export default function CarteFidelite({ fidelite, onPress }) {
 }
 
 const s = StyleSheet.create({
-  niveau: { fontWeight: '900', fontSize: TEXTE.corps },
-  points: { fontSize: TEXTE.corps, marginTop: 6 },
-  piste: { height: 12, borderRadius: 6, marginTop: ESPACE.s + 2, overflow: 'hidden' },
-  progression: { height: 12, borderRadius: 6 },
-  lien: { fontWeight: '800', fontSize: TEXTE.corps, marginTop: ESPACE.s, marginBottom: ESPACE.s },
+  niveau: { fontWeight: '800', fontSize: TEXTE.normal },
+  points: { fontSize: TEXTE.secondaire, marginTop: 6 },
+  piste: { height: 6, borderRadius: 3, marginTop: ESPACE.s + 2, overflow: 'hidden' },
+  progression: { height: 6, borderRadius: 3 },
+  lien: { fontWeight: '800', fontSize: TEXTE.normal, marginTop: ESPACE.s },
 });

@@ -27,7 +27,7 @@ export default function useConnexion(navigation, route) {
 
   const connecter = async () => {
     if (!identifiant.trim() || !motDePasse) {
-      setErreur(tr('Écrivez votre numéro de téléphone et votre mot de passe.'));
+      setErreur(tr('Veuillez renseigner votre identifiant et mot de passe.'));
       return;
     }
     setErreur('');
@@ -39,9 +39,7 @@ export default function useConnexion(navigation, route) {
       entrer(res.data?.user);
     } catch (err) {
       console.error('[Login] Error:', err);
-      // Mauvais numéro ou mot de passe : message clair plutôt que le texte technique du serveur
-      if (err.response?.status === 400) setErreur(tr('Numéro ou mot de passe incorrect. Réessayez.'));
-      else setErreur(err.response ? err.response.data?.detail || tr('Erreur du serveur. Réessayez.') : tr('Pas de connexion internet.'));
+      setErreur(err.response?.data?.detail || err.response?.data?.error || tr('Identifiants invalides ou problème de connexion au serveur.'));
       setChargement(false);
     }
   };

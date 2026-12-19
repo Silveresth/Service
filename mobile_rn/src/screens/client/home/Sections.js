@@ -1,32 +1,28 @@
-/* Sections de l'accueil « facile pour tous », dans l'ordre de la page : salutation,
-   grandes tuiles des métiers, bouton « Trouver vite », artisans proches, autres services.
-   Une action par bloc, de grandes images et un mot court ; les « cible » sont les
-   références du guide de découverte. */
+/* Sections de l'accueil, dans l'ordre de la page. Les « cible » sont les références
+   du guide de découverte, posées sur la vue qu'il met en évidence. */
 import React from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import NearbyCard from '../../../components/NearbyCard';
-import { Tuile } from '../../../components/ui';
 import { useTheme } from '../../../context/ThemeContext';
 import { useLangue, tr } from '../../../i18n';
 import { CategoryIcon } from '../../../utils/categories';
+import { nomPrestataire, noteAffichee } from '../../../utils/reservation';
 import { NUMERO_SMS, ouvrirSms } from '../../../utils/sms';
 import { ESPACE, ETAT, RAYON, TEXTE, teinte } from '../../../theme/mesures';
 import { MODULES } from './constantes';
-
-// Nombre de métiers affichés en tuiles (le reste est dans « Tous les métiers »)
-const NB_METIERS = 5;
 
 export function BandeauHorsLigne() {
   const { t } = useLangue();
   return (
     <View style={s.horsLigneZone}>
       <View style={s.horsLigne}>
-        <Ionicons name="cloud-offline" size={24} color="#b45309" />
+        <Ionicons name="cloud-offline-outline" size={14} color={ETAT.attention} />
         <Text style={s.horsLigneTexte}>{t('accueil.hors_ligne')}</Text>
         {NUMERO_SMS ? (
-          <TouchableOpacity onPress={() => ouvrirSms('ARTISAN ')} style={s.sms} accessibilityRole="button">
-            <Ionicons name="chatbox-ellipses" size={20} color="#ffffff" />
+          <TouchableOpacity onPress={() => ouvrirSms('ARTISAN ')} style={s.sms}>
+            <Ionicons name="chatbox-ellipses-outline" size={13} color="#ffffff" />
             <Text style={s.smsTexte}>{t('accueil.par_sms')}</Text>
           </TouchableOpacity>
         ) : null}
@@ -35,211 +31,268 @@ export function BandeauHorsLigne() {
   );
 }
 
-function TitreSection({ icone, texte, sous }) {
+function VoirTout({ texte, onPress }) {
   const { theme } = useTheme();
   return (
-    <View style={s.titreBloc}>
-      {icone ? <Ionicons name={icone} size={26} color={theme.primary} /> : null}
-      <View style={s.flex}>
-        <Text style={[s.titreSection, { color: theme.textMain }]}>{texte}</Text>
-        {sous ? <Text style={[s.sousTitre, { color: theme.textMuted }]}>{sous}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-/** 1. Bonjour + la question de la page (lue par le bouton « Écouter » de l'en-tête). */
-export function Salutation({ prenom }) {
-  const { theme } = useTheme();
-  const { t } = useLangue();
-  return (
-    <View style={s.salutation}>
-      <View style={s.flex}>
-        <Text style={[s.bonjour, { color: theme.textMuted }]}>
-          {prenom ? tr('Bonjour {0}', [prenom]) : tr('Bonjour')} 👋
-        </Text>
-        <Text style={[s.question, { color: theme.textMain }]}>{t('accueil.question')}</Text>
-        <Text style={[s.questionAide, { color: theme.textMuted }]}>{t('accueil.question.aide')}</Text>
-      </View>
-    </View>
-  );
-}
-
-/** 2. Les métiers : grandes tuiles (icône + un mot), puis « Tous les métiers ». */
-export function Metiers({ cible, metiers, chargement, navigation }) {
-  const { theme } = useTheme();
-  const { t } = useLangue();
-  const affiches = metiers.slice(0, NB_METIERS);
-  const tuiles = [
-    ...affiches.map((cat) => (
-      <Tuile
-        key={cat.id}
-        titre={tr(cat.nom)}
-        rendreIcone={({ size, color }) => <CategoryIcon nom={cat.nom} size={size} color={color} />}
-        onPress={() => navigation.navigate('Services', { categoryId: cat.id, categoryName: cat.nom })}
-      />
-    )),
-    <Tuile key="tous" titre={t('accueil.tous_metiers')} icone="apps" couleur={ETAT.bleu} onPress={() => navigation.navigate('Secteurs')} />,
-  ];
-  // Tuiles rangées deux par deux
-  const lignes = [];
-  for (let i = 0; i < tuiles.length; i += 2) lignes.push(tuiles.slice(i, i + 2));
-
-  return (
-    <View ref={cible} collapsable={false} style={s.bloc}>
-      {chargement && !metiers.length ? (
-        <ActivityIndicator size="large" color={theme.primary} style={s.chargement} />
-      ) : (
-        lignes.map((ligne, i) => (
-          <View key={i} style={s.ligneTuiles}>
-            {ligne}
-            {ligne.length === 1 && <View style={s.flex} />}
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
-
-/** 3. « Je ne sais pas quel métier » : on prévient tout de suite les artisans proches. */
-export function BoutonBesoin({ cible, onPress }) {
-  const { theme } = useTheme();
-  const { t } = useLangue();
-  return (
-    <TouchableOpacity
-      ref={cible}
-      collapsable={false}
-      style={[s.besoin, { backgroundColor: theme.primary }]}
-      onPress={onPress}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel={`${t('accueil.besoin')}. ${t('accueil.besoin.sous')}`}
-    >
-      <View style={s.besoinIcone}>
-        <Ionicons name="flash" size={34} color="#ffffff" />
-      </View>
-      <View style={s.flex}>
-        <Text style={s.besoinTitre}>{t('accueil.besoin')}</Text>
-        <Text style={s.besoinSous}>{t('accueil.besoin.sous')}</Text>
-      </View>
-      <Ionicons name="arrow-forward-circle" size={40} color="#ffffff" />
+    <TouchableOpacity onPress={onPress}>
+      <Text style={[s.voirTout, { color: theme.primary }]}>{texte}</Text>
     </TouchableOpacity>
   );
 }
 
-/** 4. Les artisans les plus proches (GPS). */
-export function ArtisansProches({ cible, a, navigation, onGps, onReserver }) {
+/** 1. « J'ai besoin d'un artisan » : parler (décrire son problème) ou choisir un métier. */
+export function CarteBesoin({ cible, onParler, onMetiers }) {
   const { theme } = useTheme();
   const { t } = useLangue();
-  if (!a.chargement && !a.proches.length) return null;
-  let sousTitre = t('accueil.proximite.activer');
-  if (a.position) sousTitre = a.position.ville ? `${t('accueil.proximite.autour')} · ${a.position.ville}` : t('accueil.proximite.autour');
   return (
-    <View ref={cible} collapsable={false} style={s.bloc}>
-      <TitreSection icone="location" texte={t('accueil.proximite')} sous={sousTitre} />
-      {a.chargement ? (
-        <ActivityIndicator size="large" color={theme.primary} style={s.chargement} />
-      ) : (
-        <View style={s.proches}>
-          {a.proches.map((artisan) => {
-            const at = artisan.atelier;
-            return (
-              <NearbyCard
-                key={artisan.id}
-                title={tr(artisan.nom)}
-                subtitle={tr(artisan.metier)}
-                photo={artisan.photo}
-                verifie={artisan.verifie}
-                distanceKm={artisan.distanceKm}
-                ville={artisan.ville}
-                note={artisan.note}
-                nbAvis={artisan.nbAvis}
-                onPress={() => navigation.navigate('ServiceDetail', { id: artisan.serviceId })}
-                onGps={
-                  at?.latitude && at?.longitude
-                    ? () => onGps({ latitude: at.latitude, longitude: at.longitude, nom: at.nom || artisan.nom, adresse: at.adresse, telephone: at.telephone })
-                    : undefined
-                }
-                onBook={() => onReserver(artisan.service)}
-              />
-            );
-          })}
-          <TouchableOpacity
-            style={[s.voirTout, { borderColor: theme.border, backgroundColor: theme.card }]}
-            onPress={() => navigation.navigate('Services')}
-            accessibilityRole="button"
-          >
-            <Text style={[s.voirToutTexte, { color: theme.primary }]}>{t('accueil.voir_artisans')}</Text>
-            <Ionicons name="arrow-forward" size={22} color={theme.primary} />
-          </TouchableOpacity>
-        </View>
-      )}
+    <View ref={cible} collapsable={false} style={[s.carte, s.besoin, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <Text style={[s.besoinTitre, { color: theme.textMain }]}>{t('accueil.besoin')}</Text>
+      <Text style={[s.besoinSous, { color: theme.textMuted }]}>{tr('Dites votre problème, nous trouvons l’artisan le plus proche.')}</Text>
+      <View style={s.besoinBoutons}>
+        <TouchableOpacity style={[s.besoinBouton, { backgroundColor: theme.primary, borderColor: theme.primary }]} onPress={onParler} activeOpacity={0.85} accessibilityRole="button">
+          <View style={s.micro}>
+            <Ionicons name="mic" size={18} color={theme.primary} />
+          </View>
+          <Text style={[s.besoinBoutonTexte, s.blanc]}>{tr('Parler')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[s.besoinBouton, { backgroundColor: theme.surface, borderColor: theme.border }]} onPress={onMetiers} activeOpacity={0.85} accessibilityRole="button">
+          <Ionicons name="grid-outline" size={20} color={theme.textMain} />
+          <Text style={[s.besoinBoutonTexte, { color: theme.textMain }]}>{tr('Métiers')}</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
 
-/** 5. Les autres services de l'application, en grandes tuiles. */
+/** 2. Les autres services de l'application : une icône ronde et un mot. */
 export function Modules({ cible, navigation }) {
-  const { t } = useLangue();
-  const lignes = [];
-  for (let i = 0; i < MODULES.length; i += 2) lignes.push(MODULES.slice(i, i + 2));
+  const { theme } = useTheme();
   return (
-    <View ref={cible} collapsable={false} style={s.bloc}>
-      <TitreSection icone="grid" texte={t('accueil.autres_services')} />
-      {lignes.map((ligne, i) => (
-        <View key={i} style={s.ligneTuiles}>
-          {ligne.map((m) => (
-            <Tuile key={m.route} titre={m.texte ? tr(m.titre) : t(m.titre)} icone={m.icone} couleur={m.couleur} onPress={() => navigation.navigate(m.route)} />
-          ))}
-        </View>
+    <View ref={cible} collapsable={false} style={[s.carte, s.modules, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {MODULES.map((m) => (
+        <TouchableOpacity key={m.route} style={s.module} onPress={() => navigation.navigate(m.route)} activeOpacity={0.75} accessibilityRole="button">
+          <View style={[s.moduleIcone, { backgroundColor: teinte(theme.primary, 0.2) }]}>
+            <Ionicons name={m.icone} size={22} color={theme.primary} />
+          </View>
+          <Text style={[s.moduleTitre, { color: theme.textMain }]} numberOfLines={1}>{tr(m.titre)}</Text>
+        </TouchableOpacity>
       ))}
     </View>
   );
 }
 
+/** 3. Services les plus proches (GPS) : distance réelle jusqu'à l'atelier. */
+export function ServicesProches({ cible, a, navigation, onGps, onReserver }) {
+  const { theme } = useTheme();
+  const { t } = useLangue();
+  let sousTitre = t('accueil.proximite.activer');
+  if (a.position) sousTitre = [tr('Le bon artisan, près de chez vous'), a.position.ville].filter(Boolean).join(' · ');
+  return (
+    <>
+      <View style={[s.entete, s.espaceHaut]} ref={cible} collapsable={false}>
+        <View style={s.enteteGauche}>
+          <View style={[s.pastilleIcone, { backgroundColor: teinte(theme.primary, 0.15) }]}>
+            <Ionicons name="location" size={17} color={theme.primary} />
+          </View>
+          <View style={s.flex}>
+            <Text style={[s.titreSection, { color: theme.textMain }]} numberOfLines={1}>{tr('Services à proximité')}</Text>
+            <Text style={[s.sousTitre, { color: theme.textSub }]} numberOfLines={2}>{sousTitre}</Text>
+          </View>
+        </View>
+        <VoirTout texte={t('commun.voir_tout')} onPress={() => navigation.navigate('Services')} />
+      </View>
+
+      {a.chargement ? (
+        <View style={s.chargement}>
+          <ActivityIndicator size="small" color={theme.primary} />
+        </View>
+      ) : (
+        <View style={s.proches}>
+          {a.proches.map(({ service, atelier, distanceKm: dist }) => {
+            const p = service.prestataire || {};
+            return (
+              <NearbyCard
+                key={service.id}
+                title={service.nom || service.titre}
+                subtitle={tr(service.categorie?.nom || '')}
+                photo={service.image_url || service.image || p.photo_url}
+                verifie={p.statut_verification === 'verifie'}
+                distanceKm={dist}
+                ville={p.ville}
+                note={noteAffichee(service.note_avg || p.note_moyenne)}
+                nbAvis={service.nb_notes}
+                onPress={() => navigation.navigate('ServiceDetail', { id: service.id })}
+                onGps={
+                  atelier?.latitude && atelier?.longitude
+                    ? () => onGps({ latitude: atelier.latitude, longitude: atelier.longitude, nom: atelier.nom || nomPrestataire(p), adresse: atelier.adresse, telephone: atelier.telephone })
+                    : undefined
+                }
+                onBook={() => onReserver(service)}
+              />
+            );
+          })}
+        </View>
+      )}
+    </>
+  );
+}
+
+/** 4. Catégories : pastilles compactes sur deux lignes, défilement horizontal. */
+export function Categories({ cible, colonnes, navigation }) {
+  const { theme } = useTheme();
+  const { t } = useLangue();
+  return (
+    <>
+      <View style={s.entete} ref={cible} collapsable={false}>
+        <Text style={[s.titreSection, { color: theme.textMain }]}>{t('accueil.categories')}</Text>
+        <VoirTout texte={t('commun.voir_tout')} onPress={() => navigation.navigate('Secteurs')} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.categories} contentContainerStyle={s.categoriesContenu}>
+        {colonnes.map((colonne, idx) => (
+          <View key={idx} style={s.colonne}>
+            {colonne.map((cat) => (
+              <TouchableOpacity
+                key={cat.id}
+                style={[s.categorie, { backgroundColor: theme.card, borderColor: theme.border }]}
+                onPress={() => navigation.navigate('Services', { categoryId: cat.id, categoryName: cat.nom })}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={tr(cat.nom)}
+              >
+                <CategoryIcon nom={cat.nom} size={16} color={theme.primary} />
+                <Text style={[s.categorieNom, { color: theme.textMain }]} numberOfLines={1}>{tr(cat.nom)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+    </>
+  );
+}
+
+function CarteService({ service, onOuvrir, onReserver }) {
+  const { theme } = useTheme();
+  const { t } = useLangue();
+  const note = noteAffichee(service.note_avg || service.prestataire?.note_moyenne);
+  const image = service.image_url || service.image;
+  const prix = typeof service.prix === 'number' ? tr('{0} FCFA', [Number(service.prix).toLocaleString('fr-FR')]) : service.prix || tr('Sur devis');
+  return (
+    <TouchableOpacity style={[s.service, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={onOuvrir} activeOpacity={0.8}>
+      <View style={s.serviceImage}>
+        {image ? (
+          <Image source={{ uri: image }} style={s.plein} />
+        ) : (
+          <View style={[s.plein, s.centre, { backgroundColor: theme.surface }]}>
+            <Ionicons name="construct-outline" size={28} color={theme.textSub} />
+          </View>
+        )}
+      </View>
+      <View style={s.serviceCorps}>
+        <Text style={[s.serviceTitre, { color: theme.textMain }]} numberOfLines={1}>{service.nom || tr(service.titre)}</Text>
+        <View style={s.prestataire}>
+          <Ionicons name="person-circle-outline" size={14} color={theme.textSub} />
+          <Text style={[s.prestataireNom, { color: theme.textMuted }]} numberOfLines={1}>{nomPrestataire(service.prestataire)}</Text>
+          <View style={s.note}>
+            <Ionicons name="star" size={11} color={ETAT.attention} />
+            <Text style={s.noteTexte}>{note || tr('Nouveau')}</Text>
+          </View>
+        </View>
+        <View style={s.servicePied}>
+          <Text style={[s.prix, { color: theme.primary }]}>{prix}</Text>
+          <TouchableOpacity style={[s.reserver, { backgroundColor: theme.primary }]} onPress={onReserver}>
+            <Text style={s.reserverTexte}>{t('commun.reserver')}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+/** 5. Services recommandés (six premiers du catalogue). */
+export function ServicesRecommandes({ services, navigation, onReserver }) {
+  const { theme } = useTheme();
+  const { t } = useLangue();
+  return (
+    <>
+      <View style={[s.entete, s.espaceHaut]}>
+        <Text style={[s.titreSection, { color: theme.textMain }]}>{t('accueil.recommandes')}</Text>
+        <VoirTout texte={t('accueil.catalogue')} onPress={() => navigation.navigate('Services')} />
+      </View>
+      <View style={s.services}>
+        {services.slice(0, 6).map((service) => (
+          <CarteService
+            key={service.id}
+            service={service}
+            onOuvrir={() => navigation.navigate('ServiceDetail', { id: service.id })}
+            onReserver={() => onReserver(service)}
+          />
+        ))}
+      </View>
+    </>
+  );
+}
+
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  bloc: { marginBottom: 26 },
-  chargement: { paddingVertical: 30 },
+  centre: { alignItems: 'center', justifyContent: 'center' },
+  plein: { width: '100%', height: '100%' },
+  blanc: { color: '#ffffff' },
+  espaceHaut: { marginTop: 8 },
   horsLigneZone: { paddingHorizontal: ESPACE.l, paddingTop: ESPACE.s },
   horsLigne: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    backgroundColor: teinte(ETAT.attention, 0.16),
-    padding: ESPACE.m,
-    borderRadius: RAYON.carte,
-    gap: ESPACE.s + 2,
+    justifyContent: 'center',
+    backgroundColor: teinte(ETAT.attention, 0.12),
+    paddingVertical: 6,
+    paddingHorizontal: ESPACE.m,
+    borderRadius: ESPACE.xl,
+    gap: 6,
   },
-  horsLigneTexte: { color: '#92400e', fontSize: TEXTE.normal, fontWeight: '700', flex: 1 },
-  sms: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#b45309', borderRadius: RAYON.champ, paddingHorizontal: ESPACE.m, minHeight: 44 },
-  smsTexte: { color: '#ffffff', fontSize: TEXTE.normal, fontWeight: '800' },
-  salutation: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.m, marginBottom: 20 },
-  bonjour: { fontSize: TEXTE.corps, fontWeight: '600' },
-  question: { fontSize: 26, fontWeight: '900', marginTop: 2, lineHeight: 32 },
-  questionAide: { fontSize: TEXTE.normal, marginTop: 6, lineHeight: 22 },
-  titreBloc: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
-  titreSection: { fontSize: 21, fontWeight: '800' },
-  sousTitre: { fontSize: TEXTE.normal, marginTop: 2 },
-  ligneTuiles: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  besoin: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 20,
-    paddingHorizontal: 18,
-    borderRadius: RAYON.grand,
-    marginBottom: 28,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
-  },
-  besoinIcone: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
-  besoinTitre: { color: '#ffffff', fontSize: 21, fontWeight: '900' },
-  besoinSous: { color: '#ffffff', fontSize: TEXTE.normal, marginTop: 4, lineHeight: 22 },
-  proches: { gap: 12 },
-  voirTout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: RAYON.carte, borderWidth: 1.5 },
-  voirToutTexte: { fontSize: TEXTE.corps, fontWeight: '800' },
+  horsLigneTexte: { color: '#d97706', fontSize: TEXTE.secondaire, fontWeight: '700' },
+  sms: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.xs, backgroundColor: '#d97706', borderRadius: RAYON.champ, paddingHorizontal: ESPACE.s, paddingVertical: 3, marginLeft: ESPACE.xs },
+  smsTexte: { color: '#ffffff', fontSize: TEXTE.petit, fontWeight: '800' },
+  carte: { borderRadius: 18, borderWidth: 1, marginBottom: 16 },
+  // « J'ai besoin d'un artisan »
+  besoin: { padding: 17 },
+  besoinTitre: { fontSize: 19, fontWeight: '800' },
+  besoinSous: { fontSize: 14, marginTop: 6 },
+  besoinBoutons: { flexDirection: 'row', gap: 10, marginTop: 17 },
+  besoinBouton: { flex: 1, height: 60, borderRadius: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  besoinBoutonTexte: { fontSize: 16, fontWeight: '800' },
+  micro: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  // Devis · Boutique · Livreur · Ateliers
+  modules: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 18, paddingHorizontal: 6 },
+  module: { alignItems: 'center', flex: 1 },
+  moduleIcone: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  moduleTitre: { fontSize: 12, fontWeight: '700', marginTop: 8 },
+  // En-têtes de section
+  entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ESPACE.s, marginBottom: ESPACE.m },
+  enteteGauche: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pastilleIcone: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  titreSection: { fontSize: 16, fontWeight: '800' },
+  sousTitre: { fontSize: TEXTE.petit, marginTop: 2 },
+  voirTout: { fontSize: TEXTE.normal, fontWeight: '700' },
+  chargement: { paddingVertical: 24, alignItems: 'center' },
+  proches: { gap: 12, marginBottom: 24 },
+  // Catégories
+  categories: { marginBottom: 24, marginHorizontal: -ESPACE.l },
+  categoriesContenu: { paddingHorizontal: ESPACE.l, gap: 9 },
+  colonne: { gap: 9 },
+  categorie: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, maxWidth: 220 },
+  categorieNom: { fontSize: TEXTE.secondaire, fontWeight: '700' },
+  // Services recommandés
+  services: { gap: 12 },
+  service: { flexDirection: 'row', borderRadius: 16, borderWidth: 1, overflow: 'hidden', padding: 12, gap: 12 },
+  serviceImage: { width: 82, height: 82, borderRadius: RAYON.champ, overflow: 'hidden' },
+  serviceCorps: { flex: 1, justifyContent: 'space-between' },
+  serviceTitre: { fontSize: 14, fontWeight: '800' },
+  prestataire: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+  prestataireNom: { fontSize: TEXTE.secondaire, flex: 1 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  noteTexte: { fontSize: TEXTE.petit, fontWeight: '700', color: ETAT.attention },
+  servicePied: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  prix: { fontSize: TEXTE.normal, fontWeight: '800' },
+  reserver: { paddingHorizontal: 18, height: 40, justifyContent: 'center', borderRadius: 12 },
+  reserverTexte: { color: '#ffffff', fontSize: TEXTE.normal, fontWeight: '800' },
 });

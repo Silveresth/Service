@@ -42,13 +42,14 @@ function Onglets({ actif, onChoisir }) {
   );
 }
 
-export default function SmartMatchScreen({ navigation }) {
+export default function SmartMatchScreen({ navigation, route }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const express = useExpressMatch(); // même moteur que l'accueil
   const guidee = useRechercheGuidee();
-  const [mode, setMode] = useState('express');
+  // « Parler » (accueil) ouvre la recherche guidée, champ de description prêt pour la dictée
+  const [mode, setMode] = useState(route?.params?.mode === 'guided' ? 'guided' : 'express');
   const [categories, setCategories] = useState([]);
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function SmartMatchScreen({ navigation }) {
         {mode === 'express' ? (
           <RadarExpress express={express} categories={categories} onChoisir={lancerExpress} navigation={navigation} />
         ) : (
-          <RechercheGuidee g={guidee} categories={categories} navigation={navigation} />
+          <RechercheGuidee g={guidee} categories={categories} navigation={navigation} dicter={!!route?.params?.dicter} />
         )}
       </ScrollView>
     </View>

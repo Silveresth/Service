@@ -1,9 +1,8 @@
 /* Salutation, formule (PRO / ENTREPRISE) et disponibilité du prestataire. */
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
-import { ESPACE, RAYON, TEXTE } from '../../../theme/mesures';
+import { ESPACE, RAYON, TEXTE, teinte } from '../../../theme/mesures';
 import { STATUT_ACTIVITE } from './constantes';
 import commun from './styles';
 import { tr } from '../../../i18n';
@@ -16,8 +15,8 @@ export default function EnTeteProfil({ prenom, formule, statut, onChangerStatut 
   return (
     <View style={[commun.bloc, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <View style={[commun.ligne, s.salutation]}>
-        <Text style={[s.bonjour, { color: theme.textMain }]}>
-          {tr('Bonjour,')} {prenom} 👋
+        <Text style={[commun.titreBloc, { color: theme.textMain }]}>
+          {tr('Bonjour,')} {prenom}
         </Text>
         {f && (
           <View style={[s.formule, { backgroundColor: f.couleur }]}>
@@ -25,21 +24,20 @@ export default function EnTeteProfil({ prenom, formule, statut, onChangerStatut 
           </View>
         )}
       </View>
-      <Text style={[s.sousTitre, { color: theme.textMuted }]}>{tr('Aujourd’hui, vous êtes :')}</Text>
+      <Text style={[commun.texteSecondaire, s.sousTitre, { color: theme.textMuted }]}>{tr('Espace Prestataire Partner')}</Text>
       <View style={s.statuts}>
         {STATUT_ACTIVITE.map((st) => {
           const actif = statut === st.id;
-          const couleurTexte = actif ? '#ffffff' : theme.textMain;
           return (
             <TouchableOpacity
               key={st.id}
-              style={[s.statut, { borderColor: actif ? st.color : theme.border, backgroundColor: actif ? st.color : theme.card }]}
+              style={[s.statut, { borderColor: actif ? st.color : theme.border, backgroundColor: actif ? teinte(st.color, 0.13) : theme.surface }]}
               onPress={() => !actif && onChangerStatut(st.id)}
               accessibilityRole="button"
               accessibilityState={{ selected: actif }}
             >
-              <Ionicons name={st.icone} size={28} color={actif ? '#ffffff' : st.color} />
-              <Text style={[s.statutTexte, { color: couleurTexte }]}>{tr(st.label)}</Text>
+              <View style={[s.point, { backgroundColor: st.color }]} />
+              <Text style={[s.statutTexte, { color: actif ? st.color : theme.textMuted }]}>{tr(st.label)}</Text>
             </TouchableOpacity>
           );
         })}
@@ -50,11 +48,11 @@ export default function EnTeteProfil({ prenom, formule, statut, onChangerStatut 
 
 const s = StyleSheet.create({
   salutation: { gap: ESPACE.s, flexWrap: 'wrap' },
-  bonjour: { fontSize: 24, fontWeight: '900' },
-  sousTitre: { fontSize: TEXTE.corps, marginTop: 4, marginBottom: ESPACE.m },
-  formule: { paddingHorizontal: ESPACE.s + 2, paddingVertical: 3, borderRadius: RAYON.moyen },
-  formuleTexte: { color: '#ffffff', fontSize: TEXTE.petit, fontWeight: '800' },
-  statuts: { flexDirection: 'row', gap: 8 },
-  statut: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 80, borderRadius: RAYON.carte, borderWidth: 2, gap: 4 },
-  statutTexte: { fontSize: TEXTE.normal, fontWeight: '800' },
+  sousTitre: { marginTop: 2, marginBottom: ESPACE.s + 2 },
+  formule: { paddingHorizontal: ESPACE.s, paddingVertical: 2, borderRadius: RAYON.moyen },
+  formuleTexte: { color: '#ffffff', fontSize: TEXTE.mini, fontWeight: '800' },
+  statuts: { flexDirection: 'row', gap: 6 },
+  statut: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 7, borderRadius: RAYON.moyen, borderWidth: 1, gap: 5 },
+  point: { width: 8, height: 8, borderRadius: 4 },
+  statutTexte: { fontSize: TEXTE.petit, fontWeight: '800' },
 });

@@ -3,11 +3,10 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
-import { Ecran, Carte, Titre, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
+import { Ecran, Carte, Bouton, Champ, Puces, Vide, Chargement, Statut, Ligne, fcfa, erreurApi } from '../../components/ui';
 import MediaLightbox, { AudioPlayerInline } from '../../components/MediaLightbox';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotification } from '../../context/NotificationContext';
-import { TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import { tr } from '../../i18n';
 import useTempsReel, { notificationDe } from '../../hooks/useTempsReel';
@@ -39,14 +38,13 @@ function FormulaireOffre({ demande, onEnvoye }) {
 
   return (
     <View style={s.pile}>
-      <Champ label={tr('Votre prix (FCFA)')} value={montant} onChangeText={setMontant} keyboardType="number-pad" placeholder="15000" style={s.champPrix} />
-      <Titre>{tr('Quand pouvez-vous venir ?')}</Titre>
+      <Champ label={tr('Votre prix (FCFA)')} value={montant} onChangeText={setMontant} keyboardType="number-pad" placeholder="15000" />
       <Puces
-        options={[['Aujourd’hui', 'today'], ['Demain', 'sunny'], ['Cette semaine', 'calendar']].map(([d, icone]) => ({ valeur: d, label: d, icone }))}
+        options={['Aujourd’hui', 'Demain', 'Cette semaine'].map((d) => ({ valeur: d, label: d }))}
         valeur={delai}
         onChange={setDelai}
       />
-      <Champ value={message} onChangeText={setMessage} label={tr('Ce que comprend le prix (facultatif)')} placeholder={tr('Pièces, déplacement…')} multiline />
+      <Champ value={message} onChangeText={setMessage} placeholder={tr('Ce que comprend le prix (pièces, déplacement…)')} multiline />
       <Bouton titre={demande.mon_offre ? tr('Modifier mon prix') : tr('Envoyer mon prix')} icone="send" onPress={envoyer} chargement={envoi} />
     </View>
   );
@@ -80,7 +78,7 @@ export default function DevisArtisanScreen({ navigation }) {
   useTempsReel(charger, { filtre: notificationDe('reservation'), actif: useIsFocused() });
 
   return (
-    <Ecran navigation={navigation} titre={tr('Prix sur photo')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
+    <Ecran navigation={navigation} titre={tr('Demandes de devis')} onRefresh={() => { setRafraichir(true); charger(); }} refreshing={rafraichir}>
       <Puces
         options={[
           { valeur: 'ouvertes', label: tr('Près de moi{0}', [ouvertes ? ` (${ouvertes.length})` : '']), icone: 'location' },
@@ -112,12 +110,11 @@ export default function DevisArtisanScreen({ navigation }) {
               {d.audio_url ? <AudioPlayerInline url={d.audio_url} color={theme.primary} textColor={theme.textMain} label={tr('Explication du client')} /> : null}
               {d.description ? <Text style={[s.normal, { color: theme.textMuted }]}>{d.description}</Text> : null}
               {d.gros_travaux && <Ligne icone="business-outline">{tr('Gros travaux (chantier)')}</Ligne>}
-              {d.distance_km != null && <Ligne icone="navigate-outline">{tr('À {0} km de vous', [d.distance_km])}</Ligne>}
-              <Ligne icone="people-outline">{tr('{0} prix déjà proposé(s)', [d.nb_offres])}</Ligne>
+              {d.distance_km != null && <Ligne icone="navigate-outline">{tr('À')} {d.distance_km} {tr('km ·')} {d.nb_offres} {tr('prix déjà proposé(s)')}</Ligne>}
               {ouverte === d.id ? (
                 <FormulaireOffre demande={d} onEnvoye={() => { setOuverte(null); charger(); }} />
               ) : (
-                <Bouton titre={d.mon_offre ? tr('Modifier mon prix') : tr('Proposer un prix')} icone="pricetag" variante={d.mon_offre ? 'clair' : 'plein'} onPress={() => setOuverte(d.id)} />
+                <Bouton titre={d.mon_offre ? tr('Modifier mon prix') : tr('Proposer un prix')} variante={d.mon_offre ? 'clair' : 'plein'} onPress={() => setOuverte(d.id)} />
               )}
             </Carte>
           ))
@@ -149,14 +146,12 @@ export default function DevisArtisanScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
-  pile: { gap: 12 },
-  // Titre puis état en dessous : un long nom n'est jamais coupé
-  ligneEntre: { gap: 8, alignItems: 'flex-start' },
-  categorie: { fontWeight: '800', fontSize: TEXTE.corps },
-  champPrix: { fontSize: 26, fontWeight: '900', minHeight: 64 },
-  photos: { gap: 10 },
-  photo: { width: 110, height: 110, borderRadius: 14 },
-  normal: { fontSize: TEXTE.normal },
-  gras: { fontWeight: '800', fontSize: TEXTE.corps },
-  montant: { fontWeight: '900', fontSize: 24 },
+  pile: { gap: 10 },
+  ligneEntre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  categorie: { fontWeight: '800', fontSize: 15 },
+  photos: { gap: 8 },
+  photo: { width: 90, height: 90, borderRadius: 10 },
+  normal: { fontSize: 13 },
+  gras: { fontWeight: '800' },
+  montant: { fontWeight: '900' },
 });

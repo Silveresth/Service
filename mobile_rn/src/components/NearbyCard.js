@@ -4,106 +4,95 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { formatDistance } from '../utils/geo';
-
+import { ETAT } from '../theme/mesures';
 import { tr } from '../i18n';
+
 /**
- * Ligne « à proximité » (accueil + page Services) : photo, titre, sous-titre,
- * distance réelle (ou ville), note, bouton GPS interne et bouton Réserver.
+ * Carte « à proximité » (accueil + page Services) : photo, titre, sous-titre, distance
+ * réelle (ou ville) et note ; en dessous, « Itinéraire » (si l'atelier est localisé)
+ * et « Réserver ».
  */
-export default function NearbyCard({
-  title,
-  subtitle,
-  photo,
-  verifie,
-  distanceKm,
-  ville,
-  note,
-  nbAvis,
-  onPress,
-  onGps,
-  onBook,
-}) {
+export default function NearbyCard({ title, subtitle, photo, verifie, distanceKm, ville, note, nbAvis, onPress, onGps, onBook }) {
   const { theme } = useTheme();
   return (
-    <TouchableOpacity
-      style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
-      onPress={onPress}
-      activeOpacity={0.75}
-      accessibilityRole="button"
-    >
+    <TouchableOpacity style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={onPress} activeOpacity={0.8}>
       <View style={styles.haut}>
-        <View style={styles.avatarBox}>
+        <View>
           {photo ? (
             <Image source={{ uri: photo }} style={styles.avatar} transition={150} />
           ) : (
-            <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: theme.surface }]}>
-              <Ionicons name="person" size={30} color={theme.primary} />
+            <View style={[styles.avatar, styles.centre, { backgroundColor: theme.surface }]}>
+              <Ionicons name="person" size={24} color={theme.primary} />
             </View>
           )}
           {verifie && (
-            <View style={styles.verifiedDot}>
-              <Ionicons name="checkmark" size={14} color="#ffffff" />
+            <View style={[styles.verifie, { borderColor: theme.card }]}>
+              <Ionicons name="checkmark" size={10} color="#ffffff" />
             </View>
           )}
         </View>
 
         <View style={styles.infos}>
-          <Text style={[styles.title, { color: theme.textMain }]} numberOfLines={1}>
+          <Text style={[styles.titre, { color: theme.textMain }]} numberOfLines={2}>
             {tr(title)}
           </Text>
           {!!subtitle && (
-            <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.sousTitre, { color: theme.textMuted }]} numberOfLines={1}>
               {subtitle}
             </Text>
           )}
-          <View style={styles.metaRow}>
+          <View style={styles.meta}>
             {distanceKm != null ? (
               <View style={styles.metaItem}>
-                <Ionicons name="navigate" size={16} color={theme.primary} />
-                <Text style={[styles.metaText, { color: theme.primary }]}>{tr('à')} {formatDistance(distanceKm)}</Text>
+                <Ionicons name="navigate" size={12} color={theme.primary} />
+                <Text style={[styles.metaTexte, { color: theme.primary }]}>
+                  {tr('à')} {formatDistance(distanceKm)}
+                </Text>
               </View>
             ) : (
               !!ville && (
                 <View style={styles.metaItem}>
-                  <Ionicons name="location-outline" size={16} color={theme.textSub} />
-                  <Text style={[styles.metaText, { color: theme.textSub }]}>{ville}</Text>
+                  <Ionicons name="location-outline" size={12} color={theme.textSub} />
+                  <Text style={[styles.metaTexte, { color: theme.textSub }]}>{ville}</Text>
                 </View>
               )
             )}
             <View style={styles.metaItem}>
-              <Ionicons name="star" size={16} color="#d97706" />
-              <Text style={[styles.metaText, styles.orange]}>
-                {note ? `${note}${nbAvis ? ` (${nbAvis})` : ''}` : tr('Nouveau')}
-              </Text>
+              <Ionicons name="star" size={12} color={ETAT.attention} />
+              <Text style={[styles.metaTexte, styles.orange]}>{note ? `${note}${nbAvis ? ` (${nbAvis})` : ''}` : tr('Nouveau')}</Text>
             </View>
           </View>
         </View>
       </View>
 
       {(!!onGps || !!onBook) && (
-        <View style={styles.actions}>
+        <View style={styles.boutons}>
           {!!onGps && (
             <TouchableOpacity
-              style={[styles.action, styles.gpsBtn, { borderColor: theme.primary }]}
+              style={[styles.bouton, { backgroundColor: theme.surface, borderColor: theme.border }]}
               onPress={onGps}
+              activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel={tr('Itinéraire vers {0}', [title])}
-              activeOpacity={0.8}
             >
-              <Ionicons name="navigate" size={22} color={theme.primary} />
-              <Text style={[styles.actionTexte, { color: theme.primary }]}>{tr('Y aller')}</Text>
+              <Ionicons name="navigate-outline" size={17} color={theme.textMain} />
+              <Text style={[styles.boutonTexte, { color: theme.textMain }]} numberOfLines={1}>
+                {tr('Itinéraire')}
+              </Text>
             </TouchableOpacity>
           )}
           {!!onBook && (
             <TouchableOpacity
-              style={[styles.action, { backgroundColor: theme.primary }]}
+              style={[styles.bouton, { backgroundColor: theme.primary, borderColor: theme.primary }]}
               onPress={onBook}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel={tr('Réserver {0}', [title])}
             >
-              <Ionicons name="checkmark-circle" size={22} color="#ffffff" />
-              <Text style={[styles.actionTexte, styles.blanc]}>{tr('Réserver')}</Text>
+              <Ionicons name="calendar-outline" size={17} color="#ffffff" />
+              <Text style={[styles.boutonTexte, styles.blanc]} numberOfLines={1}>
+                {tr('Réserver')}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -113,34 +102,31 @@ export default function NearbyCard({
 }
 
 const styles = StyleSheet.create({
-  infos: { flex: 1 },
-  orange: { color: '#d97706' },
-  blanc: { color: '#ffffff' },
-  card: { padding: 14, borderRadius: 18, borderWidth: 1.5, gap: 12 },
+  card: { padding: 15, borderRadius: 16, borderWidth: 1 },
   haut: { flexDirection: 'row', alignItems: 'center' },
-  avatarBox: { position: 'relative', marginRight: 14 },
-  avatar: { width: 64, height: 64, borderRadius: 32 },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  verifiedDot: {
+  centre: { alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 58, height: 58, borderRadius: 29 },
+  verifie: {
     position: 'absolute',
-    bottom: -1,
-    right: -1,
-    backgroundColor: '#047857',
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    bottom: -2,
+    right: -2,
+    backgroundColor: ETAT.succes,
+    width: 19,
+    height: 19,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#ffffff',
   },
-  title: { fontSize: 18, fontWeight: '800' },
-  subtitle: { fontSize: 16, marginTop: 2 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' },
+  infos: { flex: 1, marginLeft: 12 },
+  titre: { fontSize: 14, fontWeight: '800' },
+  sousTitre: { fontSize: 12, marginTop: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginTop: 5 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 15, fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: 10 },
-  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, borderRadius: 14 },
-  gpsBtn: { borderWidth: 2 },
-  actionTexte: { fontSize: 17, fontWeight: '800' },
+  metaTexte: { fontSize: 12, fontWeight: '700' },
+  orange: { color: ETAT.attention },
+  blanc: { color: '#ffffff' },
+  boutons: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  bouton: { flex: 1, height: 48, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  boutonTexte: { fontSize: 14, fontWeight: '800' },
 });

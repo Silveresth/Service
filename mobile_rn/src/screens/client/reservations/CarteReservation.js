@@ -4,7 +4,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { ESPACE, ETAT, RAYON, TEXTE } from '../../../theme/mesures';
-import { fmtDate, fmtMontant, getClientName, getPrestataireName, isCash } from '../../../utils/reservation';
+import { fmtDate, fmtMontant, getClientName, getPrestataireName, getStatusCfg, isCash } from '../../../utils/reservation';
 import BarreProgression from './BarreProgression';
 import { BandeauxInfo, VignettesMedias } from './Medias';
 import ActionsReservation from './ActionsReservation';
@@ -15,7 +15,7 @@ function Info({ icone, texte }) {
   const { theme } = useTheme();
   return (
     <View style={s.info}>
-      <Ionicons name={icone} size={20} color={theme.primary} />
+      <Ionicons name={icone} size={14} color={ETAT.ciel} />
       <Text style={[s.infoTexte, { color: theme.textMain }]} numberOfLines={1}>{texte}</Text>
     </View>
   );
@@ -24,6 +24,7 @@ function Info({ icone, texte }) {
 /** actions : props transmises à ActionsReservation (resa, navigation, ouvrir, onGps, onFermerDetails). */
 export default function CarteReservation({ item, isClient, onOuvrir, onMedia, actions }) {
   const { theme } = useTheme();
+  const cfg = getStatusCfg(item.statut);
   const date = fmtDate(item.date_debut);
   const autre = isClient ? getPrestataireName(item) : getClientName(item);
   const mp = item.moyen_paiement;
@@ -33,7 +34,11 @@ export default function CarteReservation({ item, isClient, onOuvrir, onMedia, ac
       <View style={s.entete}>
         <View style={commun.flex}>
           <Text style={[s.service, { color: theme.textMain }]} numberOfLines={1}>{item.service?.nom || tr('Service général')}</Text>
-          <Text style={[s.autre, { color: theme.textMuted }]}>{isClient ? tr('Artisan : {0}', [autre]) : tr('Client : {0}', [autre])}</Text>
+          <Text style={s.autre}>{isClient ? tr('Artisan : {0}', [autre]) : tr('Client : {0}', [autre])}</Text>
+        </View>
+        <View style={[s.statut, { backgroundColor: `${cfg.color}18` }]}>
+          <Ionicons name={cfg.icon} size={13} color={cfg.color} />
+          <Text style={[s.statutTexte, { color: cfg.color }]}>{tr(cfg.label)}</Text>
         </View>
       </View>
 
@@ -51,7 +56,7 @@ export default function CarteReservation({ item, isClient, onOuvrir, onMedia, ac
       </View>
 
       <VignettesMedias item={item} onOuvrir={onMedia} />
-      <BarreProgression statut={item.statut} moyenPaiement={item.moyen_paiement} client={isClient} />
+      <BarreProgression statut={item.statut} />
       <BandeauxInfo item={item} />
 
       <View style={[commun.actions, { borderTopColor: theme.border }]}>
@@ -62,14 +67,16 @@ export default function CarteReservation({ item, isClient, onOuvrir, onMedia, ac
 }
 
 const s = StyleSheet.create({
-  carte: { borderRadius: RAYON.grand, borderWidth: 1.5, padding: 16 },
+  carte: { borderRadius: RAYON.carte, borderWidth: 1, padding: 14 },
   entete: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: ESPACE.s + 2, marginBottom: ESPACE.s + 2 },
-  service: { fontSize: 20, fontWeight: '900' },
-  autre: { fontSize: TEXTE.normal, fontWeight: '700', marginTop: 2 },
-  details: { borderRadius: RAYON.champ, padding: ESPACE.m, gap: 8 },
-  info: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  service: { fontSize: 14, fontWeight: '800' },
+  autre: { color: ETAT.ciel, fontSize: TEXTE.secondaire, fontWeight: '700', marginTop: 2 },
+  statut: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: ESPACE.s, paddingVertical: ESPACE.xs, borderRadius: RAYON.petit, gap: ESPACE.xs },
+  statutTexte: { fontSize: TEXTE.petit, fontWeight: '800' },
+  details: { borderRadius: RAYON.champ, padding: ESPACE.s + 2, gap: 5 },
+  info: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   entre: { justifyContent: 'space-between' },
-  infoTexte: { fontSize: TEXTE.normal, flex: 1 },
-  montant: { color: ETAT.succes, fontWeight: '900', fontSize: TEXTE.corps },
-  moyen: { fontSize: TEXTE.normal },
+  infoTexte: { fontSize: TEXTE.secondaire, flex: 1 },
+  montant: { color: ETAT.succes, fontWeight: '800', fontSize: TEXTE.normal },
+  moyen: { fontSize: TEXTE.petit },
 });

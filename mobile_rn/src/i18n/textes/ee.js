@@ -337,7 +337,7 @@ export default {
  "Connexion par {0} activée.": "Ŋlɔ ɖe {0} dzi.",
  "Connexion requise": "Ele be woade dzesi ame",
  "Conseil Juridique": "Dzɔdzɔmeŋutinunya",
- "Contact : contact@servicemarket.tg": "Dɔwɔƒe: contact@servicemarket.tg",
+ "Contact : soumdinasilvere@gmail.com": "Dɔwɔƒe: soumdinasilvere@gmail.com",
  "Contacter l'artisan": "Ƒo nu kple aɖaŋudɔwɔla",
  "Continuer": "Yi Edzi",
  "Continuer en tant que": "Yi edzi abe",

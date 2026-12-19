@@ -95,8 +95,7 @@ export default function FenetreDetails({ reservation: r, onFermer, onMedia, acti
         <>
           <ScrollView style={s.defilement} contentContainerStyle={s.contenu}>
             <BandeauStatut statut={r.statut} />
-            {/* La phrase d'état est déjà dans le bandeau au-dessus */}
-            <BarreProgression statut={r.statut} moyenPaiement={r.moyen_paiement} client={false} />
+            <BarreProgression statut={r.statut} />
             <Informations r={r} />
             {!!r.paiement_details && <Transaction p={r.paiement_details} />}
             {!!r.notes && (

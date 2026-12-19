@@ -1,5 +1,4 @@
-/* Connexion « facile pour tous » : un titre, le numéro de téléphone et le mot de passe,
-   un gros bouton « Entrer », puis « Créer un compte » bien visible. Les blocs sont dans
+/* Connexion : en-tête, messages, formulaire et accès sans compte. Les blocs sont dans
    login/ (actions dans useConnexion, « Mot de passe oublié » dans sa propre fenêtre). */
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
@@ -14,11 +13,10 @@ import FormulaireConnexion from './login/FormulaireConnexion';
 import FenetreMotDePasseOublie from './login/FenetreMotDePasseOublie';
 
 function Message({ icone, couleur, texte }) {
-  const { theme } = useTheme();
   return (
-    <View style={[s.message, { backgroundColor: teinte(couleur, 0.12), borderColor: couleur }]} accessibilityLiveRegion="polite">
-      <Ionicons name={icone} size={28} color={couleur} />
-      <Text style={[s.messageTexte, { color: theme.textMain }]}>{tr(texte)}</Text>
+    <View style={[s.message, { backgroundColor: teinte(couleur, 0.12), borderColor: couleur }]}>
+      <Ionicons name={icone} size={18} color={couleur} />
+      <Text style={[s.messageTexte, { color: couleur }]}>{tr(texte)}</Text>
     </View>
   );
 }
@@ -31,20 +29,18 @@ export default function LoginScreen({ navigation, route }) {
 
   return (
     <View style={[s.ecran, { backgroundColor: theme.bg }]}>
+      {/* Lire la page à voix haute */}
+      <BoutonLecturePage style={[s.lecture, { top: insets.top + 10 }]} />
       <ScrollView
-        contentContainerStyle={[s.contenu, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={[s.contenu, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={s.haut}>
-          <BoutonLecturePage avecTexte />
-        </View>
-
         <View style={s.entete}>
-          <View style={[s.logo, { backgroundColor: theme.primary }]}>
-            <Ionicons name="construct" size={40} color="#ffffff" />
+          <View style={[s.logo, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Ionicons name="briefcase" size={32} color={theme.primary} />
           </View>
-          <Text style={[s.titre, { color: theme.textMain }]}>{tr('Bienvenue')}</Text>
-          <Text style={[s.sousTitre, { color: theme.textMuted }]}>{tr('Entrez votre numéro et votre mot de passe')}</Text>
+          <Text style={[s.titre, { color: theme.textMain }]}>{tr('Service Market')}</Text>
+          <Text style={[s.sousTitre, { color: theme.textMuted }]}>{tr('Connectez-vous pour gérer vos services et interventions')}</Text>
         </View>
 
         {!!c.messageSucces && <Message icone="checkmark-circle" couleur={ETAT.succes} texte={c.messageSucces} />}
@@ -52,19 +48,15 @@ export default function LoginScreen({ navigation, route }) {
 
         <FormulaireConnexion c={c} onMotDePasseOublie={() => setOubli(true)} />
 
-        <View style={[s.pied, { borderTopColor: theme.border }]}>
-          <Text style={[s.texte, { color: theme.textMuted }]}>{tr('Pas encore de compte ?')}</Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Register')}
-            style={[s.creer, { borderColor: theme.primary }]}
-            accessibilityRole="button"
-          >
-            <Ionicons name="person-add" size={26} color={theme.primary} />
-            <Text style={[s.creerTexte, { color: theme.primary }]}>{tr('Créer un compte')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={c.passer} style={s.passer} accessibilityRole="button">
-            <Text style={[s.passerTexte, { color: theme.textMuted }]}>{tr('Regarder sans compte')}</Text>
-            <Ionicons name="arrow-forward" size={20} color={theme.textMuted} />
+        <View style={s.pied}>
+          <View style={s.inscription}>
+            <Text style={[s.texte, { color: theme.textMuted }]}>{tr('Vous n\'avez pas de compte ?')} </Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+              <Text style={[s.texte, s.gras, { color: theme.primary }]}>{tr('S\'inscrire')}</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity onPress={c.passer} style={s.passer}>
+            <Text style={[s.passerTexte, { color: theme.textSub }]}>{tr('Continuer sans compte (Mode Découverte) →')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -78,18 +70,18 @@ export default function LoginScreen({ navigation, route }) {
 
 const s = StyleSheet.create({
   ecran: { flex: 1 },
-  contenu: { paddingHorizontal: ESPACE.xl, flexGrow: 1 },
-  haut: { alignItems: 'flex-end' },
-  entete: { alignItems: 'center', marginBottom: 26 },
-  logo: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  titre: { fontSize: 32, fontWeight: '900' },
-  sousTitre: { fontSize: TEXTE.corps, textAlign: 'center', marginTop: 6, lineHeight: 25 },
-  message: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: RAYON.carte, borderWidth: 2, gap: 10, marginBottom: 18 },
-  messageTexte: { fontSize: TEXTE.corps, fontWeight: '700', flex: 1, lineHeight: 24 },
-  pied: { marginTop: 30, paddingTop: 24, borderTopWidth: 1, alignItems: 'center', gap: 12 },
-  texte: { fontSize: TEXTE.corps },
-  creer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, alignSelf: 'stretch', minHeight: 60, borderRadius: 18, borderWidth: 2 },
-  creerTexte: { fontSize: 19, fontWeight: '900' },
-  passer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
-  passerTexte: { fontSize: TEXTE.corps, fontWeight: '600', textDecorationLine: 'underline' },
+  lecture: { position: 'absolute', right: ESPACE.l, zIndex: 10 },
+  contenu: { paddingHorizontal: ESPACE.xl, justifyContent: 'center', minHeight: '100%' },
+  entete: { alignItems: 'center', marginBottom: ESPACE.xl },
+  logo: { width: 64, height: 64, borderRadius: ESPACE.xl, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: ESPACE.m },
+  titre: { fontSize: 22, fontWeight: '900', letterSpacing: -0.3 },
+  sousTitre: { fontSize: TEXTE.normal, textAlign: 'center', marginTop: ESPACE.xs, maxWidth: 280, lineHeight: 18 },
+  message: { flexDirection: 'row', alignItems: 'center', padding: ESPACE.m, borderRadius: RAYON.champ, borderWidth: 1, gap: ESPACE.s, marginBottom: ESPACE.l },
+  messageTexte: { fontSize: TEXTE.normal, fontWeight: '600', flex: 1 },
+  pied: { marginTop: 24, alignItems: 'center' },
+  inscription: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  texte: { fontSize: TEXTE.normal },
+  gras: { fontWeight: '800' },
+  passer: { marginTop: 14 },
+  passerTexte: { fontSize: TEXTE.secondaire, textAlign: 'center' },
 });

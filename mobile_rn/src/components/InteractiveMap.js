@@ -52,7 +52,7 @@ export default function InteractiveMap({
           .pin-atelier { background: none; border: none; }
           .pin-atelier .goutte {
             width: 36px; height: 36px; margin: 1px;
-            background: linear-gradient(135deg, #10b981, #047857);
+            background: linear-gradient(135deg, #388e3c, #047857);
             border: 2.5px solid #ffffff; border-radius: 50% 50% 50% 4px;
             transform: rotate(-45deg); box-shadow: 0 4px 10px rgba(0,0,0,0.45);
             display: flex; align-items: center; justify-content: center;
@@ -118,7 +118,7 @@ export default function InteractiveMap({
               const marker = L.marker([m.lat, m.lng], { icon: icones[m.icone] || defaultIcon }).addTo(map);
               if (m.title || m.snippet) {
                 marker.bindPopup(
-                  '<strong style="color:#10b981;font-size:13px;">' + (m.title || '') + '</strong>' +
+                  '<strong style="color:#388e3c;font-size:13px;">' + (m.title || '') + '</strong>' +
                   (m.snippet ? '<br/><span style="font-size:11px;color:#94a3b8;">' + m.snippet + '</span>' : '')
                 );
               }
@@ -186,7 +186,7 @@ export default function InteractiveMap({
         startInLoadingState={true}
         renderLoading={() => (
           <View style={[StyleSheet.absoluteFill, s.chargement]}>
-            <ActivityIndicator size="small" color="#10b981" />
+            <ActivityIndicator size="small" color="#388e3c" />
           </View>
         )}
       />

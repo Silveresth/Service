@@ -95,20 +95,18 @@ function MainTabs() {
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: theme.navBg,
-          borderTopColor: theme.border,
+          borderTopColor: theme.card,
           borderTopWidth: 1,
-          height: 78 + insets.bottom,
-          paddingBottom: insets.bottom + 8,
-          paddingTop: 8,
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom + 6,
+          paddingTop: 6,
         },
         tabBarActiveTintColor: theme.primary,
-        tabBarInactiveTintColor: theme.textSub,
+        tabBarInactiveTintColor: theme.textMuted,
         tabBarLabelStyle: {
-          // 5 onglets côté artisan : un peu plus petit pour que les mots tiennent en entier
-          fontSize: isPrestataire ? 13 : 15,
-          fontWeight: '800',
+          fontSize: 11,
+          fontWeight: '700',
         },
-        tabBarIconStyle: { marginBottom: 2 },
       }}
     >
       {isPrestataire ? (
@@ -119,8 +117,8 @@ function MainTabs() {
             options={{
               tabBarLabel: t('onglet.dashboard'),
               tabBarButton: bouton('onglet.dashboard'),
-              tabBarIcon: ({ color }) => (
-                <Ionicons name="speedometer" size={30} color={color} />
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="speedometer" size={size || 22} color={color} />
               ),
             }}
           />
@@ -130,8 +128,8 @@ function MainTabs() {
             options={{
               tabBarLabel: t('onglet.services'),
               tabBarButton: bouton('onglet.mes_services'),
-              tabBarIcon: ({ color }) => (
-                <Ionicons name="grid" size={30} color={color} />
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="grid" size={size || 22} color={color} />
               ),
             }}
           />
@@ -144,8 +142,19 @@ function MainTabs() {
             options={{
               tabBarLabel: t('onglet.accueil'),
               tabBarButton: bouton('onglet.accueil'),
-              tabBarIcon: ({ color }) => (
-                <Ionicons name="home" size={30} color={color} />
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="home" size={size || 22} color={color} />
+              ),
+            }}
+          />
+          <Tab.Screen
+            name="ServicesTab"
+            component={ServicesScreen}
+            options={{
+              tabBarLabel: t('onglet.explorer'),
+              tabBarButton: bouton('onglet.explorer'),
+              tabBarIcon: ({ color, size }) => (
+                <Ionicons name="grid" size={size || 22} color={color} />
               ),
             }}
           />
@@ -158,8 +167,8 @@ function MainTabs() {
         options={{
           tabBarLabel: t('onglet.reservations'),
           tabBarButton: bouton('onglet.reservations'),
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="receipt" size={30} color={color} />
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="receipt" size={size || 22} color={color} />
           ),
         }}
       />
@@ -170,8 +179,8 @@ function MainTabs() {
         options={{
           tabBarLabel: t('onglet.messages'),
           tabBarButton: bouton('onglet.messages'),
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="chatbubbles" size={30} color={color} />
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="chatbubbles" size={size || 22} color={color} />
           ),
         }}
       />
@@ -182,8 +191,8 @@ function MainTabs() {
         options={{
           tabBarLabel: t('onglet.profil'),
           tabBarButton: bouton('onglet.profil'),
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="person" size={30} color={color} />
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person" size={size || 22} color={color} />
           ),
         }}
       />

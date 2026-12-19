@@ -23,11 +23,11 @@ export function Statistiques({ stats, nbReservations }) {
       {chiffres.map((c) => (
         <View key={c.icone} style={[s.carte, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={[s.icone, { backgroundColor: teinte(c.couleur, 0.12) }]}>
-            <Ionicons name={c.icone} size={26} color={c.couleur} />
+            <Ionicons name={c.icone} size={18} color={c.couleur} />
           </View>
           <View style={s.texte}>
             <Text style={[s.valeur, { color: theme.textMain }]}>{c.val}</Text>
-            <Text style={[s.libelle, { color: theme.textMuted }]} numberOfLines={2}>{tr(c.label)}</Text>
+            <Text style={[s.libelle, { color: theme.textMuted }]} numberOfLines={1}>{tr(c.label)}</Text>
           </View>
         </View>
       ))}
@@ -48,10 +48,8 @@ export function AccesRapides({ navigation, onPortfolio }) {
     <View style={s.acces}>
       {acces.map((a) => (
         <TouchableOpacity key={a.label} style={[s.tuile, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={a.onPress} accessibilityRole="button">
-          <View style={[s.tuileIcone, { backgroundColor: teinte(a.couleur, 0.14) }]}>
-            <Ionicons name={a.icone} size={34} color={a.couleur} />
-          </View>
-          <Text style={[s.tuileTexte, { color: theme.textMain }]} numberOfLines={2}>{tr(a.label)}</Text>
+          <Ionicons name={a.icone} size={18} color={a.couleur} />
+          <Text style={[s.tuileTexte, { color: theme.textMain }]} numberOfLines={1}>{tr(a.label)}</Text>
         </TouchableOpacity>
       ))}
     </View>
@@ -60,13 +58,12 @@ export function AccesRapides({ navigation, onPortfolio }) {
 
 const s = StyleSheet.create({
   grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACE.s, marginBottom: ESPACE.m + 2 },
-  carte: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: ESPACE.s + 2, borderRadius: RAYON.carte, borderWidth: 1.5, padding: ESPACE.m },
-  icone: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  carte: { width: '48.8%', flexDirection: 'row', alignItems: 'center', gap: ESPACE.s + 2, borderRadius: RAYON.carte, borderWidth: 1, padding: ESPACE.m },
+  icone: { width: 36, height: 36, borderRadius: RAYON.moyen, alignItems: 'center', justifyContent: 'center' },
   texte: { flex: 1 },
-  valeur: { fontSize: 20, fontWeight: '900' },
-  libelle: { fontSize: TEXTE.petit, fontWeight: '600', marginTop: 2 },
-  acces: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
-  tuile: { width: '48%', flexGrow: 1, minHeight: 130, alignItems: 'center', justifyContent: 'center', padding: ESPACE.m, borderRadius: RAYON.grand, borderWidth: 1.5, gap: 8 },
-  tuileIcone: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  tuileTexte: { fontSize: TEXTE.corps, fontWeight: '800', textAlign: 'center' },
+  valeur: { fontSize: 16, fontWeight: '900' },
+  libelle: { fontSize: TEXTE.mini, fontWeight: '600', marginTop: 2 },
+  acces: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACE.s, marginBottom: 18 },
+  tuile: { flexGrow: 1, minWidth: '30%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: ESPACE.s + 2, paddingHorizontal: ESPACE.s, borderRadius: RAYON.champ, borderWidth: 1, gap: 6 },
+  tuileTexte: { fontSize: TEXTE.petit, fontWeight: '700' },
 });

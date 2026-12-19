@@ -60,9 +60,9 @@ export default function Footer() {
             <h5>Contact</h5>
             <ul className="ft-contact">
               <li><i className="bi bi-geo-alt" /> Lomé, Togo</li>
-              <li><i className="bi bi-telephone" /> +228 90 00 00 00</li>
-              <li><i className="bi bi-envelope" /> contact@servicemarket.tg</li>
-              <li><i className="bi bi-whatsapp" /> +228 90 00 00 00</li>
+              <li><i className="bi bi-telephone" /> +228 93 35 49 22</li>
+              <li><i className="bi bi-envelope" /> soumdinasilvere@gmail.com</li>
+              <li><i className="bi bi-whatsapp" /> +228 93 35 49 22</li>
             </ul>
           </div>
         </div>
