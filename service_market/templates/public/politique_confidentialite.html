@@ -1,0 +1,54 @@
+{% extends "public/base.html" %}
+{% block titre %}Politique de confidentialité{% endblock %}
+{% block contenu %}
+<h1>Politique de confidentialité</h1>
+<p class="date">Application Service Market (tg.servicemarket.app). Dernière mise à jour : 19 décembre 2026</p>
+<p>Service Market met en relation des clients avec des artisans, des boutiques et des livreurs au Togo. Cette page explique quelles données sont collectées, pourquoi, avec qui elles sont partagées et comment les supprimer.</p>
+
+<h2>1. Données collectées</h2>
+<ul>
+<li><strong>Compte :</strong> nom, prénom, nom d’utilisateur, e-mail, téléphone, adresse ou quartier, photo de profil, mot de passe (enregistré sous forme chiffrée irréversible).</li>
+<li><strong>Vérification des professionnels :</strong> pièce d’identité, selfie, photo de l’atelier, certification, permis de conduire des livreurs, documents de l’entreprise (RCCM, NIF).</li>
+<li><strong>Localisation :</strong> position approximative ou précise, avec votre accord et seulement quand vous utilisez l’application ; lieu d’intervention ; adresse et position de l’atelier. La position n’est pas suivie en arrière-plan.</li>
+<li><strong>Échanges :</strong> messages, photos, vidéos et notes vocales envoyés dans l’application, questions posées à l’assistant. Les appels audio ne sont pas enregistrés.</li>
+<li><strong>Activité :</strong> réservations, devis, commandes, courses, avis, favoris, signalements.</li>
+<li><strong>Paiements :</strong> montants, dates, références et numéros Mobile Money. Votre code secret Mobile Money n’est jamais demandé ni enregistré par Service Market.</li>
+<li><strong>Appareil :</strong> identifiant de notification et, si le suivi des erreurs est activé, rapports de plantage.</li>
+</ul>
+<p>L’application ne contient pas de publicité et ne lit ni vos contacts, ni vos SMS, ni votre journal d’appels.</p>
+
+<h2>2. Utilisation des données</h2>
+<ul>
+<li>créer et gérer votre compte ;</li>
+<li>trouver les professionnels proches, réserver, livrer et communiquer ;</li>
+<li>traiter les paiements, les retraits et les remboursements ;</li>
+<li>vérifier l’identité des professionnels, prévenir la fraude et régler les litiges (notre équipe peut alors consulter la discussion liée à la réservation) ;</li>
+<li>envoyer les notifications et les codes de confirmation ;</li>
+<li>corriger les pannes et améliorer l’application.</li>
+</ul>
+
+<h2>3. Partage des données</h2>
+<p>Vos données ne sont ni vendues ni louées. Elles sont communiquées uniquement :</p>
+<ul>
+<li>à l’autre partie d’une réservation, d’une commande ou d’une course, pour la réaliser ;</li>
+<li>au public, pour les informations d’un profil professionnel : nom, photo, services, réalisations, avis, atelier ou boutique ;</li>
+<li>à nos prestataires techniques : Render (hébergement), Supabase (base de données), Cloudinary (photos, vidéos, audio), Google Firebase (notifications) et Google (connexion avec Google), PayGate Global (paiements), Brevo et Resend (e-mails), WhatsApp et Twilio (codes), Sentry (erreurs), Groq ou Mistral AI (réponses de l’assistant : votre question, votre prénom et votre dernière réservation), OpenStreetMap, OpenFreeMap et OSRM (cartes, adresses et itinéraires) ;</li>
+<li>aux autorités, lorsque la loi l’exige.</li>
+</ul>
+<p>Certains de ces prestataires traitent les données hors du Togo.</p>
+
+<h2>4. Sécurité</h2>
+<p>Les échanges avec nos serveurs sont chiffrés (HTTPS / TLS). Les documents d’identité sont stockés dans un espace privé, séparé des photos publiques.</p>
+
+<h2>5. Durée de conservation</h2>
+<p>Vos données sont conservées tant que votre compte existe. À sa suppression, vos informations personnelles, votre photo et vos documents d’identité sont effacés. L’historique des réservations et des paiements est conservé sans votre nom, pour les obligations comptables et les litiges.</p>
+
+<h2>6. Vos droits</h2>
+<p>Vous pouvez consulter et corriger vos informations dans l’onglet « Profil ». Vous pouvez aussi nous demander une copie de vos données, leur correction ou leur suppression. Pour supprimer votre compte : <a href="{% url 'suppression-compte' %}">supprimer mon compte</a>.</p>
+
+<h2>7. Public concerné</h2>
+<p>Service Market s’adresse aux personnes de 18 ans et plus. Si un mineur a créé un compte, écrivez-nous et nous le supprimerons.</p>
+
+<h2>8. Contact</h2>
+<p>Pour toute question sur vos données : <a href="mailto:{{ contact }}">{{ contact }}</a></p>
+{% endblock %}

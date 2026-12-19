@@ -15,7 +15,8 @@ services:
       python manage.py collectstatic --noinput &&
       python manage.py migrate &&
       python manage.py shell -c "import os; from django.contrib.auth import get_user_model; U=get_user_model(); n=os.environ.get('ADMIN_USERNAME'); p=os.environ.get('ADMIN_PASSWORD'); e=os.environ.get('ADMIN_EMAIL'); (n and p and not U.objects.filter(username=n).exists()) and U.objects.create_superuser(username=n, email=e, password=p, type_compte='admin'); print('Admin: OK')" &&
-      python manage.py seed_categories
+      python manage.py seed_categories &&
+      python manage.py creer_comptes_test
     startCommand: "daphne service_market.asgi:application --bind 0.0.0.0 --port $PORT"
     envVars:
       - key: DJANGO_SETTINGS_MODULE
@@ -91,6 +92,14 @@ services:
         sync: false
       - key: WHATSAPP_TEMPLATE_OTP
         value: "code_verification"
+      # Adresse affichée sur /politique-confidentialite et /supprimer-mon-compte
+      - key: CONTACT_EMAIL
+        value: "soumdinasilvere@gmail.com"
+      # Comptes de test remis à Google Play : verif_client et verif_pro (créés si renseignés)
+      - key: PLAY_TEST_CLIENT_PASSWORD
+        sync: false
+      - key: PLAY_TEST_PRO_PASSWORD
+        sync: false
       # Suivi des erreurs (optionnel)
       - key: SENTRY_DSN
         sync: false

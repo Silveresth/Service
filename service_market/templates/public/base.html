@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titre %}{% endblock %} – Service Market</title>
+<style>
+body { margin: 0; background: #f4f6f8; color: #1f2933; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; background: #fff; min-height: 100vh; box-sizing: border-box; }
+h1 { color: #12356b; font-size: 1.7rem; line-height: 1.25; margin: 0 0 4px; }
+h2 { color: #12356b; font-size: 1.2rem; margin: 32px 0 8px; }
+.date { color: #5b6875; margin: 0 0 24px; }
+ul, ol { padding-left: 22px; }
+li { margin: 6px 0; }
+a { color: #1a5fb4; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+{% block contenu %}{% endblock %}
+</main>
+</body>
+</html>

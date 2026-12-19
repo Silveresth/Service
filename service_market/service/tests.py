@@ -587,3 +587,58 @@ class MotDePasseOublieEnumerationTests(APITestCase):
         r2 = self.client.post('/api/auth/reset-code/confirmer/', {**donnees, 'identifiant': 'reel@example.com'}, format='json')
         self.assertEqual(r1.status_code, r2.status_code)
         self.assertEqual(r1.data, r2.data)
+
+
+class PagesPubliquesTests(APITestCase):
+    """Adresses déclarées dans la Play Console : publiques, sans connexion, en HTML."""
+
+    def test_pages_accessibles_sans_connexion(self):
+        for adresse, titre in (('/politique-confidentialite', 'Politique de confidentialité'),
+                               ('/supprimer-mon-compte', 'Supprimer mon compte')):
+            r = self.client.get(adresse)
+            self.assertEqual(r.status_code, 200)
+            self.assertIn('text/html', r['Content-Type'])
+            self.assertContains(r, titre)
+            self.assertContains(r, 'mailto:')
+
+
+class ComptesTestGooglePlayTests(APITestCase):
+    """Comptes remis aux vérificateurs de Google Play (commande creer_comptes_test)."""
+    MOTS_DE_PASSE = {'PLAY_TEST_CLIENT_PASSWORD': 'Client-Verif-2026', 'PLAY_TEST_PRO_PASSWORD': 'Pro-Verif-2026'}
+
+    def _lancer(self, **variables):
+        from io import StringIO
+        from unittest.mock import patch
+        from django.core.management import call_command
+        with patch.dict('os.environ', variables):
+            call_command('creer_comptes_test', stdout=StringIO())
+
+    def _connexion(self, identifiant, mot_de_passe):
+        return self.client.post('/api/auth/login/', {'username': identifiant, 'password': mot_de_passe}, format='json')
+
+    def test_sans_variables_aucun_compte(self):
+        self._lancer(PLAY_TEST_CLIENT_PASSWORD='', PLAY_TEST_PRO_PASSWORD='')
+        self.assertFalse(Compte.objects.filter(username__startswith='verif_').exists())
+
+    def test_connexion_et_relance_sans_doublon(self):
+        self._lancer(**self.MOTS_DE_PASSE)
+        self._lancer(**self.MOTS_DE_PASSE)
+        self.assertEqual(Compte.objects.filter(username__startswith='verif_').count(), 2)
+        for identifiant, mot_de_passe, type_compte in (('verif_client', 'Client-Verif-2026', 'client'),
+                                                       ('verif_pro', 'Pro-Verif-2026', 'prestataire')):
+            r = self._connexion(identifiant, mot_de_passe)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.data['user']['type_compte'], type_compte)
+            self.assertFalse(Compte.objects.get(username=identifiant).is_staff)
+
+    def test_compte_supprime_par_le_verificateur_est_recree(self):
+        from .comptes import anonymiser_compte
+        self._lancer(**self.MOTS_DE_PASSE)
+        anonymiser_compte(Compte.objects.get(username='verif_client'))
+        self._lancer(**self.MOTS_DE_PASSE)
+        self.assertEqual(self._connexion('verif_client', 'Client-Verif-2026').status_code, 200)
+
+    def test_prestataire_absent_des_services_publics(self):
+        self._lancer(**self.MOTS_DE_PASSE)
+        r = self.client.get('/api/services/')
+        self.assertNotContains(r, 'verif_pro')

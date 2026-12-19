@@ -493,6 +493,8 @@ else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@servicemarket.tg')
+# Adresse publique affichée sur les pages « confidentialité » et « suppression de compte »
+CONTACT_EMAIL = config('CONTACT_EMAIL', default='soumdinasilvere@gmail.com')
 RESEND_API_KEY = config('RESEND_API_KEY', default='')
 
 # Logging : console uniquement en production (Render conserve la sortie standard ;
