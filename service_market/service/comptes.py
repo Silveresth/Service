@@ -54,7 +54,7 @@ def _effacer_fichiers(objet, champs):
 def anonymiser_compte(compte):
     """Efface les données personnelles du compte et le rend inutilisable (irréversible)."""
     from commerce.models import Boutique, Livreur
-    from .models import FCMDevice, Favori, Prestataire, Service
+    from .models import Blocage, FCMDevice, Favori, Prestataire, Service
 
     _effacer_fichiers(compte, ['photo_profil', 'document_rccm'])
     p = Prestataire.objects.filter(user=compte).first()
@@ -85,6 +85,7 @@ def anonymiser_compte(compte):
 
     FCMDevice.objects.filter(user=compte).delete()
     Favori.objects.filter(client__user=compte).delete()
+    Blocage.objects.filter(Q(auteur=compte) | Q(bloque=compte)).delete()
     revoquer_sessions(compte)
 
 

@@ -109,6 +109,42 @@ export function FenetreAvis({ visible, onFermer, isPrestataire }) {
   );
 }
 
+export function FenetreBloques({ visible, onFermer }) {
+  const { theme } = useTheme();
+  const { showToast } = useNotification();
+  const { liste, setListe, chargement } = useListe('/blocages/');
+
+  const debloquer = async (id) => {
+    try {
+      await api.delete(`/blocages/${id}/`);
+      setListe((prev) => prev.filter((b) => b.compte.id !== id));
+      showToast(tr('Personne débloquée.'), 'success');
+    } catch {
+      showToast(tr('Déblocage impossible.'), 'error');
+    }
+  };
+
+  return (
+    <Fenetre visible={visible} titre={tr('Personnes bloquées')} onFermer={onFermer} position="centre">
+      <EtatListe chargement={chargement} vide={liste.length === 0} icone="ban-outline" texte={tr('Vous n’avez bloqué personne')}>
+        <ScrollView style={commun.liste}>
+          {liste.map(({ compte }) => (
+            <View key={compte.id} style={[commun.ligneListe, { borderBottomColor: theme.border }]}>
+              <Ionicons name="person-circle" size={32} color={theme.textSub} />
+              <Text style={[commun.flex, s.gras, { color: theme.textMain }]}>
+                {`${compte.first_name || ''} ${compte.last_name || ''}`.trim() || compte.username}
+              </Text>
+              <TouchableOpacity onPress={() => debloquer(compte.id)} hitSlop={8} accessibilityRole="button">
+                <Text style={[s.gras, { color: theme.primary }]}>{tr('Débloquer')}</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </ScrollView>
+      </EtatListe>
+    </Fenetre>
+  );
+}
+
 const STATUT_TRANSACTION = {
   confirme: { libelle: 'Confirmé', couleur: ETAT.succes },
   echoue: { libelle: 'Échoué', couleur: ETAT.danger },

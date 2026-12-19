@@ -65,6 +65,7 @@ function listerPy(dossier) {
 }
 // (\\. : apostrophe ou guillemet échappé à l'intérieur du texte)
 const MOTIFS_SERVEUR = [
+  /^MESSAGE_\w+ = (['"])((?:\\.|(?!\1).)+)\1/gm, // constantes (moderation.py)
   /['"](?:error|detail|message)['"]\s*:\s*(['"])((?:\\.|(?!\1).)+)\1/g,
   /(?:PermissionDenied|ValidationError|NotFound)\(\s*(['"])((?:\\.|(?!\1).)+)\1/g,
 ];

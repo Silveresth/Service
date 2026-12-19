@@ -10,6 +10,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { ESPACE, RAYON, TEXTE } from '../../theme/mesures';
 import api from '../../api/axios';
 import GPSNavigationModal from '../../components/GPSNavigationModal';
+import FenetreSignaler from '../../components/FenetreSignaler';
 import { tr } from '../../i18n';
 
 function BoutonQuantite({ icone, actif, libelle, onPress }) {
@@ -67,6 +68,7 @@ export default function BoutiqueScreen({ navigation, route }) {
   const [produits, setProduits] = useState(null);
   const [panier, setPanier] = useState({}); // { idProduit: quantité }
   const [destination, setDestination] = useState(null);
+  const [signalement, setSignalement] = useState(false);
 
   useEffect(() => {
     Promise.all([api.get(`/commerce/boutiques/${id}/`), api.get('/commerce/produits/', { params: { boutique: id } })])
@@ -130,6 +132,11 @@ export default function BoutiqueScreen({ navigation, route }) {
           </Carte>
         ))
       )}
+      <TouchableOpacity style={s.signaler} onPress={() => (user ? setSignalement(true) : navigation.navigate('Login'))} accessibilityRole="button">
+        <Ionicons name="flag-outline" size={15} color={theme.textSub} />
+        <Text style={[s.normal, { color: theme.textSub }]}>{tr('Signaler cette boutique')}</Text>
+      </TouchableOpacity>
+      {signalement && <FenetreSignaler cible={{ type: 'boutique', reference: boutique.id }} onFermer={() => setSignalement(false)} />}
       <GPSNavigationModal destination={destination} onClose={() => setDestination(null)} />
     </Ecran>
   );
@@ -140,6 +147,7 @@ const s = StyleSheet.create({
   mini: { fontSize: TEXTE.petit },
   rond: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   inactif: { opacity: 0.4 },
+  signaler: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESPACE.s, paddingVertical: ESPACE.m },
   quantite: { flexDirection: 'row', alignItems: 'center', gap: ESPACE.s + 2 },
   nombre: { fontWeight: '900', minWidth: ESPACE.xl, textAlign: 'center' },
   photo: { width: '100%', height: 140, borderRadius: RAYON.champ },

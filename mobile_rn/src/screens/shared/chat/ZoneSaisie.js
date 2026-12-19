@@ -86,13 +86,20 @@ function BarreEnregistrement({ vocal, p }) {
   );
 }
 
-/** etat : 'verrouille' (pas encore confirmé), 'ferme' (terminé / annulé) ou 'ouvert'. */
-export default function ZoneSaisie({ conv, vocal, etat, nomCorrespondant }) {
+/** etat : 'bloque' (correspondant bloqué), 'verrouille' (pas encore confirmé), 'ferme' (terminé / annulé) ou 'ouvert'. */
+export default function ZoneSaisie({ conv, vocal, etat, nomCorrespondant, onDebloquer }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const p = paletteChat(theme);
   const [pieces, setPieces] = useState(false);
 
+  if (etat === 'bloque') {
+    return (
+      <TouchableOpacity onPress={onDebloquer} accessibilityRole="button">
+        <Verrou texte={tr('Vous avez bloqué cette personne. Touchez pour la débloquer.')} couleur={ETAT.danger} fond={teinte(ETAT.danger, 0.1)} bordure={teinte(ETAT.danger, 0.25)} />
+      </TouchableOpacity>
+    );
+  }
   if (etat === 'verrouille') {
     return (
       <>

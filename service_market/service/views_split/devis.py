@@ -16,6 +16,7 @@ from .. import offres
 from ..models import Atelier, Categorie, Client, DemandeDevis, OffreDevis, Prestataire, Reservation, Service
 from ..taches import lancer
 from ..utils import fichier_media_valide
+from ..moderation import MESSAGE_BLOCAGE, comptes_bloques, est_bloque
 from ..utils_notifications import create_notification
 
 logger = logging.getLogger(__name__)
@@ -142,7 +143,10 @@ class DevisViewSet(viewsets.GenericViewSet):
         demande_id, lat, lng = demande.id, demande.latitude, demande.longitude
 
         def prevenir():
+            bloques = comptes_bloques(request.user.id)
             for prest in artisans_proches(categorie, lat, lng):
+                if prest.user_id in bloques:
+                    continue
                 if demande.gros_travaux and not offres.regles(prest.user)['gros_travaux']:
                     continue
                 if prest.user_id != request.user.id:
@@ -171,6 +175,8 @@ class DevisViewSet(viewsets.GenericViewSet):
             offre = demande.offres.select_related('prestataire__user').filter(pk=offre_id, statut='proposee').first()
             if not offre:
                 return Response({'error': 'Offre introuvable.'}, status=404)
+            if est_bloque(offre.prestataire.user_id, request.user.id):
+                return Response({'error': MESSAGE_BLOCAGE}, status=403)
             service = (Service.objects.filter(prestataire=offre.prestataire, categorie=demande.categorie).first()
                        or Service.objects.filter(prestataire=offre.prestataire).first())
             if not service:
@@ -216,6 +222,7 @@ class DevisViewSet(viewsets.GenericViewSet):
         if not offres.regles(request.user)['gros_travaux']:
             demandes = demandes.filter(gros_travaux=False)
         demandes = (demandes.exclude(client__user=request.user)
+                    .exclude(client__user__in=comptes_bloques(request.user.id))
                     .select_related('categorie').prefetch_related('offres')[:200])
         resultat = []
         for d in demandes:
@@ -235,6 +242,8 @@ class DevisViewSet(viewsets.GenericViewSet):
             return Response({'error': 'Cette demande n’est plus ouverte.'}, status=404)
         if demande.client.user_id == request.user.id:
             return Response({'error': 'Vous ne pouvez pas répondre à votre propre demande.'}, status=400)
+        if est_bloque(demande.client.user_id, request.user.id):
+            return Response({'error': MESSAGE_BLOCAGE}, status=403)
         if not Service.objects.filter(prestataire=prest, categorie=demande.categorie).exists():
             return Response({'error': 'Publiez d’abord un service dans cette catégorie.'}, status=403)
         regles = offres.regles(request.user)

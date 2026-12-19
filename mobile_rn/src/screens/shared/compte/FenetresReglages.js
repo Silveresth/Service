@@ -57,7 +57,11 @@ const SECTIONS_LEGALES = [
     icone: 'document-text',
     couleur: ETAT.ciel,
     titre: 'Conditions Générales d\'Utilisation',
-    textes: ['En utilisant Service Market, vous acceptez les présentes CGU. La plateforme agit en tant qu\'intermédiaire entre clients et prestataires de services. Le paiement protégé (Flooz / T-Money / PayGate) garantit la protection des fonds jusqu\'à validation de la prestation. Tout litige peut être déclaré via l\'application et sera traité par notre équipe dans un délai de 72h.'],
+    textes: [
+      'En utilisant Service Market, vous acceptez les présentes CGU. La plateforme agit en tant qu\'intermédiaire entre clients et prestataires de services. Le paiement protégé (Flooz / T-Money / PayGate) garantit la protection des fonds jusqu\'à validation de la prestation. Tout litige peut être déclaré via l\'application et sera traité par notre équipe dans un délai de 72h.',
+      'Contenus interdits : propos injurieux, haineux ou menaçants, contenus sexuels ou choquants, arnaques, faux profils, contenus illégaux ou portant atteinte à autrui. Vous pouvez signaler un message, un avis, une boutique, une personne ou une réponse de l’assistant, et bloquer une personne depuis la discussion. Notre équipe examine les signalements, retire les contenus interdits et peut fermer les comptes en cause.',
+      'L’application est réservée aux personnes de 18 ans et plus. Les réponses de l’assistant sont produites par une intelligence artificielle et peuvent contenir des erreurs.',
+    ],
   },
   {
     icone: 'business',

@@ -13,7 +13,7 @@ import CarteFidelite from './compte/CarteFidelite';
 import InfosPersonnelles from './compte/InfosPersonnelles';
 import { CarteBascule, MenuActivites, MenuReglages, BoutonDeconnexion } from './compte/Menus';
 import { FenetreLangues, FenetreMentionsLegales } from './compte/FenetresReglages';
-import { FenetreFavoris, FenetreAvis, FenetreTransactions } from './compte/FenetresListes';
+import { FenetreFavoris, FenetreAvis, FenetreBloques, FenetreTransactions } from './compte/FenetresListes';
 import FenetreTelephone from './compte/FenetreTelephone';
 import FenetreSuppression from './compte/FenetreSuppression';
 import BandeauVerification from '../prestataire/dashboard/BandeauVerification';
@@ -24,7 +24,7 @@ export default function CompteScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const compte = useCompte(navigation);
   const { user, isPrestataire, fidelite } = compte;
-  const [fenetre, setFenetre] = useState(null); // langue | favoris | avis | transactions | legal | suppression
+  const [fenetre, setFenetre] = useState(null); // langue | favoris | avis | transactions | bloques | legal | suppression
   const fermer = () => setFenetre(null);
 
   return (
@@ -59,6 +59,7 @@ export default function CompteScreen({ navigation }) {
       {/* Montées à l'ouverture : leur liste se charge à ce moment-là */}
       {fenetre === 'favoris' && <FenetreFavoris visible onFermer={fermer} />}
       {fenetre === 'avis' && <FenetreAvis visible onFermer={fermer} isPrestataire={isPrestataire} />}
+      {fenetre === 'bloques' && <FenetreBloques visible onFermer={fermer} />}
       {fenetre === 'transactions' && <FenetreTransactions visible onFermer={fermer} />}
       <FenetreMentionsLegales visible={fenetre === 'legal'} onFermer={fermer} />
       <FenetreTelephone telephone={compte.telephone} />

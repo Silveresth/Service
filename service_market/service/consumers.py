@@ -143,12 +143,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
         message = _mask_phones(raw_message)
 
         # Vérifier si le chat est actif (uniquement en statut confirme) pour envoyer un message
-        if not await self.can_send_messages(self.room_name):
-            logger.warning(f"[ChatConsumer] Envoi refusé — réservation {self.room_name} non confirmée")
+        refus = await self.refus_envoi(self.room_name)
+        if refus:
+            logger.warning(f"[ChatConsumer] Envoi refusé — réservation {self.room_name} : {refus}")
             await self.send(text_data=json.dumps({
                 'type': 'send_error',
                 'client_ref': client_ref,
-                'error': "Le chat n'est disponible que pour les réservations confirmées.",
+                'error': refus,
             }))
             return
 
@@ -285,13 +286,15 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return False
 
     @database_sync_to_async
-    def can_send_messages(self, reservation_id):
-        try:
-            reservation = Reservation.objects.get(id=reservation_id)
-            # L'envoi de messages est bloqué si la réservation est terminée ou annulée
-            return reservation.statut not in ['annulee', 'terminee']
-        except Reservation.DoesNotExist:
-            return False
+    def refus_envoi(self, reservation_id):
+        """Raison pour laquelle le message ne peut pas partir, ou None."""
+        from .moderation import MESSAGE_BLOCAGE, reservation_bloquee
+        reservation = (Reservation.objects.select_related('client', 'service__prestataire')
+                       .filter(id=reservation_id).first())
+        # L'envoi de messages est bloqué si la réservation est terminée ou annulée
+        if not reservation or reservation.statut in ['annulee', 'terminee']:
+            return "Le chat n'est disponible que pour les réservations confirmées."
+        return MESSAGE_BLOCAGE if reservation_bloquee(reservation) else None
 
     @database_sync_to_async
     def save_message_and_notify(self, reservation_id, sender_id, content, reply_to_id=None):
@@ -405,7 +408,8 @@ class CallConsumer(AsyncWebsocketConsumer):
         except Reservation.DoesNotExist:
             return False
         partie = self.user.id in (r.client.user_id, r.service.prestataire.user_id)
-        return partie and r.statut in APPEL_STATUTS_AUTORISES
+        from .moderation import reservation_bloquee
+        return partie and r.statut in APPEL_STATUTS_AUTORISES and not reservation_bloquee(r)
 
     @database_sync_to_async
     def get_user_from_token(self):

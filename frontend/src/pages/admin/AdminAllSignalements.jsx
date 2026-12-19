@@ -4,6 +4,78 @@ import api from '../../api/axios';
 import { useNotification } from '../../context/NotificationContext';
 import ConfirmModal from '../../components/ConfirmModal';
 
+/** Messages, avis, boutiques, personnes et réponses de l'assistant signalés depuis l'application. */
+function ContenusSignales() {
+  const { showMessage } = useNotification();
+  const [contenus, setContenus] = useState(null); // null : chargement
+
+  useEffect(() => {
+    api.get('/signalements-contenu/')
+      .then(res => setContenus(res.data || []))
+      .catch(() => {
+        setContenus([]);
+        showMessage('Impossible de charger les contenus signalés.', 'error');
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const traiter = async (id) => {
+    try {
+      const res = await api.post(`/signalements-contenu/${id}/traiter/`);
+      setContenus(prev => prev.map(c => (c.id === id ? res.data : c)));
+    } catch {
+      showMessage('Erreur lors du traitement du signalement.', 'error');
+    }
+  };
+
+  const aTraiter = (contenus || []).filter(c => !c.traite).length;
+  return (
+    <div className="admin-card" style={{ marginBottom: 24 }}>
+      <div className="admin-card-header">
+        <h2 className="admin-card-title">
+          <i className="bi bi-flag-fill"></i> Contenus signalés ({aTraiter} à traiter)
+        </h2>
+      </div>
+      <div className="admin-card-body">
+        {contenus === null ? (
+          <p className="admin-loading-text">Chargement…</p>
+        ) : contenus.length === 0 ? (
+          <p className="admin-empty-text">Aucun contenu signalé.</p>
+        ) : (
+          <div className="table-responsive">
+            <table className="admin-table">
+              <thead>
+                <tr><th>Date</th><th>Type</th><th>Signalé par</th><th>Auteur du contenu</th><th>Motif</th><th>Contenu</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                {contenus.map(c => (
+                  <tr key={c.id} style={{ opacity: c.traite ? 0.55 : 1 }}>
+                    <td style={{ whiteSpace: 'nowrap' }}>{new Date(c.created_at).toLocaleDateString('fr-FR')}</td>
+                    <td>{c.type_label}</td>
+                    <td><strong>{c.auteur_nom}</strong></td>
+                    <td>{c.vise_nom || '—'}</td>
+                    <td><span className="badge bg-danger" style={{ fontSize: '0.72rem', padding: '4px 8px' }}>{c.motif}</span></td>
+                    <td>
+                      <div style={{ maxWidth: 360, fontSize: '0.82rem', wordBreak: 'break-word', whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto' }}>
+                        {c.extrait || '—'}
+                        {c.details && <div style={{ color: 'var(--text-muted)', marginTop: 6 }}>Précisions : {c.details}</div>}
+                      </div>
+                    </td>
+                    <td>
+                      {c.traite ? 'Traité' : (
+                        <button onClick={() => traiter(c.id)} className="btn btn-sm btn-outline-secondary">Marquer traité</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminAllSignalements() {
   const { showMessage } = useNotification();
   const [reports, setReports] = useState([]);
@@ -92,6 +164,8 @@ export default function AdminAllSignalements() {
             <i className="bi bi-arrow-left" /> Dashboard Admin
           </Link>
         </div>
+
+        <ContenusSignales />
 
         <div className="admin-card">
           <div className="admin-card-header">

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, FCMDevice, DemandeDevis, OffreDevis, VersionAPK
+from .models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, FCMDevice, DemandeDevis, OffreDevis, VersionAPK, Blocage, SignalementContenu
 
 
 class OffreDevisInline(admin.TabularInline):
@@ -59,7 +59,18 @@ class NotificationAdmin(admin.ModelAdmin):
     list_filter = ('type', 'lue', 'created_at')
     search_fields = ('message',)
 
+# Contenus signalés par les utilisateurs (à traiter rapidement : règle Google Play)
+@admin.register(SignalementContenu)
+class SignalementContenuAdmin(admin.ModelAdmin):
+    list_display = ('id', 'type', 'motif', 'auteur', 'vise', 'traite', 'created_at')
+    list_select_related = ('auteur', 'vise')
+    list_filter = ('traite', 'type', 'created_at')
+    list_editable = ('traite',)
+    search_fields = ('extrait', 'details', 'vise__username', 'auteur__username')
+    raw_id_fields = ('auteur', 'vise')
+
 # Enregistrement simple pour les autres modèles
+admin.site.register(Blocage)
 admin.site.register(Client)
 admin.site.register(Prestataire)
 admin.site.register(Atelier)

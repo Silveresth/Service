@@ -5,6 +5,7 @@ import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import BoutonLecturePage from '../../components/BoutonLecturePage';
+import MentionConditions from '../../components/MentionConditions';
 import { useTheme } from '../../context/ThemeContext';
 import { ESPACE, ETAT, RAYON, TEXTE, teinte } from '../../theme/mesures';
 import { tr } from '../../i18n';
@@ -78,6 +79,8 @@ export default function RegisterScreen({ navigation, route }) {
             </>
           )}
         </TouchableOpacity>
+
+        <MentionConditions />
 
         <View style={s.connexion}>
           <Text style={[s.texte, { color: theme.textMuted }]}>{tr('Vous avez déjà un compte ?')} </Text>

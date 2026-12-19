@@ -134,6 +134,7 @@ REST_FRAMEWORK = {
         'chatbot': '20/min',     # utilisé sur /chatbot/ (appel API IA payant)
         'paiement': '10/min',    # initiations de paiement Mobile Money
         'appel': '10/min',       # démarrages d'appels audio internes
+        'signalement': '30/hour',  # contenus signalés à l'administration
         'otp': '20/hour',        # envoi / saisie des codes à usage unique
     },
     # Production : JSON uniquement. L'interface « navigable » de DRF coûte cher à

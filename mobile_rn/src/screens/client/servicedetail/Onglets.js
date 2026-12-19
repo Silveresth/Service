@@ -143,7 +143,8 @@ export function OngletPrestataire({ service, note, atelier, onGps }) {
 
 const ETOILES = [1, 2, 3, 4, 5];
 
-export function OngletAvis({ avis, note }) {
+/** onSignaler(avis) : absent si l'on ne peut pas signaler. */
+export function OngletAvis({ avis, note, onSignaler }) {
   const { theme } = useTheme();
   return (
     <>
@@ -176,6 +177,12 @@ export function OngletAvis({ avis, note }) {
                 </View>
               </View>
               <Text style={[s.avisTexte, { color: theme.textMuted }]}>{a.commentaire}</Text>
+              {onSignaler && !!a.id && (
+                <TouchableOpacity style={s.avisSignaler} onPress={() => onSignaler(a)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('Signaler cet avis')}>
+                  <Ionicons name="flag-outline" size={13} color={theme.textSub} />
+                  <Text style={[s.petitNormal, { color: theme.textSub }]}>{tr('Signaler')}</Text>
+                </TouchableOpacity>
+              )}
             </View>
           ))}
         </View>
@@ -187,6 +194,7 @@ export function OngletAvis({ avis, note }) {
 const s = StyleSheet.create({
   flex: { flex: 1 },
   centre: { alignItems: 'center', justifyContent: 'center' },
+  avisSignaler: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 4, marginTop: 6 },
   plein: { width: '100%', height: '100%' },
   espace2: { marginTop: 2 },
   espace8: { marginTop: ESPACE.s },
