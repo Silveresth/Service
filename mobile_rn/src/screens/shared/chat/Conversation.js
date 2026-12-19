@@ -6,19 +6,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import SkeletonList from '../../../components/Skeleton';
 import MediaLightbox from '../../../components/MediaLightbox';
+import FenetreSignaler from '../../../components/FenetreSignaler';
 import { useTheme } from '../../../context/ThemeContext';
 import { ESPACE, ETAT, RAYON, TEXTE, teinte } from '../../../theme/mesures';
 import { getStatusCfg } from '../../../utils/reservation';
 import useConversation from './useConversation';
 import useNoteVocale from './useNoteVocale';
 import Bulle, { SeparateurJour } from './Bulle';
-import MenuMessage from './MenuMessage';
+import useBlocage from './useBlocage';
+import MenuMessage, { MenuCorrespondant } from './MenuMessage';
 import ZoneSaisie from './ZoneSaisie';
 import { APPEL_STATUTS, CHAT_CLOSED_STATUTS, CHAT_COLORS, getInitials, isChatAllowed, memeGroupe, paletteChat } from './outils';
 import { tr } from '../../../i18n';
 
-/** En-tête : retour, avatar, nom, service et statut de la réservation, appel. */
-function Entete({ reservation, nom, onFermer, onAppeler }) {
+/** En-tête : retour, avatar, nom, service et statut de la réservation, appel, menu. */
+function Entete({ reservation, nom, onFermer, onAppeler, onMenu }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const p = paletteChat(theme);
@@ -41,6 +43,11 @@ function Entete({ reservation, nom, onFermer, onAppeler }) {
       {onAppeler && (
         <TouchableOpacity style={s.action} onPress={onAppeler} accessibilityLabel={tr('Appeler {0}', [nom])}>
           <Ionicons name="call" size={21} color={p.texte} />
+        </TouchableOpacity>
+      )}
+      {onMenu && (
+        <TouchableOpacity style={s.action} onPress={onMenu} accessibilityLabel={tr('Signaler ou bloquer {0}', [nom])}>
+          <Ionicons name="ellipsis-vertical" size={20} color={p.texte} />
         </TouchableOpacity>
       )}
     </View>
@@ -79,13 +86,18 @@ export default function Conversation({ reservation, nom, moiId, navigation, onFe
   const p = paletteChat(theme);
   const conv = useConversation(reservation);
   const vocal = useNoteVocale({ onErreur: conv.setErreur, onEnregistree: conv.envoyerMedia });
-  const [menu, setMenu] = useState(null); // { message, supprimable }
+  // Autre partie de la réservation
+  const correspondantId = [reservation.client?.user?.id, reservation.service?.prestataire?.user?.id].find((id) => id && id !== moiId);
+  const blocage = useBlocage(correspondantId, nom);
+  const [menu, setMenu] = useState(null); // { message, supprimable, signalable }
+  const [menuCorrespondant, setMenuCorrespondant] = useState(false);
+  const [aSignaler, setASignaler] = useState(null); // { type, reference }
   const [media, setMedia] = useState(null);
   const [loinDuBas, setLoinDuBas] = useState(false);
   const listeRef = useRef(null);
   const enBas = useRef(true);
 
-  const etat = !isChatAllowed(reservation) ? 'verrouille' : CHAT_CLOSED_STATUTS.includes(reservation.statut) ? 'ferme' : 'ouvert';
+  const etat = blocage.bloque ? 'bloque' : !isChatAllowed(reservation) ? 'verrouille' : CHAT_CLOSED_STATUTS.includes(reservation.statut) ? 'ferme' : 'ouvert';
 
   const allerAuMessage = (id) => {
     const index = conv.messages.findIndex((m) => m.id === id);
@@ -111,13 +123,13 @@ export default function Conversation({ reservation, nom, moiId, navigation, onFe
     return () => abonnement.remove();
   }, [onFermer]);
 
-  const appeler = APPEL_STATUTS.includes(reservation.statut)
+  const appeler = APPEL_STATUTS.includes(reservation.statut) && !blocage.bloque
     ? () => navigation.navigate('Call', { reservationId: reservation.id, correspondant: nom })
     : null;
 
   return (
     <View style={[s.flex, { backgroundColor: p.fond }]}>
-      <Entete reservation={reservation} nom={nom} onFermer={onFermer} onAppeler={appeler} />
+      <Entete reservation={reservation} nom={nom} onFermer={onFermer} onAppeler={appeler} onMenu={correspondantId ? () => setMenuCorrespondant(true) : null} />
       {!!conv.erreur && <Erreur message={conv.erreur} onFermer={() => conv.setErreur('')} />}
 
       {conv.chargement ? (
@@ -151,7 +163,7 @@ export default function Conversation({ reservation, nom, moiId, navigation, onFe
                     premier={!memeGroupe(item, precedent, conv.estAMoi)}
                     moiId={moiId}
                     nomCorrespondant={nom}
-                    onAppuiLong={(m) => setMenu({ message: m, supprimable: conv.peutSupprimer(m) })}
+                    onAppuiLong={(m) => setMenu({ message: m, supprimable: conv.peutSupprimer(m), signalable: conv.peutSignaler(m) })}
                     onRepondre={repondre}
                     onCitation={allerAuMessage}
                     onMedia={setMedia}
@@ -173,9 +185,17 @@ export default function Conversation({ reservation, nom, moiId, navigation, onFe
         onFermer={() => setMenu(null)}
         onRepondre={conv.setReponseA}
         onCopier={conv.copier}
+        onSignaler={(m) => setASignaler({ type: 'message', reference: m.id })}
         onSupprimer={conv.supprimer}
       />
-      <ZoneSaisie conv={conv} vocal={vocal} etat={etat} nomCorrespondant={nom} />
+      <MenuCorrespondant
+        visible={menuCorrespondant}
+        onFermer={() => setMenuCorrespondant(false)}
+        blocage={blocage}
+        onSignaler={() => setASignaler({ type: 'utilisateur', reference: correspondantId })}
+      />
+      {aSignaler && <FenetreSignaler cible={aSignaler} onFermer={() => setASignaler(null)} />}
+      <ZoneSaisie conv={conv} vocal={vocal} etat={etat} nomCorrespondant={nom} onDebloquer={blocage.debloquer} />
       <MediaLightbox media={media} onClose={() => setMedia(null)} />
     </View>
   );

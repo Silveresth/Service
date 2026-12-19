@@ -24,6 +24,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 
+from ..moderation import MESSAGE_BLOCAGE, est_bloque, reservation_bloquee
 from ..models import Compte, Client, Prestataire, Service, Reservation, Paiement, Evaluation, Categorie, Atelier, Message, Notification, DemandeRetrait, FCMDevice, Signalement, Favori
 from ..serializers import (
     CompteSerializer, CompteUpdateSerializer, RegisterClientSerializer, RegisterPrestataireSerializer,
@@ -121,6 +122,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
         service = serializer.validated_data.get('service')
         if service and service.prestataire.user_id == self.request.user.id:
             raise serializers.ValidationError({'error': 'Vous ne pouvez pas réserver votre propre service.'})
+        if service and est_bloque(service.prestataire.user_id, self.request.user.id):
+            raise PermissionDenied(MESSAGE_BLOCAGE)
 
         # Le prix est fixé ensuite par le prestataire (fixer_prix), jamais par le client.
         # Notification + push au prestataire : signal notifier_nouvelle_reservation
@@ -307,6 +310,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
           return Response({'error': "Ce service n'est plus disponible."}, status=404)
       if service.prestataire.user_id == request.user.id:
           return Response({'error': 'Vous ne pouvez pas réserver votre propre service.'}, status=400)
+      if est_bloque(service.prestataire.user_id, request.user.id):
+          return Response({'error': MESSAGE_BLOCAGE}, status=403)
       if date_debut:
           from django.utils.dateparse import parse_date, parse_datetime
           try:
@@ -499,7 +504,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
         # Chat fermé aux nouveaux messages si la réservation est terminée ou annulée
         if request.method == 'POST' and reservation.statut in ['terminee', 'annulee']:
             return Response({'error': 'Le chat est fermé pour les réservations terminées ou annulées'}, status=400)
-
+        if request.method == 'POST' and reservation_bloquee(reservation):
+            return Response({'error': MESSAGE_BLOCAGE}, status=403)
 
         # Statut transmis au sérialiseur : la réservation n'est pas relue pour chaque message
         contexte = {'request': request, 'statut_reservation': reservation.statut}
@@ -735,6 +741,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation = self.get_object()  # contrôle d'appartenance + rôle actif
         if reservation.statut not in APPEL_STATUTS_AUTORISES:
             return Response({'error': "L'appel est disponible une fois la réservation confirmée."}, status=400)
+        if reservation_bloquee(reservation):
+            return Response({'error': MESSAGE_BLOCAGE}, status=403)
 
         user = request.user
         est_client = reservation.client.user_id == user.id

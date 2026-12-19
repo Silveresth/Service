@@ -540,6 +540,43 @@ class Signalement(models.Model):
         return f"Signalement #{self.id} de {self.client.user.username} contre {self.prestataire.user.username}"
 
 
+class SignalementContenu(models.Model):
+    """Contenu signalé à l'administration. Le texte est copié : il reste lisible s'il est supprimé ensuite."""
+    TYPES = (('message', 'Message'), ('utilisateur', 'Utilisateur'), ('avis', 'Avis'),
+             ('boutique', 'Boutique'), ('assistant', "Réponse de l'assistant"))
+    auteur = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='signalements_envoyes')
+    vise = models.ForeignKey(Compte, on_delete=models.SET_NULL, null=True, blank=True, related_name='signalements_recus')
+    type = models.CharField(max_length=12, choices=TYPES)
+    reference = models.PositiveBigIntegerField(null=True, blank=True, help_text="Identifiant du contenu signalé")
+    extrait = models.TextField(blank=True, default='')
+    motif = models.CharField(max_length=100)
+    details = models.TextField(blank=True, default='')
+    traite = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['traite', '-created_at']
+        verbose_name = 'Contenu signalé'
+        verbose_name_plural = 'Contenus signalés'
+
+    def __str__(self):
+        return f"{self.get_type_display()} signalé #{self.pk}"
+
+
+class Blocage(models.Model):
+    """`auteur` a bloqué `bloque` : plus de messages, d'appels, de réservations ni de devis entre eux."""
+    auteur = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='blocages')
+    bloque = models.ForeignKey(Compte, on_delete=models.CASCADE, related_name='bloque_par')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['auteur', 'bloque'], name='blocage_unique')]
+
+    def __str__(self):
+        return f"{self.auteur.username} a bloqué {self.bloque.username}"
+
+
 class Favori(models.Model):
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='favoris')
     prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name='favoris')

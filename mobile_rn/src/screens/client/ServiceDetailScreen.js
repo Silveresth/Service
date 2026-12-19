@@ -16,6 +16,7 @@ import { tr } from '../../i18n';
 import useFicheService from './servicedetail/useFicheService';
 import { ImageService, BarreOnglets, OngletDescription, OngletPrestataire, OngletAvis } from './servicedetail/Onglets';
 import FenetreSignalement from './servicedetail/FenetreSignalement';
+import FenetreSignaler from '../../components/FenetreSignaler';
 
 function Squelette({ navigation }) {
   const { theme } = useTheme();
@@ -63,6 +64,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
   const f = useFicheService(id, navigation);
   const [onglet, setOnglet] = useState('description');
   const [signalement, setSignalement] = useState(false);
+  const [avisSignale, setAvisSignale] = useState(null);
   const [gps, setGps] = useState(null);
   const [serviceRapide, setServiceRapide] = useState(null);
 
@@ -89,7 +91,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
         rightAction={
           <View style={s.actionsEnTete}>
             <BoutonEnTete icone={f.favori ? 'heart' : 'heart-outline'} taille={20} couleur={f.favori ? ETAT.danger : theme.textMain} onPress={f.basculerFavori} />
-            <BoutonEnTete icone="flag-outline" taille={18} couleur={theme.textSub} onPress={() => setSignalement(true)} />
+            <BoutonEnTete icone="flag-outline" taille={18} couleur={theme.textSub} onPress={connecte(tr('Connectez-vous pour envoyer un signalement'), () => setSignalement(true))} />
           </View>
         }
       />
@@ -100,7 +102,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
         <View style={s.onglet}>
           {onglet === 'description' && <OngletDescription service={service} />}
           {onglet === 'prestataire' && <OngletPrestataire service={service} note={f.note} atelier={f.atelier} onGps={setGps} />}
-          {onglet === 'avis' && <OngletAvis avis={f.avis} note={f.note} />}
+          {onglet === 'avis' && <OngletAvis avis={f.avis} note={f.note} onSignaler={(a) => connecte(tr('Connectez-vous pour envoyer un signalement'), () => setAvisSignale(a.id))()} />}
         </View>
       </ScrollView>
 
@@ -125,6 +127,7 @@ export default function ServiceDetailScreen({ navigation, route }) {
       </View>
 
       {signalement && <FenetreSignalement prestataireId={service.prestataire?.id} onFermer={() => setSignalement(false)} />}
+      {avisSignale && <FenetreSignaler cible={{ type: 'avis', reference: avisSignale }} onFermer={() => setAvisSignale(null)} />}
       <GPSNavigationModal destination={gps} onClose={() => setGps(null)} />
       <ReservationRapide service={serviceRapide} onClose={() => setServiceRapide(null)} navigation={navigation} />
     </View>

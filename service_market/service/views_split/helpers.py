@@ -50,6 +50,15 @@ class OtpRateThrottle(ScopedRateThrottle):
         return super().allow_request(request, view)
 
 
+class SignalementRateThrottle(ScopedRateThrottle):
+    """Limite les signalements (chacun alerte l'administration)."""
+    scope = 'signalement'
+
+    def allow_request(self, request, view):
+        view.throttle_scope = self.scope
+        return super().allow_request(request, view)
+
+
 class ChatbotRateThrottle(ScopedRateThrottle):
     """Throttle dédié au chatbot IA : scope='chatbot' (appel API externe payant)."""
     scope = 'chatbot'

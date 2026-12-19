@@ -17,6 +17,7 @@ import api from '../api/axios';
 import { navigate } from '../navigation/navigationRef';
 import ChatbotAvatar from './ChatbotAvatar';
 import RichText from './RichText';
+import FenetreSignaler from './FenetreSignaler';
 import { CategoryIcon } from '../utils/categories';
 import { tr, langueCourante } from '../i18n';
 
@@ -60,6 +61,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
     },
   ]);
   const [loading, setLoading] = useState(false);
+  const [aSignaler, setASignaler] = useState(null); // { type, extrait }
   const scrollRef = useRef(null);
 
   useEffect(() => {
@@ -84,9 +86,9 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
       // L'assistant reçoit le fil de la conversation (sans le message d'accueil) et la langue de l'application
       const historique = messages.slice(1).slice(-10).map(({ role, content }) => ({ role, content }));
       const res = await api.post('/chatbot/', { message: textToSend, historique, langue: langueCourante() }).catch(() => null);
+      const recue = res?.data?.reply || res?.data?.message;
       const reply =
-        res?.data?.reply ||
-        res?.data?.message ||
+        recue ||
         tr('Je n’arrive pas à joindre le serveur pour le moment. Vérifiez votre connexion puis réessayez. En attendant, vous pouvez parcourir les **Services** ou utiliser la **recherche guidée**.');
 
       setMessages((prev) => [
@@ -95,6 +97,7 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
           role: 'assistant',
           content: reply,
           time: heure(),
+          signalable: !!recue, // réponse produite par l'IA (pas un message de l'application)
         },
       ]);
     } catch {
@@ -201,9 +204,21 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
                         onLien={(cible) => ouvrirLien(cible, onClose)}
                       />
                     )}
-                    <Text style={[styles.bubbleTime, isUser ? styles.heureMoi : { color: theme.textSub }]}>
-                      {m.time}
-                    </Text>
+                    <View style={styles.piedBulle}>
+                      {m.signalable && (
+                        <TouchableOpacity
+                          style={styles.signaler}
+                          onPress={() => setASignaler({ type: 'assistant', extrait: m.content })}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={tr('Signaler cette réponse')}
+                        >
+                          <Ionicons name="flag-outline" size={13} color={theme.textSub} />
+                          <Text style={[styles.signalerTexte, { color: theme.textSub }]}>{tr('Signaler')}</Text>
+                        </TouchableOpacity>
+                      )}
+                      <Text style={[styles.bubbleTime, isUser ? styles.heureMoi : { color: theme.textSub }]}>{m.time}</Text>
+                    </View>
                   </View>
                 </View>
               );
@@ -221,6 +236,8 @@ export default function ChatbotModal({ visible, onClose, navigation }) {
               </View>
             )}
           </ScrollView>
+
+          {aSignaler && <FenetreSignaler cible={aSignaler} onFermer={() => setASignaler(null)} />}
 
           {/* Input Bar */}
           <View style={[styles.inputRow, { borderTopColor: theme.border }]}>
@@ -335,9 +352,11 @@ const styles = StyleSheet.create({
   },
   bubbleTime: {
     fontSize: 10,
-    marginTop: 4,
-    alignSelf: 'flex-end',
+    marginLeft: 'auto',
   },
+  piedBulle: { flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 12 },
+  signaler: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  signalerTexte: { fontSize: 11 },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',

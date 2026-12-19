@@ -6,7 +6,7 @@ from .views import (
     EvaluationViewSet, NotificationViewSet, initier_paiement, initier_paiement_abonnement, initier_recharge_solde, paygate_callback, verifier_paiement, SmartMatchViewSet,
     mes_points_fidelite, prestataire_profil, rapport_pdf_admin, ajouter_points, chatbot_view, DemandeRetraitViewSet,
     SignalementViewSet, FavoriViewSet, FCMViewSet, appliquer_code_promo, PaiementViewSet,
-    DevisViewSet, sms_entrant, download_apk
+    DevisViewSet, sms_entrant, download_apk, BlocageViewSet, SignalementContenuViewSet
 )
 from .views_split.formules import (
     offres_publiques, ma_formule, souscrire_formule, dossier_entreprise, echanger_recompense,
@@ -25,6 +25,8 @@ router.register('notifications', NotificationViewSet, basename='notification')
 router.register('smart-match',   SmartMatchViewSet,   basename='smartmatch')
 router.register('retraits',      DemandeRetraitViewSet, basename='retrait')
 router.register('signalements',  SignalementViewSet,  basename='signalement')
+router.register('signalements-contenu', SignalementContenuViewSet, basename='signalement-contenu')
+router.register('blocages',      BlocageViewSet,      basename='blocage')
 router.register('favoris',       FavoriViewSet,       basename='favori')
 router.register('fcm',           FCMViewSet,          basename='fcm')
 router.register('admin',         AdminViewSet,        basename='admin')

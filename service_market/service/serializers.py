@@ -3,8 +3,8 @@ import re
 from rest_framework import serializers
 
 from .models import (
-    Atelier, Categorie, Client, Compte, DemandeRetrait, Evaluation, Favori, Message, Notification, Paiement,
-    Prestataire, PrestatairePortfolio, Reservation, Service, ServiceImage, Signalement,
+    Atelier, Blocage, Categorie, Client, Compte, DemandeRetrait, Evaluation, Favori, Message, Notification, Paiement,
+    Prestataire, PrestatairePortfolio, Reservation, Service, ServiceImage, Signalement, SignalementContenu,
 )
 from .utils import check_email_existence, comptes_par_telephone, reference
 
@@ -954,6 +954,26 @@ class SignalementSerializer(serializers.ModelSerializer):
     def get_prestataire_nom(self, obj):
         user = obj.prestataire.user
         return user.get_full_name() or user.username
+
+
+class SignalementContenuSerializer(serializers.ModelSerializer):
+    type_label = serializers.CharField(source='get_type_display', read_only=True)
+    auteur_nom = serializers.CharField(source='auteur.username', read_only=True)
+    vise_nom = serializers.CharField(source='vise.username', read_only=True, default=None)
+
+    class Meta:
+        model = SignalementContenu
+        fields = ['id', 'type', 'type_label', 'reference', 'auteur_nom', 'vise', 'vise_nom', 'extrait', 'motif',
+                  'details', 'traite', 'created_at']
+        read_only_fields = fields
+
+
+class BlocageSerializer(serializers.ModelSerializer):
+    compte = ExpediteurSerializer(source='bloque', read_only=True)
+
+    class Meta:
+        model = Blocage
+        fields = ['compte', 'created_at']
 
 
 class FavoriSerializer(serializers.ModelSerializer):

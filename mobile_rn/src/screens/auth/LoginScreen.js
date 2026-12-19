@@ -5,6 +5,7 @@ import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import BoutonLecturePage from '../../components/BoutonLecturePage';
+import MentionConditions from '../../components/MentionConditions';
 import { useTheme } from '../../context/ThemeContext';
 import { ESPACE, ETAT, RAYON, TEXTE, teinte } from '../../theme/mesures';
 import { tr } from '../../i18n';
@@ -47,6 +48,8 @@ export default function LoginScreen({ navigation, route }) {
         {!!c.erreur && <Message icone="alert-circle" couleur={ETAT.danger} texte={c.erreur} />}
 
         <FormulaireConnexion c={c} onMotDePasseOublie={() => setOubli(true)} />
+
+        <MentionConditions />
 
         <View style={s.pied}>
           <View style={s.inscription}>

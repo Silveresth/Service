@@ -110,7 +110,7 @@ function LigneBiometrie({ user }) {
   );
 }
 
-/** ouvrir(nom) affiche une fenêtre : langue, favoris, avis, transactions, legal (le thème est dans l'en-tête). */
+/** ouvrir(nom) affiche une fenêtre : langue, favoris, avis, transactions, bloques, legal (le thème est dans l'en-tête). */
 export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephone }) {
   const { theme } = useTheme();
   const { t, langue } = useLangue();
@@ -144,6 +144,7 @@ export function MenuReglages({ user, isPrestataire, navigation, ouvrir, telephon
             sous={tr('Évaluations des prestations')}
             onPress={() => ouvrir('avis')}
           />
+          <LigneMenu icone="ban-outline" couleur={ETAT.danger} titre={tr('Personnes bloquées')} sous={tr('Voir et débloquer')} onPress={() => ouvrir('bloques')} />
           <LigneMenu icone="receipt" couleur={ETAT.succes} titre={tr('Mes transactions')} sous={tr('Historique des paiements')} onPress={() => ouvrir('transactions')} />
         </>
       )}

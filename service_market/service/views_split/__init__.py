@@ -7,3 +7,4 @@ from .admin import AdminViewSet, rapport_pdf_admin
 from .misc import mes_points_fidelite, appliquer_code_promo, ajouter_points, chatbot_view, prestataire_profil, download_apk
 from .devis import DevisViewSet
 from .sms import sms_entrant
+from .moderation import BlocageViewSet, SignalementContenuViewSet

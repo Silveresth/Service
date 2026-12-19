@@ -228,6 +228,9 @@ export default function useConversation(reservation) {
   /** Suppression possible : mon message, envoyé il y a moins d'une heure. */
   const peutSupprimer = (m) => !!m && estAMoi(m) && !m._pending && !m.supprime && envoyeIlYaMoinsDUneHeure(m.date_envoi);
 
+  /** Signalement possible : message reçu et encore affiché. */
+  const peutSignaler = (m) => !!m && !estAMoi(m) && !m._pending && !m.supprime;
+
   const copier = async (m) => {
     if (!m?.contenu) return;
     await Clipboard.setStringAsync(m.contenu);
@@ -248,6 +251,6 @@ export default function useConversation(reservation) {
     messages, chargement, erreur, setErreur,
     texte, setTexte, envoi, reponseA, setReponseA,
     estAMoi, envoyerTexte, envoyerMedia, ouvrirCamera, ouvrirGalerie,
-    peutSupprimer, copier, supprimer,
+    peutSupprimer, peutSignaler, copier, supprimer,
   };
 }
